@@ -954,6 +954,7 @@ do
 
 	local Enemy = w.load(S .. "EnemyService.luau")
 	local sq = EnemyData.Squirrel
+	check("veverka žije jen v lese", sq.Zones.Forest and next(sq.Zones, next(sq.Zones)) == nil)
 	local D = Enemy.Decide
 	check("veverka bez hráče se toulá", D(sq, nil, 0, false, true, true) == "wander")
 	check("veverka na dálku hází", D(sq, 20, 0, false, true, true) == "throw")

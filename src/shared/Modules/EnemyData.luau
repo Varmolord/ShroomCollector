@@ -4,7 +4,7 @@ return {
 		Name = "Angry Squirrel",
 		HP = 8,
 		XP = 14,
-		Zones = { Forest = true, Wilds = true },
+		Zones = { Forest = true }, -- jen Mosswood Forest, ostatní zóny dostanou vlastní nepřátele
 		PeacefulBelow = 2, -- hráče s nižším levelem si nevšímá
 		Loot = "Acorn",
 		LootCount = { 2, 3 },
