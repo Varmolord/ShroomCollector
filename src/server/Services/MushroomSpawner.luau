@@ -80,12 +80,30 @@ end
 local sceneryParams = OverlapParams.new()
 sceneryParams.FilterType = Enum.RaycastFilterType.Include
 
+-- Houby rostou jen v lese: ne ve vesnici ani kousek za ní a ne na cestách.
+MushroomSpawner.VillageEdge, MushroomSpawner.PathEdge = 135, 12
+function MushroomSpawner.MayGrow(x, z, spacing)
+	return x * x + z * z >= MushroomSpawner.VillageEdge ^ 2 and WorldMap.Path(x, z) >= MushroomSpawner.PathEdge + math.min(spacing, 6) and WorldMap.IsClear(x, z, math.min(spacing, 6))
+end
+
+-- Odkud se hledá místo. Hráči ve vesnici rostou houby na kraji lesa tím směrem, kde zrovna je, ať je najde hned za domy.
+function MushroomSpawner.Origin(position)
+	local away = math.sqrt(position.X ^ 2 + position.Z ^ 2)
+	local wanted = MushroomSpawner.VillageEdge + 30
+	if away >= wanted then
+		return position
+	elseif away < 1 then
+		return Vector3.new(wanted, position.Y, 0)
+	end
+	return Vector3.new(position.X / away * wanted, position.Y, position.Z / away * wanted)
+end
+
 local function findSpot(origin, zone, container, spacing)
 	for _ = 1, PLACEMENT_ATTEMPTS do
 		local angle = math.random() * math.pi * 2
 		local distance = MIN_DISTANCE + (MAX_DISTANCE - MIN_DISTANCE) * math.sqrt(math.random())
 		local x, z = origin.X + math.cos(angle) * distance, origin.Z + math.sin(angle) * distance
-		if WorldMap.GrowingAreaAt(x, z) == zone and WorldMap.IsClear(x, z, math.min(spacing, 6)) then
+		if WorldMap.GrowingAreaAt(x, z) == zone and MushroomSpawner.MayGrow(x, z, spacing) then
 			local spot, normal = groundAt(x, z)
 			local free = spot ~= nil and normal.Y >= MIN_FLATNESS
 			if free then
@@ -340,7 +358,7 @@ local function grow(origin, zone, container, mushroomId, variant)
 					local distance = HOP_MIN + math.random() * (HOP_MAX - HOP_MIN)
 					local x, z = from.X + math.cos(angle) * distance, from.Z + math.sin(angle) * distance
 					local ground, normal = groundAt(x, z)
-					if ground and normal.Y >= MIN_FLATNESS and WorldMap.GrowingAreaAt(x, z) == zone and #workspace:GetPartBoundsInRadius(ground, 3, sceneryParams) == 0 then
+					if ground and normal.Y >= MIN_FLATNESS and WorldMap.GrowingAreaAt(x, z) == zone and MushroomSpawner.MayGrow(x, z, 6) and #workspace:GetPartBoundsInRadius(ground, 3, sceneryParams) == 0 then
 						return ground
 					end
 				end
@@ -408,10 +426,11 @@ end
 
 local function spawnFor(info, zone, container)
 	local counts, nearby, total = {}, 0, 0
+	local origin = MushroomSpawner.Origin(info.Position)
 	for _, model in ipairs(container:GetChildren()) do
 		counts[model.Name] = (counts[model.Name] or 0) + 1
 		total += 1
-		if flatDistance(model:GetPivot().Position, info.Position) < NEARBY_RADIUS then
+		if flatDistance(model:GetPivot().Position, origin) < NEARBY_RADIUS then
 			nearby += 1
 		end
 	end
@@ -421,7 +440,7 @@ local function spawnFor(info, zone, container)
 		local upgrades = { Luck = (info.Data.Upgrades.Luck or 0) + Progression.Luck(info.Data) }
 		local id = MushroomSpawner.Choose(zone.Mushrooms, counts, upgrades, hasPass, math.random())
 		if id then
-			grow(info.Position, zone, container, id, Variants.Roll(upgrades, hasPass, math.random()))
+			grow(origin, zone, container, id, Variants.Roll(upgrades, hasPass, math.random()))
 		end
 	end
 	return nearby < FAST_BELOW and FAST_COOLDOWN or Spawning.Zones[zone.Id].Mushrooms.Every

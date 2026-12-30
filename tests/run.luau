@@ -425,6 +425,20 @@ do
 		return pools > 40
 	end)())
 	check("ve vesnici nic neroste", WorldMap.GrowingAreaAt(10, 10) == nil)
+	do
+		local Rule, open = w.load(S .. "MushroomSpawner.luau"), 0
+		for x = -400, 400, 10 do
+			for z = -400, 400, 10 do
+				if Rule.MayGrow(x, z, 3) then
+					open += 1
+					if x * x + z * z < 135 ^ 2 or WorldMap.Path(x, z) < 12 then check("houba roste ve vesnici nebo na cestě", false) end
+				end
+			end
+		end
+		check("v lese zbývá dost místa pro houby", open > 2000)
+		local edge = Rule.Origin(roblox.Vector3.new(30, 4, -40))
+		check("z vesnice se hledá na kraji lesa", math.abs(edge.Magnitude - 165) < 1 and edge.X > 0 and edge.Z < 0 and Rule.Origin(roblox.Vector3.new(500, 4, 0)).X == 500 and Rule.Origin(roblox.Vector3.new(0, 4, 0)).X == 165)
+	end
 	check("hned za vesnicí rostou lesní houby", WorldMap.GrowingAreaAt(80, 60).Id == "Forest")
 	-- Bariéra: na hranici zamčené zóny stojí, uvnitř a po odemčení ne.
 	local Barriers = w.load("src/client/Ui/Barriers.luau")
