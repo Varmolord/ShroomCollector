@@ -155,7 +155,7 @@ local function getModels()
 	for _, place in ipairs({ workspace, ServerStorage, ReplicatedStorage }) do
 		for _, item in ipairs(place:GetChildren()) do
 			-- Pozná se podle počtu dílů, jméno po importu může být jakékoli.
-			if (item:IsA("Model") or item:IsA("Folder")) and item.Name ~= "ShroomModels" and item.Name ~= "OldMap" and #collectMeshes(item) >= 100 then
+			if item:IsA("Model") and #collectMeshes(item) >= 100 then
 				local models, reason = WorldBuilder.PrepareModels(item)
 				if models then
 					local old = ServerStorage:FindFirstChild("ShroomModels")
