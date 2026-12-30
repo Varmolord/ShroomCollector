@@ -151,7 +151,8 @@ local function grow(field, container, mushroomId)
 		oldRadius:Destroy()
 	end
 
-	model:ScaleTo(scale)
+	-- Šablony mají vlastní uložené měřítko, takže zvětšujeme vzhledem k němu.
+	model:ScaleTo(template:GetScale() * scale)
 	model:PivotTo(CFrame.new(spot) * CFrame.Angles(0, math.random() * math.pi * 2, 0))
 	local stemBottom = stem.Position.Y - stem.Size.Y / 2
 	model:PivotTo(model:GetPivot() + Vector3.new(0, spot.Y - stemBottom, 0))
@@ -164,6 +165,7 @@ local function grow(field, container, mushroomId)
 	for _, gui in ipairs(model:GetDescendants()) do
 		if gui:IsA("BillboardGui") then
 			gui.Adornee = area
+			gui.StudsOffset = Vector3.new(0, area.Size.Y / 2 + 2, 0)
 		end
 	end
 	if data.RainbowColor then

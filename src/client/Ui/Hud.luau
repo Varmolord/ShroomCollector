@@ -94,11 +94,12 @@ function Hud.Create(gui, onButton)
 		BackgroundTransparency = 1,
 		Parent = column,
 	}, {
-		Theme.New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 7) }),
+		Theme.New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	for _, info in ipairs({ { "Bag", Theme.Green }, { "Shop", Theme.Red }, { "Dex", Theme.Blue } }) do
+	for order, info in ipairs({ { "Bag", Theme.Green }, { "Shop", Theme.Red }, { "Dex", Theme.Blue } }) do
 		local button = Theme.Button({
 			Name = info[1],
+			LayoutOrder = order,
 			Text = info[1],
 			Size = UDim2.new(0, (WIDTH - 14) / 3, 1, 0),
 			Parent = buttons,
