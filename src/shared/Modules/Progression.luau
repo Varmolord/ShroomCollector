@@ -1,5 +1,5 @@
 -- Vzorce pro postup hráče. Sdílí je server (výpočty) i klient (zobrazení).
-local TraderGoods = require(script.Parent:WaitForChild("TraderGoods"))
+local Equipment = require(script.Parent:WaitForChild("Equipment"))
 
 local Progression = {}
 
@@ -13,19 +13,22 @@ function Progression.XPForLevel(level)
 	return math.floor(100 * level ^ 1.4 / 10 + 0.5) * 10
 end
 
--- owned = věci koupené u Shelbyho.
-function Progression.BackpackSize(upgrades, owned)
-	local extra = owned and owned.TrailPack and TraderGoods.PackSpace or 0
-	return Progression.BaseBackpack + 10 * (upgrades.Backpack or 0) + extra
+-- gear = data hráče nebo jejich přehled (Gears a Worn), kvůli statům nasazené výbavy. Může chybět.
+function Progression.BackpackSize(upgrades, gear)
+	return Progression.BaseBackpack + 10 * (upgrades.Backpack or 0) + math.floor(Equipment.Stat(gear, "Space") + 0.5)
 end
 
-function Progression.ClickDamage(upgrades)
-	return Progression.BaseDamage + (upgrades.Click or 0)
+function Progression.ClickDamage(upgrades, gear)
+	return Progression.BaseDamage + (upgrades.Click or 0) + math.floor(Equipment.Stat(gear, "Damage") + 0.5)
+end
+
+function Progression.Crit(gear)
+	return Progression.CritChance + Equipment.Stat(gear, "Crit")
 end
 
 -- Každá úroveň hráče přidává k ceně 2 %, každá úroveň vylepšení 10 %.
-function Progression.SellMultiplier(upgrades, level)
-	return 1 + 0.1 * (upgrades.Merchant or 0) + 0.02 * (level - 1)
+function Progression.SellMultiplier(upgrades, level, gear)
+	return 1 + 0.1 * (upgrades.Merchant or 0) + 0.02 * (level - 1) + Equipment.Stat(gear, "Value")
 end
 
 -- O kolik víc stojí Shelbyho ztracené věci s levelem hráče.
@@ -33,8 +36,8 @@ function Progression.LostScale(level)
 	return 1 + (level - 1) * 0.6
 end
 
-function Progression.SpeedBonus(upgrades)
-	return upgrades.Speed or 0
+function Progression.SpeedBonus(upgrades, gear)
+	return (upgrades.Speed or 0) + Equipment.Stat(gear, "Speed")
 end
 
 -- Násobič váhy při výběru houby. Nejběžnější houby (RarityLevel 1) se nemění.

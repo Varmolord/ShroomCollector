@@ -14,6 +14,7 @@ local FruitModels = require(Modules.FruitModels)
 local Items = require(Modules.Items)
 local Traders = require(Modules.Traders)
 local TraderRoute = require(Modules.TraderRoute)
+local Caves = require(Modules.Caves)
 local Interiors = require(Modules.Interiors)
 local QuestGivers = require(Modules.QuestGivers)
 local Spawning = require(Modules.Spawning)
@@ -194,8 +195,8 @@ end
 
 ---------------------------------------------------------------- umístění modelu
 local MOSS, SNOW, STONE = "#6f8f3c", "#f2f8fc", "#8b8f92"
-local WALK_THROUGH = { BushStrawberry = true, ShellPile = true, GlowCaps = true, Daisies = true, Tulips = true, Bells = true, Broadleaf = true, Tuft = true, DryTuft = true, GlowBloom = true, DryBush = true, Tumbleweed = true, Skull = true, Twigs = true, Pebbles = true, Pinecones = true, BerryBush = true, Acorn = true, Squirrel = true, Fern = true, Bush = true, Reeds = true, Lily = true, Bridge = true, Fishery = true }
-local NO_SHADOW = { BushStrawberry = true, ShellPile = true, GlowCaps = true, Daisies = true, Tulips = true, Bells = true, Broadleaf = true, Tuft = true, DryTuft = true, GlowBloom = true, Twigs = true, Pebbles = true, Pinecones = true, Fern = true, Bush = true, Reeds = true, Lily = true, RockB = true }
+local WALK_THROUGH = { Web = true, CaveTorch = true, Stalactite = true, IceStalactite = true, BushStrawberry = true, ShellPile = true, GlowCaps = true, Daisies = true, Tulips = true, Bells = true, Broadleaf = true, Tuft = true, DryTuft = true, GlowBloom = true, DryBush = true, Tumbleweed = true, Skull = true, Twigs = true, Pebbles = true, Pinecones = true, BerryBush = true, Acorn = true, Squirrel = true, Fern = true, Bush = true, Reeds = true, Lily = true, Bridge = true, Fishery = true }
+local NO_SHADOW = { Web = true, Stalactite = true, IceStalactite = true, CaveTorch = true, BushStrawberry = true, ShellPile = true, GlowCaps = true, Daisies = true, Tulips = true, Bells = true, Broadleaf = true, Tuft = true, DryTuft = true, GlowBloom = true, Twigs = true, Pebbles = true, Pinecones = true, Fern = true, Bush = true, Reeds = true, Lily = true, RockB = true }
 local GLOW = { ["#8ff0e0"] = 9, ["#ffd37a"] = 18, ["#ff9a3d"] = 22, ["#74e6ff"] = 13 }
 
 -- Leaves = tři odstíny listí, Bark = kůra, ostatní klíče jsou konkrétní barvy modelu.
@@ -433,6 +434,55 @@ local function fillTerrain(terrain)
 			task.wait()
 		end
 		print(string.format("[WorldBuilder] Terrain %d %%", math.min(100, (startX + size - firstX) / WorldMap.Size * 100)))
+	end
+end
+
+-- Jeskyně se vytesají do skalních bloků vysoko nad mapou (tvar chodeb popisuje modul Caves).
+local CAVE_LOW, CAVE_HIGH = -16, 64
+local function fillCaves(terrain)
+	for _, id in ipairs(Caves.Order) do
+		local cave = Caves.List[id]
+		local frost = cave.Zone == "Frost"
+		local wall, floor = frost and M.Glacier or M.Rock, frost and M.Snow or M.Ground
+		local startX, endX, startZ, endZ = math.huge, -math.huge, math.huge, -math.huge
+		for _, hall in ipairs(cave.Halls) do
+			startX, endX = math.min(startX, hall[1] - hall[3] - 14), math.max(endX, hall[1] + hall[3] + 14)
+			startZ, endZ = math.min(startZ, hall[2] - hall[3] - 14), math.max(endZ, hall[2] + hall[3] + 14)
+		end
+		local function snap(value)
+			return math.floor(value / RESOLUTION) * RESOLUTION
+		end
+		startX, endX, startZ, endZ = snap(startX), snap(endX) + RESOLUTION, snap(startZ), snap(endZ) + RESOLUTION
+		local countX, countY, countZ = (endX - startX) / RESOLUTION, (CAVE_HIGH - CAVE_LOW) / RESOLUTION, (endZ - startZ) / RESOLUTION
+		local materials, occupancy = {}, {}
+		for ix = 1, countX do
+			materials[ix], occupancy[ix] = {}, {}
+			for iy = 1, countY do
+				materials[ix][iy], occupancy[ix][iy] = table.create(countZ, wall), table.create(countZ, 1)
+			end
+			for iz = 1, countZ do
+				local x = cave.Origin.X + startX + (ix - 0.5) * RESOLUTION
+				local z = cave.Origin.Z + startZ + (iz - 0.5) * RESOLUTION
+				local ceiling = Caves.Ceiling(id, x, z)
+				for iy = 1, countY do
+					local bottom = CAVE_LOW + (iy - 1) * RESOLUTION
+					if bottom < 0 then
+						if bottom >= -RESOLUTION * 2 and ceiling > 0 then
+							materials[ix][iy][iz] = Caves.IsIce(id, x, z) and M.Ice or floor
+						end
+					else
+						-- Kolik z krychle je ještě pod stropem, a je tedy vzduch.
+						local free = math.clamp((ceiling - bottom) / RESOLUTION, 0, 1)
+						occupancy[ix][iy][iz] = 1 - free
+						if free >= 1 then
+							materials[ix][iy][iz] = M.Air
+						end
+					end
+				end
+			end
+		end
+		terrain:WriteVoxels(Region3.new(cave.Origin + Vector3.new(startX, CAVE_LOW, startZ), cave.Origin + Vector3.new(endX, CAVE_HIGH, endZ)), RESOLUTION, materials, occupancy)
+		task.wait()
 	end
 end
 
@@ -993,7 +1043,7 @@ local function buildCreatures(models)
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "Creatures"
-	for _, name in ipairs({ "Squirrel", "Acorn", "Tumbleweed", "Coin", "CoinPouch", "CoinSack", "Trader", "FoeBoar", "FoeWolf", "FoeScorpion", "FoeCrab", "FoeBeetle", "FoeToad", "FoeWasp", "FoeRat", "FoeLizard", "FoeMite" }) do
+	for _, name in ipairs({ "Squirrel", "Acorn", "Tumbleweed", "Coin", "CoinPouch", "CoinSack", "Trader", "FoeBoar", "FoeWolf", "FoeScorpion", "FoeCrab", "FoeBeetle", "FoeToad", "FoeWasp", "FoeRat", "FoeLizard", "FoeMite", "CaveSpider", "CaveBat", "CaveBear", "IceTroll", "Cocoon", "IceCrystals", "Chest" }) do
 		local model = create(models, name, CFrame.new(), { Parent = folder })
 		local base = part(model, { Name = "Base", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
 		model.PrimaryPart = base
@@ -1037,7 +1087,7 @@ local function buildMushrooms(models)
 end
 
 -- Modely, které UI ukazuje jako 3D ikony (Ui/Icons).
-local ICONS = { "ShroomA", "ShroomB", "Coin", "CoinPouch", "CoinSack", "Acorn", "Squirrel", "Merchant", "QuestMaster", "Trader", "Stall", "ArrowSign", "TraderFrost", "TraderCanyon", "TraderGrove", "TraderSwamp", "TraderBlossom", "TraderVolcano", "TraderStarfall", "TraderBeach", "TraderKingdom" }
+local ICONS = { "ShroomA", "ShroomB", "Coin", "CoinPouch", "CoinSack", "Acorn", "Squirrel", "Merchant", "QuestMaster", "Trader", "Stall", "ArrowSign", "TraderFrost", "TraderCanyon", "TraderGrove", "TraderSwamp", "TraderBlossom", "TraderVolcano", "TraderStarfall", "TraderBeach", "TraderKingdom", "CaveSpider", "IceTroll" }
 local function buildIcons(models)
 	local old = ReplicatedStorage:FindFirstChild("Icons")
 	if old then
@@ -1473,7 +1523,7 @@ local function buildBucket(parent, at)
 	model.Parent = parent
 end
 
-local function buildKeeper(models, parent, id, at, tag)
+local function buildKeeper(models, parent, id, at, tag, action)
 	local model = create(models, "Folk" .. id, at, { Parent = parent, Refit = REFIT[id] })
 	model:SetAttribute("Origin", at)
 	model:SetAttribute("Giver", id)
@@ -1494,7 +1544,7 @@ local function buildKeeper(models, parent, id, at, tag)
 	CollectionService:AddTag(model, "Folk")
 	part(model, { Name = "Solid", Size = Vector3.new(4, 6, 4), CFrame = at * CFrame.new(0, 3, 0), Transparency = 1 })
 	-- Nápověda je nízko, aby nezakrývala, co postava dělá.
-	prompt(model, at * CFrame.new(0, 1.1, 4), Vector3.new(4, 2, 2), tag, "Shop", id)
+	prompt(model, at * CFrame.new(0, 1.1, 4), Vector3.new(4, 2, 2), tag, action or "Shop", id)
 end
 
 -- Vnitřek domu: podlaha, stěny a strop z obyčejných dílů (aby se o ně zastavila kamera), nábytek z balíčku.
@@ -1605,7 +1655,7 @@ local function buildRoom(models, parent, id)
 		item:SetAttribute("Item", info[1])
 	end
 	if room.Keeper then
-		buildKeeper(models, model, room.Keeper.Id, center * CFrame.new(room.Keeper.X, 0, room.Keeper.Z), "ShopPrompt")
+		buildKeeper(models, model, room.Keeper.Id, center * CFrame.new(room.Keeper.X, 0, room.Keeper.Z), room.Keeper.Id == "Bram" and "ForgePrompt" or "ShopPrompt", room.Keeper.Id == "Bram" and "Craft" or nil)
 	end
 	model.Parent = parent
 end
@@ -1912,6 +1962,188 @@ local function buildCottage(parent)
 end
 
 -- Kde hráči začínají. Vlastní startovní místo ve Workspace má přednost.
+-- Velvetin kruh: sedm runových kamenů, kamenná dlažba a svítící znaky.
+local function buildShrine(models, parent, at)
+	local model = Instance.new("Model")
+	model.Name = "Shrine"
+	local stone, dark, rune = rgb(134, 128, 148), rgb(104, 98, 120), rgb(214, 150, 255)
+	local function disc(radius, height, y, color)
+		local item = part(model, { Name = "Floor", Size = Vector3.new(height, radius * 2, radius * 2), CFrame = at * CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.pi / 2), Color = color, Material = M.Slate })
+		item.Shape = Enum.PartType.Cylinder
+		return item
+	end
+	disc(8.4, 0.5, 0.1, dark)
+	disc(7.2, 0.6, 0.14, stone)
+	disc(3.4, 0.7, 0.16, dark)
+	for index = 1, 7 do
+		-- Vpředu zůstává mezera, kudy se vchází.
+		local angle = math.rad(40 + (index - 1) * 280 / 6)
+		local height = 5.4 + (index % 3) * 1.3
+		local base = at * CFrame.Angles(0, angle, 0) * CFrame.new(0, 0, 8.4) * CFrame.Angles(math.rad(-4 + index % 2 * 7), math.rad(index % 3 * 8 - 8), math.rad(index % 2 * 8 - 4))
+		part(model, { Name = "Stone", Size = Vector3.new(2.3, height, 1.3), CFrame = base * CFrame.new(0, height / 2 - 0.5, 0), Color = index % 2 == 0 and stone or dark, Material = M.Slate })
+		part(model, { Name = "Cap", Size = Vector3.new(1.5, 0.8, 1), CFrame = base * CFrame.new(0.15, height - 0.3, 0), Color = rgb(112, 146, 84), Material = M.Grass })
+		-- Znak ze tří čárek, u každého kamene jiný.
+		for line = 1, 3 do
+			local turn = math.rad(({ 0, 55, -55, 90, 35 })[(index * line + line) % 5 + 1])
+			part(model, { Name = "Rune", Size = Vector3.new(0.16, 1.1, 0.1), CFrame = base * CFrame.new(0, height * 0.42 + line * 0.55, -0.68) * CFrame.Angles(0, 0, turn), Color = rune, Material = M.Neon, CastShadow = false, CanCollide = false })
+			part(model, { Name = "Rune", Size = Vector3.new(0.16, 1.1, 0.1), CFrame = base * CFrame.new(0, height * 0.42 + line * 0.55, 0.68) * CFrame.Angles(0, 0, -turn), Color = rune, Material = M.Neon, CastShadow = false, CanCollide = false })
+		end
+	end
+	for index = 1, 10 do
+		local angle = index / 10 * math.pi * 2
+		part(model, { Name = "Rune", Size = Vector3.new(0.2, 0.1, 1.3), CFrame = at * CFrame.Angles(0, angle, 0) * CFrame.new(0, 0.47, 5.3) * CFrame.Angles(0, index % 2 * 0.9, 0), Color = rune, Material = M.Neon, CastShadow = false, CanCollide = false })
+	end
+	local glow = part(model, { Name = "Glow", Size = Vector3.new(1, 1, 1), CFrame = at * CFrame.new(0, 5, 0), Transparency = 1, CanCollide = false, CanQuery = false })
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness, light.Parent = rune, 24, 1.1, glow
+	model.Parent = parent
+	buildKeeper(models, parent, "Velvet", at * CFrame.new(0, 0.5, -1), "EnchantPrompt", "Enchant")
+end
+
+---------------------------------------------------------------- jeskyně
+local function buildCave(models, parent, id)
+	local cave, spot = Caves.List[id], WorldMap.Caves[id]
+	local frost = cave.Zone == "Frost"
+	local random = Random.new(frost and 41 or 23)
+	local model = Instance.new("Model")
+	model.Name = id
+	local function light(item, color, range, brightness)
+		local lamp = Instance.new("PointLight")
+		lamp.Color, lamp.Range, lamp.Brightness, lamp.Parent = color, range, brightness, item
+	end
+
+	-- Vchod na mapě.
+	local at = CFrame.new(spot.X, surface(spot.X, spot.Z, 8) - 0.6, spot.Z) * CFrame.Angles(0, math.rad(spot.Yaw), 0)
+	local mouth = create(models, cave.Mouth, at, { Parent = model })
+	local anchor = prompt(mouth, at * CFrame.new(0, 4.5, 2.4), Vector3.new(8, 8, 2), "CavePrompt", "Enter", cave.Name)
+	local item = anchor:FindFirstChildOfClass("ProximityPrompt")
+	item:SetAttribute("Cave", id)
+	item:SetAttribute("Outside", at * CFrame.new(0, 4.4, 13) * CFrame.Angles(0, math.pi, 0))
+	for _, side in ipairs({ -1, 1 }) do
+		local x = at * Vector3.new(side * 9, 0, 8.5)
+		local torch = create(models, "CaveTorch", CFrame.new(x.X, surface(x.X, x.Z), x.Z), { Parent = model })
+		light(torch.PrimaryPart, rgb(255, 160, 80), 22, 1.4)
+	end
+
+	-- Východ: denní světlo na konci vstupní síně.
+	local origin = CFrame.new(cave.Origin)
+	local out = origin * CFrame.new(0, 0, cave.Halls[1][3] - 2.5)
+	local glow = part(model, { Name = "Daylight", Size = Vector3.new(11, 12, 0.6), CFrame = out * CFrame.new(0, 6, 0), Color = rgb(255, 248, 224), Material = M.Neon, CastShadow = false })
+	light(glow, rgb(255, 240, 206), 46, 1.6)
+	for _, side in ipairs({ -1, 1 }) do
+		create(models, frost and "IceStalagmite" or "Stalagmite", out * CFrame.new(side * 7.4, -0.4, -0.6), { Parent = model, Scale = 1.5 })
+	end
+	prompt(model, out * CFrame.new(0, 4, -2), Vector3.new(6, 6, 2), "DoorPrompt", "Leave", "").Name = "Exit"
+
+	-- Místa, kde nesmí stát krápník.
+	local busy = { { 0, cave.Halls[1][3] - 9, 9 }, { cave.Halls[5][1], cave.Halls[5][2] - 7, 7 } }
+	for _, list in ipairs({ Caves.Webs[id] or {}, Caves.Cocoons[id] or {}, Caves.Veins[id] or {} }) do
+		for _, place in ipairs(list) do
+			table.insert(busy, { place[1], place[2], place[3] or 5 })
+		end
+	end
+	local function isFree(x, z, space)
+		for _, place in ipairs(busy) do
+			if (place[1] - x) ^ 2 + (place[2] - z) ^ 2 < (place[3] + space) ^ 2 then
+				return false
+			end
+		end
+		return true
+	end
+	local function inside(low, high)
+		-- Náhodné místo, které má ke stěně low až high studů.
+		for _ = 1, 40 do
+			local hall = cave.Halls[random:NextInteger(1, #cave.Halls)]
+			local angle, distance = random:NextNumber() * math.pi * 2, hall[3] * math.sqrt(random:NextNumber())
+			local x, z = hall[1] + math.cos(angle) * distance, hall[2] + math.sin(angle) * distance
+			local room = Caves.Room(id, cave.Origin.X + x, cave.Origin.Z + z)
+			if room >= low and room <= high then
+				return x, z
+			end
+		end
+		return nil
+	end
+	local function stand(name, x, z, y, scale, turn)
+		return create(models, name, origin * CFrame.new(x, y, z) * CFrame.Angles(0, turn or random:NextNumber() * math.pi * 2, 0), { Parent = model, Scale = scale })
+	end
+	for _ = 1, 46 do
+		local x, z = inside(1, 5.5)
+		if x and isFree(x, z, 3) then
+			stand(frost and "IceStalagmite" or "Stalagmite", x, z, -0.4, 0.45 + random:NextNumber() * 0.65)
+			table.insert(busy, { x, z, 3 })
+		end
+	end
+	for _ = 1, 60 do
+		local x, z = inside(4, 60)
+		if x then
+			local scale = 0.6 + random:NextNumber() * 0.8
+			local ceiling = Caves.Ceiling(id, cave.Origin.X + x, cave.Origin.Z + z)
+			if ceiling > 13 then
+				stand(frost and "IceStalactite" or "Stalactite", x, z, ceiling - 9 * scale + 1.6, scale)
+			end
+		end
+	end
+	-- Světlo dávají svítící houby, v zimní jeskyni ledové krystaly.
+	local bright = frost and rgb(120, 214, 255) or rgb(120, 240, 208)
+	for index = 1, 26 do
+		local x, z = inside(2.5, 9)
+		if x and isFree(x, z, 3) then
+			table.insert(busy, { x, z, 3 })
+			local plant = stand(frost and "IceCrystals" or "GlowCaps", x, z, -0.2, frost and 0.5 + random:NextNumber() * 0.6 or 1.6 + random:NextNumber() * 1.6)
+			if index % 2 == 0 then
+				light(plant.PrimaryPart, bright, 26, 1.5)
+			end
+		end
+	end
+	for _, tunnel in ipairs(cave.Tunnels) do
+		local from, to = cave.Halls[tunnel[1]], cave.Halls[tunnel[2]]
+		local length = math.sqrt((to[1] - from[1]) ^ 2 + (to[2] - from[2]) ^ 2)
+		local wayX, wayZ = (to[1] - from[1]) / length, (to[2] - from[2]) / length
+		for index, along in ipairs({ from[3] - 3, length - to[3] + 3 }) do
+			local side = index == 1 and tunnel[3] - 2 or 2 - tunnel[3]
+			local torch = stand("CaveTorch", from[1] + wayX * along - wayZ * side, from[2] + wayZ * along + wayX * side, -0.2, 1)
+			light(torch.PrimaryPart, rgb(255, 160, 80), 30, 1.8)
+		end
+	end
+	-- V největší síni visí nad strážcem slabé světlo, ať je na něj vidět.
+	local lair = cave.Halls[cave.Guardian.Hall]
+	local moon = part(model, { Name = "Moon", Size = Vector3.new(1, 1, 1), CFrame = origin * CFrame.new(lair[1], 20, lair[2]), Transparency = 1, CanCollide = false, CanQuery = false })
+	light(moon, frost and rgb(176, 226, 255) or rgb(190, 236, 150), 60, 1.2)
+
+	for _, web in ipairs(Caves.Webs[id] or {}) do
+		create(models, "Web", origin * CFrame.new(web[1], 0.3, web[2]) * CFrame.Angles(-math.pi / 2, 0, random:NextNumber() * 3), { Parent = model, Scale = web[3] / 6 })
+	end
+	if id == "WebCave" then
+		-- Velké sítě na stěnách síní.
+		for _, info in ipairs({ { 2, 205 }, { 2, 150 }, { 3, 20 }, { 4, 25 }, { 4, 165 }, { 4, 210 }, { 1, 170 } }) do
+			local hall, angle = cave.Halls[info[1]], math.rad(info[2])
+			local reach = hall[3] - 5
+			local center = Vector3.new(hall[1] + math.cos(angle) * reach, 9, hall[2] + math.sin(angle) * reach)
+			create(models, "Web", origin * CFrame.lookAt(center, Vector3.new(hall[1], 7, hall[2])), { Parent = model, Scale = 1.7 })
+		end
+	end
+	for index, place in ipairs(Caves.Cocoons[id] or {}) do
+		local cocoon = stand("Cocoon", place[1], place[2], -0.2, 1.1)
+		local hold = prompt(cocoon, origin * CFrame.new(place[1], 2.6, place[2]), Vector3.new(3, 3, 3), "CocoonPrompt", "Cut open", "Cocoon"):FindFirstChildOfClass("ProximityPrompt")
+		hold.HoldDuration, hold.MaxActivationDistance = 1.5, 9
+		hold:SetAttribute("Cave", id)
+		hold:SetAttribute("Index", index)
+	end
+	for _, place in ipairs(Caves.Veins[id] or {}) do
+		local vein = stand("GemVein", place[1], place[2], -0.2, 1.3)
+		local hold = prompt(vein, origin * CFrame.new(place[1], 2.4, place[2]), Vector3.new(4, 3, 4), "VeinPrompt", "Mine", "Gem vein"):FindFirstChildOfClass("ProximityPrompt")
+		hold.HoldDuration, hold.MaxActivationDistance = 2, 10
+		light(vein.PrimaryPart, rgb(170, 130, 255), 16, 1.2)
+	end
+	-- Truhla. Model a otevírání kreslí klient (Ui/Chests).
+	local chest = part(model, { Name = "Chest", Size = Vector3.new(4.6, 3.6, 3.2), CFrame = Caves.Chest(id) * CFrame.new(0, 1.7, 0), Transparency = 1 })
+	CollectionService:AddTag(chest, "Chest")
+	local hold = prompt(chest, chest.CFrame, Vector3.new(4, 3, 3), "CaveChestPrompt", "Open", "Guarded chest"):FindFirstChildOfClass("ProximityPrompt")
+	hold.HoldDuration, hold.MaxActivationDistance = 1.2, 10
+	hold:SetAttribute("Cave", id)
+	model.Parent = parent
+end
+
 local function buildSpawn(parent)
 	if workspace:FindFirstChild("SpawnLocation") then
 		return
@@ -1946,6 +2178,9 @@ local function buildVillage(models, parent, random)
 		local at = CFrame.new(building.X, surface(building.X, building.Z, 5) - 0.2, building.Z) * CFrame.Angles(0, math.rad(building.Yaw), 0)
 		if building.Model == "Market" then
 			buildMarket(parent, at)
+			continue
+		elseif building.Model == "Shrine" then
+			buildShrine(models, parent, at)
 			continue
 		end
 		local model = create(models, building.Model, at, { Parent = parent })
@@ -2037,6 +2272,7 @@ function WorldBuilder.Build()
 	terrain.WaterWaveSize = 0.1
 	terrain.WaterWaveSpeed = 12
 	fillTerrain(terrain)
+	fillCaves(terrain)
 	setMood()
 	print("[WorldBuilder] Terrain done, planting the forest...")
 
@@ -2124,6 +2360,9 @@ function WorldBuilder.Build()
 		end
 	end
 	buildCottage(places)
+	for _, id in ipairs(Caves.Order) do
+		buildCave(models, places, id)
+	end
 	for _, exit in ipairs(TraderRoute.Exits()) do
 		buildSignpost(models, places, exit)
 	end

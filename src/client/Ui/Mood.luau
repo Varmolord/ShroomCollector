@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Caves = require(Modules:WaitForChild("Caves"))
 local DayCycle = require(Modules:WaitForChild("DayCycle"))
 local Auras = require(Modules:WaitForChild("Auras"))
 local Gear = require(Modules:WaitForChild("Gear"))
@@ -51,21 +52,30 @@ function Mood.Mix(zoneId, night, owned)
 	}
 end
 
+-- V jeskyni je pořád stejně, ať je venku den nebo noc.
+function Mood.Cave(id)
+	local cave = Caves.List[id]
+	return { Air = cave.Air, Far = cave.Far, Shade = cave.Shade, Density = cave.Density, Haze = cave.Haze }
+end
+
 function Mood.Start()
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
 	atmosphere.Offset = 0.15
 	atmosphere.Glare = 0.2
 	atmosphere.Parent = Lighting
-	local now = nil
+	local now, before = nil, nil
 	while true do
 		local clock = DayCycle.Clock(workspace:GetServerTimeNow())
 		local character = Players.LocalPlayer.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local zone = root and WorldMap.ZoneAt(root.Position.X, root.Position.Z)
-		local goal = Mood.Mix(zone and zone.Id or "Forest", DayCycle.Night(clock), Auras.Resists(Players.LocalPlayer, "Fog") and { GearFirefly = true } or Mood.Owned)
-		if not now then
-			now = goal
+		local cave = root and Caves.At(root.Position)
+		local goal = cave and Mood.Cave(cave) or Mood.Mix(zone and zone.Id or "Forest", DayCycle.Night(clock), Auras.Resists(Players.LocalPlayer, "Fog") and { GearFirefly = true } or Mood.Owned)
+		-- Do jeskyně a z ní se světlo mění naráz, hráč se tam přenáší za zatmívačkou.
+		if not now or cave ~= before then
+			now = table.clone(goal)
 		end
+		before = cave
 		for name, value in pairs(goal) do
 			now[name] = type(value) == "number" and now[name] + (value - now[name]) * FOLLOW or now[name]:Lerp(value, FOLLOW)
 		end

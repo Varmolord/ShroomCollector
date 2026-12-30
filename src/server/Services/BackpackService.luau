@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Equipment = require(Modules:WaitForChild("Equipment"))
 local Backpacks = require(Modules:WaitForChild("Backpacks"))
 local Progression = require(Modules:WaitForChild("Progression"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -16,8 +17,8 @@ local worn = setmetatable({}, { __mode = "k" }) -- [player] = { Key, Character }
 -- Co má mít hráč na zádech: modely a o kolik je batoh nafouklý.
 function BackpackService.Describe(data)
 	local item = Backpacks.For(data.Upgrades)
-	local full = Backpacks.Fullness(Economy.BackpackCount(data), Progression.BackpackSize(data.Upgrades, data.Owned))
-	return item, data.Owned.TrailPack == true, full
+	local full = Backpacks.Fullness(Economy.BackpackCount(data), Progression.BackpackSize(data.Upgrades, data))
+	return item, Equipment.Worn(data, "Pack") ~= nil, full
 end
 
 local function attach(torso, model, template, scale)

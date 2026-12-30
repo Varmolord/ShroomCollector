@@ -15,7 +15,7 @@ local ACTIVE_DISTANCE = 110
 local GREET_DISTANCE = 20
 local GREET_SECONDS = 2.6
 local GREET_COOLDOWN = 22
-local PITCH = { Finn = 1.18, Nettie = 1.45, Bram = 0.72, Mabel = 1.3 }
+local PITCH = { Velvet = 1.6, Finn = 1.18, Nettie = 1.45, Bram = 0.72, Mabel = 1.3 }
 
 local v, about, ease = Vector3.new, Puppet.About, Puppet.Ease
 local sin, cos, abs, max, pi = math.sin, math.cos, math.abs, math.max, math.pi
@@ -142,6 +142,24 @@ Acts.Starfall = { Head = 4.2, Rig = rig(0.95, 3.4), Pose = function(J, t, g, bon
 	J.WingL = about(v(-0.9, 4, -0.2), 0, open, 0)
 	J.Head = about(v(0, 4.2, 0), -0.1 + sin(t * 0.6) * 0.08, sin(t * 0.45) * 0.3 * (1 - g), 0)
 	return { y = 0.12 + sin(t * 1.8) * 0.12 }
+end }
+
+-- Velvet: vznáší se, mává křídly a krystal jí krouží nad packou. Zdraví úklonou s rozevřenými křídly.
+Acts.Velvet = { Head = 4.2, Rig = {
+	R = { Shoulder = v(0.95, 3.4, 0.2), Elbow = v(2.05, 2.9, 0.8), Hand = v(2.05, 3.7, 1.9), Pole = v(0.8, -1, 0.1) },
+	L = { Shoulder = v(-0.95, 3.4, 0.2), Elbow = v(-1.95, 2.3, 0.6), Hand = v(-1.75, 2.1, 1.7), Pole = v(-0.8, -1, 0.1) },
+}, Pose = function(J, t, g, bones)
+	local spell = ease(sin(t * 0.55), 0.1, 0.7) * (1 - g) -- kouzlí oběma packama
+	local flap = 0.12 + sin(t * 2.6) * 0.22 + g * 0.35 + spell * sin(t * 9) * 0.12
+	J.WingR = about(v(0.7, 3.3, -0.7), 0, flap, 0)
+	J.WingL = about(v(-0.7, 3.3, -0.7), 0, -flap, 0)
+	local hand = arm(J, bones, "R", v(2.05, 3.7 + sin(t * 1.8) * 0.12, 1.9):Lerp(v(1.1, 3.9, 2.2), spell))
+	arm(J, bones, "L", v(-1.75, 2.3, 1.7):Lerp(v(-1.1, 3.9, 2.2), spell):Lerp(v(-0.2, 3.2, 1.7), g))
+	local orbit = v(cos(t * 2.2) * 0.25, 0.15 * sin(t * 3), sin(t * 2.2) * 0.25)
+	local spot = (hand + v(0, 1.05, 0)):Lerp(v(0, 4.4, 2.7), spell) + orbit
+	J.Item = about(v(2.05, 4.75, 1.9), 0, t * (1.5 + spell * 5), 0, 1 + spell * 0.35 + sin(t * 4) * 0.05, spot - v(2.05, 4.75, 1.9))
+	J.Head = about(v(0, 4.2, 0), g * 0.25 + spell * 0.12, sin(t * 0.6) * 0.25 * (1 - spell) * (1 - g), sin(t * 0.9) * 0.08)
+	return { y = 0.35 + sin(t * 2.6 + 1.2) * 0.18, rx = g * 0.22 }
 end }
 
 -- Rovná čára z bodu a do bodu b (vlasec, nit). Díl je studový kousek podél osy Z.

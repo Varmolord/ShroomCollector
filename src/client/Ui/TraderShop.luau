@@ -1,13 +1,16 @@
--- Obchod u šneka Shelbyho: vlevo prodej plodů, vpravo jeho zboží.
+-- Obchod u šneka Shelbyho: vlevo prodej plodů, vpravo zboží, které se pravidelně mění.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Equipment = require(Modules:WaitForChild("Equipment"))
 local Items = require(Modules:WaitForChild("Items"))
 local Progression = require(Modules:WaitForChild("Progression"))
 local Sale = require(Modules:WaitForChild("Sale"))
+local Supplies = require(Modules:WaitForChild("Supplies"))
 local TraderGoods = require(Modules:WaitForChild("TraderGoods"))
+local GearView = require(script.Parent:WaitForChild("GearView"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -20,6 +23,7 @@ local CLOSE_DISTANCE = 28
 function TraderShop.Create(gui, action, onToggle)
 	local state = nil
 	local window, body, side
+	local clock = nil
 	local function close()
 		if not Motion.IsOpen(window) then
 			return
@@ -29,12 +33,12 @@ function TraderShop.Create(gui, action, onToggle)
 			onToggle(nil)
 		end
 	end
-	window, body, side = Theme.Window(gui, { Name = "TraderShop", Title = "Shelby", Icon = "Trader", Set = Theme.Sets.Teal, Width = 980, Height = 480 }, close)
+	window, body, side = Theme.Window(gui, { Name = "TraderShop", Title = "Shelby", Icon = "Trader", Set = Theme.Sets.Teal, Width = 1090, Height = 560 }, close)
 
 	local function renderSell()
 		local panel = New("Frame", { Name = "Sell", Size = UDim2.new(0, 280, 1, 0), BackgroundColor3 = Theme.PanelDark, BorderSizePixel = 0, Parent = body }, { Theme.Corner(24), Theme.Padding(18, 16) })
 		Theme.Label({ Text = "Sell to Shelby", TextSize = 24, Center = true, Size = UDim2.new(1, 0, 0, 30), Parent = panel })
-		local slots = New("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, ScrollBarImageColor3 = Theme.Muted, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Position = UDim2.fromOffset(-6, 42), Size = UDim2.new(1, 12, 0, 160), Parent = panel }, {
+		local slots = New("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, ScrollBarImageColor3 = Theme.Muted, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Position = UDim2.fromOffset(-6, 42), Size = UDim2.new(1, 12, 0, 240), Parent = panel }, {
 			New("UIGridLayout", { CellSize = UDim2.fromOffset(74, 74), CellPadding = UDim2.fromOffset(10, 10), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		local lost = nil
@@ -76,7 +80,7 @@ function TraderShop.Create(gui, action, onToggle)
 			Text = value > 0 and "Mushrooms go to Mr. Porcini." or "Bring me fruit, berries and nuts. Mushrooms go to Mr. Porcini.",
 			TextSize = 15,
 			Center = true,
-			Position = value > 0 and UDim2.fromOffset(0, 212) or UDim2.fromOffset(0, 80),
+			Position = value > 0 and UDim2.fromOffset(0, 292) or UDim2.fromOffset(0, 80),
 			Size = UDim2.new(1, 0, 0, 60),
 			Parent = panel,
 		})
@@ -89,41 +93,58 @@ function TraderShop.Create(gui, action, onToggle)
 		end
 	end
 
-	local owned = nil
+	-- Nabídka se každých deset minut vymění. Každý kus výbavy má svou raritu a staty.
+	local before = nil
 	local function renderGoods(opening)
+		local offers = state.Shelby and state.Shelby.Offers or {}
 		local shelf = New("Frame", { Name = "Goods", Position = UDim2.fromOffset(298, 0), Size = UDim2.new(1, -298, 1, 0), BackgroundTransparency = 1, Parent = body }, {
-			New("UIGridLayout", { CellSize = UDim2.new(1 / 3, -10, 1, 0), CellPadding = UDim2.fromOffset(15, 0), SortOrder = Enum.SortOrder.LayoutOrder }),
+			New("UIGridLayout", { CellSize = UDim2.new(1 / 4, -9, 0.5, -6), CellPadding = UDim2.fromOffset(12, 12), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
-		local counts = {}
-		for index, item in ipairs(TraderGoods.List) do
-			local cell = New("Frame", { LayoutOrder = index, BackgroundTransparency = 1, Parent = shelf })
-			local card = Theme.Block({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Parent = cell }, Theme.Sets.Card, 24, 0)
-			local slot = New("Frame", { Position = UDim2.fromOffset(13, 13), Size = UDim2.new(1, -26, 0, 142), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Parent = card }, { Theme.Corner(18) })
-			local picture = Icons.Model(item.Icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(130, 130), Parent = slot })
+		local left = {}
+		for index, offer in ipairs(offers) do
+			local item, supply = offer.Item, Supplies.List[offer.Id]
+			local set, rarity = Theme.Sets.Card, nil
+			if item then
+				set, rarity = GearView.Rarity(item)
+			end
+			local cell = New("Frame", { Name = "Cell" .. index, LayoutOrder = index, BackgroundTransparency = 1, Parent = shelf })
+			local card = Theme.Block({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Parent = cell }, Theme.Sets.Card, 22, 0)
+			local slot = New("Frame", { Name = "Slot", Position = UDim2.fromOffset(9, 9), Size = UDim2.new(1, -18, 0, 88), BackgroundColor3 = item and set.Main or Theme.Panel, BorderSizePixel = 0, Parent = card }, { Theme.Corner(16) })
+			local place = { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(84, 84), Parent = slot }
+			local picture = item and Icons.Gear(item, place) or Icons.Supply(offer.Id, place)
 			Icons.SpinOnHover(card, picture)
-			local has = item.Stack and (state.Slime or 0) or (state.Owned and state.Owned[item.Id] and 1 or 0)
+			if item then
+				Theme.Pill({ Name = "Rarity", Position = UDim2.fromOffset(6, 6), ZIndex = 3, Parent = slot }, { Text = rarity, TextSize = 12, Height = 20, Back = Theme.Ink, Color = set.Light })
+			else
+				Theme.Pill({ Name = "Have", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 6), ZIndex = 3, Parent = slot }, { Text = "You have " .. Supplies.Count(state, offer.Id), TextSize = 12, Height = 20 })
+			end
+			Theme.Label({ Name = "Title", Text = item and Equipment.Name(item) or supply.Name, TextSize = item and 15 or 17, TextWrapped = true, Center = true, Position = UDim2.fromOffset(8, 100), Size = UDim2.new(1, -16, 0, 34), Parent = card })
+			if item then
+				GearView.Stats(card, item, UDim2.fromOffset(12, 136), UDim2.new(1, -24, 0, 0), { Size = 13, Gap = 16, Compare = Equipment.Worn(state, Equipment.Bases[item.Base].Kind) })
+			else
+				Theme.Text({ Text = supply.Text, TextSize = 13, Center = true, Position = UDim2.fromOffset(12, 138), Size = UDim2.new(1, -24, 0, 50), Parent = card })
+			end
+			left[index] = offer.Left
 			if opening then
-				Motion.PopIn(card, 0.1 + index * 0.07)
-			elseif owned and has > (owned[item.Id] or 0) then
+				Motion.PopIn(card, 0.08 + index * 0.05)
+			elseif before and before.Window == state.Shelby.Window and offer.Left < (before[index] or 0) then
 				Motion.Bump(card, 0.06)
 				Motion.Bump(picture, 0.5)
 			end
-			counts[item.Id] = has
-			Theme.Label({ Text = item.Name, TextSize = 23, Center = true, Position = UDim2.fromOffset(0, 164), Size = UDim2.new(1, 0, 0, 28), Parent = card })
-			Theme.Text({ Text = item.Description, TextSize = 14, Center = true, Position = UDim2.fromOffset(12, 196), Size = UDim2.new(1, -24, 0, 62), Parent = card })
-			local status, reason = TraderGoods.Status(item, state)
-			if item.Stack and (state.Slime or 0) > 0 then
-				Theme.Pill({ AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Parent = slot }, { Text = "x" .. state.Slime, TextSize = 18, Height = 28 })
-			end
-			Theme.Button({ Name = item.Id, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -13), Size = UDim2.new(1, -28, 0, 58), Parent = card }, status and state.Coins >= item.Cost and Theme.Sets.Green or Theme.Sets.Grey, {
-				Text = status and Theme.Number(item.Cost) or reason,
-				Icon = status and "Coin" or nil,
-				TextSize = 24,
-			}, status and function()
-				action("buyGood", item.Id)
+			local open = offer.Left > 0
+			Theme.Button({ Name = "Buy" .. index, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -9), Size = UDim2.new(1, -18, 0, 46), Parent = card }, open and state.Coins >= offer.Cost and Theme.Sets.Green or Theme.Sets.Grey, {
+				Text = open and Theme.Number(offer.Cost) or "Sold out",
+				Icon = open and "Coin" or nil,
+				TextSize = 19,
+				IconSize = 26,
+				Radius = 15,
+				Lip = 5,
+			}, open and function()
+				action("buyOffer", index)
 			end or nil)
 		end
-		owned = counts
+		left.Window = state.Shelby and state.Shelby.Window
+		before = left
 	end
 
 	local function refresh(opening)
@@ -137,7 +158,8 @@ function TraderShop.Create(gui, action, onToggle)
 				end
 			end
 		end
-		Theme.Pill({ Parent = side }, { Icon = "Coin", Text = Theme.Number(state.Coins), TextSize = 26, Height = 48, Color = Theme.Coin })
+		clock = Theme.Pill({ Name = "Clock", LayoutOrder = 1, Parent = side }, { Text = "New goods in " .. TraderGoods.Clock(os.time()), TextSize = 16, Height = 38, Color = Theme.Teal })
+		Theme.Pill({ LayoutOrder = 2, Parent = side }, { Icon = "Coin", Text = Theme.Number(state.Coins), TextSize = 26, Height = 48, Color = Theme.Coin })
 		renderSell()
 		renderGoods(opening == true)
 	end
@@ -146,6 +168,9 @@ function TraderShop.Create(gui, action, onToggle)
 	task.spawn(function()
 		while true do
 			task.wait(0.5)
+			if clock and clock.Parent then
+				clock.Caption.Text = "New goods in " .. TraderGoods.Clock(os.time())
+			end
 			local trader = CollectionService:GetTagged("Trader")[1]
 			local character = Players.LocalPlayer.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")

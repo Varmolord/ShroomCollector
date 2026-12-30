@@ -29,16 +29,6 @@ function Fishing.GetRod(id)
 	return nil
 end
 
--- Hráč chytá vždycky na nejlepší prut, který má.
-function Fishing.BestRod(owned)
-	for index = #Fishing.Rods, 1, -1 do
-		if owned and owned[Fishing.Rods[index].Id] then
-			return Fishing.Rods[index]
-		end
-	end
-	return nil
-end
-
 -- Pro každou raritu: váha, o kolik ji zvedá štěstí, násobek ceny a zkušeností, obtížnost.
 local RARITY = {
 	Common = { Level = 1, Weight = 62, Luck = 0, Value = 1.6, Fight = 1 },
@@ -112,12 +102,33 @@ for _, info in ipairs(LIST) do
 	table.insert(Fishing.Order, id)
 end
 
+-- Ryby, které berou jen na návnadu. Bait = na co, Chance = jak často na ni zabere právě ona.
+Fishing.Bait = { Slime = { Fish = "FishGulper", Chance = 0.6 } }
+Fishing.Fish.FishGulper = {
+	Id = "FishGulper",
+	Model = "SwimMudcat",
+	Tint = rgb(126, 217, 87),
+	Name = "Slime gulper",
+	Zone = nil,
+	Bait = "Slime",
+	Rarity = "Epic",
+	RarityLevel = 4,
+	Level = 1,
+	Fight = 3,
+	Value = ZONES.Forest[1] * 11,
+	XP = 40,
+	MinSize = 30,
+	MaxSize = 120,
+	Color = rgb(126, 217, 87),
+}
+table.insert(Fishing.Order, "FishGulper")
+
 -- Co jde v biomu chytit a s jakou vahou.
 function Fishing.Table(zoneId, luck)
 	local result, total = {}, 0
 	for _, id in ipairs(Fishing.Order) do
 		local fish = Fishing.Fish[id]
-		if fish.Zone == zoneId or fish.Zone == nil then
+		if not fish.Bait and (fish.Zone == zoneId or fish.Zone == nil) then
 			local rarity = RARITY[fish.Rarity]
 			local weight = fish.Junk and JUNK_WEIGHT / (1 + luck) or rarity.Weight * (1 + rarity.Luck * luck)
 			total += weight
@@ -127,7 +138,12 @@ function Fishing.Table(zoneId, luck)
 	return result, total
 end
 
-function Fishing.Roll(zoneId, luck, random)
+-- bait = návnada na háčku, lure = náhoda, jestli na ni zabere její ryba.
+function Fishing.Roll(zoneId, luck, random, bait, lure)
+	local special = bait and Fishing.Bait[bait]
+	if special and lure < special.Chance then
+		return special.Fish
+	end
 	local options, total = Fishing.Table(zoneId, luck)
 	local target = random * total
 	for _, option in ipairs(options) do

@@ -12,6 +12,9 @@ local Economy = require(Services:WaitForChild("Economy"))
 local BeeService = require(Services:WaitForChild("BeeService"))
 local BubbleTrap = require(Services:WaitForChild("BubbleTrap"))
 local FoodService = require(Services:WaitForChild("FoodService"))
+local CaveService = require(Services:WaitForChild("CaveService"))
+local ChestService = require(Services:WaitForChild("ChestService"))
+local EquipmentService = require(Services:WaitForChild("EquipmentService"))
 local FishingService = require(Services:WaitForChild("FishingService"))
 local DiscoveryService = require(Services:WaitForChild("DiscoveryService"))
 local EnemyService = require(Services:WaitForChild("EnemyService"))
@@ -71,7 +74,7 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return GearService.Buy(player, argument)
 	elseif action == "sellGoods" then
 		return TraderService.Sell(player) > 0
-	elseif action == "buyGood" then
+	elseif action == "buyOffer" then
 		return TraderService.Buy(player, argument)
 	elseif action == "returnLost" or action == "sellLost" then
 		return TraderService.SettleLost(player, argument, action == "returnLost")
@@ -95,6 +98,20 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return MarketService.TakeBack(player, argument)
 	elseif action == "marketBuy" then
 		return MarketService.Purchase(player, argument)
+	elseif action == "wear" then
+		return EquipmentService.Wear(player, argument)
+	elseif action == "craft" then
+		return EquipmentService.Craft(player, argument)
+	elseif action == "fuse" then
+		return EquipmentService.Fuse(player, argument)
+	elseif action == "breakDown" then
+		return EquipmentService.BreakDown(player, argument)
+	elseif action == "enchant" then
+		return EquipmentService.Enchant(player, argument)
+	elseif action == "useMap" then
+		return ChestService.UseMap(player)
+	elseif action == "bait" then
+		return FishingService.ToggleBait(player)
 	elseif action == "slot" then
 		return Economy.SetSlot(player, argument)
 	elseif action == "tutorial" then
@@ -134,6 +151,9 @@ QuestService.Start()
 ForageService.Start()
 HouseService.Start()
 LootService.Start()
+EquipmentService.Start()
+CaveService.Start()
+task.spawn(ChestService.Run)
 task.spawn(MushroomSpawner.Run)
 task.spawn(ZoneGuard.Run)
 task.spawn(EnemyService.Run)

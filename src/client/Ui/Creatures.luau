@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local EnemyData = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("EnemyData"))
+local CaveBeasts = require(script.Parent:WaitForChild("CaveBeasts"))
 local FruitModels = require(ReplicatedStorage.Modules:WaitForChild("FruitModels"))
 local Squirrel = require(script.Parent:WaitForChild("Squirrel"))
 local Plates = require(script.Parent:WaitForChild("Plates"))
@@ -152,6 +153,8 @@ local function add(body)
 	end
 	model.Parent = folder
 	local visual = { Model = model, CFrame = body.CFrame, Hop = 0, ActionStart = -1, Kind = nil, Rig = model.PrimaryPart and Creatures.Rig(model), Hover = data.Hover or 0, Scale = data.Scale or 1 }
+	visual.Beast = visual.Rig and CaveBeasts[data.Model]
+	visual.Low = body.Size.Y / 2
 	visual.Squirrel = visual.Rig and visual.Rig.Groups.Rump ~= nil
 	visuals[body] = visual
 	local refresh = createBar(body, data)
@@ -180,6 +183,21 @@ local function animate(body, visual, dt)
 
 	if visual.Squirrel then
 		animateSquirrel(visual, speed, dt)
+		return
+	elseif visual.Beast then
+		local t = os.clock()
+		local pace = math.clamp(speed / 12, 0, 1)
+		visual.Pace = (visual.Pace or 0) + (pace - (visual.Pace or 0)) * (1 - math.exp(-dt * 8))
+		visual.Hop += speed * dt * 0.9 / math.max(0.5, visual.Scale)
+		local progress = (t - visual.ActionStart) / 0.7
+		local power = progress < 1 and math.sin(progress ^ 0.7 * math.pi) or 0
+		local joints = visual.Beast(t, visual.Hop, visual.Pace, visual.Kind == "Bite" and power or 0, visual.Kind == "Throw" and power or 0)
+		local base = visual.CFrame * CFrame.new(0, -visual.Low + visual.Hover, visual.Kind == "Bite" and -power * 1.5 or 0) * HALF_TURN
+		visual.Model.PrimaryPart.CFrame = base
+		for _, info in ipairs(visual.Rig.Parts) do
+			local joint = joints[info.Joint] or joints.Base or joints.Body
+			info.Part.CFrame = base * CFrame.new(joint.Position * visual.Scale) * joint.Rotation * info.Offset
+		end
 		return
 	elseif visual.Rig then
 		local t = os.clock()

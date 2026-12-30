@@ -7,7 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local Items = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Items"))
 local Backpacks = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Backpacks"))
 local Auras = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Auras"))
-local Fishing = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Fishing"))
+local Equipment = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Equipment"))
 local Hotbar = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Hotbar"))
 local TraderGoods = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("TraderGoods"))
 local QuestGivers = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("QuestGivers"))
@@ -114,7 +114,7 @@ function Hud.Create(gui, onButton, action)
 		layout = Hotbar.Layout(state, places)
 		for index, slot in ipairs(slots) do
 			local item = layout[index]
-			local look = item and (item.Id == "Rod" and Fishing.BestRod(state.Owned) and Fishing.BestRod(state.Owned).Model or item.Id) or nil
+			local look = item and (item.Id == "Rod" and Equipment.Rod(state) and Equipment.Rod(state).Model or item.Id) or nil
 			if slot.Look ~= look then
 				slot.Look = look
 				slot.Picture:ClearAllChildren()

@@ -35,6 +35,12 @@ local function send(player, target, title)
 	return true
 end
 
+-- Přenese hráče kamkoli dovnitř a zapamatuje si, kam se pak vrátí.
+function HouseService.Send(player, target, title, outside)
+	back[player] = outside
+	return send(player, target, title)
+end
+
 function HouseService.Enter(player, room, outside)
 	if not Interiors.Rooms[room] then
 		return false

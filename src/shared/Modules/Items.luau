@@ -222,7 +222,7 @@ for _, id in ipairs(Fishing.Order) do
 		Name = fish.Name,
 		Fish = true,
 		Zone = fish.Zone,
-		Source = fish.Zone and "Fishing" or "Fishing anywhere",
+		Source = fish.Bait and "Fishing with snail slime" or fish.Zone and "Fishing" or "Fishing anywhere",
 		Level = fish.Level,
 		Rarity = fish.Rarity,
 		RarityColor = fish.Color:Lerp(Color3.new(0, 0, 0), 0.25),
@@ -233,6 +233,8 @@ for _, id in ipairs(Fishing.Order) do
 		CapColor = fish.Color,
 		StemColor = fish.Color,
 		Icon = fish.Model,
+		Tint = fish.Tint,
+		Bait = fish.Bait,
 	}
 	table.insert(Items.GoodsOrder, id)
 end

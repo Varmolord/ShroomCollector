@@ -4,11 +4,13 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Equipment = require(Modules:WaitForChild("Equipment"))
 local Gamepasses = require(Modules:WaitForChild("Gamepasses"))
 local Hotbar = require(Modules:WaitForChild("Hotbar"))
 local Items = require(Modules:WaitForChild("Items"))
 local Landmarks = require(Modules:WaitForChild("Landmarks"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
+local Supplies = require(Modules:WaitForChild("Supplies"))
 local Upgrades = require(Modules:WaitForChild("Upgrades"))
 local Backpacks = require(Modules:WaitForChild("Backpacks"))
 local Sale = require(Modules:WaitForChild("Sale"))
@@ -17,6 +19,7 @@ local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Variants = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Variants"))
 local QuestGivers = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("QuestGivers"))
+local GearView = require(script.Parent:WaitForChild("GearView"))
 local MapView = require(script.Parent:WaitForChild("MapView"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -137,8 +140,85 @@ end
 
 local render = {}
 
+-- Výbava: nahoře co má hráč na sobě, pod tím všechno ostatní, dole zásoby na výrobu.
+local function gearBag(body, state, action, view)
+	local top = New("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -78), Parent = body })
+	local list = GearView.Sorted(state.Gears)
+	if not (view.Gear and state.Gears[view.Gear]) then
+		view.Gear = list[1] and list[1].Uid
+	end
+	for index, kind in ipairs(Equipment.Kinds) do
+		local item, uid = Equipment.Worn(state, kind)
+		local place = { Name = "Worn" .. kind, Position = UDim2.fromOffset((index - 1) * 120, 0), Size = UDim2.fromOffset(106, 106), Parent = top }
+		if item then
+			local _, face = GearView.Tile(place, item, { Selected = view.Gear == uid, Size = 80 }, function()
+				view.Select("Gear", uid)
+			end)
+			view.Enter(face, view.Gear == uid)
+		else
+			place.BackgroundColor3, place.BorderSizePixel = Theme.PanelDark, 0
+			local slot = New("Frame", place, { Theme.Corner(18) })
+			Theme.Label({ Text = Equipment.KindNames[kind], TextSize = 15, TextWrapped = true, TextColor3 = Theme.Muted, Center = true, Size = UDim2.fromScale(1, 1), Parent = slot })
+		end
+	end
+	local tiles = GearView.Grid(top, { Name = "Chest", Position = UDim2.fromOffset(-6, 116), Size = UDim2.new(0, 610, 1, -112) }, 6, 90)
+	local shown = 0
+	for index, info in ipairs(list) do
+		if not GearView.IsWorn(state, info.Uid) then
+			shown += 1
+			local _, face = GearView.Tile({ Name = info.Uid, LayoutOrder = index, Parent = tiles }, info.Item, { Selected = view.Gear == info.Uid, Size = 68 }, function()
+				view.Select("Gear", info.Uid)
+			end)
+			view.Enter(face, view.Gear == info.Uid)
+		end
+	end
+	for index = shown + 1, 18 do
+		New("Frame", { LayoutOrder = 1000 + index, BackgroundColor3 = Theme.PanelDark, BorderSizePixel = 0, Parent = tiles }, { Theme.Corner(18) })
+	end
+
+	local footer = New("Frame", { Name = "Supplies", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 62), BackgroundColor3 = Theme.Ink, BorderSizePixel = 0, Parent = body }, { Theme.Corner(20), Theme.List("Horizontal", 6, "Center", "Center") })
+	for index, id in ipairs(GearView.SupplyList) do
+		GearView.Supply(footer, id, tostring(Supplies.Count(state, id)), 48, index)
+	end
+	GearView.Supply(footer, "Dust", tostring(state.Dust or 0), 48, 10)
+	if Supplies.Count(state, "Map") > 0 then
+		Theme.Button({ Name = "UseMap", LayoutOrder = 20, Size = UDim2.fromOffset(150, 48), Parent = footer }, Theme.Sets.Gold, { Text = "Read the map", TextSize = 16, Radius = 14, Lip = 5 }, function()
+			action("useMap")
+			view.Close()
+		end)
+	end
+
+	local item = view.Gear and state.Gears[view.Gear]
+	if not item then
+		Theme.Text({ Text = "No gear yet. Shelby sells some, Bram can make it from what you find, and bosses drop it now and then.", TextSize = 18, Center = true, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 130), Size = UDim2.fromOffset(248, 140), Parent = top })
+		return
+	end
+	local set, rarity = GearView.Rarity(item)
+	local kind = Equipment.Bases[item.Base].Kind
+	local worn = GearView.IsWorn(state, view.Gear)
+	local frame, picture = detail(top, set)
+	picture.Size = UDim2.new(1, 0, 0, 112)
+	Icons.SpinAlways(Icons.Gear(item, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(106, 106), Parent = picture }))
+	Theme.Label({ Name = "GearName", LayoutOrder = 2, Text = Equipment.Name(item), TextSize = 20, TextWrapped = true, Center = true, Size = UDim2.new(1, 0, 0, 44), Parent = frame })
+	chip(frame, 3, rarity .. ", level " .. item.Level, set)
+	GearView.Stats(frame, item, UDim2.new(), UDim2.fromScale(1, 0), { Size = 17, Gap = 24, LayoutOrder = 4, Compare = not worn and Equipment.Worn(state, kind) or nil })
+	Theme.Button({ Name = "Wear", LayoutOrder = 5, Size = UDim2.new(1, 0, 0, 50), Parent = frame }, worn and Theme.Sets.Grey or Theme.Sets.Green, { Text = worn and "Take off" or "Equip", TextSize = 22, Radius = 16, Lip = 6 }, function()
+		action("wear", view.Gear)
+	end)
+end
+
 function render.Bag(body, side, state, action, view)
-	Theme.Pill({ Name = "Count", Parent = side }, { Text = state.Count .. " / " .. state.Capacity, TextSize = 24, Height = 46, Color = state.Count >= state.Capacity and Theme.Sets.Red.Light or Theme.White })
+	for index, info in ipairs({ { false, "Items" }, { true, "Gear" } }) do
+		Theme.Button({ Name = "Show" .. info[2], LayoutOrder = index, Size = UDim2.fromOffset(78, 46), Parent = side }, (view.ShowGear == true) == info[1] and Theme.Sets.Gold or Theme.Sets.Card, { Text = info[2], TextSize = 18, Radius = 15, Lip = 5 }, function()
+			view.Assign = nil
+			view.Select("ShowGear", info[1])
+		end)
+	end
+	if view.ShowGear then
+		gearBag(body, state, action, view)
+		return
+	end
+	Theme.Pill({ Name = "Count", LayoutOrder = 3, Parent = side }, { Text = state.Count .. " / " .. state.Capacity, TextSize = 21, Height = 46, Color = state.Count >= state.Capacity and Theme.Sets.Red.Light or Theme.White })
 	local top = New("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -78), Parent = body })
 	local tiles = grid(top, 586, 5, 106)
 	local mushrooms = Sale.Of(state.Inventory, state.Quest, "Mushrooms").Value

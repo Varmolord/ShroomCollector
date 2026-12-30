@@ -44,6 +44,9 @@ local function part(size, color, transparency)
 end
 
 local function placeInfo(id)
+	if id == "Treasure" then
+		return "Treasure", Theme.Gold
+	end
 	for _, zone in ipairs(WorldMap.Zones) do
 		if zone.Id == id then
 			return zone.Name, zone.Color
@@ -76,8 +79,13 @@ function Guide.Stop()
 	arrows, beacon = {}, nil
 end
 
+local treasure = nil -- truhla z mapy k pokladu
+
 -- Kde právě je postava, která chodí po světě. Nil u všeho ostatního.
 local function movingTarget(id)
+	if id == "Treasure" then
+		return treasure
+	end
 	local landmark = Landmarks.Get(id)
 	local body = landmark and landmark.Moving and CollectionService:GetTagged("Trader")[1]
 	return body and { X = body.Position.X, Z = body.Position.Z } or nil
@@ -113,6 +121,11 @@ function Guide.Go(id)
 	Motion.Open(pill)
 	Sounds.Play("Travel")
 	return true
+end
+
+function Guide.Treasure(spot)
+	treasure = spot
+	return Guide.Go("Treasure")
 end
 
 local function update()

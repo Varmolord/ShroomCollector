@@ -1,4 +1,5 @@
 -- Místa a postavy na mapě: kde stojí, čím se zabývají a jak blízko se k nim musí přijít, aby se na mapě objevily.
+local Caves = require(script.Parent:WaitForChild("Caves"))
 local QuestGivers = require(script.Parent:WaitForChild("QuestGivers"))
 local Traders = require(script.Parent:WaitForChild("Traders"))
 local WorldMap = require(script.Parent:WaitForChild("WorldMap"))
@@ -33,7 +34,7 @@ do
 	local x, z = door("Store")
 	add({ Id = "Mabel", Name = "Mabel", Role = "Upgrades and luck", Text = "Sells upgrades: a bigger bag, stronger clicks, speed and luck. You find her inside.", Icon = "FolkMabel", Set = "Purple", Zone = "Forest", X = x, Z = z })
 	x, z = door("Smithy")
-	add({ Id = "Bram", Name = "Bram", Role = "Blacksmith", Text = "Works at his anvil inside the smithy.", Icon = "FolkBram", Set = "Crimson", Zone = "Forest", X = x, Z = z })
+	add({ Id = "Bram", Name = "Bram", Role = "Blacksmith", Text = "Crafts gear from what you find, glues three pieces into a better one and grinds old gear into magic dust.", Icon = "FolkBram", Set = "Crimson", Zone = "Forest", X = x, Z = z })
 end
 do
 	local x, z = door("Market")
@@ -54,6 +55,12 @@ for _, zone in ipairs(WorldMap.Zones) do
 end
 
 add({ Id = "Cottage", Name = "Lonely cottage", Role = "Locked door", Text = "A pretty little house with a golden snail on the roof. Nobody answers and the keyhole is tiny.", Icon = "Trader", Set = "Teal", Zone = "Forest", X = WorldMap.Cottage.X, Z = WorldMap.Cottage.Z, See = 48 })
+
+add({ Id = "Velvet", Name = "Velvet", Role = "Enchanter", Text = "A moth who loves shiny things. She improves the stats of your gear for coins and magic dust.", Icon = "FolkVelvet", Set = "Purple", Zone = "Forest", X = WorldMap.Velvet.X, Z = WorldMap.Velvet.Z })
+for _, id in ipairs(Caves.Order) do
+	local cave, spot = Caves.List[id], WorldMap.Caves[id]
+	add({ Id = id, Name = cave.Name, Role = "Cave, level " .. cave.Level, Text = cave.Text, Icon = cave.Icon, Set = cave.Set, Zone = cave.Zone, X = spot.X, Z = spot.Z, See = 52 })
+end
 
 function Landmarks.Get(id)
 	return byId[id]

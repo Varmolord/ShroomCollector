@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Caves = require(Modules:WaitForChild("Caves"))
 local EnemyData = require(Modules:WaitForChild("EnemyData"))
 local Progression = require(Modules:WaitForChild("Progression"))
 local Spawning = require(Modules:WaitForChild("Spawning"))
@@ -15,6 +16,9 @@ local Economy = require(script.Parent:WaitForChild("Economy"))
 local ForageService = require(script.Parent:WaitForChild("ForageService"))
 local MushroomSpawner = require(script.Parent:WaitForChild("MushroomSpawner"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
+local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
+local Equipment = require(Modules:WaitForChild("Equipment"))
+local Supplies = require(Modules:WaitForChild("Supplies"))
 
 local EnemyService = {}
 
@@ -32,6 +36,8 @@ local MIN_CLICK_INTERVAL = 0.07
 
 local enemies = {}
 local folder = nil
+local guardians = {} -- [jeskyně] = žijící strážce
+local guardianAt = {} -- [jeskyně] = kdy se vrátí
 local nextFor = setmetatable({}, { __mode = "k" }) -- [hráč] = kdy smí přijít další nepřítel
 
 local function flat(vector)
@@ -88,11 +94,20 @@ local function getTargets()
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local data = PlayerData.Get(player)
-		if root and humanoid and humanoid.Health > 0 and data and root.Position.Y < ROOF then
-			table.insert(result, { Player = player, Root = root, Humanoid = humanoid, Level = data.Level, Character = character })
+		local cave = root and Caves.At(root.Position)
+		if root and humanoid and humanoid.Health > 0 and data and (cave or root.Position.Y < ROOF) then
+			table.insert(result, { Cave = cave, Player = player, Root = root, Humanoid = humanoid, Level = data.Level, Character = character })
 		end
 	end
 	return result
+end
+
+-- Země pod bodem: na mapě terén, v jeskyni její podlaha. margin = jak daleko od stěny.
+local function groundFor(cave, x, z, margin)
+	if cave then
+		return Caves.Ground(cave, x, z, margin)
+	end
+	return MushroomSpawner.GroundAt(x, z)
 end
 
 local function hurt(target, damage)
@@ -108,9 +123,9 @@ local function throw(enemy, target)
 	local duration = math.max(0.45, distance / data.ThrowSpeed)
 	-- Míří kousek před běžícího hráče, změnou směru se dá uhnout.
 	local aim = target.Root.Position + flat(target.Root.AssemblyLinearVelocity) * duration * 0.7
-	local ground = MushroomSpawner.GroundAt(aim.X, aim.Z)
+	local ground = groundFor(enemy.Cave, aim.X, aim.Z, 1)
 	local landing = ground or Vector3.new(aim.X, target.Root.Position.Y - 3, aim.Z)
-	Remotes.Effect:FireAllClients("Throw", { Item = data.Loot, From = from, To = landing, Duration = duration })
+	Remotes.Effect:FireAllClients("Throw", { Item = data.Throws or data.Loot, From = from, To = landing, Duration = duration })
 
 	task.delay(duration, function()
 		for _, other in ipairs(getTargets()) do
@@ -120,7 +135,7 @@ local function throw(enemy, target)
 				break
 			end
 		end
-		if ground then -- do vody žalud zapadne
+		if ground and data.Loot then -- do vody žalud zapadne
 			ForageService.Drop(data.Loot, landing)
 		end
 	end)
@@ -134,9 +149,22 @@ local function defeat(enemy)
 			Economy.AddXP(player, data.XP)
 			Economy.Emit(player, "Enemy", enemy.Kind, 1)
 			Economy.Popup(player, data.Name .. " ran away! +" .. data.XP .. " XP", "good")
+			if data.Supply and math.random() < data.Supply[2] and Economy.AddSupply(player, data.Supply[1], 1) > 0 then
+				Economy.Popup(player, "+1 " .. Supplies.List[data.Supply[1]].Name:lower(), "good")
+			end
+			if data.Guardian then
+				local owner = PlayerData.Get(player)
+				Economy.AddCoins(player, 300 + owner.Level * 120)
+				EquipmentService.Give(player, Equipment.Roll({ Level = owner.Level, Luck = 2, Least = 2 }))
+				Economy.Popup(player, "The way to the treasure is free!", "good")
+			end
 		end
 	end
-	for index = 1, math.random(data.LootCount[1], data.LootCount[2]) do
+	if enemy.Guards then
+		guardians[enemy.Cave] = nil
+		guardianAt[enemy.Cave] = os.clock() + Caves.List[enemy.Cave].Guardian.Again
+	end
+	for index = 1, data.Loot and math.random(data.LootCount[1], data.LootCount[2]) or 0 do
 		local angle = index * 2.4
 		local x, z = enemy.Position.X + math.cos(angle) * 2.5, enemy.Position.Z + math.sin(angle) * 2.5
 		local ground = MushroomSpawner.GroundAt(x, z)
@@ -147,11 +175,11 @@ local function defeat(enemy)
 	enemy.Body:Destroy()
 end
 
-local function spawn(kind, position)
+local function spawn(kind, position, cave)
 	local data = EnemyData[kind]
 	local body = Instance.new("Part")
 	body.Name = kind
-	local scale = data.Scale or 1
+	local scale = data.Body or data.Scale or 1
 	body.Size = Vector3.new(4, 5, 5) * scale -- o něco větší než model, aby šla snadno trefit
 	body.CFrame = CFrame.new(position + Vector3.new(0, 2.5 * scale, 0))
 	body.Anchored = true
@@ -164,6 +192,7 @@ local function spawn(kind, position)
 	local enemy = {
 		Kind = kind,
 		Data = data,
+		Cave = cave,
 		Body = body,
 		Position = position,
 		Home = position,
@@ -186,8 +215,8 @@ local function spawn(kind, position)
 			return
 		end
 		lastClick[player] = now
-		local damage = Progression.ClickDamage(playerData.Upgrades)
-		local crit = math.random() < Progression.CritChance
+		local damage = Progression.ClickDamage(playerData.Upgrades, playerData)
+		local crit = math.random() < Progression.Crit(playerData)
 		if crit then
 			damage *= Progression.CritMultiplier
 		end
@@ -204,6 +233,7 @@ local function spawn(kind, position)
 	CollectionService:AddTag(body, "Enemy")
 	body.Parent = folder
 	table.insert(enemies, enemy)
+	return enemy
 end
 
 local function move(enemy, goal, speed)
@@ -213,7 +243,7 @@ local function move(enemy, goal, speed)
 	end
 	local step = math.min(offset.Magnitude, speed * TICK)
 	local nextPosition = enemy.Position + offset.Unit * step
-	local ground = MushroomSpawner.GroundAt(nextPosition.X, nextPosition.Z)
+	local ground = groundFor(enemy.Cave, nextPosition.X, nextPosition.Z, 3 + (enemy.Data.Body or 1))
 	-- Do vody a na příkré skály nejde.
 	if not ground or math.abs(ground.Y - enemy.Position.Y) > 2.5 + step * 1.5 then
 		return false
@@ -226,7 +256,7 @@ end
 local function nearestTarget(enemy, targets)
 	local best, bestDistance = nil, math.huge
 	for _, target in ipairs(targets) do
-		local allowed = target.Level >= enemy.Data.PeacefulBelow or enemy.Provoked == target.Player
+		local allowed = target.Cave == enemy.Cave and target.Level >= enemy.Data.PeacefulBelow or target.Cave == enemy.Cave and enemy.Provoked == target.Player
 		local distance = (target.Root.Position - enemy.Position).Magnitude
 		if allowed and distance < bestDistance then
 			best, bestDistance = target, distance
@@ -239,7 +269,7 @@ local function update(enemy, targets)
 	local now = os.clock()
 	local data = enemy.Data
 	local target, distance = nearestTarget(enemy, targets)
-	local safe = target ~= nil and EnemyService.IsSafe(target.Root.Position.X, target.Root.Position.Z)
+	local safe = target ~= nil and not enemy.Cave and EnemyService.IsSafe(target.Root.Position.X, target.Root.Position.Z)
 	local homeDistance = flat(enemy.Position - enemy.Home).Magnitude
 	if enemy.Returning and homeDistance > 10 then
 		homeDistance = math.huge -- jakmile se otočí domů, dojde až tam
@@ -277,14 +307,62 @@ local function update(enemy, targets)
 			move(enemy, target.Root.Position, data.ChaseSpeed)
 		end
 	end
-	local at = enemy.Position + Vector3.new(0, 2.5 * (data.Scale or 1), 0)
+	local at = enemy.Position + Vector3.new(0, enemy.Body.Size.Y / 2, 0)
 	enemy.Body.CFrame = CFrame.lookAt(at, at + enemy.Facing)
+end
+
+function EnemyService.GuardianAlive(cave)
+	return guardians[cave] ~= nil
+end
+
+-- Pavouci vyskakující z kokonu.
+function EnemyService.Ambush(cave, kind, position)
+	for _, side in ipairs({ -1, 1 }) do
+		local ground = Caves.Ground(cave, position.X + side * 4, position.Z + 4) or Caves.Ground(cave, position.X, position.Z, 0)
+		if ground then
+			spawn(kind, ground, cave)
+		end
+	end
+end
+
+-- V jeskyni se objevují v síních kousek od hráče a u truhly stojí strážce.
+local function spawnInCave(target, now)
+	local id = target.Cave
+	local cave, origin = Caves.List[id], target.Root.Position
+	if not guardians[id] and now >= (guardianAt[id] or 0) then
+		guardians[id] = spawn(cave.Guardian.Kind, Caves.Hall(id, cave.Guardian.Hall), id)
+		guardians[id].Guards = true
+	end
+	if now < (nextFor[target.Player] or 0) then
+		return
+	end
+	local nearby = 0
+	for _, enemy in ipairs(enemies) do
+		nearby += enemy.Cave == id and not enemy.Guards and (enemy.Position - origin).Magnitude < 90 and 1 or 0
+	end
+	if nearby >= cave.PerPlayer or #enemies >= MAX_TOTAL + 8 then
+		return
+	end
+	for _ = 1, 12 do
+		local angle, distance = math.random() * math.pi * 2, 26 + math.random() * 34
+		local ground = Caves.Ground(id, origin.X + math.cos(angle) * distance, origin.Z + math.sin(angle) * distance, 6)
+		-- Hned u vchodu je klid.
+		if ground and (ground - Caves.Inside(id).Position).Magnitude > 34 then
+			spawn(cave.Kinds[math.random(#cave.Kinds)], ground, id)
+			nextFor[target.Player] = now + cave.Every * (0.7 + math.random() * 0.6)
+			return
+		end
+	end
 end
 
 local function trySpawn(targets)
 	for _, target in ipairs(targets) do
 		local origin = target.Root.Position
 		local now = os.clock()
+		if target.Cave then
+			spawnInCave(target, now)
+			continue
+		end
 		local plan = Spawning.Zones[WorldMap.ZoneAt(origin.X, origin.Z).Id].Enemies
 		if not plan or now < (nextFor[target.Player] or 0) then
 			continue
@@ -329,10 +407,13 @@ function EnemyService.Run()
 			local enemy = enemies[index]
 			local near = false
 			for _, target in ipairs(targets) do
-				near = near or (target.Root.Position - enemy.Position).Magnitude < DESPAWN_DISTANCE
+				near = near or enemy.Guards and target.Cave == enemy.Cave or (target.Root.Position - enemy.Position).Magnitude < DESPAWN_DISTANCE
 			end
 			if enemy.Dead or not near then
 				if not enemy.Dead then
+					if enemy.Guards then
+						guardians[enemy.Cave] = nil
+					end
 					enemy.Body:Destroy()
 				end
 				table.remove(enemies, index)

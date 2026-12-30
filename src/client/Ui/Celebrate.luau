@@ -4,9 +4,11 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Equipment = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Equipment"))
 local Items = require(Modules:WaitForChild("Items"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
+local GearView = require(script.Parent:WaitForChild("GearView"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
@@ -60,6 +62,22 @@ function Celebrate.Create(gui, action)
 		Theme.Pill({ LayoutOrder = 1, Parent = rewards }, { Icon = "Coin", Text = "+" .. Theme.Number(info.Coins), TextSize = 25, Height = 52, Color = Theme.Coin })
 		Theme.Pill({ LayoutOrder = 2, Parent = rewards }, { Icon = "IconStar", Text = "+" .. Theme.Number(info.XP) .. " XP", TextSize = 25, Height = 52 })
 		Theme.Button({ Name = "Nice", LayoutOrder = 1, Size = UDim2.fromOffset(200, 68), Parent = row(frame, 556, 70) }, Theme.Sets.Green, { Text = "Nice!", TextSize = 28, Radius = 20 }, dismiss)
+		return frame, FOUND_SECONDS
+	end
+
+	-- Nový kus výbavy: rarita, staty a rovnou možnost si ho nasadit.
+	function draw.Gear(info)
+		local item = info.Item
+		local set, rarity = GearView.Rarity(item)
+		local frame = stage()
+		local card = Theme.Block({ Name = "GearCard", Position = UDim2.fromOffset(130, 74), Size = UDim2.fromOffset(440, 430), Parent = frame }, set, 36, 12, 5)
+		Icons.SpinAlways(Icons.Gear(item, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 30), Size = UDim2.fromOffset(176, 176), Parent = card }))
+		Theme.Label({ Name = "Name", Text = Equipment.Name(item), TextSize = 29, Outline = 3, TextWrapped = true, Center = true, Position = UDim2.fromOffset(14, 208), Size = UDim2.new(1, -28, 0, 64), Parent = card })
+		local plate = New("Frame", { Position = UDim2.fromOffset(34, 278), Size = UDim2.new(1, -68, 0, 16 + #item.Stats * 27), BackgroundColor3 = Theme.Ink, BackgroundTransparency = 0.15, BorderSizePixel = 0, Parent = card }, { Theme.Corner(18) })
+		GearView.Stats(plate, item, UDim2.fromOffset(18, 8), UDim2.new(1, -36, 0, 0), { Size = 19, Gap = 27 })
+		local ribbon = Theme.Block({ Position = UDim2.fromOffset(100, 14), Size = UDim2.fromOffset(500, 74), ZIndex = 2, Parent = frame }, Theme.Sets.Red, 32, 9, 5)
+		Theme.Label({ Text = rarity .. " find!", TextSize = 38, Outline = 3.5, Center = true, Size = UDim2.new(1, 0, 1, -8), Parent = ribbon })
+		Theme.Button({ Name = "Nice", LayoutOrder = 1, Size = UDim2.fromOffset(200, 68), Parent = row(frame, 530, 70) }, Theme.Sets.Green, { Text = "Nice!", TextSize = 28, Radius = 20 }, dismiss)
 		return frame, FOUND_SECONDS
 	end
 
@@ -122,6 +140,12 @@ function Celebrate.Create(gui, action)
 		Found = function(id, coins, xp)
 			if Items.Get(id) then
 				table.insert(queue, { Kind = "Found", Id = id, Coins = coins, XP = xp })
+				run()
+			end
+		end,
+		Gear = function(item)
+			if Equipment.Valid(item) then
+				table.insert(queue, { Kind = "Gear", Item = item })
 				run()
 			end
 		end,

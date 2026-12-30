@@ -3,10 +3,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Equipment = require(Modules:WaitForChild("Equipment"))
 local Fishing = require(Modules:WaitForChild("Fishing"))
 local Items = require(Modules:WaitForChild("Items"))
 local Sale = require(Modules:WaitForChild("Sale"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
+local GearView = require(script.Parent:WaitForChild("GearView"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -63,10 +65,13 @@ function FishShop.Create(gui, action, onToggle)
 		local shelf = New("Frame", { Name = "Rods", Position = UDim2.fromOffset(288, 0), Size = UDim2.new(1, -288, 1, 0), BackgroundTransparency = 1, Parent = body }, {
 			New("UIGridLayout", { CellSize = UDim2.new(1 / 3, -10, 0.5, -7), CellPadding = UDim2.fromOffset(15, 14), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
-		local used = Fishing.BestRod(state.Owned)
-		for index, rod in ipairs(Fishing.Rods) do
-			local owned = state.Owned and state.Owned[rod.Id] == true
-			local unlocked = state.Level >= rod.Level
+		local place = 0
+		for _, rod in ipairs(Fishing.Rods) do
+			if rod.Level <= 1 then
+				continue -- ten nejjednodušší prodává jen Shelby
+			end
+			place += 1
+			local index, unlocked = place, state.Level >= rod.Level
 			local cell = New("Frame", { Name = rod.Id, LayoutOrder = index, BackgroundTransparency = 1, Parent = shelf })
 			local card = Theme.Block({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Parent = cell }, Theme.Sets.Card, 22, 0)
 			local slot = New("Frame", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(92, 92), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Parent = card }, { Theme.Corner(16) })
@@ -80,18 +85,32 @@ function FishShop.Create(gui, action, onToggle)
 				Theme.Fill(fill, stat[3](rod))
 			end
 			Theme.Text({ Text = rod.Description, TextSize = 14, Center = true, Position = UDim2.fromOffset(12, 108), Size = UDim2.new(1, -24, 0, 36), Parent = card })
-			local text = owned and (used == rod and "In use" or "Owned") or unlocked and Theme.Number(rod.Cost) or "Level " .. rod.Level
-			Theme.Button({ Name = "Buy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -24, 0, 48), Parent = card }, not owned and unlocked and state.Coins >= rod.Cost and Theme.Sets.Green or Theme.Sets.Grey, {
-				Text = text,
-				Icon = not owned and unlocked and "Coin" or nil,
+			Theme.Button({ Name = "Buy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -24, 0, 48), Parent = card }, unlocked and state.Coins >= rod.Cost and Theme.Sets.Green or Theme.Sets.Grey, {
+				Text = unlocked and Theme.Number(rod.Cost) or "Level " .. rod.Level,
+				Icon = unlocked and "Coin" or nil,
 				TextSize = 21,
-			}, not owned and function()
+			}, function()
 				action("buyRod", rod.Id)
-			end or nil)
+			end)
 			if opening then
 				Motion.PopIn(card, 0.06 + index * 0.04)
 			end
 		end
+	end
+
+	-- Prut, se kterým hráč právě chytá.
+	local function renderHand()
+		local item = Equipment.Worn(state, "Rod")
+		local card = New("Frame", { Name = "Hand", LayoutOrder = 100, BackgroundColor3 = Theme.PanelDark, BorderSizePixel = 0, Parent = body.Rods }, { Theme.Corner(22) })
+		if not item then
+			Theme.Text({ Text = "Every rod I make is a bit different. Its rarity and stats are a surprise. Simple first rods? Ask Shelby.", TextSize = 16, Center = true, Position = UDim2.fromOffset(18, 50), Size = UDim2.new(1, -36, 0, 120), Parent = card })
+			return
+		end
+		local set = GearView.Rarity(item)
+		Theme.Label({ Text = "In your hands", TextSize = 15, TextColor3 = Theme.Muted, Center = true, Position = UDim2.fromOffset(0, 10), Size = UDim2.new(1, 0, 0, 20), Parent = card })
+		Theme.Label({ Name = "Title", Text = Equipment.Name(item), TextSize = 17, TextColor3 = set.Light, TextWrapped = true, Center = true, Position = UDim2.fromOffset(8, 30), Size = UDim2.new(1, -16, 0, 38), Parent = card })
+		GearView.Stats(card, item, UDim2.fromOffset(18, 74), UDim2.new(1, -36, 0, 0), { Size = 15, Gap = 21 })
+		Theme.Text({ Text = "Every rod I make comes out different.", TextSize = 13, Center = true, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 14, 1, -10), Size = UDim2.new(1, -28, 0, 32), Parent = card })
 	end
 
 	local function refresh(opening)
@@ -108,6 +127,7 @@ function FishShop.Create(gui, action, onToggle)
 		Theme.Pill({ Parent = side }, { Icon = "Coin", Text = Theme.Number(state.Coins), TextSize = 26, Height = 48, Color = Theme.Coin })
 		renderSell()
 		renderRods(opening == true)
+		renderHand()
 	end
 
 	task.spawn(function()

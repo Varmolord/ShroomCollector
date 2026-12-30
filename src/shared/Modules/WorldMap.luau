@@ -723,9 +723,12 @@ WorldMap.Buildings = {
 	{ Model = "Smithy", X = 46, Z = 38, Yaw = -129.6, Radius = 20 },
 	{ Model = "Store", X = 20, Z = -58, Yaw = -19, Radius = 17 },
 	{ Model = "Fishery", X = 14, Z = -84, Yaw = 180, Radius = 17 },
+	{ Model = "Shrine", X = -44, Z = -27, Yaw = 58, Radius = 11 },
 	{ Model = "Market", X = -32, Z = 34, Yaw = 137, Radius = 13 },
 	{ Model = "Fountain", X = -18, Z = -12, Yaw = 0, Radius = 9 },
 }
+-- Velvet vylepšuje výbavu v kruhu z kamenů.
+WorldMap.Velvet = { X = -44, Z = -27, Yaw = 58 }
 WorldMap.Nettie = { X = -47, Z = 13, Yaw = 90 }
 -- Rybář Finn stojí na konci mola. Local = kde přesně vzhledem k rybárně.
 WorldMap.Finn = { X = 17.8, Z = -110, Local = Vector3.new(-3.8, 1.18, 26) }
@@ -733,6 +736,12 @@ WorldMap.Stands = { { Zone = "Forest", X = 26, Z = -6, Height = 0, Yaw = 90 } }
 
 -- Shelbyho domeček schovaný v lese. Yaw = dveřmi k nejbližší cestě, dopočítá se níž.
 WorldMap.Cottage = { X = -284, Z = 308, Height = 10.5, Space = 21, Yaw = 0 }
+
+-- Vchody do jeskyní (vnitřek popisuje Caves). Yaw = kam otvor míří, tedy k cestě. Space = srovnaný plácek.
+WorldMap.Caves = {
+	WebCave = { X = 216, Z = 24, Height = 12, Space = 17, Yaw = 195 },
+	FrostCave = { X = -114, Z = -1262, Height = 40, Space = 15, Yaw = 345 },
+}
 
 function WorldMap.Height(x, z)
 	local height = gridHeight(x, z)
@@ -760,6 +769,12 @@ function WorldMap.Height(x, z)
 	local away = length(x - cottage.X, z - cottage.Z)
 	if away < cottage.Space + 20 then
 		height = lerp(height, cottage.Height, smooth(1 - (away - cottage.Space) / 20))
+	end
+	for _, cave in pairs(WorldMap.Caves) do
+		local distance = length(x - cave.X, z - cave.Z)
+		if distance < cave.Space + 16 then
+			height = lerp(height, cave.Height, smooth(1 - (distance - cave.Space) / 16))
+		end
 	end
 	height = lerp(height, 0, smooth(1 - (radius - WorldMap.HubRadius) / 40))
 	return lerp(height, WorldMap.WaterLevel - 8, WorldMap.RiverInfluence(x, z))
@@ -800,6 +815,9 @@ end
 for _, zone in ipairs(WorldMap.Zones) do
 	if zone.Distance > 0 then
 		local taken = {}
+		for _, cave in pairs(WorldMap.Caves) do
+			table.insert(taken, cave)
+		end
 		if not zone.NoTrader then
 			local stand = besideRoad(zone, 26, 170, 24, 17, taken)
 			stand.Zone, stand.Yaw = zone.Id, stand.Yaw - 180
@@ -844,6 +862,13 @@ function WorldMap.IsClear(x, z, space)
 	end
 	if length(x - WorldMap.Cottage.X, z - WorldMap.Cottage.Z) < WorldMap.Cottage.Space + space then
 		return false
+	end
+	for _, cave in pairs(WorldMap.Caves) do
+		-- I prostor před otvorem zůstává volný, ať je vchod vidět od cesty.
+		local yaw = math.rad(cave.Yaw)
+		if length(x - cave.X, z - cave.Z) < cave.Space + space or length(x - cave.X - math.sin(yaw) * 24, z - cave.Z - math.cos(yaw) * 24) < 13 + space then
+			return false
+		end
 	end
 	for _, building in ipairs(WorldMap.Buildings) do
 		if length(x - building.X, z - building.Z) < building.Radius + space then

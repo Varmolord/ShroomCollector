@@ -24,6 +24,40 @@ return {
 		ThrowSpeed = 34,
 		ThrowHitRadius = 3.2,
 	},
+	-- Obyvatelé jeskyní (Zones je prázdné, spouští je Caves). Body = velikost těla na klikání, Supply = { zásoba, šance }.
+	-- Guardian = strážce truhly, Throws = model, který hází.
+	CaveSpider = {
+		Name = "Moss Spider", Model = "CaveSpider", Scale = 0.55, Body = 1.15, HP = 30, XP = 42, Zones = {}, PeacefulBelow = 0,
+		Supply = { "Rope", 0.35 }, SightRange = 34, LeashRange = 80, WanderSpeed = 6, ChaseSpeed = 17,
+		BiteRange = 6, BiteDamage = 11, BiteCooldown = 1.6,
+	},
+	CaveBat = {
+		Name = "Gloom Bat", Model = "CaveBat", Body = 0.9, HP = 16, XP = 30, Zones = {}, PeacefulBelow = 0, Hover = 3,
+		Supply = { "Nails", 0.25 }, SightRange = 44, LeashRange = 90, WanderSpeed = 9, ChaseSpeed = 20,
+		BiteRange = 6, BiteDamage = 8, BiteCooldown = 1.4,
+	},
+	BroodMother = {
+		Name = "Brood Mother", Model = "CaveSpider", Scale = 1.5, Body = 2.3, HP = 520, XP = 420, Zones = {}, PeacefulBelow = 0, Guardian = true,
+		SightRange = 46, LeashRange = 70, WanderSpeed = 4, ChaseSpeed = 15,
+		BiteRange = 12, BiteDamage = 20, BiteCooldown = 1.8,
+		ThrowRange = { 14, 44 }, ThrowDamage = 14, ThrowCooldown = 3.4, ThrowSpeed = 36, ThrowHitRadius = 4.5, Throws = "Cocoon",
+	},
+	CaveBear = {
+		Name = "Cave Bear", Model = "CaveBear", Scale = 0.85, Body = 1.5, HP = 70, XP = 110, Zones = {}, PeacefulBelow = 0,
+		Supply = { "Nails", 0.35 }, SightRange = 34, LeashRange = 80, WanderSpeed = 5, ChaseSpeed = 17,
+		BiteRange = 8, BiteDamage = 17, BiteCooldown = 1.8,
+	},
+	IceBat = {
+		Name = "Frost Bat", Model = "CaveBat", Body = 0.9, HP = 34, XP = 70, Zones = {}, PeacefulBelow = 0, Hover = 3,
+		Supply = { "Rope", 0.25 }, SightRange = 44, LeashRange = 90, WanderSpeed = 9, ChaseSpeed = 20,
+		BiteRange = 6, BiteDamage = 11, BiteCooldown = 1.4, Effect = "Iced",
+	},
+	IceTroll = {
+		Name = "Grumbling Troll", Model = "IceTroll", Scale = 0.95, Body = 2.6, HP = 1300, XP = 1100, Zones = {}, PeacefulBelow = 0, Guardian = true,
+		SightRange = 50, LeashRange = 72, WanderSpeed = 4, ChaseSpeed = 14,
+		BiteRange = 13, BiteDamage = 28, BiteCooldown = 2.1,
+		ThrowRange = { 15, 48 }, ThrowDamage = 20, ThrowCooldown = 3.8, ThrowSpeed = 36, ThrowHitRadius = 5, Throws = "IceCrystals",
+	},
 	-- Jeden nepřítel pro každý biom. Effect = houba, jejíž špatný efekt dá kousnutí. Hover = jak vysoko létá, Scale = kolikrát je větší.
 	Boar = {
 		Name = "Grumpy Boar", Model = "FoeBoar", Scale = 1.65, HP = 24, XP = 30, Zones = { Forest = true }, PeacefulBelow = 3,

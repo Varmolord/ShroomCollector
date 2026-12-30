@@ -1,22 +1,22 @@
 -- Tržiště: nabídky drží data prodávajícího (věci jsou z batohu pryč), takže se po odchodu ze hry neztratí.
--- Kupovat se dá od hráčů, kteří jsou právě na serveru. Kradené zboží se jinde neprodá.
+-- Obchodují spolu jen hráči, kteří jsou právě na serveru. Platí se mincemi, věcmi, nebo obojím.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Equipment = require(Modules:WaitForChild("Equipment"))
 local Items = require(Modules:WaitForChild("Items"))
 local Market = require(Modules:WaitForChild("Market"))
-local Progression = require(Modules:WaitForChild("Progression"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
+local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
 local MarketService = {}
 
 local TALK_DISTANCE = 45
-local VISITORS = { "A travelling hedgehog", "A mysterious mole", "A very rich frog", "Somebody in a long coat", "A badger with a list" }
 
 local serial = 0
 
@@ -40,7 +40,7 @@ function MarketService.Listings()
 	for _, player in ipairs(Players:GetPlayers()) do
 		local data = PlayerData.Get(player)
 		for _, offer in ipairs(data and data.Market or {}) do
-			table.insert(result, { Key = offer.Key, Id = offer.Id, Count = offer.Count, Price = offer.Price, Seller = player.UserId, Name = player.DisplayName or player.Name })
+			table.insert(result, { Key = offer.Key, Id = offer.Id, Count = offer.Count, Gear = offer.Gear, Price = offer.Price, Want = offer.Want, Seller = player.UserId, Name = player.DisplayName or player.Name })
 		end
 	end
 	return result
@@ -64,7 +64,7 @@ function MarketService.Offer(player, info)
 	if not data or not isNear(player) then
 		return false
 	end
-	local offer = Market.Clean(data.Inventory, info)
+	local offer = Market.Clean(data.Inventory, data.Gears, info)
 	if not offer then
 		return false
 	end
@@ -72,7 +72,12 @@ function MarketService.Offer(player, info)
 		Economy.Popup(player, "Your stall is full. Take something back first", "warn")
 		return false
 	end
-	offer.Value = Economy.Take(player, offer.Id, offer.Count)
+	if offer.Uid then
+		offer.Gear = EquipmentService.Remove(data, offer.Uid)
+		offer.Uid = nil
+	else
+		offer.Value = Economy.Take(player, offer.Id, offer.Count)
+	end
 	serial += 1
 	offer.Key = player.UserId .. "-" .. os.time() .. "-" .. serial
 	table.insert(data.Market, offer)
@@ -81,24 +86,29 @@ function MarketService.Offer(player, info)
 	return true
 end
 
-function MarketService.TakeBack(player, key)
-	local data, index, offer = find(player, key)
-	if not data then
-		return false
+-- Předá nabízenou věc hráči. False = nemá na ni místo.
+local function hand(player, offer)
+	if offer.Gear then
+		return EquipmentService.Give(player, offer.Gear, true) ~= nil
 	end
 	if not Economy.Put(player, offer.Id, offer.Count, offer.Value) then
 		Economy.Popup(player, "Your backpack is full. Make some room first", "warn")
 		return false
 	end
-	table.remove(data.Market, index)
-	broadcast()
 	return true
 end
 
-local function paid(seller, offer)
-	local coins = math.max(1, math.floor(offer.Price * (1 - Market.Fee)))
-	Economy.AddCoins(seller, coins)
-	return coins
+function MarketService.TakeBack(player, key)
+	local data, index, offer = find(player, key)
+	if not data then
+		return false
+	end
+	if not hand(player, offer) then
+		return false
+	end
+	table.remove(data.Market, index)
+	broadcast()
+	return true
 end
 
 function MarketService.Purchase(player, info)
@@ -118,48 +128,44 @@ function MarketService.Purchase(player, info)
 		return false
 	end
 	-- Cena, kterou hráč viděl, musí platit.
-	if offer.Price ~= info.Price or data.Coins < offer.Price then
-		if data.Coins < offer.Price then
-			Economy.Popup(player, "You need " .. (offer.Price - data.Coins) .. " more coins", "warn")
-		end
+	if offer.Price ~= info.Price then
+		return false
+	elseif data.Coins < offer.Price then
+		Economy.Popup(player, "You need " .. (offer.Price - data.Coins) .. " more coins", "warn")
 		return false
 	end
-	if not Economy.Put(player, offer.Id, offer.Count, offer.Value) then
-		Economy.Popup(player, "Your backpack is full. Make some room first", "warn")
+	local want = offer.Want
+	if want then
+		local entry = data.Inventory[want.Id]
+		if not entry or entry.Count < want.Count then
+			Economy.Popup(player, "The seller wants " .. want.Count .. "x " .. Items.Get(want.Id).Name, "warn")
+			return false
+		end
+	end
+	-- Nejdřív zaplatí věcmi, aby se kupujícímu uvolnilo místo.
+	local traded = want and Economy.Take(player, want.Id, want.Count)
+	if not hand(player, offer) then
+		if want then
+			Economy.Put(player, want.Id, want.Count, traded, true)
+		end
 		return false
 	end
 	table.remove(theirs.Market, index)
 	data.Coins -= offer.Price
 	Economy.MarkDirty(player)
-	local name = Items.Get(offer.Id).Name
-	local coins = paid(seller, offer)
-	Economy.Popup(player, "You bought " .. offer.Count .. "x " .. name, "good")
-	Economy.Popup(seller, (player.DisplayName or player.Name) .. " bought your " .. name .. " for " .. coins .. " coins", "good")
-	broadcast()
-	return true
-end
-
--- Kolemjdoucí si vybere jednu nabídku, která není moc drahá. pick = náhoda 0 až 1.
-function MarketService.Visit(pick)
-	local fair = {}
-	for _, player in ipairs(Players:GetPlayers()) do
-		local data = PlayerData.Get(player)
-		for _, offer in ipairs(data and data.Market or {}) do
-			local worth = offer.Value * Progression.SellMultiplier(data.Upgrades, data.Level)
-			if offer.Price <= worth * Market.VisitorPays + 1 then
-				table.insert(fair, { player, offer })
-			end
-		end
+	local name, price = Market.Name(offer), {}
+	if offer.Price > 0 then
+		local coins = math.max(1, math.floor(offer.Price * (1 - Market.Fee)))
+		Economy.AddCoins(seller, coins)
+		table.insert(price, coins .. " coins")
 	end
-	local chosen = fair[math.clamp(math.ceil(pick * #fair), 1, math.max(1, #fair))]
-	if not chosen then
-		return false
+	if want then
+		-- Prodávající svou výměnu dostane, i kdyby měl zrovna plný batoh.
+		Economy.Put(seller, want.Id, want.Count, traded, true)
+		table.insert(price, want.Count .. "x " .. Items.Get(want.Id).Name)
 	end
-	local seller, offer = chosen[1], chosen[2]
-	local data, index = find(seller, offer.Key)
-	table.remove(data.Market, index)
-	local coins = paid(seller, offer)
-	Economy.Popup(seller, VISITORS[math.random(#VISITORS)] .. " bought your " .. Items.Get(offer.Id).Name .. " for " .. coins .. " coins", "good")
+	Economy.Popup(player, "You got " .. (offer.Count and offer.Count > 1 and offer.Count .. "x " or "") .. name, "good")
+	Economy.Popup(seller, (player.DisplayName or player.Name) .. " bought your " .. name .. " for " .. table.concat(price, " and "), "good")
 	broadcast()
 	return true
 end
@@ -173,10 +179,6 @@ function MarketService.Run()
 	Players.PlayerRemoving:Connect(function()
 		task.defer(broadcast)
 	end)
-	while true do
-		task.wait(Market.VisitorMin + math.random() * (Market.VisitorMax - Market.VisitorMin))
-		MarketService.Visit(math.random())
-	end
 end
 
 return MarketService

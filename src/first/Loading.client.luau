@@ -17,7 +17,7 @@ local TIPS = {
 	"Old Reefback's wave can be jumped over.",
 	"Shake fruit trees and see what falls down.",
 	"Bring warm clothes to the Frost, or stay near a campfire.",
-	"Finn sells fishing rods on the village pier.",
+	"Shelby gets new goods every ten minutes.",
 	"Some mushrooms fight back. Read the hint above them.",
 	"Share a boss with others. Everybody gets a part of the reward.",
 }

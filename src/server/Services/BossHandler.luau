@@ -64,8 +64,8 @@ function BossHandler.Setup(model, mushroomId, detector, mayInteract, onDefeated,
 		if player:GetAttribute("Bubble") or not mayInteract(player) then
 			return nil
 		end
-		local damage = Progression.ClickDamage(PlayerData.Get(player).Upgrades)
-		local crit = math.random() < Progression.CritChance
+		local damage = Progression.ClickDamage(PlayerData.Get(player).Upgrades, PlayerData.Get(player))
+		local crit = math.random() < Progression.Crit(PlayerData.Get(player))
 		return crit and damage * Progression.CritMultiplier or damage, crit
 	end
 

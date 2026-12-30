@@ -9,7 +9,10 @@ local Items = require(Modules:WaitForChild("Items"))
 local TraderRoute = require(Modules:WaitForChild("TraderRoute"))
 local Payout = require(Modules:WaitForChild("Payout"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local TraderGoods = require(Modules:WaitForChild("TraderGoods"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
+local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
+local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 local ForageService = require(script.Parent:WaitForChild("ForageService"))
 
 local TraderService = {}
@@ -93,10 +96,43 @@ local function isNear(player)
 	return current ~= nil and root ~= nil and (root.Position - current.Body.Position).Magnitude <= TRADE_DISTANCE
 end
 
-function TraderService.Buy(player, id)
-	if not isNear(player) or not Economy.BuyGood(player, id) then
+-- Nové zboží, když od minula uplynul čas. Každý hráč má nabídku podle svého levelu.
+function TraderService.Restock(player, now)
+	local data = PlayerData.Get(player)
+	local window = TraderGoods.Window(now or os.time())
+	if data and data.Shelby.Window ~= window then
+		data.Shelby = { Window = window, Offers = TraderGoods.Roll(data.Level) }
+		Economy.MarkDirty(player)
+		return true
+	end
+	return false
+end
+
+-- index = kolikátá věc v nabídce.
+function TraderService.Buy(player, index)
+	local data = PlayerData.Get(player)
+	if not data or not isNear(player) or TraderService.Restock(player) then
 		return false
 	end
+	local offer = type(index) == "number" and data.Shelby.Offers[index]
+	if not offer or offer.Left <= 0 then
+		return false
+	end
+	if data.Coins < offer.Cost then
+		Economy.Popup(player, "You need " .. (offer.Cost - data.Coins) .. " more coins", "warn")
+		return false
+	end
+	if offer.Kind == "Gear" then
+		if not EquipmentService.Give(player, table.clone(offer.Item)) then
+			return false
+		end
+	elseif Economy.AddSupply(player, offer.Id, 1) == 0 then
+		Economy.Popup(player, "You can't carry any more of that", "warn")
+		return false
+	end
+	data.Coins -= offer.Cost
+	offer.Left -= 1
+	Economy.MarkDirty(player)
 	Remotes.Effect:FireAllClients("Bought", { By = player })
 	return true
 end
@@ -177,6 +213,7 @@ function TraderService.Run()
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = body
 	prompt.Triggered:Connect(function(player)
+		TraderService.Restock(player)
 		Remotes.Effect:FireClient(player, "OpenTrader")
 	end)
 
@@ -193,12 +230,22 @@ function TraderService.Run()
 	CollectionService:AddTag(body, "Trader")
 	model.Parent = workspace
 
+	local nextCheck = 0
 	local nextShake = os.clock() + SHAKE_EVERY[1]
 	while true do
 		task.wait(TICK)
 		local near = nearestPlayer(state)
 		TraderService.Step(state, points, TICK, near)
 		place()
+		-- Kdo u něj zrovna stojí, uvidí nové zboží hned.
+		if os.clock() > nextCheck then
+			nextCheck = os.clock() + 1
+			for _, player in ipairs(Players:GetPlayers()) do
+				if isNear(player) then
+					TraderService.Restock(player)
+				end
+			end
+		end
 		-- Třepe se jen tam, kde to někdo uvidí.
 		if os.clock() > nextShake and state.Busy == 0 and near and near.Distance < 90 then
 			nextShake = os.clock() + SHAKE_EVERY[1] + math.random() * (SHAKE_EVERY[2] - SHAKE_EVERY[1])

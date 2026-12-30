@@ -10,6 +10,8 @@ local BossFx = require(script.Parent:WaitForChild("BossFx"))
 local FishingFx = require(script.Parent:WaitForChild("FishingFx"))
 local FishingGame = require(script.Parent:WaitForChild("FishingGame"))
 local Payout = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Payout"))
+local Chests = require(script.Parent:WaitForChild("Chests"))
+local Guide = require(script.Parent:WaitForChild("Guide"))
 local Creatures = require(script.Parent:WaitForChild("Creatures"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local Npcs = require(script.Parent:WaitForChild("Npcs"))
@@ -247,6 +249,18 @@ function Effects.Play(kind, info)
 			Effects.Hud.StartSale(plan, info.Coins)
 		end
 		FishingFx.PayOut(plan, info.By)
+	elseif kind == "Enchanted" then
+		Sounds.Play(info.By == Players.LocalPlayer and "GuideDone" or "Pick", 1.3)
+	elseif kind == "ChestOpen" then
+		Chests.Opened(info)
+	elseif kind == "CocoonOpen" then
+		Sounds.At("PorciniPlop", info.Position)
+		Chests.Burst(info.Position + Vector3.new(0, 2.5, 0), { Color3.fromRGB(233, 237, 242), Color3.fromRGB(207, 214, 223) }, 18, 9)
+	elseif kind == "Mined" then
+		Sounds.At("MagnusIdle", info.Position, 1.3)
+		Chests.Burst(info.Position, { Color3.fromRGB(166, 132, 255), Color3.fromRGB(110, 106, 116) }, 14, 10)
+	elseif kind == "TreasureMap" then
+		Guide.Treasure(info)
 	elseif kind == "NewPack" then
 		Sounds.Play("PackNew")
 	elseif kind == "BossDown" then

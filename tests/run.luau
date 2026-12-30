@@ -49,7 +49,7 @@ roblox.implementProperty("NumberValue", "Changed", function()
 	return signal()
 end)
 local guiSignals = {}
-for class, names in { GuiObject = { "MouseEnter", "MouseLeave", "InputBegan" }, GuiButton = { "MouseButton1Down", "MouseButton1Up" }, Instance = { "Destroying" } } do
+for class, names in { GuiObject = { "MouseEnter", "MouseLeave", "InputBegan" }, TextBox = { "FocusLost" }, GuiButton = { "MouseButton1Down", "MouseButton1Up" }, Instance = { "Destroying" } } do
 	for _, name in names do
 		roblox.implementProperty(class, name, function(item)
 			guiSignals[item] = guiSignals[item] or {}
@@ -633,13 +633,15 @@ do
 	local shop = w.load("src/client/Ui/TraderShop.luau").Create(gui, function(name, id) goods[name] = id or true end)
 	state.Inventory = { Blueberry = { Count = 3, Value = 40 }, Red = { Count = 1, Value = 9 } }
 	state.Owned, state.Slime, state.Coins = {}, 0, 5000
+	state.Gears, state.Worn = {}, {}
+	state.Shelby = { Window = 1, Offers = w.load("src/shared/Modules/TraderGoods.luau").Roll(12) }
+	state.Shelby.Offers[2].Left = 0
 	shop.Update(state)
 	shop.Open()
 	local stall = gui.TraderShop
-	activated[stall:FindFirstChild("TrailPack", true)].Fire()
-	check("nákup batohu", goods.buyGood == "TrailPack")
-	activated[stall:FindFirstChild("WillowRod", true)].Fire()
-	check("první prut má i Shelby", goods.buyGood == "WillowRod")
+	activated[stall:FindFirstChild("Buy1", true)].Fire()
+	check("nákup z nabídky", goods.buyOffer == 1 and stall:FindFirstChild("Clock", true) ~= nil)
+	check("vyprodané se nekupuje", activated[stall:FindFirstChild("Buy2", true)] == nil)
 	check("houby u Shelbyho nejsou", stall:FindFirstChild("Red", true) == nil and stall:FindFirstChild("Blueberry", true) ~= nil)
 	activated[stall:FindFirstChild("SellAll", true)].Fire()
 	check("prodej plodů", goods.sellGoods == true and not Motion.IsOpen(stall))
@@ -756,7 +758,7 @@ do
 	-- Postavy: klouby jsou na modelu, nic neuletí a každá se hýbe jinak.
 	local seen = {}
 	for id in Folk.Acts do
-		local model = Manifest["Folk" .. id] and (id == "Nettie" or id == "Bram" or id == "Mabel" or id == "Finn") and "Folk" .. id or Givers.Get(id).Model
+		local model = Manifest["Folk" .. id] and (id == "Velvet" or id == "Nettie" or id == "Bram" or id == "Mabel" or id == "Finn") and "Folk" .. id or Givers.Get(id).Model
 		local known = { Eyes = true }
 		for _, info in Manifest[model].Parts do known[info.Joint or "Body"] = true end
 		-- Drobnosti, které k postavě přidá WorldBuilder.
@@ -867,7 +869,7 @@ do
 	local M = "src/shared/Modules/"
 	local Hotbar, Auras, WorldMap, Route = w.load(M .. "Hotbar.luau"), w.load(M .. "Auras.luau"), w.load(M .. "WorldMap.luau"), w.load(M .. "Route.luau")
 	check("jíst jde jen dobré věci", Hotbar.Food("Apple").Heal == 18 and Hotbar.Food("Golden").Status ~= nil and not Hotbar.Food("Toxic") and not Hotbar.Food("Red") and not Hotbar.Food("LostWatch") and not Hotbar.Food("Rod") and not Hotbar.Food(nil) and not Hotbar.Food("Hack"))
-	local bag = { Owned = { WillowRod = true }, Slime = 2, Inventory = { Apple = { Count = 3 }, Golden = { Count = 1 }, Blueberry = { Count = 5 } }, Slots = {} }
+	local bag = { Gears = { g1 = { Base = "WillowRod", Rarity = 1, Level = 1, Stats = { { "Bite", 0.2, 0 } } } }, Worn = { Rod = "g1" }, Slime = 2, Inventory = { Apple = { Count = 3 }, Golden = { Count = 1 }, Blueberry = { Count = 5 } }, Slots = {} }
 	local memory = {}
 	local slots = Hotbar.Layout(bag, memory)
 	check("lišta se plní sama", slots[1].Id == "Rod" and slots[2].Id == "Slime" and slots[3].Id == "Blueberry" and slots[4].Id == "Apple" and slots[5] == nil)
@@ -1116,8 +1118,23 @@ do
 	check("dvakrát se to neprodá", not Shops.Purchase(other, { Seller = 1, Key = offer.Key, Price = 900 }) and theirs.Coins == 4100)
 	check("stažení vrátí všechno", Shops.Offer(p, { Id = "Apple", Count = 4, Price = 50 }) and data.Inventory.Apple.Count == 6 and Shops.TakeBack(p, data.Market[1].Key) and data.Inventory.Apple.Count == 10 and data.Inventory.Apple.Value == 100 and not Shops.TakeBack(p, "nic"))
 	check("cizí nabídku stáhnout nejde", Shops.Offer(p, { Id = "Apple", Count = 1, Price = 50000 }) and not Shops.TakeBack(other, data.Market[1].Key))
-	check("předražené kolemjdoucí nekoupí", not Shops.Visit(0.5))
-	check("za férovou cenu ano, i kradené", Shops.Offer(p, { Id = "StolenVase", Count = 1, Price = 600 }) and Shops.Visit(0.99) and #data.Market == 1 and data.Coins == 855 + 570)
+	check("nikdo cizí nekupuje", Shops.Visit == nil and #data.Market == 1)
+	-- Výměna věc za věc a prodej výbavy.
+	local Gear = w.load(M .. "Equipment.luau")
+	for _, bad in { { Id = "Apple", Count = 1, Want = { Id = "Hack", Count = 1 } }, { Id = "Apple", Count = 1, Want = { Id = "Red", Count = 0 } }, { Id = "Apple", Count = 1, Want = "x" }, { Uid = "g99", Price = 5 }, { Uid = 5, Price = 5 } } do
+		check("špatná výměna se odmítne", not Shops.Offer(p, bad))
+	end
+	check("výměna bez mincí", Shops.Offer(p, { Id = "Apple", Count = 2, Want = { Id = "Red", Count = 3 } }))
+	local swap = data.Market[#data.Market]
+	local coinsBefore, applesBefore = data.Coins, data.Inventory.Apple.Count
+	check("bez té věci se nevymění", not Shops.Purchase(other, { Seller = 1, Key = swap.Key, Price = 0 }) and theirs.Inventory.Apple == nil)
+	theirs.Inventory.Red = { Count = 5, Value = 50 }
+	check("výměna proběhne", Shops.Purchase(other, { Seller = 1, Key = swap.Key, Price = 0 }) and theirs.Inventory.Apple.Count == 2 and theirs.Inventory.Red.Count == 2 and data.Inventory.Red.Count == 3 and data.Coins == coinsBefore and data.Inventory.Apple.Count == applesBefore)
+	data.Gears, data.Worn = { g1 = Gear.Roll({ Base = "MudBoots", Rarity = 3, Level = 5 }) }, { Boots = "g1" }
+	local boots = data.Gears.g1
+	check("výbava na pult", Shops.Offer(p, { Uid = "g1", Price = 700 }) and next(data.Gears) == nil and data.Worn.Boots == nil)
+	swap = data.Market[#data.Market]
+	check("výbavu dostane kupec i se staty", Shops.Purchase(other, { Seller = 1, Key = swap.Key, Price = 700 }) and (function() for _, item in theirs.Gears do return item == boots end end)())
 	for _ = 1, 9 do Shops.Offer(p, { Id = "Apple", Count = 1, Price = 50000 }) end
 	check("pult má jen pár míst", #data.Market == Market.Slots)
 	other.Character = { FindFirstChild = function() return { Position = V0(400, 5, 400) } end }
@@ -1356,7 +1373,15 @@ do
 	check("rybárna stojí na břehu a molo nad hloubkou", Map.Height(14, -84) > Map.WaterLevel + 1 and Map.Height(14, -110) < Map.WaterLevel - 3)
 	check("bez prutu to nejde", not FS.Cast(p, spot))
 	data.Coins = 1000
-	check("prut u Finna", FS.BuyRod(p, "WillowRod") and data.Coins == 700 and data.Owned.WillowRod and not FS.BuyRod(p, "WillowRod") and not FS.BuyRod(p, "BambooRod") and not FS.BuyRod(p, "Hack"))
+	check("prut u Finna", not FS.BuyRod(p, "WillowRod") and not FS.BuyRod(p, "BambooRod") and not FS.BuyRod(p, "Hack") and data.Coins == 1000)
+	do
+		local Gear, Service = w.load("src/shared/Modules/Equipment.luau"), w.load(S .. "EquipmentService.luau")
+		data.Level, data.Coins = 20, 50000
+		check("lepší pruty prodává Finn", FS.BuyRod(p, "BambooRod") and FS.BuyRod(p, "BambooRod") and data.Coins < 50000 and Gear.Rod(data).Id == "BambooRod")
+		data.Gears, data.Worn = {}, {}
+		check("první kus se rovnou nasadí", Service.Give(p, Gear.Roll({ Base = "WillowRod", Rarity = 1, Level = 1 })) ~= nil and Gear.Rod(data).Id == "WillowRod")
+		data.Level, data.Coins = 1, 700
+	end
 	check("na souš se nenahazuje", not FS.Cast(p, V(0, 0, -60)) and not FS.Cast(p, "x"))
 	check("nahození", FS.Cast(p, spot) and FS.State(p) == "Wait" and not FS.Cast(p, spot))
 	check("moc brzký zásek rybu vyplaší", FS.Hook(p) == false and FS.State(p) == nil)
@@ -1386,7 +1411,7 @@ do
 	w.services.Players.LocalPlayer = p
 	local gui, sent = roblox.Instance.new("ScreenGui"), {}
 	local shop = w.load("src/client/Ui/FishShop.luau").Create(gui, function(name, value) sent[name] = value or true end, function() end)
-	local state = { Coins = 5000, Level = 3, Owned = { WillowRod = true }, Inventory = { FishTrout = { Count = 2, Value = 90 }, Red = { Count = 1, Value = 5 } }, SellMultiplier = 1, Fish = { FishTrout = 44 } }
+	local state = { Coins = 5000, Level = 8, Owned = {}, Slime = 2, Gears = { g1 = { Base = "WillowRod", Rarity = 1, Level = 1, Stats = { { "Bite", 0.2, 0 } } } }, Worn = { Rod = "g1" }, Inventory = { FishTrout = { Count = 2, Value = 90 }, Red = { Count = 1, Value = 5 } }, SellMultiplier = 1, Fish = { FishTrout = 44 } }
 	shop.Update(state)
 	shop.Open()
 	check("Finn vykupuje jen ryby", gui.FishShop:FindFirstChild("FishTrout", true) ~= nil and gui.FishShop:FindFirstChild("Red", true) == nil)
@@ -1666,10 +1691,10 @@ do
 		check("v zóně žijí nepřátelé: " .. zone.Id, #ES.Kinds(zone.Id) >= 1 and Spawning.Zones[zone.Id].Enemies ~= nil)
 	end
 	for kind, foe in Foes do
-		check("kořist existuje: " .. kind, Items.Get(foe.Loot) ~= nil)
+		check("kořist existuje: " .. kind, foe.Loot == nil and next(foe.Zones) == nil or Items.Get(foe.Loot) ~= nil)
 		check("nepřítel nezabije na jednu ránu a dá se utéct: " .. kind, foe.BiteDamage < 30 and foe.ChaseSpeed < 25)
 		check("trest nepřítele je špatný efekt: " .. kind, foe.Effect == nil or Auras.IsBad(Auras.StatusOf(foe.Effect)))
-		if foe.Model then
+		if foe.Model and next(foe.Zones) then
 			check("nepřítel má model: " .. kind, Manifest[foe.Model] ~= nil)
 			local model = roblox.Instance.new("Model")
 			local base = roblox.Instance.new("Part")
@@ -1700,6 +1725,194 @@ do
 			check("zakázka na nepřítele: " .. zone.Id, quest.Kind == "Enemy" and #Quests.Describe(quest) > 10 and Foes[quest.Target].Zones[zone.Id])
 		end
 	end
+end
+
+---------------------------------------------------------------- výbava, výroba a vylepšování
+do
+	local w = newWorld()
+	local M = "src/shared/Modules/"
+	local Gear, Recipes, Supplies, Items, Map = w.load(M .. "Equipment.luau"), w.load(M .. "Recipes.luau"), w.load(M .. "Supplies.luau"), w.load(M .. "Items.luau"), w.load(M .. "WorldMap.luau")
+	local Progression, F = w.load(M .. "Progression.luau"), w.load(M .. "Fishing.luau")
+	-- Losování: vzácnější kusy jsou opravdu vzácnější a mají v průměru lepší staty.
+	local counts, quality = {}, {}
+	for _ = 1, 20000 do
+		local item = Gear.Roll({ Level = 30 })
+		counts[item.Rarity] = (counts[item.Rarity] or 0) + 1
+		quality[item.Rarity] = (quality[item.Rarity] or 0) + item.Stats[1][2]
+		check("kus je v pořádku", Gear.Valid(item) and #item.Stats == Gear.Rarities[item.Rarity].Count or #item.Stats < 4)
+	end
+	for index = 2, 6 do
+		check("vyšší rarita padá míň", counts[index] < counts[index - 1])
+		check("vyšší rarita má lepší staty", quality[index] / counts[index] > quality[index - 1] / counts[index - 1])
+	end
+	check("mýtický je opravdu vzácný", counts[6] < 160)
+	print(string.format("rarity: %.1f / %.1f / %.1f / %.1f / %.1f / %.2f %%", counts[1] / 200, counts[2] / 200, counts[3] / 200, counts[4] / 200, counts[5] / 200, counts[6] / 200))
+	for _, id in Gear.Order do
+		for rarity = 1, 6 do
+			local item = Gear.Roll({ Base = id, Rarity = rarity, Level = 40 })
+			check("každý základ jde vyrobit v každé raritě: " .. id, Gear.Valid(item) and #Gear.Name(item) > 4 and Gear.Worth(item) > 0 and Gear.Dust(item) >= 1)
+		end
+	end
+	for _, recipe in Recipes.List do
+		check("recept má skutečný základ", Gear.Bases[recipe.Base] ~= nil)
+		for _, need in recipe.Items do check("surovina existuje: " .. need[1], Items.Get(need[1]) ~= nil) end
+		for _, need in recipe.Supplies do check("zásoba existuje", Supplies.List[need[1]] ~= nil) end
+	end
+	for _, kind in Gear.Kinds do check("i začátečník má co najít", #Gear.Pool(1, kind) >= 1) end
+
+	local PD, E, ES = w.load(S .. "PlayerData.luau"), w.load(S .. "Economy.luau"), w.load(S .. "EquipmentService.luau")
+	local p = w.join(1)
+	PD.Open(p)
+	local data = PD.Get(p)
+	data.Level = 10
+	local size, damage = Progression.BackpackSize(data.Upgrades, data), Progression.ClickDamage(data.Upgrades, data)
+	local pack = ES.Give(p, { Base = "TrailPack", Rarity = 6, Level = 35, Stats = { { "Space", 1, 0 } } })
+	ES.Give(p, { Base = "BarkGloves", Rarity = 6, Level = 35, Stats = { { "Damage", 1, 0 }, { "Crit", 1, 0 } } })
+	check("nasazený batoh přidá místo", Progression.BackpackSize(data.Upgrades, data) == size + 90)
+	check("rukavice přidají sílu", Progression.ClickDamage(data.Upgrades, data) == damage + 16 and Progression.Crit(data) > Progression.CritChance)
+	check("sundat a nasadit", ES.Wear(p, pack) and Progression.BackpackSize(data.Upgrades, data) == size and ES.Wear(p, pack) and data.Worn.Pack == pack and not ES.Wear(p, "g99") and not ES.Wear(p, {}))
+
+	-- Bram.
+	local root = { Position = w.load(M .. "Interiors.luau").Origin("Smithy") }
+	p.Character = { FindFirstChild = function(_, name) return name == "HumanoidRootPart" and root or nil end, FindFirstChildOfClass = function() return nil end }
+	data.Coins, data.Inventory, data.Slime, data.Supplies = 1000, { Moss = { Count = 5, Value = 50 }, Acorn = { Count = 4, Value = 40 } }, 3, {}
+	check("výroba", ES.Craft(p, "GardenGloves") and data.Coins == 850 and data.Inventory.Moss == nil and data.Inventory.Acorn.Count == 1 and data.Slime == 2)
+	check("bez surovin to nejde", not ES.Craft(p, "GardenGloves") and not ES.Craft(p, "Hack") and data.Coins == 850)
+	data.Gears, data.Worn = {}, {}
+	local three = {}
+	for index = 1, 3 do three[index] = ES.Give(p, Gear.Roll({ Kind = "Boots", Rarity = 2, Level = 10 })) end
+	check("dvakrát stejný kus slepit nejde", not ES.Fuse(p, { three[1], three[1], three[2] }) and not ES.Fuse(p, { three[1], three[2] }) and not ES.Fuse(p, "x"))
+	check("tři slepí ve vzácnější", ES.Fuse(p, three) and data.Slime == 0 and (function() local uid, item = next(data.Gears); return item.Rarity == 3 and next(data.Gears, uid) == nil and data.Worn.Boots == uid end)())
+	local uid = next(data.Gears)
+	check("rozebrání dá prach", ES.BreakDown(p, uid) and data.Dust == 5 and next(data.Gears) == nil and data.Worn.Boots == nil and not ES.BreakDown(p, uid))
+
+	-- Velvet.
+	local charm = ES.Give(p, { Base = "CloverCharm", Rarity = 2, Level = 5, Stats = { { "Luck", 0.3, 0 } } })
+	data.Coins, data.Dust = 50000, 500
+	check("vylepšuje se jen u Velvet", not ES.Enchant(p, { Uid = charm, Stat = 1 }))
+	root.Position = roblox.Vector3.new(Map.Velvet.X, 5, Map.Velvet.Z)
+	local luck = Gear.Stat(data, "Luck")
+	check("vylepšení zvedne stat", ES.Enchant(p, { Uid = charm, Stat = 1 }) and Gear.Stat(data, "Luck") > luck and data.Coins < 50000 and data.Dust < 500)
+	check("špatný stat nic nestojí", not ES.Enchant(p, { Uid = charm, Stat = 4 }) and not ES.Enchant(p, { Uid = charm }) and not ES.Enchant(p, nil))
+	for _ = 1, 10 do ES.Enchant(p, { Uid = charm, Stat = 1 }) end
+	check("má to strop", data.Gears[charm].Stats[1][3] == Gear.MaxPlus)
+	for _ = 1, 80 do ES.Give(p, Gear.Roll({ Level = 1 }), true) end
+	local total = 0
+	for _ in data.Gears do total += 1 end
+	check("výbavy je nejvýš daný počet", total == Gear.Max)
+
+	-- Návnada.
+	for _ = 1, 300 do
+		local id = F.Roll("Forest", 0, math.random())
+		check("bez slizu slizová ryba nezabere", id ~= "FishGulper")
+	end
+	check("na sliz ano", F.Roll("Forest", 0, 0.5, "Slime", 0.1) == "FishGulper" and F.Roll("Forest", 0, 0.5, "Slime", 0.99) ~= "FishGulper")
+
+	-- Okna.
+	w.services.Players.LocalPlayer = p
+	w.env.task.delay = function() end
+	local gui, sent = roblox.Instance.new("ScreenGui"), {}
+	local Workshop = w.load("src/client/Ui/Workshop.luau")
+	local function act(name, value) sent[name] = value end
+	local forge, enchant = Workshop.Create(gui, "Forge", act, function() end), Workshop.Create(gui, "Enchant", act, function() end)
+	local gears = {}
+	for index = 1, 9 do gears["g" .. index] = Gear.Roll({ Level = 20, Rarity = (index - 1) // 3 + 1 }) end
+	local state = { Coins = 99999, Level = 12, Slime = 9, Dust = 99, Supplies = { Rope = 9, Nails = 9 }, Inventory = { Moss = { Count = 9, Value = 9 }, Acorn = { Count = 9, Value = 9 } }, Gears = gears, Worn = { [Gear.Bases[gears.g9.Base].Kind] = "g9" }, Upgrades = {} }
+	forge.Update(state); enchant.Update(state)
+	forge.Open()
+	activated[gui.Forge.Body.Detail.Craft].Fire()
+	check("okno výroby", sent.craft == "GardenGloves")
+	forge.Tab("Fuse")
+	for _, id in { "g1", "g2", "g3" } do activated[gui.Forge.Body.Shelf:FindFirstChild(id)].Fire() end
+	check("lepí se jen stejná rarita", gui.Forge.Body.Shelf:FindFirstChild("g5") == nil)
+	activated[gui.Forge.Body.Detail.Fuse].Fire()
+	check("okno lepení", #sent.fuse == 3)
+	forge.Tab("Break")
+	activated[gui.Forge.Body.Shelf.g9].Fire()
+	check("nasazený kus se nerozebere", activated[gui.Forge.Body.Detail.Break] == nil)
+	activated[gui.Forge.Body.Shelf.g1].Fire()
+	activated[gui.Forge.Body.Detail.Break].Fire()
+	check("okno rozebírání", sent.breakDown == "g1")
+	enchant.Open()
+	activated[gui.Enchant.Body.Detail:FindFirstChild("Improve", true)].Fire()
+	check("okno vylepšení", sent.enchant.Uid == "g9" and sent.enchant.Stat == 1)
+end
+
+---------------------------------------------------------------- jeskyně a truhly
+do
+	local w = newWorld()
+	w.services.CollectionService.GetTagged = function() return {} end
+	local M = "src/shared/Modules/"
+	local V = roblox.Vector3.new
+	local Caves, Map, Foes, Land, Manifest = w.load(M .. "Caves.luau"), w.load(M .. "WorldMap.luau"), w.load(M .. "EnemyData.luau"), w.load(M .. "Landmarks.luau"), w.load("src/tools/ModelManifest.luau")
+	for _, id in Caves.Order do
+		local cave, spot = Caves.List[id], Map.Caves[id]
+		check("vchod stojí ve své zóně a na suchu", Map.ZoneAt(spot.X, spot.Z).Id == cave.Zone and Map.Height(spot.X, spot.Z) > Map.WaterLevel + 3 and math.abs(Map.Height(spot.X, spot.Z) - spot.Height) < 1)
+		local a = math.rad(spot.Yaw)
+		check("před vchodem je rovno", math.abs(Map.Height(spot.X + math.sin(a) * 13, spot.Z + math.cos(a) * 13) - spot.Height) < 3)
+		check("vchod neblokuje cestu", Map.Path(spot.X, spot.Z) > spot.Space + 5 and not Map.IsClear(spot.X, spot.Z, 2))
+		check("vchod je na mapě", Land.Get(id) ~= nil and Land.Get(id).Zone == cave.Zone)
+		for _, tunnel in cave.Tunnels do
+			local from, to = cave.Halls[tunnel[1]], cave.Halls[tunnel[2]]
+			for step = 0, 20 do
+				local x, z = from[1] + (to[1] - from[1]) * step / 20, from[2] + (to[2] - from[2]) * step / 20
+				check("chodbou se projde", Caves.Ground(id, cave.Origin.X + x, cave.Origin.Z + z) ~= nil and Caves.Ceiling(id, cave.Origin.X + x, cave.Origin.Z + z) > 11)
+			end
+		end
+		local far = cave.Origin + V(150, 0, 0)
+		check("ve skále se nechodí", Caves.Ground(id, far.X, far.Z) == nil and Caves.Ceiling(id, far.X, far.Z) == 0)
+		check("poloha se pozná", Caves.At(Caves.Inside(id).Position) == id and Caves.At(V(0, 5, 0)) == nil and Caves.At(V(0, 1300, 0)) == nil)
+		for _, list in { Caves.Webs[id] or {}, Caves.Cocoons[id] or {}, Caves.Veins[id] or {} } do
+			for _, place in list do check("věc stojí na podlaze", Caves.Room(id, cave.Origin.X + place[1], cave.Origin.Z + place[2]) > 2) end
+		end
+		check("truhla je v poslední síni", Caves.Ground(id, Caves.Chest(id).X, Caves.Chest(id).Z) ~= nil)
+		for _, kind in cave.Kinds do check("obyvatel má model: " .. kind, Manifest[Foes[kind].Model] ~= nil) end
+		check("strážce má model", Manifest[Foes[cave.Guardian.Kind].Model] ~= nil and Foes[cave.Guardian.Kind].Guardian)
+	end
+	check("domy jsou pod jeskyněmi", w.load(M .. "Interiors.luau").Origin("Cottage").Y + 100 < Caves.List.WebCave.Origin.Y)
+	check("pavučina brzdí", Caves.Slow(Caves.Point("WebCave", Caves.Webs.WebCave[1]) + V(0, 3, 0)) > 0.4 and Caves.Slow(V(0, 3, 0)) == 0)
+	check("led je jen v zimní jeskyni", Caves.IsIce("FrostCave", 14, -84) and not Caves.IsIce("WebCave", -12, -78))
+
+	-- Klouby zvířat odpovídají modelům.
+	local Beasts = w.load("src/client/Ui/CaveBeasts.luau")
+	for name, pose in Beasts do
+		local joints = pose(1.3, 2, 0.6, 0.5, 0.2)
+		for _, info in Manifest[name].Parts do
+			check("kloub existuje: " .. name .. " " .. tostring(info.Joint), info.Joint == nil or joints[info.Joint] ~= nil)
+		end
+	end
+
+	-- Odměny.
+	w.env.workspace = setmetatable({}, { __index = function() return nil end })
+	local PD, E = w.load(S .. "PlayerData.luau"), w.load(S .. "Economy.luau")
+	local Chest, Cave = w.load(S .. "ChestService.luau"), w.load(S .. "CaveService.luau")
+	local p = w.join(1)
+	PD.Open(p)
+	local data = PD.Get(p)
+	data.Level = 12
+	check("truhla dá aspoň vzácnou věc", Chest.Reward(p, 3) and (function() local _, item = next(data.Gears); return item.Rarity >= 3 end)() and data.Coins > 1000 and data.Slime >= 2)
+	check("poklad v jeskyni", Cave.OpenChest(p, "WebCave") and not Cave.OpenChest(p, "WebCave") and not Cave.OpenChest(p, "Hack"))
+	check("kokon s provazem", Cave.OpenCocoon(p, "WebCave", 1, function() return 0.9 end) and data.Supplies.Rope >= 2 and not Cave.OpenCocoon(p, "WebCave", 1) and not Cave.OpenCocoon(p, "WebCave", 99))
+	check("žíla s drahokamem", Cave.Mine(p, function() return 0.1 end) and data.Supplies.Gem >= 1)
+	data.Level = 1
+	check("nezkušený dovnitř nesmí", not Cave.Enter(p, "WebCave") and not Cave.Enter(p, "Hack"))
+	-- Náhodná místa: nikdy ne ve vesnici, na cestě nebo ve vodě a pokaždé jinde.
+	local Spawner = w.load(S .. "MushroomSpawner.luau")
+	Spawner.GroundAt = function(x, z) return V(x, Map.Height(x, z), z), V(0, 1, 0) end
+	local seen, found = {}, 0
+	for _ = 1, 30 do
+		local ground, zone = Chest.FindPlace(8, {})
+		if ground then
+			found += 1
+			seen[math.floor(ground.X / 50) .. " " .. math.floor(ground.Z / 50)] = true
+			check("truhla je v dostupné zóně", zone.Level <= 8 and ground.Y > Map.WaterLevel + 1 and Map.IsClear(ground.X, ground.Z, 4))
+		end
+	end
+	local places = 0
+	for _ in seen do places += 1 end
+	check("truhly jsou pokaždé jinde", found >= 28 and places > 20)
+	local near = Chest.FindPlace(8, { { X = 0, Z = 0 } }, { X = 0, Z = 0, Radius = 420 })
+	check("mapa najde místo v okolí", near ~= nil and near.Magnitude > 110 and near.Magnitude < 460)
 end
 
 ---------------------------------------------------------------- úkoly
@@ -1763,15 +1976,21 @@ do
 	check("Shelby kupuje jen plody", E.SellAll(p, "Goods") >= 12 and data.Inventory.Blueberry == nil and data.Inventory.Red.Count == 1)
 	do
 		local TS = w.load(S .. "TraderService.luau")
+		local Goods, Gear = w.load("src/shared/Modules/TraderGoods.luau"), w.load("src/shared/Modules/Equipment.luau")
 		data.Coins, data.Owned, data.Slime = 3000, {}, 0
-		check("na dálku se u Shelbyho nenakoupí", not TS.Buy(p, "TrailPack") and TS.Sell(p) == 0 and data.Coins == 3000)
-		local Progression = w.load("src/shared/Modules/Progression.luau")
-		local before = Progression.BackpackSize(data.Upgrades, data.Owned)
-		check("koupě batohu", E.BuyGood(p, "TrailPack") and data.Coins == 500 and Progression.BackpackSize(data.Upgrades, data.Owned) == before + 15)
-		check("batoh jen jednou", not E.BuyGood(p, "TrailPack") and data.Coins == 500)
-		check("první prut jde koupit u Shelbyho", E.BuyGood(p, "WillowRod") and data.Coins == 200 and not E.BuyGood(p, "WillowRod"))
-		check("neplatné zboží", not E.BuyGood(p, "Hack") and not E.BuyGood(p, nil) and not E.BuyGood(p, {}))
-		check("sliz", E.BuyGood(p, "Slime") and E.BuyGood(p, "Slime") and data.Slime == 2 and data.Coins == 20)
+		check("na dálku se u Shelbyho nenakoupí", not TS.Buy(p, 1) and TS.Sell(p) == 0 and data.Coins == 3000)
+		for _ = 1, 200 do
+			local offers = Goods.Roll(math.random(1, 40))
+			local slime, rod = 0, 0
+			for _, offer in offers do
+				slime += offer.Id == "Slime" and 1 or 0
+				rod += offer.Item and offer.Item.Base == "WillowRod" and 1 or 0
+				check("zboží má cenu a dá se koupit", offer.Cost > 0 and offer.Cost == math.floor(offer.Cost) and offer.Left >= 1 and (offer.Kind == "Supply" or Gear.Valid(offer.Item)))
+			end
+			check("sliz a první prut jsou vždycky", #offers == Goods.Offers and slime == 1 and rod >= 1)
+		end
+		check("zásoby se točí po deseti minutách", TS.Restock(p, 6000) and #data.Shelby.Offers == Goods.Offers and not TS.Restock(p, 6599) and TS.Restock(p, 6600) and Goods.Left(6000) == 600 and Goods.Clock(6595) == "0:05")
+		data.Slime = 2
 		check("sliz zrychlí a nejde použít dvakrát", E.UseSlime(p) and p:GetAttribute("SlimeBoost") == 0.3 and not E.UseSlime(p) and data.Slime == 1)
 	end
 	do
@@ -2271,7 +2490,7 @@ do
 			if key == "GetChildren" then return function() return storage:GetChildren() end end
 		end,
 	})
-	w.modulePaths = { TraderRoute = "src/shared/Modules/TraderRoute.luau", WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau", Items = "src/shared/Modules/Items.luau", QuestGivers = "src/shared/Modules/QuestGivers.luau", Spawning = "src/shared/Modules/Spawning.luau", Interiors = "src/shared/Modules/Interiors.luau" }
+	w.modulePaths = { TraderRoute = "src/shared/Modules/TraderRoute.luau", WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau", Items = "src/shared/Modules/Items.luau", QuestGivers = "src/shared/Modules/QuestGivers.luau", Spawning = "src/shared/Modules/Spawning.luau", Caves = "src/shared/Modules/Caves.luau", Interiors = "src/shared/Modules/Interiors.luau" }
 	local replicated, modulesFolder, mapModule = Instance.new("Folder"), Instance.new("Folder"), Instance.new("ModuleScript")
 	modulesFolder.Name, mapModule.Name = "Modules", "WorldMap"
 	mapModule.Parent, modulesFolder.Parent = modulesFolder, replicated
@@ -2284,7 +2503,7 @@ do
 	local routeModule = Instance.new("ModuleScript")
 	routeModule.Name = "TraderRoute"
 	routeModule.Parent = modulesFolder
-	for _, name in { "Items", "QuestGivers", "Spawning", "Interiors" } do
+	for _, name in { "Items", "QuestGivers", "Spawning", "Interiors", "Caves" } do
 		local extra = Instance.new("ModuleScript")
 		extra.Name = name
 		extra.Parent = modulesFolder
@@ -2499,7 +2718,7 @@ do
 		end
 	end
 	check("ve sněhu rostou jen zasněžené jehličnany", wrong == 0)
-	check("terén se zapíše celý", chunks == 400 and badSize == 0)
+	check("terén se zapíše celý", chunks == 402 and badSize == 0)
 	check("v řekách a jezerech je voda", water > 3000)
 end
 

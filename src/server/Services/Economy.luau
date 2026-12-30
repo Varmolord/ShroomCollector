@@ -5,7 +5,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Auras = require(Modules:WaitForChild("Auras"))
+local Equipment = require(Modules:WaitForChild("Equipment"))
 local Fishing = require(Modules:WaitForChild("Fishing"))
+local Supplies = require(Modules:WaitForChild("Supplies"))
 local Settings = require(Modules:WaitForChild("Settings"))
 local Gamepasses = require(Modules:WaitForChild("Gamepasses"))
 local Gear = require(Modules:WaitForChild("Gear"))
@@ -105,19 +107,52 @@ function Economy.Snapshot(player)
 		Variants = data.Variants,
 		Upgrades = data.Upgrades,
 		Count = Economy.BackpackCount(data),
-		Capacity = Progression.BackpackSize(data.Upgrades, data.Owned),
-		SellMultiplier = Progression.SellMultiplier(data.Upgrades, data.Level),
+		Capacity = Progression.BackpackSize(data.Upgrades, data),
+		SellMultiplier = Progression.SellMultiplier(data.Upgrades, data.Level, data),
 		RarityPass = Economy.HasRarityPass(player),
 		Quest = data.Quests.Active,
 		Owned = data.Owned,
 		Slime = data.Slime,
 		Fish = data.Fish,
 		Settings = data.Settings,
+		Gears = data.Gears,
+		Worn = data.Worn,
+		Supplies = data.Supplies,
+		Dust = data.Dust,
+		Shelby = data.Shelby,
 		Slots = data.Slots,
 		Loot = data.Loot,
 		Seen = data.Seen,
 		NewPlayer = data.Tutorial == "start" or data.Tutorial == "" and data.Stats.Collected == 0,
 	}
+end
+
+-- Životy podle výbavy. Kdo byl zdravý, zůstane zdravý i po změně.
+function Economy.ApplyHealth(player, data)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	local most = 100 + math.floor(Equipment.Stat(data, "Health") + 0.5)
+	if humanoid and humanoid.MaxHealth ~= most then
+		local share = humanoid.Health / math.max(1, humanoid.MaxHealth)
+		humanoid.MaxHealth = most
+		humanoid.Health = share * most
+	end
+end
+
+-- Přidá (nebo záporným číslem vezme) zásoby. Vrací, kolik se jich opravdu změnilo.
+function Economy.AddSupply(player, id, count)
+	local data = PlayerData.Get(player)
+	if not data or not Supplies.List[id] then
+		return 0
+	end
+	local before = Supplies.Count(data, id)
+	local after = math.clamp(before + count, 0, Supplies.Max)
+	if id == "Slime" then
+		data.Slime = after
+	else
+		data.Supplies[id] = after > 0 and after or nil
+	end
+	dirty[player] = true
+	return after - before
 end
 
 -- Promítne změny do leaderboardu, rychlosti postavy a UI.
@@ -131,7 +166,9 @@ function Economy.Flush()
 				leaderstats.Coins.Value = data.Coins
 				leaderstats.Level.Value = data.Level
 			end
-			player:SetAttribute("SpeedBonus", Progression.SpeedBonus(data.Upgrades))
+			player:SetAttribute("SpeedBonus", Progression.SpeedBonus(data.Upgrades, data))
+			player:SetAttribute("JumpBonus", Equipment.Stat(data, "Jump"))
+			Economy.ApplyHealth(player, data)
 			Remotes.State:FireClient(player, Economy.Snapshot(player))
 			for _, listener in ipairs(flushed) do
 				listener(player)
@@ -209,7 +246,7 @@ function Economy.Collect(player, mushroomId, value, ignoreCapacity, extra)
 	if not data or not mushroom or not Economy.MeetsLevel(player, mushroomId) then
 		return false
 	end
-	if not ignoreCapacity and Economy.BackpackCount(data) >= Progression.BackpackSize(data.Upgrades, data.Owned) then
+	if not ignoreCapacity and Economy.BackpackCount(data) >= Progression.BackpackSize(data.Upgrades, data) then
 		warnPopup(player, "Your backpack is full. Sell your harvest at the stand")
 		return false
 	end
@@ -256,7 +293,7 @@ function Economy.Collect(player, mushroomId, value, ignoreCapacity, extra)
 	end
 
 	local xpRange = mushroom.RewardData.XP
-	local bonus = (status.XP or 1) * (tier and tier.XP or 1) * (lucky and Variants.LuckyXP or 1) * share
+	local bonus = (status.XP or 1) * (1 + Equipment.Stat(data, "XP")) * (tier and tier.XP or 1) * (lucky and Variants.LuckyXP or 1) * share
 	Economy.AddXP(player, math.max(1, math.floor(math.random(xpRange.Min, xpRange.Max) * bonus + 0.5)))
 	Economy.Emit(player, "Collect", mushroomId, 1)
 	dirty[player] = true
@@ -284,9 +321,10 @@ function Economy.Take(player, id, count)
 end
 
 -- Vloží kusy do batohu bez zkušeností a úkolů (koupené nebo stažené z tržiště). False = nevejdou se.
-function Economy.Put(player, id, count, value)
+-- force = vloží je i do plného batohu.
+function Economy.Put(player, id, count, value, force)
 	local data = PlayerData.Get(player)
-	if not data or Economy.BackpackCount(data) + count > Progression.BackpackSize(data.Upgrades, data.Owned) then
+	if not data or not force and Economy.BackpackCount(data) + count > Progression.BackpackSize(data.Upgrades, data) then
 		return false
 	end
 	local entry = data.Inventory[id] or { Count = 0, Value = 0 }
@@ -368,7 +406,7 @@ function Economy.SellAll(player, kind, zoneId)
 		warnPopup(player, refusal(data, kind, zoneId, sale))
 		return 0
 	end
-	local multiplier = Progression.SellMultiplier(data.Upgrades, data.Level)
+	local multiplier = Progression.SellMultiplier(data.Upgrades, data.Level, data)
 	local coins = math.floor(sale.Value * multiplier + 0.5)
 	for _, line in ipairs(sale.Lines) do
 		take(data, line.Id, line.Count)
@@ -403,27 +441,6 @@ function Economy.Buy(player, upgradeId)
 	end
 	data.Coins -= cost
 	data.Upgrades[upgradeId] = level + 1
-	dirty[player] = true
-	return true
-end
-
--- Nákup u šneka Shelbyho. Vzdálenost hlídá TraderService.
-function Economy.BuyGood(player, id)
-	local data = PlayerData.Get(player)
-	local item = type(id) == "string" and TraderGoods.Get(id)
-	if not data or not item or not TraderGoods.Status(item, data) then
-		return false
-	end
-	if data.Coins < item.Cost then
-		warnPopup(player, "You need " .. (item.Cost - data.Coins) .. " more coins")
-		return false
-	end
-	data.Coins -= item.Cost
-	if item.Stack then
-		data.Slime += 1
-	else
-		data.Owned[id] = true
-	end
 	dirty[player] = true
 	return true
 end
@@ -473,28 +490,6 @@ function Economy.SetTutorial(player, step)
 	end
 	data.Tutorial = step
 	dirty[player] = true
-	return true
-end
-
--- Nákup prutu u Finna. Vzdálenost hlídá FishingService.
-function Economy.BuyRod(player, id)
-	local data = PlayerData.Get(player)
-	local rod = type(id) == "string" and Fishing.GetRod(id)
-	if not data or not rod or data.Owned[id] then
-		return false
-	end
-	if data.Level < rod.Level then
-		warnPopup(player, "The " .. rod.Name:lower() .. " needs level " .. rod.Level)
-		return false
-	end
-	if data.Coins < rod.Cost then
-		warnPopup(player, "You need " .. (rod.Cost - data.Coins) .. " more coins")
-		return false
-	end
-	data.Coins -= rod.Cost
-	data.Owned[id] = true
-	dirty[player] = true
-	Economy.Popup(player, "Finn: Tight lines! Stand by any water and cast your " .. rod.Name:lower(), "good")
 	return true
 end
 

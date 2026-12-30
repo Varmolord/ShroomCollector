@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local Equipment = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Equipment"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
 local Progression = require(Modules:WaitForChild("Progression"))
 local Auras = require(Modules:WaitForChild("Auras"))
@@ -369,7 +370,7 @@ local function getPlayers()
 	for _, player in ipairs(Players:GetPlayers()) do
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 		local data = PlayerData.Get(player)
-		if root and data then
+		if root and data and root.Position.Y < 900 then -- výš jsou jen domy a jeskyně
 			table.insert(result, { Player = player, Position = root.Position, Data = data })
 		end
 	end
@@ -406,9 +407,11 @@ local function spawnFor(info, zone, container)
 	end
 	if nearby < Spawning.Zones[zone.Id].Mushrooms.Nearby and total < ZONE_LIMIT then
 		local hasPass = Economy.HasRarityPass(info.Player)
-		local id = MushroomSpawner.Choose(zone.Mushrooms, counts, info.Data.Upgrades, hasPass, math.random())
+		-- Štěstí z talismanu se počítá jako další úrovně vylepšení.
+		local upgrades = { Luck = (info.Data.Upgrades.Luck or 0) + Equipment.Stat(info.Data, "Luck") }
+		local id = MushroomSpawner.Choose(zone.Mushrooms, counts, upgrades, hasPass, math.random())
 		if id then
-			grow(info.Position, zone, container, id, Variants.Roll(info.Data.Upgrades, hasPass, math.random()))
+			grow(info.Position, zone, container, id, Variants.Roll(upgrades, hasPass, math.random()))
 		end
 	end
 	return nearby < FAST_BELOW and FAST_COOLDOWN or Spawning.Zones[zone.Id].Mushrooms.Every

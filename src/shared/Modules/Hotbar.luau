@@ -1,6 +1,6 @@
 -- Rychlá lišta: co v ní může být, co jídlo umí a jak se věci rozloží do devíti slotů.
 local Auras = require(script.Parent:WaitForChild("Auras"))
-local Fishing = require(script.Parent:WaitForChild("Fishing"))
+local Equipment = require(script.Parent:WaitForChild("Equipment"))
 local Items = require(script.Parent:WaitForChild("Items"))
 
 local Hotbar = {}
@@ -41,7 +41,7 @@ end
 
 function Hotbar.Count(state, id)
 	if id == "Rod" then
-		return Fishing.BestRod(state.Owned) and 1 or 0
+		return Equipment.Rod(state) and 1 or 0
 	elseif id == "Slime" then
 		return state.Slime or 0
 	end

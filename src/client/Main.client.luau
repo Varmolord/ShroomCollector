@@ -19,6 +19,7 @@ local BossBar = require(Ui:WaitForChild("BossBar"))
 local ChallengeFx = require(Ui:WaitForChild("ChallengeFx"))
 local BossFx = require(Ui:WaitForChild("BossFx"))
 local Celebrate = require(Ui:WaitForChild("Celebrate"))
+local Chests = require(Ui:WaitForChild("Chests"))
 local Coins = require(Ui:WaitForChild("Coins"))
 local Creatures = require(Ui:WaitForChild("Creatures"))
 local Effects = require(Ui:WaitForChild("Effects"))
@@ -42,6 +43,7 @@ local TraderShop = require(Ui:WaitForChild("TraderShop"))
 local Tools = require(Ui:WaitForChild("Tools"))
 local Tutorial = require(Ui:WaitForChild("Tutorial"))
 local Trees = require(Ui:WaitForChild("Trees"))
+local Workshop = require(Ui:WaitForChild("Workshop"))
 local ZoneBanner = require(Ui:WaitForChild("ZoneBanner"))
 local ZoneTraders = require(Ui:WaitForChild("ZoneTraders"))
 
@@ -135,6 +137,10 @@ local fishShop = FishShop.Create(gui, action, onToggle("Fish"))
 closers.Fish = fishShop.Close
 local market = MarketPanel.Create(gui, action, onToggle("Market"))
 closers.Market = market.Close
+local forge = Workshop.Create(gui, "Forge", action, onToggle("Forge"))
+closers.Forge = forge.Close
+local enchant = Workshop.Create(gui, "Enchant", action, onToggle("Enchant"))
+closers.Enchant = enchant.Close
 fishing = FishingGame.Create(gui)
 local openQuest, closeQuest = QuestDialog.Create(gui, action, onToggle("Quest"))
 closers.Quest = closeQuest
@@ -153,7 +159,7 @@ Coins.Arrived = function(player, kind, position)
 end
 
 -- Na malých displejích se UI zmenší, na velkých mírně zvětší. Okna se navíc musí vejít na výšku celá.
-local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true, Market = true }
+local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true, Market = true, Forge = true, Enchant = true }
 local function rescale()
 	local size = workspace.CurrentCamera.ViewportSize
 	local hudScale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.65, 1.3)
@@ -179,6 +185,8 @@ local function onState(state)
 	gearShop.Update(state)
 	fishShop.Update(state)
 	market.Update(state)
+	forge.Update(state)
+	enchant.Update(state)
 	fishing.Update(state)
 	tools.Update(state)
 	Mood.Owned = state.Owned
@@ -202,6 +210,12 @@ Remotes.Effect.OnClientEvent:Connect(function(kind, info)
 		market.Open(info)
 	elseif kind == "Market" then
 		market.Listings(info)
+	elseif kind == "OpenForge" then
+		forge.Open()
+	elseif kind == "OpenEnchant" then
+		enchant.Open()
+	elseif kind == "NewGear" then
+		celebrate.Gear(info.Item)
 	elseif kind == "OpenFish" then
 		fishShop.Open()
 	else
@@ -226,6 +240,7 @@ Trader.Start()
 Ambience.Start()
 task.spawn(Mood.Start)
 Trees.Start()
+Chests.Start()
 Plates.Start()
 Shrooms.Start()
 BossFx.Start()

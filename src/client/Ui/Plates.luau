@@ -20,9 +20,10 @@ local PERSON_DISTANCE = 90
 local PEOPLE = {
 	Merchant = { Name = "Mr. Porcini", Role = "Mushroom merchant", Icon = "Coin", Set = "Gold", Height = 13.4 },
 	FolkNettie = { Name = "Nettie", Role = "Leatherworker", Icon = "IconTag", Set = "Red", Height = 8.4 },
-	FolkBram = { Name = "Bram", Role = "Blacksmith", Icon = "IconGlove", Set = "Crimson", Height = 8.6 },
+	FolkBram = { Name = "Bram", Role = "Crafting and gluing", Icon = "IconGlove", Set = "Crimson", Height = 8.6 },
 	FolkMabel = { Name = "Mabel", Role = "Upgrades and luck", Icon = "IconClover", Set = "Purple", Height = 8 },
 	FolkFinn = { Name = "Finn", Role = "Fisherman", Icon = "SwimTrout", Set = "Blue", Height = 9 },
+	FolkVelvet = { Name = "Velvet", Role = "Enchanter", Icon = "IconStar", Set = "Purple", Height = 9.6 },
 	QuestMaster = { Name = "Barkley", Role = "Quests", Icon = "IconBook", Set = "Blue", Height = 8.8 },
 }
 
@@ -47,11 +48,21 @@ end
 
 -- Jmenovka postavy: jméno a pod ním barevný štítek, čím se zabývá.
 function Plates.Person(adornee, info)
-	local gui, column = Plates.Create(adornee, 360, 74, PERSON_DISTANCE)
+	local gui, column = Plates.Create(adornee, 360, info.Clock and 106 or 74, PERSON_DISTANCE)
 	Plates.Title(column, info.Name, 27)
 	local set = Theme.Sets[info.Set]
 	Theme.Pill({ LayoutOrder = 2, Parent = column }, { Icon = info.Icon, Text = info.Role, TextSize = 17, Height = 32, Back = set.Main, Outline = 2, Border = true })
+	-- Odpočet pod jmenovkou, třeba do nového zboží.
 	gui.Parent = adornee
+	if info.Clock then
+		local clock = Theme.Pill({ Name = "Clock", LayoutOrder = 3, Parent = column }, { Text = info.Clock(), TextSize = 15, Height = 26, Color = Theme.Teal })
+		task.spawn(function()
+			while gui.Parent do
+				clock.Caption.Text = info.Clock()
+				task.wait(1)
+			end
+		end)
+	end
 	return gui
 end
 

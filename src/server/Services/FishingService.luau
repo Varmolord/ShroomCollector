@@ -5,12 +5,14 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Equipment = require(Modules:WaitForChild("Equipment"))
 local Fishing = require(Modules:WaitForChild("Fishing"))
 local Payout = require(Modules:WaitForChild("Payout"))
 local Progression = require(Modules:WaitForChild("Progression"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
+local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
 local FishingService = {}
@@ -108,7 +110,7 @@ end
 
 function FishingService.Cast(player, spot)
 	local root, data = rootOf(player), PlayerData.Get(player)
-	local rod = data and Fishing.BestRod(data.Owned)
+	local rod = data and Equipment.Rod(data)
 	if sessions[player] or not root or not rod or player:GetAttribute("Bubble") or typeof(spot) ~= "Vector3" or spot.X ~= spot.X or spot.Z ~= spot.Z then
 		return false
 	end
@@ -119,13 +121,23 @@ function FishingService.Cast(player, spot)
 	if not Economy.MeetsZone(player, zone) then
 		return false
 	end
-	if Economy.BackpackCount(data) >= Progression.BackpackSize(data.Upgrades, data.Owned) then
+	if Economy.BackpackCount(data) >= Progression.BackpackSize(data.Upgrades, data) then
 		Economy.Popup(player, "Your backpack is full. Sell something first", "warn")
 		return false
 	end
 	spot = Vector3.new(spot.X, WorldMap.WaterLevel, spot.Z)
+	-- Sliz na háčku: spotřebuje se při každém nahození.
+	local bait = nil
+	if player:GetAttribute("Bait") then
+		if data.Slime > 0 then
+			Economy.AddSupply(player, "Slime", -1)
+			bait = "Slime"
+		else
+			player:SetAttribute("Bait", nil)
+		end
+	end
 	local wait = Fishing.BiteMin + math.random() * (Fishing.BiteMax - Fishing.BiteMin)
-	sessions[player] = { State = "Wait", Spot = spot, Start = root.Position, Zone = zone, Rod = rod, At = os.clock() + 1 + wait / rod.Speed }
+	sessions[player] = { State = "Wait", Spot = spot, Start = root.Position, Zone = zone, Rod = rod, Bait = bait, At = os.clock() + 1 + wait / rod.Speed }
 	takeOut(player, rod)
 	tell("Cast", player, { Spot = spot, Ice = WorldMap.IsFrozen(spot.X, spot.Z) })
 	return true
@@ -142,7 +154,7 @@ function FishingService.Step(player, now)
 		return false
 	elseif session.State == "Wait" and now >= session.At then
 		session.State, session.At = "Bite", now + Fishing.BiteWindow
-		session.Fish = Fishing.Roll(session.Zone.Id, session.Rod.Luck, math.random())
+		session.Fish = Fishing.Roll(session.Zone.Id, session.Rod.Luck, math.random(), session.Bait, math.random())
 		tell("Bite", player)
 	elseif session.State == "Bite" and now >= session.At + 0.3 then -- rezerva na zpoždění sítě
 		stop(player, "late")
@@ -181,6 +193,7 @@ function FishingService.Land(player, caught)
 		return false
 	end
 	local size, value, share = Fishing.Weigh(fish.Id, session.Zone.Id, math.random())
+	value = math.floor(value * (session.Rod.Value or 1) + 0.5)
 	if not Economy.Collect(player, fish.Id, value) then
 		stop(player, "lost")
 		return false
@@ -208,7 +221,34 @@ local function nearFinn(player)
 end
 
 function FishingService.BuyRod(player, id)
-	return nearFinn(player) and Economy.BuyRod(player, id)
+	local data, rod = PlayerData.Get(player), type(id) == "string" and Fishing.GetRod(id)
+	-- Úplně základní prut má jen Shelby.
+	if not data or not rod or rod.Level <= 1 or not nearFinn(player) then
+		return false
+	end
+	if data.Level < rod.Level then
+		Economy.Popup(player, "The " .. rod.Name:lower() .. " needs level " .. rod.Level, "warn")
+		return false
+	elseif data.Coins < rod.Cost then
+		Economy.Popup(player, "You need " .. (rod.Cost - data.Coins) .. " more coins", "warn")
+		return false
+	end
+	if not EquipmentService.Give(player, Equipment.Roll({ Base = id, Level = data.Level, Luck = 0.5 })) then
+		return false
+	end
+	data.Coins -= rod.Cost
+	Economy.MarkDirty(player)
+	return true
+end
+
+-- Zapne nebo vypne slizovou návnadu.
+function FishingService.ToggleBait(player)
+	local data = PlayerData.Get(player)
+	if not data or sessions[player] then
+		return false
+	end
+	player:SetAttribute("Bait", not player:GetAttribute("Bait") and data.Slime > 0 or nil)
+	return true
 end
 
 function FishingService.Sell(player)

@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Equipment = require(Modules:WaitForChild("Equipment"))
 local Fishing = require(Modules:WaitForChild("Fishing"))
 local Items = require(Modules:WaitForChild("Items"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
@@ -49,6 +50,14 @@ function FishingGame.Create(gui)
 	end)
 	local caption = button:FindFirstChild("Caption", true)
 	local note = Theme.Pill({ Name = "Note", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Visible = false, Parent = root }, { Text = "", TextSize = 20, Height = 40, Border = true, Outline = 2 })
+	-- Přepínač návnady vedle nahazování: sliz na háček.
+	local bait, baitFace = Theme.Button({ Name = "Bait", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, 134, 1, 0), Size = UDim2.fromOffset(150, 58), Visible = false, Parent = root }, Theme.Sets.Grey, { Radius = 20, Lip = 6 }, function()
+		task.spawn(function()
+			Remotes.Action:InvokeServer("bait")
+		end)
+	end)
+	Icons.Supply("Slime", { Position = UDim2.fromOffset(8, 5), Size = UDim2.fromOffset(42, 42), Parent = baitFace })
+	local baitText = Theme.Label({ Name = "Text", Text = "", TextSize = 17, Outline = 2, TextWrapped = true, Position = UDim2.fromOffset(54, 4), Size = UDim2.new(1, -60, 1, -14), Parent = baitFace })
 	local alarm = Theme.Label({ Name = "Alarm", Text = "!", TextSize = 92, TextColor3 = Theme.Gold, Outline = 6, Center = true, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -62), Size = UDim2.fromOffset(120, 100), Visible = false, Parent = root })
 
 	-- Souboj: ryba jezdí po dráze, hráč nad ní drží zelené pole.
@@ -74,6 +83,10 @@ function FishingGame.Create(gui)
 
 	local function show()
 		button.Visible = phase == "Idle" and spot ~= nil and rod ~= nil and not note.Visible or phase == "Bite"
+		local using = Players.LocalPlayer:GetAttribute("Bait") == true
+		bait.Visible = button.Visible and phase == "Idle" and state ~= nil and (state.Slime or 0) > 0
+		baitText.Text = using and "Bait on" or "Use slime"
+		Theme.Paint(baitFace, using and Theme.Sets.Green or Theme.Sets.Grey)
 		alarm.Visible = phase == "Bite"
 		panel.Visible = phase == "Reel"
 		caption.Text = (phase == "Bite" and "Pull!" or "Cast") .. key
@@ -185,7 +198,7 @@ function FishingGame.Create(gui)
 
 	function self.Update(newState)
 		state = newState
-		rod = Fishing.BestRod(state.Owned)
+		rod = Equipment.Rod(state)
 		show()
 	end
 
@@ -207,6 +220,7 @@ function FishingGame.Create(gui)
 
 	function self.Start()
 		current = self
+		Players.LocalPlayer:GetAttributeChangedSignal("Bait"):Connect(show)
 		UserInputService.InputBegan:Connect(function(input, processed)
 			if phase == "Reel" and isHold(input) then
 				holding = true
@@ -227,7 +241,7 @@ function FishingGame.Create(gui)
 					spot = state and look() or nil
 					if spot and not rod and not hinted then
 						hinted = true
-						say("Want to fish? Finn sells rods on the village pier", HINT_SECONDS)
+						say("Want to fish? Shelby sells simple rods, Finn the better ones", HINT_SECONDS)
 					end
 					show()
 				end

@@ -45,6 +45,7 @@ Theme.Rarity = {
 	Rare = Theme.Sets.Blue,
 	Epic = Theme.Sets.Purple,
 	Legendary = Theme.Sets.Gold,
+	Mythic = { Main = rgb(236, 60, 110), Dark = rgb(172, 30, 78), Light = rgb(255, 140, 176) },
 	["Forest fruit"] = { Main = rgb(92, 116, 214), Dark = rgb(61, 83, 173), Light = rgb(143, 162, 240) },
 	["Squirrel loot"] = { Main = rgb(185, 121, 63), Dark = rgb(138, 85, 40), Light = rgb(220, 164, 110) },
 	["Shelby's lost item"] = Theme.Sets.Teal,

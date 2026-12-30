@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local TraderGoods = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("TraderGoods"))
 local Payout = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Payout"))
 local Coins = require(script.Parent:WaitForChild("Coins"))
 local Plates = require(script.Parent:WaitForChild("Plates"))
@@ -280,7 +281,9 @@ function Trader.Start()
 		pin.Name = "ShelbyPin"
 		pin.Parent = workspace.Terrain
 		pin.WorldPosition = body.Position + v(0, NAME_HEIGHT, 0)
-		Plates.Person(pin, { Name = "Shelby", Role = "Fruit and nut trader", Icon = "IconBerries", Set = "Teal" })
+		Plates.Person(pin, { Name = "Shelby", Role = "Fruit and nut trader", Icon = "IconBerries", Set = "Teal", Clock = function()
+			return "New goods in " .. TraderGoods.Clock(os.time())
+		end })
 		body:GetAttributeChangedSignal("Shake"):Connect(function()
 			if trader and trader.CFrame then
 				Sounds.At("TreeShake", trader.CFrame.Position + v(0, 3, 0), 1.3, 0.6)

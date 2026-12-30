@@ -1,0 +1,22 @@
+-- Zásoby od Shelbyho a z beden: lepidlo, provázky a hřebíky na výrobu, mapa k truhle. Sliz se počítá zvlášť (data.Slime).
+local Supplies = {}
+
+Supplies.Max = 99
+Supplies.Order = { "Slime", "Rope", "Nails", "Gem", "Map" }
+Supplies.List = {
+	Slime = { Name = "Snail slime", Text = "Speeds you up, works as bait and glues things together", Cost = 90, Color = Color3.fromRGB(126, 217, 87) },
+	Rope = { Name = "Snail-spun rope", Text = "For crafting at Bram's", Cost = 120, Color = Color3.fromRGB(214, 180, 120) },
+	Nails = { Name = "Crooked nails", Text = "For crafting at Bram's", Cost = 60, Color = Color3.fromRGB(160, 172, 184) },
+	Gem = { Name = "Moon gem", Text = "Rare. The best crafts need one", Cost = 2600, Color = Color3.fromRGB(170, 140, 255) },
+	Map = { Name = "Treasure map", Text = "Leads you to the nearest chest", Cost = 900, Color = Color3.fromRGB(240, 220, 170) },
+}
+
+-- Kolik jich hráč má. data = data hráče nebo přehled u klienta.
+function Supplies.Count(data, id)
+	if id == "Slime" then
+		return data.Slime or 0
+	end
+	return data.Supplies and data.Supplies[id] or 0
+end
+
+return Supplies

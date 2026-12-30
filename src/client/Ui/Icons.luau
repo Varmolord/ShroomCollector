@@ -2,6 +2,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Equipment = require(Modules:WaitForChild("Equipment"))
 local FruitModels = require(Modules:WaitForChild("FruitModels"))
 local Items = require(Modules:WaitForChild("Items"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
@@ -209,6 +210,93 @@ function Icons.Model(name, properties)
 	return show(name, source and slant(name, clean(source:Clone())), properties)
 end
 
+-- Obarví model podle tint, světlé a tmavé díly zůstanou od sebe poznat.
+local function dye(model, tint)
+	for _, part in ipairs(tint and model and model:GetDescendants() or {}) do
+		if part:IsA("BasePart") then
+			local _, _, bright = part.Color:ToHSV()
+			local shade = 0.45 + bright * 0.65
+			part.Color = Color3.new(math.min(1, tint.R * shade), math.min(1, tint.G * shade), math.min(1, tint.B * shade))
+		end
+	end
+	return model
+end
+
+-- Zásoby jsou poskládané z obyčejných dílů: { tvar, velikost, poloha, natočení ve stupních, barva, materiál }.
+local BLOCK, BALL, ROUND, WEDGE = Enum.PartType.Block, Enum.PartType.Ball, Enum.PartType.Cylinder, Enum.PartType.Wedge
+local v = Vector3.new
+local SUPPLIES = {
+	Rope = {},
+	Nails = {},
+	Gem = {
+		{ BLOCK, v(1.5, 1.5, 1.5), v(0, 0, 0), v(35, 45, 0), rgb(166, 132, 255), Enum.Material.Glass },
+		{ BLOCK, v(1.15, 1.15, 1.15), v(0, 0, 0), v(35, 45, 60), rgb(206, 186, 255), Enum.Material.Neon },
+		{ BALL, v(0.5, 0.5, 0.5), v(0.95, 0.95, 0.4), v(0, 0, 0), rgb(255, 255, 255), Enum.Material.Neon },
+		{ BALL, v(0.3, 0.3, 0.3), v(-1, -0.7, 0.5), v(0, 0, 0), rgb(255, 255, 255), Enum.Material.Neon },
+	},
+	Map = {
+		{ BLOCK, v(2.6, 2, 0.12), v(0, 0, 0), v(0, 0, 0), rgb(240, 220, 170), Enum.Material.SmoothPlastic },
+		{ ROUND, v(2.2, 0.42, 0.42), v(-1.3, 0, 0.1), v(0, 0, 90), rgb(214, 184, 122), Enum.Material.SmoothPlastic },
+		{ ROUND, v(2.2, 0.42, 0.42), v(1.3, 0, 0.1), v(0, 0, 90), rgb(214, 184, 122), Enum.Material.SmoothPlastic },
+		{ BLOCK, v(0.62, 0.16, 0.06), v(0.55, 0.35, 0.09), v(0, 0, 45), rgb(214, 58, 48), Enum.Material.SmoothPlastic },
+		{ BLOCK, v(0.62, 0.16, 0.06), v(0.55, 0.35, 0.09), v(0, 0, -45), rgb(214, 58, 48), Enum.Material.SmoothPlastic },
+		{ BLOCK, v(0.26, 0.12, 0.06), v(0.1, 0.05, 0.09), v(0, 0, 30), rgb(122, 83, 56), Enum.Material.SmoothPlastic },
+		{ BLOCK, v(0.26, 0.12, 0.06), v(-0.3, -0.2, 0.09), v(0, 0, 40), rgb(122, 83, 56), Enum.Material.SmoothPlastic },
+		{ BLOCK, v(0.26, 0.12, 0.06), v(-0.65, -0.5, 0.09), v(0, 0, 35), rgb(122, 83, 56), Enum.Material.SmoothPlastic },
+	},
+	Dust = {
+		{ BALL, v(1.8, 1.8, 1.8), v(0, -0.35, 0), v(0, 0, 0), rgb(122, 78, 176), Enum.Material.SmoothPlastic },
+		{ ROUND, v(0.35, 1.15, 1.15), v(0, 0.62, 0), v(0, 0, 90), rgb(255, 214, 94), Enum.Material.SmoothPlastic },
+		{ ROUND, v(0.5, 1.4, 1.4), v(0, 0.95, 0), v(0, 0, 90), rgb(150, 104, 204), Enum.Material.SmoothPlastic },
+		{ BALL, v(0.42, 0.42, 0.42), v(0.6, 1.6, 0.3), v(0, 0, 0), rgb(255, 170, 240), Enum.Material.Neon },
+		{ BALL, v(0.3, 0.3, 0.3), v(-0.35, 1.8, 0.2), v(0, 0, 0), rgb(190, 240, 255), Enum.Material.Neon },
+		{ BALL, v(0.24, 0.24, 0.24), v(0.1, 1.45, 0.5), v(0, 0, 0), rgb(255, 240, 170), Enum.Material.Neon },
+	},
+}
+-- Smotané lano a tři pokřivené hřebíky.
+for index = 0, 13 do
+	local angle = index / 14 * math.pi * 2
+	table.insert(SUPPLIES.Rope, { ROUND, v(0.62, 0.42, 0.42), v(math.cos(angle) * 1, math.sin(angle) * 1, 0.16), v(0, 0, math.deg(angle) + 90), index % 2 == 0 and rgb(222, 188, 128) or rgb(190, 152, 94), Enum.Material.SmoothPlastic })
+	table.insert(SUPPLIES.Rope, { ROUND, v(0.5, 0.4, 0.4), v(math.cos(angle) * 0.78, math.sin(angle) * 0.78, -0.2), v(0, 0, math.deg(angle) + 90), index % 2 == 0 and rgb(190, 152, 94) or rgb(222, 188, 128), Enum.Material.SmoothPlastic })
+end
+for index, turn in ipairs({ -28, 4, 34 }) do
+	local x = (index - 2) * 0.62
+	local lean = CFrame.new(x, 0, index * 0.12) * CFrame.Angles(0, 0, math.rad(turn))
+	table.insert(SUPPLIES.Nails, { ROUND, v(2, 0.26, 0.26), (lean * CFrame.new(0, 0, 0)).Position, v(0, 0, turn + 90), rgb(160, 172, 184), Enum.Material.Metal })
+	table.insert(SUPPLIES.Nails, { ROUND, v(0.18, 0.72, 0.72), (lean * CFrame.new(0, 1.02, 0)).Position, v(0, 0, turn + 90), rgb(198, 208, 218), Enum.Material.Metal })
+end
+VIEWS.Rope, VIEWS.Nails, VIEWS.Map, VIEWS.Dust, VIEWS.Gem = { 0.25, 0.15, 1 }, { 0.2, 0.1, 1 }, { 0.2, 0.12, 1 }, { 0.3, 0.12, 1 }, { 0.3, 0.12, 1 }
+
+function Icons.BuildSupply(id)
+	local model = Instance.new("Model")
+	model.Name = id
+	for _, info in ipairs(SUPPLIES[id]) do
+		local part = Instance.new("Part")
+		part.Shape, part.Size, part.Color, part.Material = info[1], info[2], info[5], info[6]
+		part.CFrame = CFrame.new(info[3]) * CFrame.Angles(math.rad(info[4].X), math.rad(info[4].Y), math.rad(info[4].Z))
+		part.Anchored, part.CanCollide = true, false
+		part.Parent = model
+	end
+	return model
+end
+
+-- Zásoba (Supplies) nebo čarovný prach.
+function Icons.Supply(id, properties)
+	if id == "Slime" then
+		return Icons.Model("IconSlime", properties)
+	end
+	return show(id, Icons.BuildSupply(id), properties)
+end
+
+-- Kus výbavy, nebo jen jméno jeho základu.
+function Icons.Gear(item, properties)
+	local base = Equipment.Bases[type(item) == "table" and item.Base or item]
+	local source = template(base.Icon)
+	local frame = show(base.Icon, source and dye(slant(base.Icon, clean(source:Clone())), base.Tint), properties)
+	frame:SetAttribute("GearId", base.Tint and (type(item) == "table" and item.Base or item) or nil)
+	return frame
+end
+
 -- variant = která ze tří variant se má ukázat (bez ní obyčejná).
 function Icons.Mushroom(id, properties, hidden, variant)
 	local data = MushroomData[id]
@@ -261,6 +349,7 @@ function Icons.Item(id, properties, hidden)
 	local name = GOODS[id] or Items.Get(id).Icon
 	local source = name and template(name)
 	local model = name and (source and source:Clone()) or not name and FruitModels.Create(id) or nil
+	dye(model, Items.Get(id).Tint)
 	for _, part in ipairs(hidden and model and model:GetDescendants() or {}) do
 		if part:IsA("BasePart") then
 			part.Color, part.Material = HIDDEN, Enum.Material.SmoothPlastic

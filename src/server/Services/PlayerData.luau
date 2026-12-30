@@ -4,6 +4,10 @@ local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Equipment = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Equipment"))
+
 local PlayerData = {}
 
 local STORE_NAME = "PlayerData_v1"
@@ -24,6 +28,13 @@ local TEMPLATE = {
 	Fish = {}, -- [id ryby] = největší chycená v cm
 	Settings = {}, -- [id nastavení] = hodnota, chybějící mají výchozí (viz Settings)
 	Tutorial = "", -- "" = nenabídnutý, start = rozehraný, done nebo skip
+	Gears = {}, -- [uid] = kus výbavy (viz Equipment)
+	Worn = {}, -- [druh] = uid nasazeného kusu
+	GearSerial = 0,
+	Supplies = {}, -- [id] = počet (viz Supplies)
+	Chests = {}, -- [truhla nebo kokon] = kdy ji hráč naposledy otevřel
+	Dust = 0, -- čarovný prach z rozebrané výbavy
+	Shelby = { Window = -1, Offers = {} }, -- co Shelby hráči zrovna nabízí
 	Market = {}, -- nabídky na tržišti: { Key, Id, Count, Value, Price }
 	Loot = {}, -- [věc ze Shelbyho domečku] = kdy ji hráč naposledy vzal
 	Seen = {}, -- [id biomu nebo postavy] = true, co už má hráč na mapě (viz Landmarks)
@@ -60,6 +71,22 @@ local function reconcile(data, template)
 	return data
 end
 
+-- Pruty a batoh ze starší verze hry se změní na výbavu se staty.
+local function migrate(data)
+	local kept = { "WillowRod", "BambooRod", "ReefRod", "ClockworkRod", "RoyalRod", "StarfallRod", "TrailPack" }
+	for _, base in ipairs(kept) do
+		if data.Owned[base] then
+			data.Owned[base] = nil
+			data.GearSerial += 1
+			local uid = "g" .. data.GearSerial
+			local item = Equipment.Roll({ Base = base, Rarity = 2, Level = data.Level })
+			data.Gears[uid] = item
+			data.Worn[Equipment.Bases[base].Kind] = uid -- nejlepší prut je v seznamu poslední
+		end
+	end
+	return data
+end
+
 local function keyFor(userId)
 	return "player_" .. userId
 end
@@ -81,7 +108,7 @@ local function tryLoad(userId, session)
 			if lock and os.time() - lock.Time < LOCK_EXPIRES_SECONDS then
 				return nil -- data má otevřená jiná relace
 			end
-			loaded = reconcile(old.Data or {}, TEMPLATE)
+			loaded = migrate(reconcile(old.Data or {}, TEMPLATE))
 			return { Data = loaded, Lock = { Id = session, Time = os.time() } }
 		end)
 	end)
