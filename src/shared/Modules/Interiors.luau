@@ -37,7 +37,7 @@ Interiors.Rooms = {
 	} },
 	Smithy = { Name = "Bram's smithy", Door = 5.6, Width = 34, Depth = 28, Height = 17, Wall = rgb(150, 142, 138), Floor = rgb(108, 102, 98), Stone = true, Items = {
 		{ "Hearth", -9, -10.6 }, { "Anvil", -4, -1 }, { "Rack", 6, -13.4 }, { "Counter", 9, -4, 0, 0.85 }, { "Barrel", -15, -2 }, { "Barrel", -15, 1.4 }, { "Workbench", 14, 5, -90 }, { "Rack", -16.4, 7, 90, 0.8 },
-	}, Keeper = { Id = "Bram", X = 9, Z = -8 } },
+	}, Keeper = { Id = "Bram", X = -5.6, Z = -5.1 } },
 	Store = { Name = "Mabel's lucky charms", Door = 6.6, Width = 34, Depth = 28, Height = 16, Wall = rgb(226, 208, 240), Floor = rgb(130, 88, 70), Items = {
 		{ "Potions", -9, -13 }, { "Potions", 0, -13 }, { "Potions", 9, -13 }, { "Counter", 0, -5 }, { "Rug", 0, 5 }, { "Shelf", -15.6, 1, 90 }, { "Shelf", 15.6, 1, -90 }, { "Plant", 14.6, 11.4 }, { "Plant", -14.6, 11.4 },
 	}, Keeper = { Id = "Mabel", X = 0, Z = -8.6 } },

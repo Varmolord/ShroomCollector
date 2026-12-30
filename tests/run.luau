@@ -701,6 +701,9 @@ do
 		local model = Manifest["Folk" .. id] and (id == "Nettie" or id == "Bram" or id == "Mabel" or id == "Finn") and "Folk" .. id or Givers.Get(id).Model
 		local known = { Eyes = true }
 		for _, info in Manifest[model].Parts do known[info.Joint or "Body"] = true end
+		-- Drobnosti, které k postavě přidá WorldBuilder.
+		for name in ("Thread Leather OldLine Bobber Line Fish Ring"):gmatch("%S+") do known[name] = true end
+		for index = 1, 8 do for _, name in { "Stitch", "Spark", "Drop", "Tail" } do known[name .. index] = true end end
 		local trace, ok, lost = "", true, ""
 		for step = 0, 90 do
 			local joints, body = Folk.Solve(id, step / 9, step % 30 / 30, 0.3)

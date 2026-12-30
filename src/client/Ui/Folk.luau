@@ -20,6 +20,8 @@ local PITCH = { Finn = 1.18, Nettie = 1.45, Bram = 0.72, Mabel = 1.3 }
 local v, about, ease = Vector3.new, Puppet.About, Puppet.Ease
 local sin, cos, abs, max, pi = math.sin, math.cos, math.abs, math.max, math.pi
 local ONE = v(1, 1, 1)
+local GONE = { CFrame = CFrame.new(), Scale = v(0, 0, 0) }
+local HEAR = 55 -- jak daleko je práce postav slyšet
 
 -- Kostra paží odpovídá funkci arms v assets/source/folk.js: x = šířka ramen, y = jejich výška.
 local function rig(x, y)
@@ -142,31 +144,79 @@ Acts.Starfall = { Head = 4.2, Rig = rig(0.95, 3.4), Pose = function(J, t, g, bon
 	return { y = 0.12 + sin(t * 1.8) * 0.12 }
 end }
 
--- Nettie: šije batoh jehlou. Zdraví, zvedne ho a pyšně ukáže.
-Acts.Nettie = { Head = 4.1, Rig = {
+-- Rovná čára z bodu a do bodu b (vlasec, nit). Díl je studový kousek podél osy Z.
+local function line(a, b)
+	local gap = b - a
+	if gap.Magnitude < 0.02 then
+		return GONE
+	end
+	local up = abs(gap.X) + abs(gap.Z) < 0.01 and v(1, 0, 0) or v(0, 1, 0)
+	return { CFrame = CFrame.lookAt((a + b) / 2, b, up), Scale = v(1, 1, gap.Magnitude) }
+end
+
+-- Drobky rozlétnuté z jednoho místa: t = kolik sekund od výbuchu, trvá půl sekundy.
+local function burst(J, name, count, from, t, reach, height)
+	for index = 1, count do
+		local angle = index / count * pi * 2 + 0.4
+		local alive = t > 0 and t < 0.55
+		J[name .. index] = alive and Puppet.Put(from + v(cos(angle) * reach * t * 2, height * 4 * t * (0.6 - t) * (1 + index % 2 * 0.5), sin(angle) * reach * t * 2), 1 - t * 1.2) or GONE
+	end
+end
+
+-- Nettie: na stolku sešívá kus kůže, steh po stehu. Z hotové kůže je brašna, tu zvedne a pyšně ukáže. Zdraví mávnutím.
+local STITCHES, STITCH_SECONDS = 8, 1.15
+local SEAM = v(-0.62, 2.5, 2.75)
+Acts.Nettie = { Head = 4.1, Free = { Leather = true }, Rig = {
 	R = { Shoulder = v(1.2, 3.4, 0.3), Elbow = v(2.2, 3, 1), Hand = v(1.8, 3.6, 2.2), Pole = v(0.8, -1, 0.1) },
 	L = { Shoulder = v(-1.2, 3.4, 0.3), Elbow = v(-2.1, 2.6, 0.9), Hand = v(-1.4, 2.7, 2.2), Pole = v(-0.8, -1, 0.1) },
 }, Pose = function(J, t, g, bones)
-	local stitch = (t * 1.1) % 1
-	local pull = ease(stitch, 0.1, 0.55) * (1 - ease(stitch, 0.7, 0.98)) * (1 - g)
-	hold(J, bones, "R", v(0.1, 2.9, 2.9):Lerp(v(2, 4.4, 2.3), pull):Lerp(v(2, 5, 1.6), g), 0, 0, -0.4 + pull * 0.6)
-	local hand = arm(J, bones, "L", v(-1.4, 2.7 + sin(t * 2) * 0.04, 2.2):Lerp(v(-1.2, 4.2, 2.5), g))
-	J.Work = about(v(-0.9, 2.6, 2.7), g * -0.1, g * sin(t * 4) * 0.25, 0, 1, hand - bones.L.Hand)
-	J.Head = about(v(0, 4.1, 0), 0.2 * (1 - g) - pull * 0.08, -0.12 * (1 - g), sin(t * 0.9) * 0.05)
-	return { y = 0, rz = sin(t * 1.2) * 0.02 }
-end }
--- Bram: buší kladivem a utírá si čelo. Zdraví kladivem nad hlavou.
-Acts.Bram = { Head = 4.6, Rig = {
+	local cycle = t % 16
+	local sewing = STITCHES * STITCH_SECONDS
+	local done = math.min(STITCHES, math.floor(cycle / STITCH_SECONDS))
+	local u = cycle < sewing and cycle % STITCH_SECONDS / STITCH_SECONDS or 1
+	local hole = SEAM + v(done * 0.24, 0, 0)
+	-- Jehla: zapíchnout, projet kůží, vytáhnout nit nahoru.
+	local down = ease(u, 0, 0.28) * (1 - ease(u, 0.42, 0.88))
+	local tip = (hole + v(0.55, 1.35, 0.1)):Lerp(hole - v(0, 0.12, 0), down)
+	local show = ease(cycle, sewing + 0.5, sewing + 1.4) * (1 - ease(cycle, 13.6, 14.3))
+	local bag = v(0.1, 2.9, 2.8):Lerp(v(0.1, 4.05, 3.1), show)
+	local work = cycle > sewing + 0.3 and cycle < 14.4
+	local needle = work and 0 or 1
+	local hand = arm(J, bones, "R", (tip + v(0, 1.15, -0.1)):Lerp(bag + v(1.05, -0.1, -0.35), work and 1 or 0))
+	J.Item = about(bones.R.Hand, 0, 0, 0, needle, hand - bones.R.Hand)
+	local eye = hand + v(0, -0.15, 0.1)
+	J.Thread = not work and done > 0 and line(SEAM + v((done - 0.5) * 0.24, 0.02, 0), eye) or GONE
+	arm(J, bones, "L", v(-0.95, 2.75, 2.55):Lerp(bag + v(-1.05, -0.1, -0.35), work and 1 or 0):Lerp(v(-2.1, 5.2 + sin(t * 13) * 0.35, 1), g))
+	-- Hotová kůže se promění v brašnu a na stůl přijde nová.
+	local leather = (1 - ease(cycle, sewing + 0.1, sewing + 0.4)) + ease(cycle, 14.7, 15.4)
+	J.Leather = { CFrame = CFrame.new(SEAM + v(0.84, -0.06, 0)), Scale = v(leather, 1, leather) }
+	for index = 1, STITCHES do
+		local sewn = index <= done and leather > 0.9 and cycle < 14
+		J["Stitch" .. index] = sewn and Puppet.Put(SEAM + v((index - 0.5) * 0.24, 0.02, 0), 1) or GONE
+	end
+	local pop = work and ease(cycle, sewing + 0.3, sewing + 0.6) * (1 - ease(cycle, 14, 14.4)) or 0
+	J.Work = about(v(-0.9, 2.6, 2.7), 0, show * sin(t * 2.2) * 0.35, 0, pop, bag - v(-0.9, 2.6, 2.7))
+	J.Head = about(v(0, 4.1, 0), 0.3 * (1 - show) * (1 - g) - down * 0.05, 0.06 * (done - 4) * 0.4 * (1 - show), show * sin(t * 2.2) * 0.1)
+	return { y = show * abs(sin(t * 5)) * 0.1, rx = 0.05 * (1 - show), rz = sin(t * 1.2) * 0.015 }
+end, Beats = { { 16, 14.1, "PackNew", 1.2 } } }
+-- Bram: kove na kovadlině, od žhavého kusu lítají jiskry, a po čtyřech ranách si odfoukne. Zdraví kladivem nad hlavou.
+local INGOT = v(1.4, 3.45, 4.1)
+Acts.Bram = { Head = 4.6, Free = { Spark1 = true, Spark2 = true, Spark3 = true, Spark4 = true, Spark5 = true, Spark6 = true }, Rig = {
 	R = { Shoulder = v(1.5, 3.9, 0.2), Elbow = v(2.8, 3.6, 0.9), Hand = v(2.9, 5, 1.7), Pole = v(0.8, -1, 0.1) },
 	L = { Shoulder = v(-1.5, 3.9, 0.2), Elbow = v(-2.5, 2.8, 0.8), Hand = v(-1.9, 2.7, 2.3), Pole = v(-0.8, -1, 0.1) },
 }, Pose = function(J, t, g, bones)
-	local beat = t % 1.5
-	local lift = (ease(beat, 0.1, 0.8) - ease(beat, 0.85, 0.98)) * (1 - g)
-	hold(J, bones, "R", v(2.6, 3.6, 2.4):Lerp(v(2.7, 5.7, 1), lift):Lerp(v(2.6, 6.2 + sin(t * 7) * 0.2, 0.8), g), 0.9 - lift * 1.3 - g * 0.9, 0, 0)
-	arm(J, bones, "L", v(-1.9, 2.7, 2.3):Lerp(v(-2.6, 3, 0.9), g))
-	J.Head = about(v(0, 4.6, 0), 0.16 * (1 - g) - lift * 0.1, 0.1 * (1 - g), 0)
-	return { y = 0, rx = 0.05 * (1 - lift) * (1 - g), rz = sin(t * 0.9) * 0.02 }
-end }
+	local cycle = t % 8
+	local working = cycle < 5.6
+	local beat = working and cycle % 1.4 or 0
+	local lift = working and (ease(beat, 0.1, 0.85) - ease(beat, 0.95, 1.06)) * (1 - g) or 0
+	local rest = ease(cycle, 5.7, 6.3) * (1 - ease(cycle, 7.4, 8)) * (1 - g)
+	local grip = v(1.45, 3.95, 2):Lerp(v(2.2, 5.6, 0.9), lift):Lerp(v(2.3, 3.4, 1.9), rest):Lerp(v(2.6, 6.2 + sin(t * 7) * 0.2, 0.8), g)
+	hold(J, bones, "R", grip, 1.55 - lift * 1.9 - rest * 0.5 - g * 1.5, 0, 0)
+	arm(J, bones, "L", v(-1.2, 3.3, 2.5):Lerp(v(-0.5 + sin(t * 8) * 0.25, 5.9, 1.9), rest):Lerp(v(-2.6, 3, 0.9), g))
+	burst(J, "Spark", 6, INGOT, working and g < 0.1 and cycle >= 1.4 and beat + 0.34 or working and g < 0.1 and beat - 1.06 or -1, 1.5, 1.6)
+	J.Head = about(v(0, 4.6, 0), 0.2 * (1 - g) * (1 - rest) - lift * 0.1, -0.12 * (1 - g), 0)
+	return { y = 0, rx = 0.06 * (1 - lift) * (1 - g), rz = sin(t * 0.9) * 0.015 }
+end, Beats = { { 1.4, 1.05, "MagnusIdle", 1.1, 0.5 } } }
 
 -- Mabel: protřepává lektvar a hypnotizuje ho pohledem. Zdraví zamrskáním ocasu a packou.
 Acts.Mabel = { Head = 4.3, Rig = {
@@ -180,22 +230,86 @@ Acts.Mabel = { Head = 4.3, Rig = {
 	J.Head = about(v(0, 4.3, 0), 0.05, -0.18 * (1 - g), sin(t * 1.1) * 0.08)
 	return { y = 0, rz = sin(t * 1.1) * 0.035 }
 end }
--- Finn: pohupuje prutem, občas prudce zasekne. Zdraví packou s rybou nad hlavou.
-Acts.Finn = { Head = 5.2, Rig = {
+-- Finn doopravdy rybaří: nahodí vedle mola, čeká, splávek se potopí, zasekne, vytáhne rybu a hodí ji do kyblíku.
+-- V kyblíku přibývají ocásky, po třetí rybě ho vyprázdní. Zdraví mávnutím volnou packou.
+local FINN_CYCLE = 17
+local ROD_TIP = v(2.3, 10, 4)
+local BUCKET = v(-1.75, 0, 2.55) -- stejné místo má ve WorldBuilderu
+local FINN_FREE = { Bobber = true, Line = true, Fish = true, Ring = true, Tail1 = true, Tail2 = true, Tail3 = true }
+for index = 1, 6 do
+	FINN_FREE["Drop" .. index] = true
+end
+Acts.Finn = { Head = 5.2, Free = FINN_FREE, Rig = {
 	R = { Shoulder = v(1.1, 4, 0.2), Elbow = v(2.2, 3.4, 0.8), Hand = v(2.3, 4.1, 1.8), Pole = v(0.8, -1, 0.1) },
 	L = { Shoulder = v(-1.1, 4, 0.2), Elbow = v(-2.1, 2.9, 0.6), Hand = v(-2.2, 2.6, 1.9), Pole = v(-0.8, -1, 0.1) },
 }, Pose = function(J, t, g, bones)
-	local cycle = t % 8
-	local tug = ease(cycle, 5, 5.15) * (1 - ease(cycle, 5.5, 6.4)) * (1 - g)
-	hold(J, bones, "R", v(2.3, 4 + sin(t * 1.7) * 0.08 + tug * 0.7, 1.8 - tug * 0.5), sin(t * 1.7) * 0.05 - tug * 0.5, 0, 0)
-	arm(J, bones, "L", v(-2.2, 2.6 + sin(t * 1.3) * 0.06, 1.9):Lerp(v(-2.2, 5.4 + sin(t * 10) * 0.35, 1.2), g))
-	J.Head = about(v(0, 5.2, 0), -tug * 0.15, sin(t * 0.5) * 0.3 * (1 - g) * (1 - tug), sin(t * 0.9) * 0.05)
-	return { y = tug * 0.1 + g * abs(sin(t * 8)) * 0.25, rx = -tug * 0.12, rz = sin(t * 1.1) * 0.03 }
-end }
+	local c = t % FINN_CYCLE
+	-- turn = kam prut ukazuje do strany (kladně k vodě), lean = jak moc je skloněný dopředu.
+	local windup = ease(c, 0.2, 0.8) * (1 - ease(c, 0.85, 1.05))
+	local strike = ease(c, 9, 9.15) * (1 - ease(c, 11.4, 12.2))
+	local fight = c > 9.15 and c < 11.2 and 1 or 0
+	local swing = ease(c, 11.2, 12.3) * (1 - ease(c, 13.6, 14.6))
+	local turn = 1.15 - swing * 2.12
+	local lean = 0.32 - windup * 0.95 - strike * 0.4 + swing * 0.3 + fight * sin(t * 26) * 0.05 + sin(t * 1.4) * 0.02
+	local rest = bones.R.Hand
+	local hand = arm(J, bones, "R", v(2.35, 3.9, 1.5):Lerp(v(1.9, 4.5, 1.9), swing) + v(0, strike * 0.5 + windup * 0.7, -windup * 0.6))
+	J.Item = { CFrame = CFrame.new(hand) * CFrame.Angles(0, turn, 0) * CFrame.Angles(lean, 0, 0) * CFrame.new(-rest), Scale = ONE }
+	-- Volná packa: odpočívá na boku, při souboji pomáhá, pak přidrží rybu nad kyblíkem.
+	local guide = ease(c, 11.9, 12.4) * (1 - ease(c, 13, 13.6))
+	arm(J, bones, "L", v(-1.9, 2.5, 1.2):Lerp(hand + v(-0.5, -0.55, 0.2), fight * strike):Lerp(BUCKET + v(-0.35, 2.9, -0.35), guide):Lerp(v(-2.2, 5.5 + sin(t * 11) * 0.35, 1), g))
+	local happy = ease(c, 13, 13.3) * (1 - ease(c, 14.6, 15))
+	J.Head = about(v(0, 5.2, 0), 0.12 * fight + guide * 0.3 + sin(t * 0.8) * 0.03, (1 - g) * ((c < 11.2 and 0.45 or 0) * (1 - ease(c, 10.6, 11.2)) - guide * 0.4), sin(t * 0.9) * 0.05)
+	J.OldLine = GONE
+	return { y = happy * abs(sin(t * 8)) * 0.25, rx = -strike * 0.08, rz = sin(t * 1.1) * 0.02 - fight * strike * 0.06 }
+end, After = function(J, t, body, water)
+	local c = t % FINN_CYCLE
+	water = water or -3
+	local caught = math.floor(t / FINN_CYCLE) % 4 -- kolik ryb je v kyblíku na začátku kola, čtvrté kolo začíná znovu
+	local function place(point)
+		return body.CFrame * (point * body.Scale)
+	end
+	local tip = place(J.Item.CFrame * ROD_TIP)
+	local spot = v(6.6, water, -0.8)
+	local hanging = tip - v(0, 1.6, 0)
+	local float
+	if c < 1 then
+		float = hanging
+	elseif c < 1.9 then
+		local s = (c - 1) / 0.9
+		float = hanging:Lerp(spot, s) + v(0, sin(s * pi) * 2.6, 0)
+	elseif c < 11.2 then
+		-- Pohupuje se, dvakrát ho ryba oťukne a pak zmizí pod vodou.
+		local nibble = (c > 7 and c < 7.25 or c > 7.9 and c < 8.15) and 0.22 or 0
+		local under = ease(c, 8.75, 8.95)
+		float = spot + v(0, 0.1 + sin(t * 2.6) * 0.05 - nibble - under * 0.75, 0) + v(cos(t * 5), 0, sin(t * 4)) * (under * 0.7)
+	else
+		float = spot:Lerp(hanging, ease(c, 11.2, 12))
+	end
+	J.Bobber = Puppet.Put(float, 0.75)
+	J.Line = line(tip, float)
+	-- Ryba visí na vlasci hlavou nahoru, nad kyblíkem se pustí.
+	local drop = ease(c, 12.75, 13.05)
+	if c > 11.2 and c < 13.05 then
+		local held = float - v(0, 1.15, 0)
+		J.Fish = Puppet.Put(held:Lerp(BUCKET + v(0, 0.9, 0), drop), 0.85, 0, sin(t * 9) * 0.5, sin(t * 21) * 0.28 * (1 - drop))
+	else
+		J.Fish = GONE
+	end
+	local inside = caught >= 3 and (c < 13.05 and (c < 0.6 and 3 or 0) or 1) or caught + (c >= 13.05 and 1 or 0)
+	for index = 1, 3 do
+		local angle = index * 2.1
+		J["Tail" .. index] = index <= inside and Puppet.Put(BUCKET + v(cos(angle) * 0.32, 1.3 + abs(sin(t * 1.7 + index)) * 0.06, sin(angle) * 0.32), 0.9, sin(angle) * 0.35, angle, sin(t * (c > 13 and c < 14.5 and 22 or 3) + index * 2) * 0.16) or GONE
+	end
+	-- Kola a kapky na hladině při dopadu, záběru a vytažení.
+	local since = c >= 11.2 and c - 11.2 or c >= 8.8 and c - 8.8 or c >= 1.9 and c - 1.9 or -1
+	J.Ring = since >= 0 and since < 0.8 and { CFrame = CFrame.new(spot + v(0, 0.06, 0)) * CFrame.Angles(0, 0, pi / 2), Scale = v(0.6 + since * 3, 1, 0.6 + since * 3) } or GONE
+	burst(J, "Drop", 6, spot, since, 1.3, 1.5)
+end, Beats = { { FINN_CYCLE, 1.9, "BossSplash", 1.7, 0.4 }, { FINN_CYCLE, 8.8, "BossSplash", 1.6, 0.5 }, { FINN_CYCLE, 11.2, "BossSplash", 1.35, 0.7 }, { FINN_CYCLE, 13.05, "PorciniPlop", 1 } } }
 Folk.Acts = Acts
 
 -- Poloha všech kloubů v daném čase.
-function Folk.Solve(id, t, greet, yaw)
+-- water = hladina vody pod postavou (jen Finn).
+function Folk.Solve(id, t, greet, yaw, water)
 	local act = Acts[id]
 	local J = {}
 	local info = act.Pose(J, t, greet, act.Rig)
@@ -204,7 +318,11 @@ function Folk.Solve(id, t, greet, yaw)
 	J.Head = { CFrame = CFrame.new(0, act.Head, 0) * CFrame.Angles(0, yaw, 0) * CFrame.new(0, -act.Head, 0) * head.CFrame, Scale = head.Scale }
 	J.Eyes = J.Head
 	local breathe = 1 + sin(t * 1.9) * 0.012
-	return J, about(v(0, 0, 0), info.rx, info.ry, info.rz, v(info.sx or 1, breathe, info.sx or 1), v(0, info.y or 0, 0))
+	local body = about(v(0, 0, 0), info.rx, info.ry, info.rz, v(info.sx or 1, breathe, info.sx or 1), v(0, info.y or 0, 0))
+	if act.After then
+		act.After(J, t, body, water)
+	end
+	return J, body
 end
 
 local folk = {}
@@ -232,8 +350,18 @@ local function update(model, npc, now, dt, root)
 	if now > npc.NextBlink + 0.15 then
 		npc.NextBlink = now + 1.6 + math.random() * 4
 	end
-	local joints, body = Folk.Solve(npc.Id, now % 3600 + npc.Seed, greet, npc.Yaw)
-	Puppet.Apply(npc.Parts, npc.Origin, joints, body, { Blink = now > npc.NextBlink })
+	local act, t = Acts[npc.Id], now % 3600 + npc.Seed
+	-- Zvuky práce: { délka kola, kdy v něm zazní, zvuk, výška, hlasitost }.
+	if offset and offset.Magnitude < HEAR and npc.Time then
+		for _, beat in ipairs(act.Beats or {}) do
+			if npc.Time % beat[1] < beat[2] and t % beat[1] >= beat[2] and t - npc.Time < 1 then
+				Sounds.At(beat[3], npc.Origin.Position + v(0, 3, 0), beat[4], beat[5])
+			end
+		end
+	end
+	npc.Time = t
+	local joints, body = Folk.Solve(npc.Id, t, greet, npc.Yaw, model:GetAttribute("Water"))
+	Puppet.Apply(npc.Parts, npc.Origin, joints, body, { Blink = now > npc.NextBlink, Free = act.Free })
 end
 
 function Folk.Start()

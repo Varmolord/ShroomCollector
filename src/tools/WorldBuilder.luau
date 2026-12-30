@@ -243,6 +243,12 @@ local function create(models, name, cframe, options)
 			for _, attribute in ipairs({ "Hex", "Leaf", "Bark", "Offset", "Glow" }) do
 				item:SetAttribute(attribute, nil)
 			end
+			-- Oprava dílu bez nového importu: jiný kloub, nebo jiné místo.
+			local refit = options.Refit and options.Refit[hex .. " " .. (template:GetAttribute("Joint") or "Body")]
+			if refit then
+				offset = CFrame.new(refit.Center or offset.Position + (refit.Shift or Vector3.zero)) * offset.Rotation
+				item:SetAttribute("Joint", refit.Joint or template:GetAttribute("Joint"))
+			end
 			item.Size = template.Size * scale
 			item.CFrame = cframe * CFrame.new(offset.Position * scale) * offset.Rotation
 			item.CanCollide = not WALK_THROUGH[name] and not leaf and hex ~= SNOW
@@ -270,7 +276,7 @@ local function create(models, name, cframe, options)
 				item.Transparency = item:GetAttribute("Clear")
 				item.CastShadow = false
 			end
-			if Traders.IsLoose(item:GetAttribute("Joint")) then
+			if Traders.IsLoose(item:GetAttribute("Joint")) or refit and refit.Loose then
 				item.Transparency = 1 -- na místo ji dá až animace
 			end
 			item.Parent = model
@@ -351,6 +357,11 @@ function WorldBuilder.SurfaceMaterial(x, z, height, slope)
 	end
 	local radius = math.sqrt(x * x + z * z)
 	if WorldMap.Path(x, z) + math.noise(x / 7, z / 7, 4.5) * 3 < 5 or radius < 27 + math.noise(x / 10, z / 10, 6.5) * 8 then
+		return M.Ground
+	end
+	-- Ušlapaná hlína u Nettiina stolku, tráva by ho schovala.
+	local shop = WorldMap.Nettie
+	if (x - shop.X - 2) ^ 2 + (z - shop.Z) ^ 2 < 72 then
 		return M.Ground
 	end
 	if zone.Id == "Volcano" then
@@ -1224,23 +1235,72 @@ local function paintText(parent, cframe, size, lines)
 	end
 end
 
--- Rozcestníky ve vesnici: u každé cesty stojí šipka za každé místo, kam vede.
-local function buildArrowSigns(models, parent, exit)
-	for index, name in ipairs(exit.Names) do
-		local along = WorldMap.HubRadius - 6 + math.floor((index - 1) / 2) * 8
-		local side = index % 2 == 1 and 9 or -9
-		local ax, az = WorldMap.PathPoint(exit.Path, along - 3)
-		local bx, bz = WorldMap.PathPoint(exit.Path, along + 3)
-		local ahead = Vector3.new(bx - ax, 0, bz - az).Unit
-		local x, z = ax - ahead.Z * side, az + ahead.X * side
-		local position = Vector3.new(x, surface(x, z), z)
-		-- Osa X modelu (hrot šipky) míří od vesnice ven.
-		local at = CFrame.lookAt(position, position + ahead) * CFrame.Angles(0, math.rad(90), 0)
-		local model = create(models, "ArrowSign", at, { Parent = parent })
-		paintText(model, at * CFrame.new(0.35, 6.1, 0), Vector3.new(4.6, 1.25, 0), { name })
-		-- Text musí být až před deskou, která je 1.1 studu silná.
-		model.Text.Size = Vector3.new(4.6, 1.25, 1.16)
+-- Rozcestník u výjezdu z vesnice: jeden vysoký sloup a na něm cedule za každé místo, kam cesta vede.
+-- Skládá se z dílů obyčejné šipky (ArrowSign), takže nepotřebuje vlastní model.
+local SIGN_GAP = 2.15 -- výška jedné cedule i s mezerou
+local function buildSignpost(models, parent, exit)
+	local along, side = WorldMap.HubRadius - 6, 9.5
+	local ax, az = WorldMap.PathPoint(exit.Path, along - 3)
+	local bx, bz = WorldMap.PathPoint(exit.Path, along + 3)
+	local ahead = Vector3.new(bx - ax, 0, bz - az).Unit
+	local x, z = ax - ahead.Z * side, az + ahead.X * side
+	local position = Vector3.new(x, surface(x, z, 1.5) - 0.1, z)
+	-- Osa X (hrot cedule) míří ven z vesnice a trochu k cestě, aby šel nápis přečíst už při příchodu.
+	local base = CFrame.lookAt(position, position + ahead) * CFrame.Angles(0, math.rad(90), 0)
+	local model = Instance.new("Model")
+	model.Name = "Signpost"
+	local pieces = {}
+	for _, template in ipairs(models.ArrowSign:GetChildren()) do
+		pieces[template:GetAttribute("Hex")] = template
 	end
+	local function piece(hex, cframe, scale)
+		local template = pieces[hex]
+		local offset = template:GetAttribute("Offset")
+		local item = template:Clone()
+		for _, attribute in ipairs({ "Hex", "Leaf", "Bark", "Offset", "Glow" }) do
+			item:SetAttribute(attribute, nil)
+		end
+		-- Měřítko je po osách modelu, díl může být natočený jinak.
+		local turned = offset.Rotation:VectorToObjectSpace(scale)
+		item.Size = template.Size * Vector3.new(math.abs(turned.X), math.abs(turned.Y), math.abs(turned.Z))
+		item.CFrame = cframe * CFrame.new(offset.Position * scale) * offset.Rotation
+		item.CanTouch = false
+		item.Parent = model
+		return item
+	end
+	local count = #exit.Names
+	local top = 4.6 + count * SIGN_GAP
+	piece("#6e4c3b", base, Vector3.new(1.5, top / 7.46, 1.5))
+	local cap = Vector3.new(1.45, 1.3, 1.45)
+	piece("#8a5f3f", base * CFrame.new(0, top - 7.4 * cap.Y, 0), cap)
+	for _, hex in ipairs({ "#8b8f92", "#efe3cb", "#d8583a", "#fff4e0" }) do
+		piece(hex, base, Vector3.new(1.5, 1.5, 1.5))
+	end
+	for index, name in ipairs(exit.Names) do
+		-- První místo v seznamu je nejblíž, proto patří dolů. Cedule se střídavě natáčejí, ať to vypadá ručně přibité.
+		local height = 4.1 + (index - 1) * SIGN_GAP
+		local lean = math.rad(index % 2 == 0 and 3 or -2.5)
+		local turn = math.rad(30 + (index % 2 == 0 and 7 or -7))
+		local at = base * CFrame.new(0, height, 0) * CFrame.Angles(0, turn, lean)
+		local down = at * CFrame.new(index % 2 == 0 and 0.35 or -0.1, -6.1 * 1.1, 0.25)
+		local scale = Vector3.new(1.12, 1.1, 1.1)
+		piece("#c99a66", down, scale).CanCollide = false
+		piece("#4b4446", down, scale).CanCollide = false
+		if index == count then
+			piece("#6f8f3c", down, scale).CanCollide = false
+		end
+		-- Proužek v barvě biomu a jméno, z obou stran.
+		for _, zone in ipairs(WorldMap.Zones) do
+			if zone.Name == name then
+				part(model, { Name = "Stripe", Size = Vector3.new(0.42, 1.92, 1.3), CFrame = down * CFrame.new(-1.72, 6.71, 0), Color = zone.Color, CanCollide = false, Material = M.SmoothPlastic })
+			end
+		end
+		paintText(model, down * CFrame.new(1.18, 6.71, 0), Vector3.new(4.9, 1.3, 1.27), { name })
+		model.Text.Size = Vector3.new(4.9, 1.3, 1.27)
+		model.Text.Name = "Name" .. index
+	end
+	model.PrimaryPart = model:FindFirstChildWhichIsA("BasePart")
+	model.Parent = parent
 end
 
 -- Brána u vstupu do zóny, hráč pod ní prochází.
@@ -1330,16 +1390,111 @@ local function buildDoor(model, name, at)
 end
 
 -- Postava, u které se nakupuje.
+-- Opravy postav z balíčku, které nepotřebují nový import. Klíč = barva dílu a jeho kloub.
+local REFIT = {
+	Nettie = {
+		["#d9a441 Body"] = { Joint = "Head", Shift = Vector3.new(0, 0.06, 0.22) }, -- brýle patří na hlavu, ne do ní
+		["#d8dde6 Item"] = { Center = Vector3.new(1.8, 3.2, 2.3) }, -- jehla míří z packy dolů
+	},
+	Bram = {
+		["#d9a441 Body"] = { Joint = "Head" },
+	},
+	Finn = {
+		["#ffffff Item"] = { Joint = "OldLine", Loose = true }, -- vlasec se kreslí pokaždé znovu
+		["#e2574c Item"] = { Joint = "Bobber", Center = Vector3.zero, Loose = true },
+		["#7fb4cc ForeL"] = { Joint = "Fish", Center = Vector3.new(0, 0.25, 0), Loose = true },
+		["#5f98b4 ForeL"] = { Joint = "Fish", Center = Vector3.new(0, -0.95, 0), Loose = true },
+	},
+}
+
+-- Drobnosti, které animace (Ui/Folk) rozmisťuje: { kloub, velikost, barva, neon, tvar }.
+local LEATHER, THREAD = rgb(196, 134, 78), rgb(255, 214, 92)
+local LOOSE = {
+	Nettie = { { "Thread", Vector3.new(0.05, 0.05, 1), THREAD, true }, { "Leather", Vector3.new(2.7, 0.1, 1.15), LEATHER }, { "Leather", Vector3.new(2.3, 0.12, 0.8), rgb(214, 156, 98) } },
+	Bram = {},
+	Finn = { { "Line", Vector3.new(0.045, 0.045, 1), rgb(245, 250, 255) }, { "Ring", Vector3.new(0.06, 1, 1), rgb(222, 244, 255), false, Enum.PartType.Cylinder } },
+}
+for index = 1, 8 do
+	table.insert(LOOSE.Nettie, { "Stitch" .. index, Vector3.new(0.16, 0.06, 0.07), THREAD, true })
+end
+for index = 1, 6 do
+	table.insert(LOOSE.Bram, { "Spark" .. index, Vector3.new(0.13, 0.13, 0.13), rgb(255, 190, 80), true })
+	table.insert(LOOSE.Finn, { "Drop" .. index, Vector3.new(0.16, 0.16, 0.16), rgb(200, 236, 255), false, Enum.PartType.Ball })
+end
+for index = 1, 3 do
+	table.insert(LOOSE.Finn, { "Tail" .. index, Vector3.new(0.5, 0.72, 0.12), rgb(95, 152, 180) })
+	table.insert(LOOSE.Finn, { "Tail" .. index, Vector3.new(0.3, 0.6, 0.3), rgb(127, 180, 204) })
+end
+
+-- Nettiin šicí stolek: deska, nohy, cívka a jehelníček. at = kde Nettie stojí.
+local function buildSewingTable(parent, at)
+	local model = Instance.new("Model")
+	model.Name = "SewingTable"
+	local function add(size, x, y, z, color, shape, neon)
+		local flat = shape == Enum.PartType.Cylinder
+		local item = part(model, { Name = "Piece", Size = flat and Vector3.new(size.Y, size.X, size.Z) or size, CFrame = at * CFrame.new(x, y, z) * (flat and CFrame.Angles(0, 0, math.pi / 2) or CFrame.new()), Color = color, CanCollide = false, Material = neon and M.Neon or M.SmoothPlastic })
+		item.Shape = shape or Enum.PartType.Block
+	end
+	add(Vector3.new(4.4, 0.24, 1.7), 0.1, 2.24, 2.95, rgb(150, 106, 72))
+	add(Vector3.new(4.1, 0.3, 1.4), 0.1, 2.0, 2.95, rgb(112, 76, 52))
+	for _, x in ipairs({ -1.8, 2 }) do
+		for _, z in ipairs({ 2.35, 3.55 }) do
+			add(Vector3.new(0.28, 2.1, 0.28), x, 0.95, z, rgb(112, 76, 52))
+		end
+	end
+	add(Vector3.new(0.42, 0.5, 0.42), -1.72, 2.6, 3.3, THREAD, Enum.PartType.Cylinder)
+	add(Vector3.new(0.6, 0.08, 0.6), -1.72, 2.88, 3.3, rgb(112, 76, 52), Enum.PartType.Cylinder)
+	add(Vector3.new(0.6, 0.6, 0.6), 1.95, 2.55, 3.35, rgb(226, 87, 76), Enum.PartType.Ball)
+	part(model, { Name = "Solid", Size = Vector3.new(4.4, 2.4, 1.7), CFrame = at * CFrame.new(0.1, 1.2, 2.95), Transparency = 1 })
+	model.Parent = parent
+end
+
+-- Finnův kyblík: stěny z latěk, voda a ucho.
+local BUCKET = Vector3.new(-1.75, 0, 2.55)
+local function buildBucket(parent, at)
+	local model = Instance.new("Model")
+	model.Name = "Bucket"
+	local center = at * CFrame.new(BUCKET)
+	local function ring(count, radius, size, y, color, tilt)
+		for index = 1, count do
+			local cframe = center * CFrame.Angles(0, index / count * math.pi * 2, 0) * CFrame.new(0, y, radius) * CFrame.Angles(tilt or 0, 0, 0)
+			part(model, { Name = "Piece", Size = size, CFrame = cframe, Color = color, CanCollide = false, Material = M.SmoothPlastic })
+		end
+	end
+	ring(10, 0.72, Vector3.new(0.5, 1.35, 0.12), 0.68, rgb(168, 122, 82), 0.12)
+	ring(10, 0.72, Vector3.new(0.52, 0.14, 0.18), 0.34, rgb(75, 74, 82), 0.12)
+	ring(10, 0.81, Vector3.new(0.56, 0.14, 0.18), 1.08, rgb(75, 74, 82), 0.12)
+	for _, x in ipairs({ -0.84, 0.84 }) do
+		part(model, { Name = "Piece", Size = Vector3.new(0.1, 0.62, 0.1), CFrame = center * CFrame.new(x * 0.93, 1.6, 0) * CFrame.Angles(0, 0, x * 0.35), Color = rgb(75, 74, 82), CanCollide = false })
+	end
+	part(model, { Name = "Piece", Size = Vector3.new(1.42, 0.1, 0.1), CFrame = center * CFrame.new(0, 1.9, 0), Color = rgb(112, 76, 52), CanCollide = false })
+	local water = part(model, { Name = "Piece", Size = Vector3.new(0.1, 1.4, 1.4), CFrame = center * CFrame.new(0, 1, 0) * CFrame.Angles(0, 0, math.pi / 2), Color = rgb(86, 170, 200), CanCollide = false, Material = M.SmoothPlastic })
+	water.Shape = Enum.PartType.Cylinder
+	model.Parent = parent
+end
+
 local function buildKeeper(models, parent, id, at, tag)
-	local model = create(models, "Folk" .. id, at, { Parent = parent })
+	local model = create(models, "Folk" .. id, at, { Parent = parent, Refit = REFIT[id] })
 	model:SetAttribute("Origin", at)
 	model:SetAttribute("Giver", id)
+	model:SetAttribute("Water", WorldMap.WaterLevel - at.Position.Y) -- hladina pod Finnovým molem
+	for _, info in ipairs(LOOSE[id] or {}) do
+		local item = part(model, { Name = "Loose", Size = info[2], CFrame = at, Color = info[3], Transparency = 1, Material = info[4] and M.Neon or M.SmoothPlastic, CastShadow = false })
+		item.Shape = info[5] or Enum.PartType.Block
+		item:SetAttribute("Joint", info[1])
+	end
+	if id == "Nettie" then
+		buildSewingTable(parent, at)
+	elseif id == "Finn" then
+		buildBucket(parent, at)
+	end
 	for _, item in ipairs(model:GetChildren()) do
 		item.CanCollide, item.CanTouch, item.CanQuery = false, false, false
 	end
 	CollectionService:AddTag(model, "Folk")
 	part(model, { Name = "Solid", Size = Vector3.new(4, 6, 4), CFrame = at * CFrame.new(0, 3, 0), Transparency = 1 })
-	prompt(model, at * CFrame.new(0, 3.5, 3), Vector3.new(4, 4, 2), tag, "Shop", id)
+	-- Nápověda je nízko, aby nezakrývala, co postava dělá.
+	prompt(model, at * CFrame.new(0, 1.1, 4), Vector3.new(4, 2, 2), tag, "Shop", id)
 end
 
 -- Vnitřek domu: podlaha, stěny a strop z obyčejných dílů (aby se o ně zastavila kamera), nábytek z balíčku.
@@ -1638,7 +1793,7 @@ function WorldBuilder.Build()
 		end
 	end
 	for _, exit in ipairs(TraderRoute.Exits()) do
-		buildArrowSigns(models, places, exit)
+		buildSignpost(models, places, exit)
 	end
 	buildEdge(places)
 	buildSpawn(places)
