@@ -28,6 +28,16 @@ local function signal()
 	}
 end
 
+-- Posun celého modelu Lune také neumí.
+roblox.implementMethod("Model", "PivotTo", function(model, target)
+	local change = target * model.PrimaryPart.CFrame:Inverse()
+	for _, item in model:GetDescendants() do
+		if item:IsA("BasePart") then
+			item.CFrame = change * item.CFrame
+		end
+	end
+end)
+
 -- Tlačítka a sledování vlastností Lune samo neumí.
 local activated = {}
 roblox.implementProperty("GuiButton", "Activated", function(button)
@@ -488,6 +498,17 @@ do
 	E.Emit(p, "Enemy", "Squirrel", 1)
 	check("zahnaná veverka se počítá do úkolu", data.Quests.Active.Progress == 1)
 
+	local Trees, Fruits = w.load(S .. "FruitTreeService.luau"), w.load("src/shared/Modules/FruitModels.luau")
+	check("smůla nic neshodí", Trees.Roll(0.95, 0.5) == 0)
+	check("počet ovoce je 1 až 5", Trees.Roll(0.1, 0) == 1 and Trees.Roll(0.1, 0.9999) == 5)
+	check("během klikání se strom neuklidní", Trees.Decay(0.5, 0.2, 0.1) == 0.5)
+	check("bez klikání se strom uklidní", Trees.Decay(0.5, 2, 0.1) < 0.5 and Trees.Decay(0.01, 2, 0.1) == 0)
+	for _, id in { "Apple", "Pear", "Plum", "Walnut", "Cherry" } do
+		check("ovoce jde sebrat a má model: " .. id, E.Collect(p, id, 10) and Fruits.Has(id) and Items.Get(id).Tree ~= nil)
+		check("model ovoce se vytvoří: " .. id, Fruits.Create(id).PrimaryPart ~= nil)
+	end
+	E.SellAll(p)
+
 	local Enemy = w.load(S .. "EnemyService.luau")
 	local sq = EnemyData.Squirrel
 	local D = Enemy.Decide
@@ -561,10 +582,13 @@ do
 			if key == "GetChildren" then return function() return storage:GetChildren() end end
 		end,
 	})
-	w.modulePaths = { WorldMap = "src/shared/Modules/WorldMap.luau" }
+	w.modulePaths = { WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau" }
 	local replicated, modulesFolder, mapModule = Instance.new("Folder"), Instance.new("Folder"), Instance.new("ModuleScript")
 	modulesFolder.Name, mapModule.Name = "Modules", "WorldMap"
 	mapModule.Parent, modulesFolder.Parent = modulesFolder, replicated
+	local fruitModule = Instance.new("ModuleScript")
+	fruitModule.Name = "FruitModels"
+	fruitModule.Parent = modulesFolder
 	w.services.ReplicatedStorage = replicated
 	local chunks, water, badSize = 0, 0, 0
 	local terrain = {
@@ -656,7 +680,7 @@ do
 	end
 	for name, info in Builder.Assets do
 		if info.Tree then
-			shortestTree = math.min(shortestTree, heights[name] * info.Scale[1])
+			shortestTree = math.min(shortestTree, heights[info.Model or name] * info.Scale[1])
 		elseif name:find("Shroom") then
 			tallestMushroom = math.max(tallestMushroom, heights[name] * info.Scale[2])
 		end
@@ -668,12 +692,23 @@ do
 	local kinds, forest, meshes = {}, 0, 0
 	for _, prop in props do
 		kinds[prop.Asset] = (kinds[prop.Asset] or 0) + 1
-		meshes += #Manifest[prop.Asset].Parts
+		local info = Builder.Assets[prop.Asset]
+		meshes += #Manifest[info.Model or prop.Asset].Parts + (info.Fruit and 14 or 0)
 		if prop.Biome == "Forest" then forest += 1 end
 	end
 	for name in Builder.Assets do
 		check("na mapě je " .. name, (kinds[name] or 0) > 0)
 	end
+	local fruitTrees = 0
+	for _, prop in props do
+		fruitTrees += Builder.Assets[prop.Asset].Fruit and 1 or 0
+	end
+	check("na mapě jsou ovocné stromy", fruitTrees > 60)
+	for _, model in { "Walnut", "Linden", "Cherry" } do
+		check("ovoce má na stromě místo: " .. model, #Builder.FruitSpots(model, random) == 6)
+	end
+	print("ovocných stromů:", fruitTrees)
+
 	-- Skutečný povrch je jinde, než říká výpočet, a je nakloněný: květina musí stát na něm.
 	local slope = Vector3.new(0.3, 1, -0.2).Unit
 	local function fakeGround(x, z)
@@ -709,7 +744,7 @@ do
 	end
 	check("sruby a kočáry jsou na mapě", landmarks >= 9)
 	check("les je hustý", forest > 900)
-	check("počet dílů je únosný", meshes < 10500 and kinds.BerryBush > 25)
+	check("počet dílů je únosný", meshes < 12000 and kinds.BerryBush > 25)
 	print("kulis:", #props, "z toho v lese:", forest, "dílů:", meshes, "dubů, buků, sekvojí:", kinds.Oak, kinds.Beech, kinds.Sequoia, "kmenů:", kinds.Log + kinds.Uprooted, "kořenů:", kinds.Roots, "ruin:", kinds.Ruin, "borůvek:", kinds.BerryBush)
 
 	-- Starší sada modelů nesmí stavbu rozbít v půlce.

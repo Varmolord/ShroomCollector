@@ -8,6 +8,7 @@ local TweenService = game:GetService("TweenService")
 
 local Creatures = require(script.Parent:WaitForChild("Creatures"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local Trees = require(script.Parent:WaitForChild("Trees"))
 
 local Effects = {}
 
@@ -144,6 +145,8 @@ function Effects.Play(kind, info)
 		floatText(info.Position, "-" .. info.Damage, Theme.Red, 28)
 	elseif kind == "Throw" then
 		Creatures.Throw(info)
+	elseif kind == "FruitFall" then
+		Trees.Fall(info)
 	elseif kind == "Collect" then
 		floatText(info.Position, "+1  (" .. info.Value .. " coins)", Theme.White, 24)
 		local sound = ReplicatedStorage.Assets.Sounds:FindFirstChild("Collect")

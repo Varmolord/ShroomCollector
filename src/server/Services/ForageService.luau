@@ -3,7 +3,9 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Items = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Items"))
+local Modules = ReplicatedStorage:WaitForChild("Modules")
+local FruitModels = require(Modules:WaitForChild("FruitModels"))
+local Items = require(Modules:WaitForChild("Items"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
 
@@ -12,7 +14,7 @@ local ForageService = {}
 local REGROW_SECONDS = 75
 local HANDFULS = 2 -- kolik hrstí borůvek dá jeden keř
 local DROP_SECONDS = 45
-local MAX_DROPS = 60
+local MAX_DROPS = 120
 
 local drops = nil
 
@@ -73,7 +75,11 @@ function ForageService.Drop(id, position)
 
 	local creatures = ReplicatedStorage:FindFirstChild("Creatures")
 	local template = creatures and creatures:FindFirstChild(id)
-	if template then
+	if FruitModels.Has(id) then
+		local model = FruitModels.Create(id)
+		model:PivotTo(CFrame.new(position + Vector3.new(0, 0.55, 0)) * CFrame.Angles(math.random() - 0.5, math.random() * 6, math.random() - 0.5))
+		model.Parent = anchor
+	elseif template then
 		local model = template:Clone()
 		model:PivotTo(CFrame.new(position + Vector3.new(0, 0.35, 0)) * CFrame.Angles(math.rad(75), math.random() * 6, 0))
 		model.Parent = anchor

@@ -57,6 +57,9 @@ Vlastnosti veverky (HP, rychlost, poškození, dohled) jsou v `src/shared/Module
 `src/server/Services/EnemyService.luau` a vzhled a animace v `src/client/Ui/Creatures.luau`.
 Borůvky a žaludy mají ceny v `src/shared/Modules/Items.luau`.
 
+Ovocné stromy obsluhuje `src/server/Services/FruitTreeService.luau` (počet kliknutí, šance, doba dorůstání), podoba ovoce
+je v `src/shared/Modules/FruitModels.luau`.
+
 Stromy pro jednotlivé zóny se nastavují v tabulce `BIOMES` ve `src/tools/WorldBuilder.luau`.
 
 ## Úkoly

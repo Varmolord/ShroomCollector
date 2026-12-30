@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local WorldMap = require(ReplicatedStorage.Modules.WorldMap:Clone())
+local FruitModels = require(ReplicatedStorage.Modules.FruitModels:Clone())
 local Manifest = require(ServerStorage.ModelManifest:Clone())
 
 local WorldBuilder = {}
@@ -357,7 +358,12 @@ WorldBuilder.Assets = {
 	Beech = { Radius = 6.5, Scale = { 0.9, 1.25 }, Tree = true }, -- buk
 	Sequoia = { Radius = 11, Scale = { 0.9, 1.15 }, Tree = true }, -- sekvoje
 	Linden = { Radius = 4.4, Scale = { 0.95, 1.5 }, Tree = true }, -- lípa
-	Walnut = { Radius = 4.6, Scale = { 0.9, 1.35 }, Tree = true }, -- ořešák
+	-- Ovocné stromy. Model = z čeho se strom postaví, Fruit = co z něj padá, Leaves = vlastní odstíny listí.
+	Walnut = { Radius = 4.6, Scale = { 0.9, 1.35 }, Tree = true, Fruit = "Walnut" }, -- ořešák
+	AppleTree = { Radius = 4.6, Scale = { 0.9, 1.15 }, Tree = true, Model = "Walnut", Fruit = "Apple", Leaves = { rgb(104, 168, 62), rgb(122, 184, 74), rgb(88, 150, 56) } },
+	PearTree = { Radius = 4.4, Scale = { 0.9, 1.15 }, Tree = true, Model = "Linden", Fruit = "Pear", Leaves = { rgb(118, 160, 78), rgb(136, 176, 92), rgb(100, 144, 70) } },
+	PlumTree = { Radius = 4.4, Scale = { 0.85, 1.05 }, Tree = true, Model = "Linden", Fruit = "Plum", Leaves = { rgb(122, 74, 92), rgb(140, 88, 104), rgb(104, 62, 82) } },
+	CherryTree = { Radius = 4.6, Scale = { 0.95, 1.2 }, Tree = true, Model = "Cherry", Fruit = "Cherry" },
 	BirchA = { Radius = 2.8, Scale = { 0.85, 1.35 }, Tree = true }, -- bříza
 	BirchB = { Radius = 2.8, Scale = { 0.85, 1.35 }, Tree = true },
 	Spruce = { Radius = 4.8, Scale = { 0.85, 1.5 }, Tree = true }, -- smrk
@@ -423,7 +429,7 @@ local LAYERS = {
 local BIOMES = {
 	Forest = {
 		Giant = { Chance = 0.85, "Oak", "Oak", "Oak", "Beech", "Beech", "Beech", "Sequoia" },
-		Mid = { Chance = 0.62, "Linden", "Linden", "Walnut", "Walnut", "BirchA", "BirchB", "Spruce", "Spruce", "Pine", "Fir" },
+		Mid = { Chance = 0.62, "Linden", "Linden", "Walnut", "AppleTree", "PearTree", "PlumTree", "BirchA", "BirchB", "Spruce", "Spruce", "Pine", "Fir" },
 		Small = { Chance = 0.78, "ShroomA", "ShroomB", "Fern", "Fern", "Fern", "Bush", "Bush", "Bush", "BerryBush", "BerryBush", "RockA", "RockB", "Log", "Uprooted", "Stump", "Roots", "Ruin" },
 		Detail = { Chance = 0.75, "Twigs", "Twigs", "Pebbles", "Pebbles", "Pinecones", "Fern", "Bush", "Daisies", "Daisies", "Tulips", "Tulips", "Bells", "Bells", "Broadleaf", "Broadleaf" },
 	},
@@ -459,7 +465,7 @@ local BIOMES = {
 	},
 	Blossom = {
 		Giant = { Chance = 0.12, "Beech" },
-		Mid = { Chance = 0.6, "Cherry", "Cherry", "Cherry", "BirchA" },
+		Mid = { Chance = 0.6, "Cherry", "Cherry", "CherryTree", "BirchA" },
 		Small = { Chance = 0.25, "Bush", "Bush", "RockB", "Log" },
 		Detail = { Chance = 0.2, "Daisies", "Tulips", "Tulips", "Bells", "Tuft", "Bush" },
 	},
@@ -817,6 +823,61 @@ local function buildCreatures(models)
 	folder.Parent = ReplicatedStorage
 end
 
+-- Chomáče koruny (x, y, z, poloměr, zploštění), na jejichž povrchu visí ovoce.
+local LOBES = {
+	Linden = { { 0, 13, 0, 5.8, 0.88 }, { 3.2, 11.4, 1.4, 4.2, 0.88 }, { -3.2, 11.6, -0.8, 4.3, 0.88 }, { 0.6, 11.2, -3.2, 4, 0.88 } },
+	Cherry = { { 5.8, 13.2, 1.4, 4.1, 0.74 }, { -5.6, 14, -0.4, 4.3, 0.74 }, { -0.6, 14.2, -5, 3.8, 0.74 }, { 0.6, 14.8, 5, 3.8, 0.74 } },
+	Walnut = {},
+}
+for index = 0, 4 do
+	local angle = index * 1.257
+	table.insert(LOBES.Walnut, { math.cos(angle) * 5.4, 14 + index % 2 * 2, math.sin(angle) * 5.4, 4, 0.8 })
+end
+local FRUIT_COUNT = 6
+
+-- Místa na spodní polovině koruny, která nejsou schovaná uvnitř jiného chomáče.
+function WorldBuilder.FruitSpots(modelName, random)
+	local lobes, spots = LOBES[modelName], {}
+	for _ = 1, 200 do
+		if #spots == FRUIT_COUNT then
+			break
+		end
+		local lobe = lobes[#spots % #lobes + 1]
+		local angle, down = random:NextNumber(0, math.pi * 2), random:NextNumber(0.15, 0.75)
+		local out = math.sqrt(1 - down * down) * lobe[4]
+		local spot = Vector3.new(lobe[1] + math.cos(angle) * out, lobe[2] - down * lobe[4] * lobe[5], lobe[3] + math.sin(angle) * out)
+		local hidden = false
+		for _, other in ipairs(lobes) do
+			if other ~= lobe then
+				local offset = Vector3.new(spot.X - other[1], (spot.Y - other[2]) / other[5], spot.Z - other[3])
+				hidden = hidden or offset.Magnitude < other[4] + 0.3
+			end
+		end
+		if not hidden then
+			table.insert(spots, spot)
+		end
+	end
+	return spots
+end
+
+local function createFruitTree(models, asset, cframe, options, random)
+	local info = WorldBuilder.Assets[asset]
+	local colors = table.clone(options.Colors or {})
+	colors.Leaves = info.Leaves or colors.Leaves
+	options.Colors = colors
+	local model = create(models, info.Model or asset, cframe, options)
+	model.Name = asset
+	for _, spot in ipairs(WorldBuilder.FruitSpots(info.Model or asset, random)) do
+		local fruit = FruitModels.Create(info.Fruit, options.Scale)
+		fruit:PivotTo(CFrame.new(cframe * (spot * options.Scale)))
+		fruit.Parent = model
+	end
+	model:SetAttribute("Fruit", info.Fruit)
+	model:SetAttribute("Base", cframe.Position)
+	CollectionService:AddTag(model, "FruitTree")
+	return model
+end
+
 local function buildStand(models, parent, stand)
 	local at = CFrame.new(stand.X, WorldMap.Height(stand.X, stand.Z), stand.Z) * CFrame.Angles(0, math.rad(stand.Yaw) + math.pi, 0)
 	local model = Instance.new("Model")
@@ -864,12 +925,15 @@ local function signpost(parent, x, z, color, lines)
 	model.Parent = parent
 end
 
-local function buildVillage(models, parent)
+local function buildVillage(models, parent, random)
 	for index = 0, 5 do
 		local angle = math.rad(index * 60 + 12)
 		local x, z = math.cos(angle) * 33, math.sin(angle) * 33
 		create(models, "Lantern", CFrame.new(x, 0, z) * CFrame.Angles(0, -angle + math.pi, 0), { Parent = parent })
 	end
+	-- Dva ovocné stromy hned u vesnice, ať si jich nový hráč všimne.
+	createFruitTree(models, "AppleTree", CFrame.new(0, -0.2, 38), { Parent = parent, Scale = 1 }, random)
+	createFruitTree(models, "PearTree", CFrame.new(16, -0.2, -36), { Parent = parent, Scale = 0.95 }, random)
 	create(models, "Log", CFrame.new(-26, 0, -14) * CFrame.Angles(0, math.rad(62), 0), { Parent = parent, Scale = 0.7 })
 	create(models, "Stump", CFrame.new(-20, 0, 18), { Parent = parent, Scale = 0.9 })
 	create(models, "RockA", CFrame.new(-31, 0, 22), { Parent = parent, Scale = 1.4 })
@@ -959,13 +1023,19 @@ function WorldBuilder.Build()
 		colors["#d8583a"] = CAPS[random:NextInteger(1, #CAPS)]
 		colors["#e86a8a"] = PETALS[random:NextInteger(1, #PETALS)]
 		colors["#78d6e8"] = CRYSTALS[random:NextInteger(1, #CRYSTALS)]
-		local model = create(models, prop.Asset, cframe, {
+		local options = {
 			Scale = prop.Scale,
 			Colors = colors,
 			Shade = random:NextNumber(-0.14, 0.12),
 			NoLeaves = prop.Biome == "Volcano",
 			Parent = scenery,
-		})
+		}
+		local model
+		if WorldBuilder.Assets[prop.Asset].Fruit then
+			model = createFruitTree(models, prop.Asset, cframe, options, random)
+		else
+			model = create(models, prop.Asset, cframe, options)
+		end
 		if prop.Asset == "BerryBush" then
 			makeHarvestable(model)
 		end
@@ -978,7 +1048,7 @@ function WorldBuilder.Build()
 	places.Name = "Places"
 	places.Parent = world
 	buildCreatures(models)
-	buildVillage(models, places)
+	buildVillage(models, places, random)
 	for _, stand in ipairs(WorldMap.Stands) do
 		buildStand(models, places, stand)
 	end
