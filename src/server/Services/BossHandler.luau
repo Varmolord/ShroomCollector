@@ -107,11 +107,13 @@ function BossHandler.Setup(model, mushroomId, detector, mayInteract, onDefeated)
 		local winner, coins = BossHandler.SplitReward(present, model:GetAttribute("MaxHP"), value)
 		for helper, amount in pairs(coins) do
 			Economy.AddCoins(helper, amount)
+			Economy.Emit(helper, "Boss", mushroomId, 1)
 			Economy.Popup(helper, "Boss defeated! Your share is " .. amount .. " coins", "good")
 		end
 		if winner then
 			Economy.Collect(winner, mushroomId, value, true)
 			PlayerData.Get(winner).Stats.Bosses += 1
+			Economy.Emit(winner, "Boss", mushroomId, 1)
 			onDefeated({ winner })
 		else
 			onDefeated({})

@@ -319,7 +319,7 @@ local function spawnFor(info, zone, container)
 			nearby += 1
 		end
 	end
-	if nearby < (zone.NearbyTarget or NEARBY_TARGET) and total < ZONE_LIMIT then
+	if nearby < (zone.NearbyTarget or NEARBY_TARGET) and total < (zone.Limit or ZONE_LIMIT) then
 		local hasPass = Economy.HasRarityPass(info.Player)
 		local id = MushroomSpawner.Choose(zone.Mushrooms, counts, info.Data.Upgrades, hasPass, math.random())
 		if id then

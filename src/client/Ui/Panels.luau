@@ -209,7 +209,9 @@ end
 function render.Map(body, state, action)
 	local places = { { Id = "Village", Name = "Village", Level = 1, Color = Theme.InkSoft } }
 	for _, zone in ipairs(WorldMap.Zones) do
-		table.insert(places, zone)
+		if zone.Distance > 0 then -- les začíná hned za vesnicí
+			table.insert(places, zone)
+		end
 	end
 	for index, place in ipairs(places) do
 		local open = state.Level >= place.Level

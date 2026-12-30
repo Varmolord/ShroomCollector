@@ -151,4 +151,21 @@ function Effects.StartRainbow()
 	end)
 end
 
+-- Obchodníci a zadavatel úkolů se jemně pohupují, aby nepůsobili jako sochy.
+function Effects.StartNpcs()
+	local rest = setmetatable({}, { __mode = "k" })
+	RunService.Heartbeat:Connect(function()
+		local camera = workspace.CurrentCamera.CFrame.Position
+		for index, model in ipairs(CollectionService:GetTagged("Npc")) do
+			if model.PrimaryPart then
+				rest[model] = rest[model] or model:GetPivot()
+				if (rest[model].Position - camera).Magnitude < 90 then
+					local phase = os.clock() * 1.8 + index
+					model:PivotTo(rest[model] * CFrame.new(0, math.sin(phase) * 0.06, 0) * CFrame.Angles(0, math.sin(phase * 0.4) * 0.05, math.sin(phase * 0.5) * 0.02))
+				end
+			end
+		end
+	end)
+end
+
 return Effects

@@ -16,8 +16,20 @@ local Economy = {}
 local POPUP_COOLDOWN = 1.5
 
 local dirty = {}
+local listeners = {}
 local rarityPass = {}
 local lastPopup = {}
+
+-- Události pro úkoly: "Collect", "Boss", "Discover" a "Earn".
+function Economy.OnEvent(listener)
+	table.insert(listeners, listener)
+end
+
+function Economy.Emit(player, kind, target, amount)
+	for _, listener in ipairs(listeners) do
+		listener(player, kind, target, amount)
+	end
+end
 
 function Economy.Popup(player, text, kind)
 	Remotes.Popup:FireClient(player, text, kind or "info")
@@ -75,6 +87,7 @@ function Economy.Snapshot(player)
 		Capacity = Progression.BackpackSize(data.Upgrades),
 		SellMultiplier = Progression.SellMultiplier(data.Upgrades, data.Level),
 		RarityPass = Economy.HasRarityPass(player),
+		Quest = data.Quests.Active,
 	}
 end
 
@@ -188,10 +201,12 @@ function Economy.Collect(player, mushroomId, value, ignoreCapacity)
 		Economy.AddCoins(player, coins)
 		Economy.AddXP(player, xp)
 		Remotes.NotifyNewMushroom:FireClient(player, mushroomId, coins, xp)
+		Economy.Emit(player, "Discover", nil, 1)
 	end
 
 	local xpRange = mushroom.RewardData.XP
 	Economy.AddXP(player, math.random(xpRange.Min, xpRange.Max))
+	Economy.Emit(player, "Collect", mushroomId, 1)
 	dirty[player] = true
 	return true
 end
@@ -213,6 +228,7 @@ function Economy.SellAll(player)
 	local coins = math.floor(value * Progression.SellMultiplier(data.Upgrades, data.Level) + 0.5)
 	data.Inventory = {}
 	Economy.AddCoins(player, coins)
+	Economy.Emit(player, "Earn", nil, coins)
 	Economy.Popup(player, "Sold " .. count .. (count == 1 and " mushroom" or " mushrooms") .. " for " .. coins .. " coins", "good")
 	return coins
 end

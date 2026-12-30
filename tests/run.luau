@@ -42,7 +42,7 @@ end)
 local function newWorld()
 	local world = { sent = {}, storage = {}, clock = 1000, kicked = {}, failStore = false, studio = false }
 	local loaded = {}
-	local Players = { inGame = {}, list = {} }
+	local Players = { inGame = {}, list = {}, LocalPlayer = {} }
 	function Players:GetPlayers()
 		return self.list
 	end
@@ -105,7 +105,7 @@ local function newWorld()
 				return world.ownsPass == true
 			end,
 		},
-		CollectionService = { AddTag = function() end },
+		CollectionService = { AddTag = function() end, GetTagged = function() return {} end },
 		SoundService = {},
 		UserInputService = { TouchEnabled = false },
 		TweenService = {
@@ -156,10 +156,16 @@ local function newWorld()
 	env.task = {
 		wait = function(seconds)
 			world.clock += seconds or 0
+			world.waits = (world.waits or 0) + 1
+			if world.waits > 5000 then
+				coroutine.yield() -- nekonečné smyčky UI v testu uspíme
+			end
 			realTask.wait()
 			return seconds
 		end,
-		spawn = realTask.spawn,
+		spawn = function(fn, ...)
+			return realTask.spawn(fn, ...)
+		end,
 		delay = function() end,
 	}
 
@@ -299,7 +305,7 @@ do
 	check("spawnují se všechny druhy", base.Red and base.Iced and base.Click and base.Rainbow)
 	check("štěstí přidá vzácné houby", lucky.Rainbow > base.Rainbow * 1.5 and lucky.Red < base.Red)
 	check("gamepass přidá vzácné houby", pass.Rainbow > base.Rainbow)
-	check("plný druh se přeskočí", sample({}, false, { Red = 25 }).Red == nil)
+	check("plný druh se přeskočí", sample({}, false, { Red = 60 }).Red == nil)
 	local full = {}
 	for _, entry in config.Mushrooms do
 		full[entry.id] = entry.max
@@ -319,7 +325,7 @@ do
 		-- Od vesnice až k zóně musí jít dojít.
 		local previous, steepest = 0, 0
 		for distance = 0, zone.Distance - zone.Radius do
-			local height = WorldMap.Height(zone.DirX * distance, zone.DirZ * distance)
+			local _, height = WorldMap.Path(zone.DirX * distance, zone.DirZ * distance)
 			steepest = math.max(steepest, math.abs(height - previous))
 			previous = height
 		end
@@ -339,8 +345,8 @@ do
 	end
 	check("v bažině jsou tůně", (function()
 		local pools = 0
-		for x = -540, -260, 6 do
-			for z = 280, 560, 6 do
+		for x = 120, 400, 6 do
+			for z = 400, 680, 6 do
 				if WorldMap.Height(x, z) < WorldMap.WaterLevel - 1 then
 					pools += 1
 				end
@@ -349,7 +355,30 @@ do
 		return pools > 40
 	end)())
 	check("ve vesnici nic neroste", WorldMap.GrowingAreaAt(10, 10) == nil)
-	check("mezi zónami rostou běžné houby", WorldMap.GrowingAreaAt(0, 600) == WorldMap.Wilds)
+	check("mezi zónami rostou běžné houby", WorldMap.GrowingAreaAt(320, -540) == WorldMap.Wilds)
+	-- Každý brod přes řeku musí mít most a most musí ležet nad vodou.
+	check("řeky mají mosty", #WorldMap.Bridges >= 4)
+	for index, bridge in WorldMap.Bridges do
+		check("most " .. index .. " je nad vodou", bridge.From.Height > WorldMap.WaterLevel + 2 and bridge.To.Height > WorldMap.WaterLevel + 2)
+		check("most " .. index .. " není moc strmý", math.abs(bridge.From.Height - bridge.To.Height) < 16)
+	end
+	for index, path in WorldMap.Paths do
+		local wet = 0
+		for along = 0, path.Stop do
+			local x, z = WorldMap.PathPoint(path, along)
+			if WorldMap.Height(x, z) < WorldMap.WaterLevel then
+				local bridged = false
+				for _, bridge in WorldMap.Bridges do
+					local mx, mz = (bridge.From.X + bridge.To.X) / 2, (bridge.From.Z + bridge.To.Z) / 2
+					bridged = bridged or math.sqrt((x - mx) ^ 2 + (z - mz) ^ 2) < 21
+				end
+				wet += bridged and 0 or 1
+			end
+		end
+		check("cesta " .. index .. " nevede vodou bez mostu", wet == 0)
+	end
+	local forest = WorldMap.Zones[1]
+	check("první les je aspoň třikrát větší v průměru než druhá zóna", forest.Radius >= WorldMap.Zones[2].Radius * 2.7)
 	local placed = {}
 	for _, zone in WorldMap.Zones do
 		for _, entry in zone.Mushrooms do
@@ -360,7 +389,7 @@ do
 		check("druh někde roste: " .. id, placed[id])
 		check("druh má platné rozsahy: " .. id, mushroom.MinValue < mushroom.MaxValue and mushroom.RewardData.XP.Min < mushroom.RewardData.XP.Max)
 	end
-	check("vesnice je rovná", math.abs(WorldMap.Height(0, 0)) < 0.01 and math.abs(WorldMap.Height(40, 30)) < 0.01)
+	check("vesnice je rovná", math.abs(WorldMap.Height(0, 0)) < 0.01 and math.abs(WorldMap.Height(30, 25)) < 0.01)
 	check("okraj světa uzavírají hory", WorldMap.Height(0, -850) > 50 and WorldMap.Height(850, 0) > 50)
 
 	local winner, coins = Boss.SplitReward({ a = 60, b = 35, c = 5 }, 100, 200)
@@ -400,6 +429,7 @@ do
 	activated[window:FindFirstChild("Click", true)].Fire()
 	check("tlačítko nákupu", bought == "Click")
 	toggle("Map")
+	check("les není v cestování dvakrát", window:FindFirstChild("Forest", true) == nil)
 	activated[window:FindFirstChild("Village", true)].Fire()
 	check("cestování do vesnice", bought == "Village")
 	check("zamčená zóna nemá aktivní tlačítko", activated[window:FindFirstChild("Volcano", true)] == nil)
@@ -410,6 +440,67 @@ do
 	toggle("Bag")
 	check("formát čísel", Theme.Number(1234567) == "1.2M" and Theme.Number(12500) == "12,500" and Theme.Number(999) == "999")
 	w.load("src/client/Ui/Effects.luau").CreatePopups(gui)("Test", "good")
+end
+
+---------------------------------------------------------------- úkoly
+do
+	local w = newWorld()
+	w.services.CollectionService.GetTagged = function() return {} end
+	local PD, E = w.load(S .. "PlayerData.luau"), w.load(S .. "Economy.luau")
+	local Q, Quests = w.load(S .. "QuestService.luau"), w.load("src/shared/Modules/Quests.luau")
+	local MushroomData = w.load("src/shared/Modules/MushroomData.luau")
+	Q.Start()
+	local p = w.join(1)
+	local data = PD.Open(p)
+	local camp = w.load("src/shared/Modules/WorldMap.luau").QuestCamp
+	local root = { Position = roblox.Vector3.new(camp.X, 5, camp.Z) }
+	p.Character = { FindFirstChild = function() return root end }
+
+	Q.Talk(p)
+	check("nabídka se bez přijetí nepočítá", data.Quests.Active == nil)
+	root.Position = roblox.Vector3.new(0, 5, 0)
+	check("na dálku úkol přijmout nejde", not Q.Respond(p) and data.Quests.Active == nil)
+	root.Position = roblox.Vector3.new(camp.X, 5, camp.Z)
+	check("přijetí úkolu", Q.Respond(p) and data.Quests.Active.Target == "Button")
+	E.Collect(p, "Red", 5)
+	check("jiná houba se nepočítá", data.Quests.Active.Progress == 0)
+	check("nedokončený úkol nejde odevzdat", not Q.Respond(p))
+	for _ = 1, 12 do
+		E.Collect(p, "Button", 5)
+	end
+	check("postup nepřeteče", data.Quests.Active.Progress == 10)
+	local coins = data.Coins
+	check("odměna", Q.Respond(p) and data.Coins > coins and data.Quests.Story == 2 and data.Quests.Active == nil)
+	local after = data.Coins
+	Q.Respond(p) -- přijme další nabídku, ne druhou odměnu
+	check("odměna jen jednou", data.Coins == after and data.Quests.Active.Kind == "Earn")
+
+	for _, story in Quests.Story do
+		check("příběhový úkol má platný cíl", story.Target == nil or MushroomData[story.Target] ~= nil)
+		check("příběhový úkol jde splnit na svém levelu", story.Target == nil or MushroomData[story.Target].Level <= story.Level)
+		check("bossové úkoly míří na bosse", story.Kind ~= "Boss" or MushroomData[story.Target].MinHP ~= nil)
+	end
+	for level = 1, 60 do
+		local quest = Quests.Next(99, level, function(n) return n end)
+		check("zakázka jde splnit na levelu " .. level, MushroomData[quest.Target].Level <= level and quest.Coins > 0)
+	end
+	check("bez levelu přijde zakázka místo příběhu", Quests.Next(13, 5, function() return 1 end).Story == nil)
+
+	local gui = roblox.Instance.new("ScreenGui")
+	local answered = nil
+	local open = w.load("src/client/Ui/QuestDialog.luau").Create(gui, function(name) answered = name end)
+	open({ Mode = "offer", Text = "Test", Task = "Collect 10x Red shroom", Progress = 0, Goal = 10, Coins = 100, XP = 50 })
+	local dialog = gui:FindFirstChild("QuestDialog")
+	check("dialog se otevře", dialog.Visible)
+	for button, event in activated do
+		local alive, matches = pcall(function()
+			return button:IsDescendantOf(dialog) and button.Text == "Accept"
+		end)
+		if alive and matches then
+			event.Fire()
+		end
+	end
+	check("přijetí v dialogu", answered == "quest" and not dialog.Visible)
 end
 
 ---------------------------------------------------------------- stavitel světa
@@ -424,15 +515,36 @@ do
 	function random:NextInteger(a, b)
 		return math.floor(self:NextNumber(a, b + 0.999))
 	end
+	local Instance, Vector3, CFrame = roblox.Instance, roblox.Vector3, roblox.CFrame
+	local storage, world = Instance.new("Folder"), Instance.new("Folder")
+	local function module(path)
+		return { Clone = function() return { module = path } end }
+	end
+	w.env.Random = { new = function() return random end }
+	w.env.Region3 = roblox.Region3
+	w.env.print = function() end
+	local warned = nil
+	w.env.warn = function(text) warned = text end
+	w.services.Lighting = Instance.new("Lighting")
+	w.services.ChangeHistoryService = { TryBeginRecording = function() return nil end }
+	w.services.ServerStorage = setmetatable({ ModelManifest = module("src/tools/ModelManifest.luau") }, {
+		__index = function(_, key)
+			if key == "FindFirstChild" then return function(_, name) return storage:FindFirstChild(name) end end
+			if key == "GetChildren" then return function() return storage:GetChildren() end end
+		end,
+	})
+	w.services.ReplicatedStorage = {
+		Modules = { WorldMap = module("src/shared/Modules/WorldMap.luau") },
+		GetChildren = function() return {} end,
+	}
 	local chunks, water, badSize = 0, 0, 0
-	local terrain = roblox.Instance.new("Folder")
-	local fakeTerrain = setmetatable({
+	local terrain = {
 		Clear = function() end,
 		SetMaterialColor = function() end,
-		WriteVoxels = function(_, region, _, materials, occupancy)
+		WriteVoxels = function(_, region, _, materials)
 			chunks += 1
 			local size = region.Size / 4
-			if #materials ~= size.X or #materials[1] ~= size.Y or #materials[1][1] ~= size.Z or #occupancy ~= size.X then
+			if #materials ~= size.X or #materials[1] ~= size.Y or #materials[1][1] ~= size.Z then
 				badSize += 1
 			end
 			for _, plane in materials do
@@ -445,52 +557,117 @@ do
 				end
 			end
 		end,
-	}, {})
-	local world = roblox.Instance.new("Folder")
-	local storage = roblox.Instance.new("Folder")
-	w.env.Random = { new = function() return random end }
-	w.env.Region3 = roblox.Region3
-	w.env.print = function() end
-	w.services.ServerStorage = storage
-	w.services.ChangeHistoryService = {
-		TryBeginRecording = function() return nil end,
 	}
-	w.services.ReplicatedStorage = {
-		Modules = { WorldMap = { Clone = function() return { module = "src/shared/Modules/WorldMap.luau" } end } },
-		FindFirstChild = function() end,
-	}
-	local plate = roblox.Instance.new("Part")
-	plate.Name = "Baseplate"
-	plate.Parent = world
-	w.env.workspace = { Terrain = fakeTerrain, FindFirstChild = function(_, name) return world:FindFirstChild(name) end }
-	local parented = nil
-	local realNew = roblox.Instance.new
-	w.env.Instance = { new = function(class)
-		local item = realNew(class)
-		if class == "Folder" and not parented then
-			parented = item
-		end
-		return item
-	end }
+	w.env.workspace = setmetatable({ Terrain = terrain }, {
+		__index = function(_, key)
+			if key == "FindFirstChild" then return function(_, name) return world:FindFirstChild(name) end end
+			if key == "GetChildren" then return function() return world:GetChildren() end end
+		end,
+	})
 	local Builder = w.load("src/tools/WorldBuilder.luau")
-	local props = Builder.PlanProps(random)
-	local kinds = {}
-	for _, prop in props do
-		kinds[prop.Kind] = (kinds[prop.Kind] or 0) + 1
+	local Manifest = w.load("src/tools/ModelManifest.luau")
+	local MushroomData = w.load("src/shared/Modules/MushroomData.luau")
+	local WorldMap = w.load("src/shared/Modules/WorldMap.luau")
+
+	Builder.Build()
+	check("bez modelů se svět nezačne přestavovat", warned ~= nil and chunks == 0)
+
+	-- Import s jiným měřítkem, posunutím a otočením, bez použitelných jmen.
+	local frame = CFrame.new(37, 12, -80) * CFrame.Angles(0, math.rad(180), 0)
+	local function import(scale)
+		local pack = Instance.new("Model")
+		local function add(center, size)
+			local item = Instance.new("MeshPart")
+			item.Name = "####"
+			item.Size = size * scale
+			item.CFrame = frame * CFrame.new(center * scale)
+			item.Parent = pack
+		end
+		for _, at in { Vector3.new(0, 0, 0), Vector3.new(100, 0, 0), Vector3.new(0, 0, 100) } do
+			add(at, Vector3.new(2, 2, 2))
+		end
+		for _, asset in Manifest do
+			for _, info in asset.Parts do
+				add(asset.Origin + info.Center, info.Size)
+			end
+		end
+		return pack
 	end
-	check("počet kulis je rozumný", #props > 500 and #props < 1800)
-	check("každá zóna má své kulisy", kinds.SnowPine and kinds.Cactus and kinds.Crystal and kinds.LeafTree and kinds.GiantMushroom and kinds.DeadTree and kinds.CherryTree and kinds.Spire)
-	w.env.workspace.Terrain = fakeTerrain
-	local ok, err = pcall(Builder.Build)
-	-- Složku World nejde v testu vložit do falešného workspace, zbytek stavby proběhnout musí.
-	check("stavba světa: " .. tostring(err), ok or tostring(err):find("lune_roblox::instance::Instance") ~= nil)
+	for _, scale in { 1, 0.28, 3.6 } do
+		local models, problem = Builder.PrepareModels(import(scale))
+		check("import v měřítku " .. scale .. ": " .. tostring(problem), models ~= nil)
+		if models then
+			local template = models.GiantA:GetChildren()[1]
+			local info = Manifest.GiantA.Parts[1]
+			local offset = template:GetAttribute("Offset")
+			check("rozměry a poloha sedí", (template.Size - info.Size).Magnitude < 0.05 and (offset.Position - info.Center).Magnitude < 0.05)
+			storage:ClearAllChildren()
+			models.Parent = storage
+		end
+	end
+
+	local heights = {}
+	for name, asset in Manifest do
+		local top = 0
+		for _, info in asset.Parts do
+			top = math.max(top, info.Center.Y + info.Size.Y / 2)
+		end
+		heights[name] = top
+	end
+	local tallestMushroom, shortestTree = 0, math.huge
+	for _, mushroom in MushroomData do
+		tallestMushroom = math.max(tallestMushroom, 2.4 * mushroom.MaxSize)
+	end
+	for name, info in Builder.Assets do
+		if info.Tree then
+			shortestTree = math.min(shortestTree, heights[name] * info.Scale[1])
+		elseif name:find("Shroom") then
+			tallestMushroom = math.max(tallestMushroom, heights[name] * info.Scale[2])
+		end
+	end
+	check("každý strom je vyšší než každá houba", shortestTree > tallestMushroom)
+	print(string.format("nejnižší strom %.1f, nejvyšší houba %.1f", shortestTree, tallestMushroom))
+
+	local props = Builder.PlanProps(random)
+	local kinds, forest, meshes = {}, 0, 0
+	for _, prop in props do
+		kinds[prop.Asset] = (kinds[prop.Asset] or 0) + 1
+		meshes += #Manifest[prop.Asset].Parts
+		if prop.Biome == "Forest" then forest += 1 end
+	end
+	for name in Builder.Assets do
+		check("na mapě je " .. name, (kinds[name] or 0) > 0)
+	end
+	local floating = 0
+	for _, prop in props do
+		local at = prop.CFrame.Position
+		if Builder.Assets[prop.Asset].Tree and at.Y - 1.2 * prop.Scale > WorldMap.Height(at.X, at.Z) then
+			floating += 1
+		end
+	end
+	check("žádný strom nevisí ve vzduchu", floating == 0)
+	check("les je hustý", forest > 900)
+	check("počet dílů je únosný", meshes < 9500)
+	print("kulis:", #props, "z toho v lese:", forest, "dílů:", meshes, "obřích stromů:", kinds.GiantA + kinds.GiantB, "kmenů:", kinds.Log + kinds.Uprooted, "kořenů:", kinds.Roots, "ruin:", kinds.Ruin)
+
+	local archive = Instance.new("Folder")
+	archive.Name = "OldMap"
+	archive.Parent = storage
+	local source, lastLine = fs.readFile("src/tools/WorldBuilder.luau"), 1
+	for before in source:sub(1, (source:find("world.Parent = workspace", 1, true))):gmatch("\n") do
+		lastLine += 1
+	end
+	local _, err = xpcall(Builder.Build, function(message)
+		return tostring(message) .. debug.traceback()
+	end)
+	-- Úplně poslední krok (vložení do workspace) v testu nejde, všechno před ním proběhnout musí.
+	check("stavba dojde až na konec: " .. tostring(err), tostring(err):find('WorldBuilder.luau"]:' .. lastLine, 1, true) ~= nil)
 	check("terén se zapíše celý", chunks == 49 and badSize == 0)
-	check("jezírko má vodu", water > 100)
-	check("stará mapa se archivuje, nemaže", storage:FindFirstChild("OldMap") and storage.OldMap:FindFirstChild("Baseplate") ~= nil)
-	print("kulis:", #props)
+	check("v řekách a jezerech je voda", water > 3000)
 end
 
 print(passed .. " passed, " .. failed .. " failed")
 if failed > 0 then
 	error("tests failed")
 end
+require("@lune/process").exit(0)

@@ -26,6 +26,9 @@
         },
         "Action": {
           "$className": "RemoteFunction"
+        },
+        "Quest": {
+          "$className": "RemoteEvent"
         }
       }
     },
@@ -52,6 +55,9 @@
     "ServerStorage": {
       "WorldBuilder": {
         "$path": "src/tools/WorldBuilder.luau"
+      },
+      "ModelManifest": {
+        "$path": "src/tools/ModelManifest.luau"
       }
     }
   }

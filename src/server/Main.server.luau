@@ -9,6 +9,7 @@ local Services = script.Parent:WaitForChild("Services")
 local Economy = require(Services:WaitForChild("Economy"))
 local MushroomSpawner = require(Services:WaitForChild("MushroomSpawner"))
 local PlayerData = require(Services:WaitForChild("PlayerData"))
+local QuestService = require(Services:WaitForChild("QuestService"))
 local SellStand = require(Services:WaitForChild("SellStand"))
 local ZoneGuard = require(Services:WaitForChild("ZoneGuard"))
 
@@ -48,6 +49,8 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return Economy.Buy(player, argument)
 	elseif action == "travel" then
 		return ZoneGuard.Travel(player, argument)
+	elseif action == "quest" then
+		return QuestService.Respond(player)
 	end
 	return false
 end
@@ -72,6 +75,7 @@ end)
 
 PlayerData.Start()
 SellStand.Start()
+QuestService.Start()
 task.spawn(MushroomSpawner.Run)
 task.spawn(ZoneGuard.Run)
 

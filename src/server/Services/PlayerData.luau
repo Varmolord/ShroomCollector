@@ -19,6 +19,7 @@ local TEMPLATE = {
 	Inventory = {}, -- [id houby] = { Count, Value }
 	Dex = {}, -- [id houby] = true
 	Upgrades = {}, -- [id vylepšení] = úroveň
+	Quests = { Story = 1 }, -- Active = právě přijatý úkol
 	Stats = { Collected = 0, CoinsEarned = 0, Bosses = 0 },
 }
 

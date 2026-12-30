@@ -1,5 +1,6 @@
--- Výkupní stánky ve vesnici a u vstupů do zón (místa určuje WorldMap.Stands).
--- Pokud ve Workspace vytvoříš vlastní model "SellStand" s ProximityPromptem, nahradí stánek ve vesnici.
+-- Výkup hub. Stánky s obchodníkem staví WorldBuilder a označuje je tagem "SellPrompt".
+-- Dokud svět není postavený, vytvoří se jednoduché náhradní stánky z dílů.
+local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WorldMap = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("WorldMap"))
@@ -83,29 +84,23 @@ local function build(origin)
 	return model
 end
 
-local function connect(model)
-	local prompt = model:FindFirstChildWhichIsA("ProximityPrompt", true)
-	if prompt then
-		prompt.Triggered:Connect(Economy.SellAll)
-	else
-		warn("[SellStand] Your SellStand model needs a ProximityPrompt")
-	end
-end
-
 function SellStand.Start()
+	local prompts = CollectionService:GetTagged("SellPrompt")
+	if #prompts > 0 then
+		for _, prompt in ipairs(prompts) do
+			prompt.Triggered:Connect(Economy.SellAll)
+		end
+		return
+	end
+
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("Baseplate") }
-
-	local custom = workspace:FindFirstChild("SellStand")
-	for index, stand in ipairs(WorldMap.Stands) do
-		if index == 1 and custom then
-			connect(custom)
-		else
-			local hit = workspace:Raycast(Vector3.new(stand.X, 300, stand.Z), Vector3.new(0, -500, 0), params)
-			local height = hit and hit.Position.Y or stand.Height
-			connect(build(CFrame.new(stand.X, height, stand.Z) * CFrame.Angles(0, math.rad(stand.Yaw), 0)))
-		end
+	for _, stand in ipairs(WorldMap.Stands) do
+		local hit = workspace:Raycast(Vector3.new(stand.X, 300, stand.Z), Vector3.new(0, -500, 0), params)
+		local height = hit and hit.Position.Y or stand.Height
+		local model = build(CFrame.new(stand.X, height, stand.Z) * CFrame.Angles(0, math.rad(stand.Yaw), 0))
+		model:FindFirstChildWhichIsA("ProximityPrompt", true).Triggered:Connect(Economy.SellAll)
 	end
 end
 

@@ -2,6 +2,7 @@
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local Quests = require(game:GetService("ReplicatedStorage"):WaitForChild("Modules"):WaitForChild("Quests"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local Hud = {}
@@ -88,6 +89,15 @@ function Hud.Create(gui, onButton)
 	local _, bag = headline(bagRow, "Backpack")
 	local bagBar = progressBar(bagRow, Theme.Green)
 
+	local questRow = row(column, 5, 48)
+	questRow.Visible = false
+	local questName, questCount = headline(questRow, "")
+	questName.Size = UDim2.new(0.72, 0, 0, 30)
+	questName.TextSize = 15
+	questCount.Position = UDim2.fromScale(0.7, 0)
+	questCount.Size = UDim2.new(0.3, 0, 0, 30)
+	local questBar = progressBar(questRow, Theme.Gold)
+
 	local buttons = Theme.New("Frame", {
 		LayoutOrder = 4,
 		Size = UDim2.new(1, 0, 0, 48),
@@ -124,6 +134,14 @@ function Hud.Create(gui, onButton)
 		local full = state.Count >= state.Capacity
 		bag.Text = state.Count .. " / " .. state.Capacity
 		bag.TextColor3 = full and Theme.Red or Theme.InkSoft
+		local quest = state.Quest
+		questRow.Visible = quest ~= nil
+		if quest then
+			local done = quest.Progress >= quest.Goal
+			questName.Text = done and "Return to Barkley" or Quests.Describe(quest)
+			questCount.Text = Theme.Number(quest.Progress) .. " / " .. Theme.Number(quest.Goal)
+			TweenService:Create(questBar, tweenInfo, { Size = UDim2.fromScale(math.clamp(quest.Progress / quest.Goal, 0, 1), 1) }):Play()
+		end
 		bagBar.BackgroundColor3 = full and Theme.Red or Theme.Green
 		TweenService:Create(bagBar, tweenInfo, { Size = UDim2.fromScale(math.clamp(state.Count / state.Capacity, 0, 1), 1) }):Play()
 	end

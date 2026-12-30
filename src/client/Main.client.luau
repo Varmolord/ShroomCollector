@@ -8,6 +8,7 @@ local Barriers = require(Ui:WaitForChild("Barriers"))
 local Effects = require(Ui:WaitForChild("Effects"))
 local Hud = require(Ui:WaitForChild("Hud"))
 local Panels = require(Ui:WaitForChild("Panels"))
+local QuestDialog = require(Ui:WaitForChild("QuestDialog"))
 local ZoneBanner = require(Ui:WaitForChild("ZoneBanner"))
 
 local gui = Instance.new("ScreenGui")
@@ -48,7 +49,10 @@ end
 Remotes.State.OnClientEvent:Connect(onState)
 Remotes.Popup.OnClientEvent:Connect(popup)
 Remotes.Effect.OnClientEvent:Connect(Effects.Play)
+Remotes.Quest.OnClientEvent:Connect(QuestDialog.Create(gui, action))
 Effects.StartRainbow()
+Effects.StartNpcs()
+rescale()
 
 local initial = Remotes.Action:InvokeServer("ready")
 if initial then

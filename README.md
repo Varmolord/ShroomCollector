@@ -25,23 +25,36 @@ Nový druh houby je jeden řádek `species(...)` na konci `MushroomData.luau` a 
 | Hodnoty, HP, XP a požadovaný level hub | `src/shared/Modules/MushroomData.luau` |
 | Zóny, jejich houby, levely, tvar krajiny | `src/shared/Modules/WorldMap.luau` |
 | Jak daleko, hustě a rychle houby rostou | `src/server/Services/MushroomSpawner.luau` |
-| Barvy terénu, stromy a kulisy | `src/tools/WorldBuilder.luau` |
+| Barvy terénu, hustota lesa a kulisy | `src/tools/WorldBuilder.luau` |
 | Ceny a maxima vylepšení | `src/shared/Modules/Upgrades.luau` |
 | Křivka levelů, batoh, násobiče | `src/shared/Modules/Progression.luau` |
 | Ukládání | `src/server/Services/PlayerData.luau` |
 
 ## Svět
 
-Terén se staví jednou v editoru a ukládá se s místem. Ve Studiu (ne při hraní) vlož do Command Baru:
+Svět staví skript z terénu a hranatých modelů v `assets/ShroomPack.glb`. Postaví se jednou v editoru a uloží se s místem.
 
-```lua
-require(game.ServerStorage.WorldBuilder:Clone()).Build()
-```
+1. Ve Studiu (ne při hraní) dej **File > Import**, vyber `assets/ShroomPack.glb` a nech výchozí nastavení.
+2. Do Command Baru vlož a spusť:
 
-Potom místo ulož. Terén můžeš dál ručně upravovat v Terrain Editoru, další spuštění ale ruční úpravy přepíše.
+   ```lua
+   require(game.ServerStorage.WorldBuilder:Clone()).Build()
+   ```
+
+3. Počkej na `Done` a místo ulož.
+
+Import stačí udělat jednou, modely se uloží do `ServerStorage/ShroomModels`. Znovu je potřeba jen po změně `ShroomPack.glb`.
+Další spuštění stavby přepíše ruční úpravy terénu a kulis ve složce `Workspace/World`.
 Původní rovná mapa zůstane v `ServerStorage/OldMap`.
 
-Houby rostou jen kolem hráčů uvnitř zón a hledají si povrch samy, takže terén může mít libovolný tvar.
+Houby rostou jen kolem hráčů a hledají si povrch samy, takže terén může mít libovolný tvar.
+
+Modely se generují z `assets/source` (`npm install && node build.mjs`), spolu s nimi i `src/tools/ModelManifest.luau`.
+
+## Úkoly
+
+Barkley (pařez) má tábor východně od vesnice. Příběhové úkoly a jejich texty jsou v `src/shared/Modules/Quests.luau`,
+rozhovor a odměny v `src/server/Services/QuestService.luau`.
 
 ## Struktura
 

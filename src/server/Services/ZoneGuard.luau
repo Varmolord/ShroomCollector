@@ -41,7 +41,7 @@ function ZoneGuard.Travel(player, id)
 	local target = VILLAGE
 	if id ~= "Village" then
 		local zone = findZone(id)
-		if not zone or not Economy.MeetsZone(player, zone) then
+		if not zone or zone.Distance == 0 or not Economy.MeetsZone(player, zone) then
 			return false
 		end
 		local x, z = WorldMap.Entrance(zone, 14)
