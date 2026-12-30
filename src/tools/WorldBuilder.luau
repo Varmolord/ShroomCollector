@@ -297,7 +297,7 @@ function WorldBuilder.SurfaceMaterial(x, z, height, slope)
 		return ZONE_GROUND[zone.Id]
 	end
 	-- Holá hlína mezi stromy, ať není celý les jednolitě zelený.
-	return math.noise(x / 26, z / 26, 8.5) > 0.42 and M.Ground or M.Grass
+	return math.noise(x / 26, z / 26, 8.5) > 0.2 and M.Ground or M.Grass
 end
 
 local function fillTerrain(terrain)
@@ -380,16 +380,16 @@ WorldBuilder.Assets = {
 	Roots = { Radius = 7, Scale = { 0.8, 1.35 } },
 	RockA = { Radius = 4, Scale = { 0.8, 2 } },
 	RockB = { Radius = 2.6, Scale = { 0.7, 1.5 } },
-	Fern = { Radius = 2.2, Scale = { 0.9, 1.6 } },
-	Bush = { Radius = 2.8, Scale = { 0.8, 1.5 } },
+	Fern = { Radius = 2.2, Scale = { 1.3, 2.1 } },
+	Bush = { Radius = 2.8, Scale = { 1.1, 1.8 } },
 	BerryBush = { Radius = 3.2, Scale = { 0.9, 1.2 } },
-	Daisies = { Radius = 1.6, Scale = { 0.8, 1.3 } },
-	Tulips = { Radius = 1.6, Scale = { 0.8, 1.3 } },
-	Bells = { Radius = 1.6, Scale = { 0.8, 1.3 } },
-	Broadleaf = { Radius = 2.2, Scale = { 0.8, 1.5 } },
+	Daisies = { Radius = 1.6, Scale = { 1.5, 2.2 } },
+	Tulips = { Radius = 1.6, Scale = { 1.4, 2 } },
+	Bells = { Radius = 1.6, Scale = { 1.3, 1.9 } },
+	Broadleaf = { Radius = 2.2, Scale = { 1.3, 2.1 } },
 	Tuft = { Radius = 1.2, Scale = { 0.9, 1.6 } },
 	DryTuft = { Radius = 1.2, Scale = { 0.9, 1.6 } },
-	GlowBloom = { Radius = 1.6, Scale = { 0.8, 1.5 } },
+	GlowBloom = { Radius = 1.6, Scale = { 1.2, 1.9 } },
 	IceSpikes = { Radius = 2.2, Scale = { 0.7, 1.7 } },
 	BarrelCactus = { Radius = 2.6, Scale = { 0.8, 1.6 } },
 	PearCactus = { Radius = 2.4, Scale = { 0.8, 1.5 } },
@@ -425,13 +425,13 @@ local BIOMES = {
 		Giant = { Chance = 0.85, "Oak", "Oak", "Oak", "Beech", "Beech", "Beech", "Sequoia" },
 		Mid = { Chance = 0.62, "Linden", "Linden", "Walnut", "Walnut", "BirchA", "BirchB", "Spruce", "Spruce", "Pine", "Fir" },
 		Small = { Chance = 0.78, "ShroomA", "ShroomB", "Fern", "Fern", "Fern", "Bush", "Bush", "Bush", "BerryBush", "BerryBush", "RockA", "RockB", "Log", "Uprooted", "Stump", "Roots", "Ruin" },
-		Detail = { Chance = 0.75, "Twigs", "Twigs", "Pebbles", "Pebbles", "Pinecones", "Fern", "Bush", "Daisies", "Tulips", "Bells", "Broadleaf", "Broadleaf", "Tuft", "Tuft" },
+		Detail = { Chance = 0.75, "Twigs", "Twigs", "Pebbles", "Pebbles", "Pinecones", "Fern", "Bush", "Daisies", "Daisies", "Tulips", "Tulips", "Bells", "Bells", "Broadleaf", "Broadleaf" },
 	},
 	Wilds = {
 		Giant = { Chance = 0.45, "Oak", "Beech", "Beech" },
 		Mid = { Chance = 0.35, "BirchA", "BirchB", "Larch", "Pine", "Spruce", "Linden" },
 		Small = { Chance = 0.24, "Fern", "Bush", "BerryBush", "RockA", "RockB", "Log", "Stump", "Roots" },
-		Detail = { Chance = 0.2, "Twigs", "Pebbles", "Daisies", "Tulips", "Bells", "Tuft", "Tuft" },
+		Detail = { Chance = 0.2, "Twigs", "Pebbles", "Daisies", "Tulips", "Bells" },
 	},
 	Frost = {
 		Giant = { Chance = 0 },
@@ -485,6 +485,83 @@ local LANDMARKS = {
 	{ Zone = "Swamp", "Cabin", "Wagon" },
 	{ Zone = "Blossom", "Well", "Wagon" },
 }
+
+-- Drobnosti, které by ve vysoké trávě nebyly vidět. Na trávě místo nich vyroste něco vyššího.
+local TINY = { Twigs = true, Pebbles = true, Pinecones = true }
+local TALL_FLOWERS = { "Daisies", "Tulips", "Bells", "Broadleaf", "Fern" }
+
+-- Nízké věci, které leží na povrchu a naklání se podle svahu.
+local ON_SURFACE = {
+	Daisies = true,
+	Tulips = true,
+	Bells = true,
+	Broadleaf = true,
+	Tuft = true,
+	DryTuft = true,
+	GlowBloom = true,
+	Fern = true,
+	Bush = true,
+	BerryBush = true,
+	DryBush = true,
+	Twigs = true,
+	Pebbles = true,
+	Pinecones = true,
+	Skull = true,
+}
+
+-- O kolik se věc zvedne nad povrch (násobí se velikostí). Kameny mají velkou část modelu pod středem.
+local LIFT = { RockA = 0.7, RockB = 0.5, Pebbles = 0.15, Pinecones = 0.15, Bush = 0.2, BerryBush = 0.2, Log = 0.2, Uprooted = 0.2, Stump = 0.1, Roots = 0.6 }
+
+-- Stavby potřebují rovný plácek: velikost základny, která se pod nimi srovná.
+local FOUNDATION = {
+	Cabin = Vector3.new(24, 12, 20),
+	Wagon = Vector3.new(26, 12, 14),
+	Well = Vector3.new(10, 12, 10),
+	Ruin = Vector3.new(20, 12, 20),
+}
+
+-- Usadí věc podle skutečného povrchu terénu. ground(x, z) vrací polohu a normálu, nebo nil.
+function WorldBuilder.Settle(prop, ground)
+	local at = prop.CFrame.Position
+	if prop.Asset == "Lily" then
+		return prop.CFrame -- plave na hladině
+	end
+	local hit, normal = ground(at.X, at.Z)
+	if not hit then
+		return prop.CFrame
+	end
+	if ON_SURFACE[prop.Asset] then
+		-- Osa Y míří kolmo ze svahu, natočení kolem ní zůstává.
+		local right = prop.CFrame.RightVector
+		local back = right:Cross(normal).Unit
+		local lifted = hit + normal * (LIFT[prop.Asset] or 0) * prop.Scale
+		return CFrame.fromMatrix(lifted, normal:Cross(back).Unit, normal, back)
+	end
+	local height = hit.Y
+	if WorldBuilder.Assets[prop.Asset].Tree then
+		local reach = 2 * prop.Scale
+		for _, offset in ipairs({ { reach, 0 }, { -reach, 0 }, { 0, reach }, { 0, -reach } }) do
+			local side = ground(at.X + offset[1], at.Z + offset[2])
+			if side then
+				height = math.min(height, side.Y + 0.4)
+			end
+		end
+	end
+	local base = FOUNDATION[prop.Asset]
+	if base then
+		-- Podlaha přijde na úroveň nejvyššího místa pod stavbou.
+		for _, corner in ipairs({ { 0.4, 0.4 }, { -0.4, 0.4 }, { 0.4, -0.4 }, { -0.4, -0.4 } }) do
+			local point = prop.CFrame * Vector3.new(base.X * corner[1], 0, base.Z * corner[2])
+			local side = ground(point.X, point.Z)
+			if side then
+				height = math.max(height, side.Y)
+			end
+		end
+		return CFrame.new(at.X, height, at.Z) * prop.CFrame.Rotation, base * Vector3.new(prop.Scale, 1, prop.Scale)
+	end
+	local lift = LIFT[prop.Asset] or -0.25
+	return CFrame.new(at.X, height + lift * prop.Scale, at.Z) * prop.CFrame.Rotation
+end
 
 -- Seznam všeho, co se má rozmístit. Cesty, vesnice, stánky, tábor i voda zůstávají volné.
 function WorldBuilder.PlanProps(random)
@@ -607,6 +684,9 @@ function WorldBuilder.PlanProps(random)
 						if free then
 							local height = WorldMap.Height(x, z)
 							local slope = math.max(math.abs(WorldMap.Height(x + 3, z) - height), math.abs(WorldMap.Height(x, z + 3) - height))
+							if TINY[asset] and WorldBuilder.SurfaceMaterial(x, z, height, slope / 3) == M.Grass then
+								asset = TALL_FLOWERS[math.floor(pick * 997) % #TALL_FLOWERS + 1]
+							end
 							if height > WorldMap.WaterLevel + 2 and slope < 2.6 then
 								place(asset, biome, x, lowestAround(x, z, height), z)
 							end
@@ -859,12 +939,27 @@ function WorldBuilder.Build()
 	scenery.Parent = world
 	local random = Random.new(7)
 	local props = WorldBuilder.PlanProps(random)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { terrain }
+	params.IgnoreWater = true
+	local function ground(x, z)
+		local hit = workspace:Raycast(Vector3.new(x, 300, z), Vector3.new(0, -500, 0), params)
+		if hit then
+			return hit.Position, hit.Normal
+		end
+		return nil
+	end
 	for index, prop in ipairs(props) do
+		local cframe, foundation = WorldBuilder.Settle(prop, ground)
+		if foundation then
+			terrain:FillBlock(cframe * CFrame.new(0, -foundation.Y / 2, 0), foundation, M.Ground)
+		end
 		local colors = table.clone(PALETTES[prop.Biome] or PALETTES.Forest)
 		colors["#d8583a"] = CAPS[random:NextInteger(1, #CAPS)]
 		colors["#e86a8a"] = PETALS[random:NextInteger(1, #PETALS)]
 		colors["#78d6e8"] = CRYSTALS[random:NextInteger(1, #CRYSTALS)]
-		local model = create(models, prop.Asset, prop.CFrame, {
+		local model = create(models, prop.Asset, cframe, {
 			Scale = prop.Scale,
 			Colors = colors,
 			Shade = random:NextNumber(-0.14, 0.12),

@@ -570,6 +570,7 @@ do
 	local terrain = {
 		Clear = function() end,
 		SetMaterialColor = function() end,
+		FillBlock = function() end,
 		WriteVoxels = function(_, region, _, materials)
 			chunks += 1
 			local size = region.Size / 4
@@ -591,6 +592,12 @@ do
 		__index = function(_, key)
 			if key == "FindFirstChild" then return function(_, name) return world:FindFirstChild(name) end end
 			if key == "GetChildren" then return function() return world:GetChildren() end end
+			if key == "Raycast" then
+				return function(_, from)
+					local height = w.load("src/shared/Modules/WorldMap.luau").Height(from.X, from.Z)
+					return { Position = Vector3.new(from.X, height + 0.7, from.Z), Normal = Vector3.new(0, 1, 0) }
+				end
+			end
 		end,
 	})
 	local Builder = w.load("src/tools/WorldBuilder.luau")
@@ -667,6 +674,23 @@ do
 	for name in Builder.Assets do
 		check("na mapě je " .. name, (kinds[name] or 0) > 0)
 	end
+	-- Skutečný povrch je jinde, než říká výpočet, a je nakloněný: květina musí stát na něm.
+	local slope = Vector3.new(0.3, 1, -0.2).Unit
+	local function fakeGround(x, z)
+		return Vector3.new(x, 20 - (x * slope.X + z * slope.Z) / slope.Y, z), slope
+	end
+	local flower = Builder.Settle({ Asset = "Tulips", Scale = 1.5, CFrame = CFrame.new(5, 3, 7) * CFrame.Angles(0, 1, 0) }, fakeGround)
+	check("květina stojí na povrchu", (flower.Position - (fakeGround(5, 7))).Magnitude < 0.01)
+	check("květina se naklání se svahem", flower.UpVector:Dot(slope) > 0.999 and flower.RightVector:Cross(flower.UpVector):Dot(-flower.LookVector) > 0.99)
+	local tree = Builder.Settle({ Asset = "Oak", Scale = 1, CFrame = CFrame.new(5, 3, 7) }, fakeGround)
+	check("strom zůstává svislý", tree.UpVector.Y > 0.999 and tree.Position.Y < (fakeGround(5, 7)).Y)
+	local rock = Builder.Settle({ Asset = "RockA", Scale = 1, CFrame = CFrame.new(5, 3, 7) }, fakeGround)
+	check("kámen není utopený v zemi", rock.Position.Y > (fakeGround(5, 7)).Y)
+	local cabin, foundation = Builder.Settle({ Asset = "Cabin", Scale = 1, CFrame = CFrame.new(5, 3, 7) }, fakeGround)
+	check("srub nemá zasypanou podlahu", foundation ~= nil and cabin.Position.Y >= (fakeGround(-4, 14)).Y)
+	local lily = Builder.Settle({ Asset = "Lily", Scale = 1, CFrame = CFrame.new(5, -3.6, 7) }, fakeGround)
+	check("leknín zůstává na hladině", math.abs(lily.Position.Y + 3.6) < 0.01)
+
 	local floating = 0
 	for _, prop in props do
 		local at = prop.CFrame.Position
