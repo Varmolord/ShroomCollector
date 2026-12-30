@@ -372,6 +372,8 @@ function MushroomSpawner.Run()
 	end
 end
 
+MushroomSpawner.GroundAt = groundAt
+
 -- Volal ho skript Spawner01 z první verze mapy. Zůstává prázdný, aby nehlásil chybu, dokud se svět nepostaví.
 function MushroomSpawner.Start() end
 

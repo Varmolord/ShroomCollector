@@ -5,7 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Gamepasses = require(Modules:WaitForChild("Gamepasses"))
-local MushroomData = require(Modules:WaitForChild("MushroomData"))
+local Items = require(Modules:WaitForChild("Items"))
 local Progression = require(Modules:WaitForChild("Progression"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Upgrades = require(Modules:WaitForChild("Upgrades"))
@@ -20,7 +20,7 @@ local listeners = {}
 local rarityPass = {}
 local lastPopup = {}
 
--- Události pro úkoly: "Collect", "Boss", "Discover" a "Earn".
+-- Události pro úkoly: "Collect", "Boss", "Enemy", "Discover" a "Earn".
 function Economy.OnEvent(listener)
 	table.insert(listeners, listener)
 end
@@ -156,7 +156,7 @@ function Economy.MeetsLevel(player, mushroomId)
 	if not data then
 		return false
 	end
-	local mushroom = MushroomData[mushroomId]
+	local mushroom = Items.Get(mushroomId)
 	if data.Level < mushroom.Level then
 		warnPopup(player, "Reach level " .. mushroom.Level .. " to collect the " .. mushroom.Name)
 		return false
@@ -180,12 +180,12 @@ end
 -- Přidá houbu do batohu. Odměny za bosse (ignoreCapacity) se vejdou vždycky.
 function Economy.Collect(player, mushroomId, value, ignoreCapacity)
 	local data = PlayerData.Get(player)
-	local mushroom = MushroomData[mushroomId]
+	local mushroom = Items.Get(mushroomId)
 	if not data or not mushroom or not Economy.MeetsLevel(player, mushroomId) then
 		return false
 	end
 	if not ignoreCapacity and Economy.BackpackCount(data) >= Progression.BackpackSize(data.Upgrades) then
-		warnPopup(player, "Your backpack is full. Sell your mushrooms at the stand")
+		warnPopup(player, "Your backpack is full. Sell your harvest at the stand")
 		return false
 	end
 
@@ -195,7 +195,8 @@ function Economy.Collect(player, mushroomId, value, ignoreCapacity)
 	data.Inventory[mushroomId] = entry
 	data.Stats.Collected += 1
 
-	if not data.Dex[mushroomId] then
+	-- Do ShroomDexu patří jen houby, ne lesní plody a žaludy.
+	if Items.IsMushroom(mushroomId) and not data.Dex[mushroomId] then
 		data.Dex[mushroomId] = true
 		local coins, xp = Progression.DiscoveryReward(mushroom.RarityLevel, mushroom.Level)
 		Economy.AddCoins(player, coins)
@@ -222,14 +223,14 @@ function Economy.SellAll(player)
 		value += entry.Value
 	end
 	if count == 0 then
-		warnPopup(player, "Your backpack is empty. Go pick some mushrooms")
+		warnPopup(player, "Your backpack is empty. Go pick something in the forest")
 		return 0
 	end
 	local coins = math.floor(value * Progression.SellMultiplier(data.Upgrades, data.Level) + 0.5)
 	data.Inventory = {}
 	Economy.AddCoins(player, coins)
 	Economy.Emit(player, "Earn", nil, coins)
-	Economy.Popup(player, "Sold " .. count .. (count == 1 and " mushroom" or " mushrooms") .. " for " .. coins .. " coins", "good")
+	Economy.Popup(player, "Sold " .. count .. (count == 1 and " item" or " items") .. " for " .. coins .. " coins", "good")
 	return coins
 end
 

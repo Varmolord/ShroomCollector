@@ -51,6 +51,14 @@ Houby rostou jen kolem hráčů a hledají si povrch samy, takže terén může 
 
 Modely se generují z `assets/source` (`npm install && node build.mjs`), spolu s nimi i `src/tools/ModelManifest.luau`.
 
+## Nepřátelé a lesní plody
+
+Vlastnosti veverky (HP, rychlost, poškození, dohled) jsou v `src/shared/Modules/EnemyData.luau`, chování v
+`src/server/Services/EnemyService.luau` a vzhled a animace v `src/client/Ui/Creatures.luau`.
+Borůvky a žaludy mají ceny v `src/shared/Modules/Items.luau`.
+
+Stromy pro jednotlivé zóny se nastavují v tabulce `BIOMES` ve `src/tools/WorldBuilder.luau`.
+
 ## Úkoly
 
 Barkley (pařez) má tábor východně od vesnice. Příběhové úkoly a jejich texty jsou v `src/shared/Modules/Quests.luau`,

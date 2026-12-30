@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Gamepasses = require(Modules:WaitForChild("Gamepasses"))
+local Items = require(Modules:WaitForChild("Items"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
 local Upgrades = require(Modules:WaitForChild("Upgrades"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
@@ -28,6 +29,12 @@ table.sort(order, function(a, b)
 	return first.MaxValue < second.MaxValue
 end)
 
+-- V batohu jsou za houbami ještě lesní plody a žaludy.
+local bagOrder = table.clone(order)
+for _, id in ipairs(Items.GoodsOrder) do
+	table.insert(bagOrder, id)
+end
+
 local function card(parent, index, height)
 	return Theme.New("Frame", {
 		LayoutOrder = index,
@@ -39,7 +46,8 @@ local function card(parent, index, height)
 end
 
 local function placeIcon(parent, size, data, hidden)
-	local icon = Theme.Mushroom(size, data.CapColor, data.StemColor, hidden)
+	local icon = data.Round and Theme.Round(size, data.CapColor, data.StemColor)
+		or Theme.Mushroom(size, data.CapColor, data.StemColor, hidden)
 	icon.AnchorPoint = Vector2.new(0, 0.5)
 	icon.Position = UDim2.fromScale(0, 0.5)
 	icon.Parent = parent
@@ -49,10 +57,10 @@ local render = {}
 
 function render.Bag(body, state)
 	local total = 0
-	for index, id in ipairs(order) do
+	for index, id in ipairs(bagOrder) do
 		local entry = state.Inventory[id]
 		if entry then
-			local data = MushroomData[id]
+			local data = Items.Get(id)
 			total += entry.Value
 			local item = card(body, index, 62)
 			placeIcon(item, 44, data)
@@ -91,7 +99,7 @@ function render.Bag(body, state)
 			.. " coins."
 	end
 	Theme.Label({
-		LayoutOrder = 100,
+		LayoutOrder = 1000,
 		Text = message,
 		TextWrapped = true,
 		TextTruncate = Enum.TextTruncate.None,

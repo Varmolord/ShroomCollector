@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
+local Creatures = require(script.Parent:WaitForChild("Creatures"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local Effects = {}
@@ -130,6 +131,19 @@ function Effects.Play(kind, info)
 				info.Crit and 34 or 26
 			)
 		end
+	elseif kind == "EnemyHit" then
+		if info.By == Players.LocalPlayer then
+			floatText(
+				info.Position,
+				info.Crit and ("CRIT " .. info.Damage) or tostring(info.Damage),
+				info.Crit and Theme.Gold or Theme.White,
+				info.Crit and 34 or 26
+			)
+		end
+	elseif kind == "Hurt" then
+		floatText(info.Position, "-" .. info.Damage, Theme.Red, 28)
+	elseif kind == "Throw" then
+		Creatures.Throw(info)
 	elseif kind == "Collect" then
 		floatText(info.Position, "+1  (" .. info.Value .. " coins)", Theme.White, 24)
 		local sound = ReplicatedStorage.Assets.Sounds:FindFirstChild("Collect")

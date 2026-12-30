@@ -1,13 +1,16 @@
 -- Úkoly od Barkleyho. Příběhové jdou po sobě, mezi nimi (a po nich) nabízí opakovatelné zakázky.
+local Items = require(script.Parent:WaitForChild("Items"))
 local MushroomData = require(script.Parent:WaitForChild("MushroomData"))
 local Progression = require(script.Parent:WaitForChild("Progression"))
 
 local Quests = {}
 
--- Kind: Collect (sesbírej druh), Boss (poraž bosse), Earn (vydělej prodejem), Discover (objev druhy do ShroomDexu).
+-- Kind: Collect (sesbírej druh), Enemy (zažeň nepřítele), Boss (poraž bosse), Earn (vydělej prodejem), Discover (objev druhy do ShroomDexu).
 Quests.Story = {
 	{ Kind = "Collect", Target = "Button", Goal = 10, Level = 1, Text = "Oh, a new face! My roots are stiff, so I can't pick mushrooms myself. Would you bring me some Button shrooms?" },
 	{ Kind = "Earn", Goal = 300, Level = 1, Text = "Mr. Porcini in the village pays well. Sell him what you find and show me you can earn a living here." },
+	{ Kind = "Collect", Target = "Blueberry", Goal = 8, Level = 1, Text = "The blueberry bushes are full this year. Bring me a few handfuls before the squirrels get them." },
+	{ Kind = "Enemy", Target = "Squirrel", Goal = 3, Level = 2, Text = "Speaking of squirrels. They bite, they throw acorns, and one of them nested in my hat. Chase a few of them off, please." },
 	{ Kind = "Collect", Target = "Moss", Goal = 10, Level = 2, Text = "Moss shrooms keep my bark warm in the evening. I could use a few." },
 	{ Kind = "Boss", Target = "Click", Goal = 2, Level = 3, Text = "The big green ones are stubborn. Keep hitting them until they give up." },
 	{ Kind = "Collect", Target = "Snowcap", Goal = 15, Level = 3, Text = "Follow the path to Frost Ridge. The Snowcaps there taste like winter." },
@@ -30,7 +33,9 @@ local REPEATABLE_TEXT = {
 -- Krátké zadání pro obrazovku, třeba "Collect 10x Moss shroom".
 function Quests.Describe(quest)
 	if quest.Kind == "Collect" then
-		return "Collect " .. quest.Goal .. "x " .. MushroomData[quest.Target].Name
+		return "Collect " .. quest.Goal .. "x " .. Items.Get(quest.Target).Name
+	elseif quest.Kind == "Enemy" then
+		return "Chase off " .. quest.Goal .. "x " .. quest.Target
 	elseif quest.Kind == "Boss" then
 		return "Defeat " .. quest.Goal .. "x " .. MushroomData[quest.Target].Name
 	elseif quest.Kind == "Earn" then

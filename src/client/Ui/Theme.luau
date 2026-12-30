@@ -122,6 +122,27 @@ function Theme.Mushroom(size, capColor, stemColor, hidden)
 	})
 end
 
+-- Kulatá ikona pro plody: barva plodu a barva stopky nebo čepičky.
+function Theme.Round(size, color, topColor)
+	return Theme.New("Frame", { Size = UDim2.fromOffset(size, size), BackgroundTransparency = 1 }, {
+		Theme.New("Frame", {
+			AnchorPoint = Vector2.new(0.5, 1),
+			Position = UDim2.fromScale(0.5, 1),
+			Size = UDim2.fromScale(0.8, 0.8),
+			BackgroundColor3 = color,
+			BorderSizePixel = 0,
+		}, { Theme.New("UICorner", { CornerRadius = UDim.new(1, 0) }) }),
+		Theme.New("Frame", {
+			AnchorPoint = Vector2.new(0.5, 0),
+			Position = UDim2.fromScale(0.5, 0.08),
+			Size = UDim2.fromScale(0.5, 0.3),
+			BackgroundColor3 = topColor,
+			BorderSizePixel = 0,
+			ZIndex = 2,
+		}, { Theme.New("UICorner", { CornerRadius = UDim.new(0.5, 0) }) }),
+	})
+end
+
 -- 12500 -> 12,500 a 2500000 -> 2.5M
 function Theme.Number(value)
 	if value >= 1e9 then

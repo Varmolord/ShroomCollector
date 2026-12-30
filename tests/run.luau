@@ -175,7 +175,7 @@ local function newWorld()
 			local moduleEnv = table.clone(env)
 			moduleEnv.script = { Parent = node(folder) }
 			moduleEnv.require = function(target)
-				return load(target.module)
+				return load(type(target) == "table" and target.module or world.modulePaths[target.Name])
 			end
 			loaded[path] = luau.load(fs.readFile(path), { debugName = path, environment = moduleEnv })()
 		end
@@ -415,7 +415,7 @@ do
 	local updateHud = Hud.Create(gui, toggle)
 	local state = {
 		Coins = 1234567, XP = 30, XPNeeded = 100, Level = 3, Count = 20, Capacity = 20, SellMultiplier = 1.2,
-		Inventory = { Red = { Count = 19, Value = 200 }, Iced = { Count = 1, Value = 70 } },
+		Inventory = { Red = { Count = 17, Value = 200 }, Iced = { Count = 1, Value = 70 }, Blueberry = { Count = 1, Value = 12 }, Acorn = { Count = 1, Value = 20 } },
 		Dex = { Red = true, Iced = true }, Upgrades = { Speed = 12 }, RarityPass = false,
 	}
 	updateHud(state)
@@ -449,6 +449,7 @@ do
 	local PD, E = w.load(S .. "PlayerData.luau"), w.load(S .. "Economy.luau")
 	local Q, Quests = w.load(S .. "QuestService.luau"), w.load("src/shared/Modules/Quests.luau")
 	local MushroomData = w.load("src/shared/Modules/MushroomData.luau")
+	local Items, EnemyData = w.load("src/shared/Modules/Items.luau"), w.load("src/shared/Modules/EnemyData.luau")
 	Q.Start()
 	local p = w.join(1)
 	local data = PD.Open(p)
@@ -475,16 +476,43 @@ do
 	Q.Respond(p) -- přijme další nabídku, ne druhou odměnu
 	check("odměna jen jednou", data.Coins == after and data.Quests.Active.Kind == "Earn")
 
+	-- Lesní plody: jdou do batohu a prodat, ale ne do ShroomDexu.
+	local dexBefore = 0
+	for _ in data.Dex do dexBefore += 1 end
+	data.Inventory = {}
+	check("borůvky jdou do batohu", E.Collect(p, "Blueberry", 12) and data.Inventory.Blueberry.Count == 1)
+	check("borůvky nejsou v ShroomDexu", data.Dex.Blueberry == nil)
+	check("borůvky jdou prodat", E.SellAll(p) >= 12)
+
+	data.Quests.Active = { Kind = "Enemy", Target = "Squirrel", Goal = 1, Progress = 0, Coins = 1, XP = 1 }
+	E.Emit(p, "Enemy", "Squirrel", 1)
+	check("zahnaná veverka se počítá do úkolu", data.Quests.Active.Progress == 1)
+
+	local Enemy = w.load(S .. "EnemyService.luau")
+	local sq = EnemyData.Squirrel
+	local D = Enemy.Decide
+	check("veverka bez hráče se toulá", D(sq, nil, 0, false, true, true) == "wander")
+	check("veverka na dálku hází", D(sq, 20, 0, false, true, true) == "throw")
+	check("bez žaludu pronásleduje", D(sq, 20, 0, false, true, false) == "chase")
+	check("zblízka kouše", D(sq, 4, 0, false, true, true) == "bite")
+	check("mezi kousnutími čeká", D(sq, 4, 0, false, false, true) == "wait")
+	check("daleko od domova se vrací", D(sq, 4, 100, false, true, true) == "return")
+	check("do vesnice neútočí", D(sq, 4, 0, true, true, true) == "wander")
+	check("vesnice i tábor jsou bezpečné", Enemy.IsSafe(0, 0) and Enemy.IsSafe(195, -45) and not Enemy.IsSafe(-200, -200))
+	check("veverce se dá utéct sprintem", sq.ChaseSpeed < 25 and sq.ChaseSpeed > 16)
+
 	for _, story in Quests.Story do
-		check("příběhový úkol má platný cíl", story.Target == nil or MushroomData[story.Target] ~= nil)
-		check("příběhový úkol jde splnit na svém levelu", story.Target == nil or MushroomData[story.Target].Level <= story.Level)
+		local item = story.Target and Items.Get(story.Target)
+		check("příběhový úkol má platný cíl", story.Target == nil or item ~= nil or EnemyData[story.Target] ~= nil)
+		check("příběhový úkol jde splnit na svém levelu", not item or item.Level <= story.Level)
+		check("popis úkolu jde vypsat", #Quests.Describe(story) > 5)
 		check("bossové úkoly míří na bosse", story.Kind ~= "Boss" or MushroomData[story.Target].MinHP ~= nil)
 	end
 	for level = 1, 60 do
 		local quest = Quests.Next(99, level, function(n) return n end)
 		check("zakázka jde splnit na levelu " .. level, MushroomData[quest.Target].Level <= level and quest.Coins > 0)
 	end
-	check("bez levelu přijde zakázka místo příběhu", Quests.Next(13, 5, function() return 1 end).Story == nil)
+	check("bez levelu přijde zakázka místo příběhu", Quests.Next(#Quests.Story, 5, function() return 1 end).Story == nil)
 
 	local gui = roblox.Instance.new("ScreenGui")
 	local answered = nil
@@ -533,10 +561,11 @@ do
 			if key == "GetChildren" then return function() return storage:GetChildren() end end
 		end,
 	})
-	w.services.ReplicatedStorage = {
-		Modules = { WorldMap = module("src/shared/Modules/WorldMap.luau") },
-		GetChildren = function() return {} end,
-	}
+	w.modulePaths = { WorldMap = "src/shared/Modules/WorldMap.luau" }
+	local replicated, modulesFolder, mapModule = Instance.new("Folder"), Instance.new("Folder"), Instance.new("ModuleScript")
+	modulesFolder.Name, mapModule.Name = "Modules", "WorldMap"
+	mapModule.Parent, modulesFolder.Parent = modulesFolder, replicated
+	w.services.ReplicatedStorage = replicated
 	local chunks, water, badSize = 0, 0, 0
 	local terrain = {
 		Clear = function() end,
@@ -597,8 +626,8 @@ do
 		local models, problem = Builder.PrepareModels(import(scale))
 		check("import v měřítku " .. scale .. ": " .. tostring(problem), models ~= nil)
 		if models then
-			local template = models.GiantA:GetChildren()[1]
-			local info = Manifest.GiantA.Parts[1]
+			local template = models.Oak:GetChildren()[1]
+			local info = Manifest.Oak.Parts[1]
 			local offset = template:GetAttribute("Offset")
 			check("rozměry a poloha sedí", (template.Size - info.Size).Magnitude < 0.05 and (offset.Position - info.Center).Magnitude < 0.05)
 			storage:ClearAllChildren()
@@ -647,8 +676,8 @@ do
 	end
 	check("žádný strom nevisí ve vzduchu", floating == 0)
 	check("les je hustý", forest > 900)
-	check("počet dílů je únosný", meshes < 9500)
-	print("kulis:", #props, "z toho v lese:", forest, "dílů:", meshes, "obřích stromů:", kinds.GiantA + kinds.GiantB, "kmenů:", kinds.Log + kinds.Uprooted, "kořenů:", kinds.Roots, "ruin:", kinds.Ruin)
+	check("počet dílů je únosný", meshes < 9500 and kinds.BerryBush > 25)
+	print("kulis:", #props, "z toho v lese:", forest, "dílů:", meshes, "dubů, buků, sekvojí:", kinds.Oak, kinds.Beech, kinds.Sequoia, "kmenů:", kinds.Log + kinds.Uprooted, "kořenů:", kinds.Roots, "ruin:", kinds.Ruin, "borůvek:", kinds.BerryBush)
 
 	local archive = Instance.new("Folder")
 	archive.Name = "OldMap"
@@ -662,6 +691,15 @@ do
 	end)
 	-- Úplně poslední krok (vložení do workspace) v testu nejde, všechno před ním proběhnout musí.
 	check("stavba dojde až na konec: " .. tostring(err), tostring(err):find('WorldBuilder.luau"]:' .. lastLine, 1, true) ~= nil)
+	local creatures = replicated:FindFirstChild("Creatures")
+	check("předlohy tvorů se připraví", creatures and creatures.Squirrel.PrimaryPart ~= nil and creatures.Acorn.PrimaryPart ~= nil)
+	local wrong = 0
+	for _, prop in props do
+		if prop.Biome == "Frost" and Builder.Assets[prop.Asset].Tree and not prop.Asset:find("Snow") then
+			wrong += 1
+		end
+	end
+	check("ve sněhu rostou jen zasněžené jehličnany", wrong == 0)
 	check("terén se zapíše celý", chunks == 49 and badSize == 0)
 	check("v řekách a jezerech je voda", water > 3000)
 end
