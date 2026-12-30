@@ -699,6 +699,83 @@ do
 	TraderUi.Actions.Greet.Play(greet, 1, 1)
 	check("při uvítání mrkne jedním okem", greet.WinkRight and not greet.Closed)
 
+	-- Každý druh houby má vlastní model a animace ho nikam neodnesou.
+	do
+		local Manifest, Data = w.load("src/tools/ModelManifest.luau"), w.load("src/shared/Modules/MushroomData.luau")
+		local ShroomsUi = w.load("src/client/Ui/Shrooms.luau")
+		local species = 0
+		for id, info in Data do
+			species += 1
+			check("houba má model: " .. id, Manifest["Mush" .. id] ~= nil)
+			check("houba má platné údaje: " .. id, info.MinValue < info.MaxValue and info.Level >= 1 and info.Name ~= nil)
+		end
+		for name, asset in Manifest do
+			if name:sub(1, 4) == "Mush" then
+				check("model patří k druhu: " .. name, Data[name:sub(5)] ~= nil)
+				for _, part in asset.Parts do
+					local joint = part.Joint
+					check("kloub je známý: " .. name, joint == nil or joint == "Crown" or ShroomsUi.Joint(joint, 1, 0) ~= nil)
+				end
+			end
+		end
+		for step = 0, 26 do
+			local place, size = ShroomsUi.DownPose({ Crown = true, Position = V(0, 4, 0), Rotation = CF() }, step / 10, 1)
+			check("koruna nespadne pod zem", place.Position.Y > 0.2 and size >= 0 and size <= 1)
+		end
+		check("boss po zásahu ucukne", ShroomsUi.Boss(0, 0, 0.01) ~= ShroomsUi.Boss(0, 0, nil))
+		print("druhů hub:", species)
+		-- Efekty kolem hub.
+		local Auras, AS = w.load("src/shared/Modules/Auras.luau"), w.load(S .. "AuraService.luau")
+		for id in Data do
+			local aura = Auras.List[id]
+			check("kolem houby něco létá: " .. id, aura ~= nil and (aura.Item == "Ball" or Manifest[aura.Item] ~= nil) and (aura.Colors ~= nil or aura.Item ~= "Ball"))
+			check("efekt existuje: " .. id, aura.Status == nil or Auras.Status[aura.Status] ~= nil)
+			for step = 0, 40 do
+				local offset, _, size = Auras.Path(aura.Motion, step % aura.Count + 1, aura.Count, step * 0.77, 2, 5)
+				check("drobnosti zůstávají u houby: " .. id, offset.Magnitude < 11 and offset.Y > 0 and size >= 0 and size <= 1)
+			end
+		end
+		local sources = { { Id = "Heart", Position = V(0, 2, 0), Reach = 1 }, { Id = "Toxic", Position = V(12, 2, 0), Reach = 1 } }
+		check("působí nejbližší houba", AS.Find(sources, V(4, 3, 0)) == "Heart" and AS.Find(sources, V(9, 3, 0)) == "Toxic" and AS.Find(sources, V(40, 3, 0)) == nil)
+		check("láska léčí", AS.Health(Auras.Status.Love, 50, 100, 1) == 53 and AS.Health(Auras.Status.Love, 99, 100, 1) == 100)
+		check("jed nezabije", AS.Health(Auras.Status.Poisoned, 21, 100, 5) == 20 and AS.Health(Auras.Status.Poisoned, 10, 100, 5) == 10)
+		data.Inventory = {}
+		p:SetAttribute("Aura", "Golden")
+		E.Collect(p, "Red", 100)
+		check("zlatý dotek zvedne cenu", data.Inventory.Red.Value == 125)
+		p:SetAttribute("Aura", nil)
+		check("zakývání houby skončí", ShroomsUi.Wobble(0.1, 0) ~= nil and ShroomsUi.Wobble(5, 0) == nil)
+		-- Souboj s bossem.
+		local BA, BF = w.load("src/shared/Modules/BossAttacks.luau"), w.load(S .. "BossFight.luau")
+		for id, info in Data do
+			local isBoss = table.find(info.Abilities, "ClickBoss") ~= nil
+			check("každý boss umí bojovat: " .. id, isBoss == (BA.List[id] ~= nil))
+		end
+		for id, style in BA.List do
+			for _, attack in style.Attacks do
+				check("útok jde přežít i uhnout: " .. id, attack.Damage < 35 and attack.Wait >= 1.1 and attack.Radius < 20)
+				for step = 0, 30 do
+					local t = attack.Wait * step / 20
+					local pose = ShroomsUi.AttackPose(attack.Kind, t, attack.Wait)
+					check("póza útoku nevyletí", pose == nil or (pose.Position.Magnitude < 3))
+				end
+			end
+		end
+		local slam = BA.List.Click.Attacks[1]
+		check("vlna zasáhne stojícího", BA.Hits(slam, V(0, 0, 0), V(5, 3, 0)))
+		check("vlna nezasáhne vzdáleného", not BA.Hits(slam, V(0, 0, 0), V(14, 3, 0)))
+		check("vlna jde přeskočit", not BA.Hits(slam, V(0, 0, 0), V(5, 7, 0)))
+		local function person(x, health)
+			local root = { Position = V(x, 3, 0), AssemblyLinearVelocity = V(0, 0, 0) }
+			return { Character = { FindFirstChild = function() return root end, FindFirstChildOfClass = function() return { Health = health } end } }
+		end
+		local near, far, dead, old = person(10, 100), person(90, 100), person(5, 0), person(8, 100)
+		local targets = BF.Targets({ [near] = 100, [far] = 100, [dead] = 100, [old] = 80 }, V(0, 0, 0), 101)
+		check("boss míří jen na útočníky poblíž", #targets == 1 and targets[1].Player == near)
+		local king = BA.List.King.Attacks[1]
+		check("koulí je víc než hráčů", #BF.Points(king, V(0, 0, 0), targets, function(x, z) return V(x, 0, z) end, math.random) == 1 + king.Extra)
+	end
+
 	local Enemy = w.load(S .. "EnemyService.luau")
 	local sq = EnemyData.Squirrel
 	local D = Enemy.Decide

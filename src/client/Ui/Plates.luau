@@ -58,7 +58,7 @@ local function createMushroom(model, area)
 	local boss, gather = model:GetAttribute("MaxHP") ~= nil, model:GetAttribute("GatherSeconds") ~= nil
 	local anchor = pin(area.Position + Vector3.new(0, area.Size.Y / 2 + 0.8, 0))
 	local gui, column = Plates.Create(anchor, 260, 120, (boss or gather) and BOSS_DISTANCE or MUSHROOM_DISTANCE)
-	Plates.Title(column, data.Name, boss and 28 or 20)
+	local title = Plates.Title(column, data.Name, boss and 28 or 20)
 
 	local refresh = function() end
 	if boss then
@@ -69,6 +69,13 @@ local function createMushroom(model, area)
 			Theme.Fill(fill, hp / most)
 		end
 		model:GetAttributeChangedSignal("HP"):Connect(refresh)
+		local function rage()
+			if model:GetAttribute("Rage") then
+				title.Text, title.TextColor3 = data.Name .. " is furious!", Theme.Sets.Crimson.Light
+			end
+		end
+		model:GetAttributeChangedSignal("Rage"):Connect(rage)
+		rage()
 	elseif gather then
 		local bar, fill, label = Theme.Bar({ LayoutOrder = 2, Size = UDim2.fromOffset(170, 26), Parent = column }, Theme.Purple, Theme.Sets.Purple.Light, 17)
 		local crowd = Theme.Pill({ LayoutOrder = 3, Parent = column }, { Text = "Stand in the ring", TextSize = 16, Height = 28 })

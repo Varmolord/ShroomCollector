@@ -6,10 +6,12 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
+local BossFx = require(script.Parent:WaitForChild("BossFx"))
 local Payout = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Payout"))
 local Creatures = require(script.Parent:WaitForChild("Creatures"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local Npcs = require(script.Parent:WaitForChild("Npcs"))
+local Shrooms = require(script.Parent:WaitForChild("Shrooms"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local Trader = require(script.Parent:WaitForChild("Trader"))
 local Trees = require(script.Parent:WaitForChild("Trees"))
@@ -26,7 +28,7 @@ function Effects.CreatePopups(gui)
 	local stack = Theme.New("Frame", {
 		Name = "Popups",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -124),
+		Position = UDim2.new(0.5, 0, 1, -180),
 		Size = UDim2.fromOffset(520, 200),
 		BackgroundTransparency = 1,
 		ZIndex = 20,
@@ -127,7 +129,9 @@ function Effects.Play(kind, info)
 		if not info.Model or not info.Model.PrimaryPart then
 			return
 		end
-		shake(info.Model)
+		if not Shrooms.Hit(info.Model) then
+			shake(info.Model)
+		end
 		local sparks = info.Model.PrimaryPart:FindFirstChild("Click")
 		if sparks then
 			sparks:Emit(math.min(info.Damage, 15))
@@ -164,6 +168,10 @@ function Effects.Play(kind, info)
 		end
 	elseif kind == "FruitFall" then
 		Trees.Fall(info)
+	elseif kind == "BossAttack" then
+		BossFx.Play(info)
+	elseif kind == "BossDown" then
+		Shrooms.Down(info)
 	elseif kind == "Bought" then
 		Trader.Thank()
 	elseif kind == "Collect" then

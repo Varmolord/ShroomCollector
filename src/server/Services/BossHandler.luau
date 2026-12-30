@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Progression = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Progression"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local BossFight = require(script.Parent:WaitForChild("BossFight"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
@@ -30,11 +31,12 @@ function BossHandler.SplitReward(damageByPlayer, maxHp, value)
 	return winner, coins
 end
 
-function BossHandler.Setup(model, mushroomId, detector, mayInteract, onDefeated)
+function BossHandler.Setup(model, mushroomId, detector, mayInteract, onDefeated, groundAt)
 	local area = model.PrimaryPart
 	local damageByPlayer = {}
 	local lastClick = {}
 	local defeated = false
+	local provoke = BossFight.Setup(model, mushroomId, groundAt)
 
 	detector.MouseClick:Connect(function(player)
 		local now = os.clock()
@@ -55,6 +57,7 @@ function BossHandler.Setup(model, mushroomId, detector, mayInteract, onDefeated)
 		damage = math.min(damage, hp)
 		hp -= damage
 		damageByPlayer[player] = (damageByPlayer[player] or 0) + damage
+		provoke(player)
 		model:SetAttribute("HP", hp)
 			local clickSound = area:FindFirstChild("ClickSound")
 		if clickSound then

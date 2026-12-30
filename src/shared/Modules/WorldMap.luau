@@ -24,6 +24,8 @@ WorldMap.Zones = {
 		Mushrooms = {
 			{ id = "Button", chance = 60, max = 60 },
 			{ id = "Red", chance = 45, max = 60 },
+			{ id = "Honey", chance = 38, max = 45 },
+			{ id = "Morel", chance = 5, max = 8 },
 			{ id = "Moss", chance = 18, max = 35 },
 			{ id = "Iced", chance = 6, max = 8 },
 			{ id = "Click", chance = 5, max = 6 },
@@ -44,6 +46,9 @@ WorldMap.Zones = {
 		Mushrooms = {
 			{ id = "Iced", chance = 50, max = 25 },
 			{ id = "Snowcap", chance = 45, max = 25 },
+			{ id = "Igloo", chance = 34, max = 20 },
+			{ id = "Frostbell", chance = 14, max = 8 },
+			{ id = "Yeti", chance = 7, max = 2 },
 			{ id = "Moss", chance = 10, max = 6 },
 			{ id = "Sun", chance = 6, max = 3 },
 			{ id = "Click", chance = 12, max = 3 },
@@ -63,6 +68,8 @@ WorldMap.Zones = {
 		Mushrooms = {
 			{ id = "Sun", chance = 45, max = 20 },
 			{ id = "Cactus", chance = 50, max = 25 },
+			{ id = "Dune", chance = 38, max = 20 },
+			{ id = "Fossil", chance = 14, max = 8 },
 			{ id = "Red", chance = 8, max = 6 },
 			{ id = "Click", chance = 12, max = 3 },
 			{ id = "Rainbow", chance = 2, max = 1 },
@@ -82,6 +89,8 @@ WorldMap.Zones = {
 		Mushrooms = {
 			{ id = "Crystal", chance = 50, max = 25 },
 			{ id = "Sun", chance = 30, max = 15 },
+			{ id = "Candy", chance = 40, max = 20 },
+			{ id = "Lantern", chance = 9, max = 4 },
 			{ id = "Snowcap", chance = 10, max = 6 },
 			{ id = "Click", chance = 10, max = 3 },
 			{ id = "Rainbow", chance = 9, max = 3 },
@@ -102,6 +111,9 @@ WorldMap.Zones = {
 		Mushrooms = {
 			{ id = "Bog", chance = 55, max = 25 },
 			{ id = "Toxic", chance = 40, max = 20 },
+			{ id = "Jelly", chance = 30, max = 15 },
+			{ id = "Eyeball", chance = 10, max = 5 },
+			{ id = "Witch", chance = 4, max = 1 },
 			{ id = "Moss", chance = 8, max = 6 },
 			{ id = "King", chance = 7, max = 2 },
 			{ id = "Rainbow", chance = 3, max = 1 },
@@ -121,6 +133,8 @@ WorldMap.Zones = {
 		Mushrooms = {
 			{ id = "Blossom", chance = 60, max = 30 },
 			{ id = "Crystal", chance = 22, max = 12 },
+			{ id = "Heart", chance = 34, max = 18 },
+			{ id = "Butterfly", chance = 11, max = 5 },
 			{ id = "Button", chance = 8, max = 6 },
 			{ id = "King", chance = 8, max = 2 },
 			{ id = "Rainbow", chance = 4, max = 2 },
@@ -140,6 +154,8 @@ WorldMap.Zones = {
 		Mushrooms = {
 			{ id = "Ash", chance = 50, max = 25 },
 			{ id = "Lava", chance = 42, max = 22 },
+			{ id = "Obsidian", chance = 38, max = 20 },
+			{ id = "Phoenix", chance = 5, max = 2 },
 			{ id = "Sun", chance = 6, max = 5 },
 			{ id = "King", chance = 10, max = 3 },
 			{ id = "Golden", chance = 1.2, max = 1 },
@@ -158,6 +174,8 @@ WorldMap.Zones = {
 		Mushrooms = {
 			{ id = "Void", chance = 50, max = 25 },
 			{ id = "Star", chance = 38, max = 20 },
+			{ id = "Moon", chance = 32, max = 16 },
+			{ id = "Planet", chance = 6, max = 3 },
 			{ id = "Crystal", chance = 10, max = 8 },
 			{ id = "King", chance = 10, max = 3 },
 			{ id = "Rainbow", chance = 6, max = 2 },
@@ -176,6 +194,7 @@ WorldMap.Wilds = {
 	Mushrooms = {
 		{ id = "Button", chance = 55, max = 40 },
 		{ id = "Red", chance = 30, max = 25 },
+		{ id = "Honey", chance = 24, max = 22 },
 		{ id = "Moss", chance = 25, max = 25 },
 		{ id = "Click", chance = 2, max = 2 },
 		{ id = "Golden", chance = 0.5, max = 1 },

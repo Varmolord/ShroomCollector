@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local Auras = require(Modules:WaitForChild("Auras"))
 local Gamepasses = require(Modules:WaitForChild("Gamepasses"))
 local Items = require(Modules:WaitForChild("Items"))
 local Progression = require(Modules:WaitForChild("Progression"))
@@ -184,6 +185,9 @@ function Economy.Collect(player, mushroomId, value, ignoreCapacity)
 		return false
 	end
 
+	-- Některé houby v okolí zvyšují cenu nebo zkušenosti (viz Auras).
+	local status = Items.IsMushroom(mushroomId) and Auras.Active(player) or {}
+	value = math.floor(value * (status.Value or 1) + 0.5)
 	local entry = data.Inventory[mushroomId] or { Count = 0, Value = 0 }
 	entry.Count += 1
 	entry.Value += value
@@ -201,7 +205,7 @@ function Economy.Collect(player, mushroomId, value, ignoreCapacity)
 	end
 
 	local xpRange = mushroom.RewardData.XP
-	Economy.AddXP(player, math.random(xpRange.Min, xpRange.Max))
+	Economy.AddXP(player, math.floor(math.random(xpRange.Min, xpRange.Max) * (status.XP or 1) + 0.5))
 	Economy.Emit(player, "Collect", mushroomId, 1)
 	dirty[player] = true
 	return true

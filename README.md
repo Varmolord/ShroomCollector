@@ -73,6 +73,12 @@ Všechno je v `src/client/Ui`, stavebnice (barvy, tlačítka, okna) v `Theme.lua
 Ikony jsou 3D modely z `ReplicatedStorage.Icons`, které připraví `WorldBuilder`. Žádné obrázky se nenahrávají.
 Jmenovky ve světě kreslí `Plates.luau`, nápovědy u klávesy E `Prompts.luau`.
 
+### Houby a bossové
+
+Každý z 37 druhů má vlastní model v `assets/source/shrooms.js` (ve hře `ReplicatedStorage.Mushrooms`), hodnoty v `MushroomData.luau` a místo výskytu ve `WorldMap.luau`.
+Co kolem které houby létá a jaký efekt dává hráči, je v `Auras.luau` (server `AuraService.luau`, vzhled `Ui/AuraFx.luau`).
+Souboje s bossy: útoky, poškození a čas na úhyb jsou v `BossAttacks.luau`, rozhoduje o nich server v `BossFight.luau`, efekty kreslí `Ui/BossFx.luau` a pohyb `Ui/Shrooms.luau`.
+
 ## Nepřátelé a lesní plody
 
 Vlastnosti veverky (HP, rychlost, poškození, dohled) jsou v `src/shared/Modules/EnemyData.luau`, chování v

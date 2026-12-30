@@ -169,9 +169,18 @@ end
 
 function Icons.Mushroom(id, properties, hidden)
 	local data = MushroomData[id]
-	local source = template(#id % 2 == 0 and "ShroomA" or "ShroomB")
+	-- Každý druh má vlastní model. Dokud není svět přestavěný, poslouží přebarvená obyčejná houba.
+	local looks = ReplicatedStorage:FindFirstChild("Mushrooms")
+	local own = looks and looks:FindFirstChild(id)
+	local source = own or template(#id % 2 == 0 and "ShroomA" or "ShroomB")
 	local model = source and source:Clone()
-	if model then
+	if model and own then
+		for _, part in ipairs(hidden and model:GetDescendants() or {}) do
+			if part:IsA("BasePart") then
+				part.Color, part.Material = HIDDEN, Enum.Material.SmoothPlastic
+			end
+		end
+	elseif model then
 		for _, part in ipairs(model:GetDescendants()) do
 			if part:IsA("BasePart") then
 				local color = part.Color:ToHex():upper()

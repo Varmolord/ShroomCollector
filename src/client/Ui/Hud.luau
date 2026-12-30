@@ -4,6 +4,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Items = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Items"))
+local Auras = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Auras"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -204,6 +205,26 @@ function Hud.Create(gui, onButton, action)
 				Hud.QuestIcon(info, { Size = UDim2.fromScale(1, 1), Parent = questIcon })
 			end
 		end
+	end
+
+	-- Efekt houby: pilulka nad batohem s názvem a tím, co dělá.
+	local auraPill = nil
+	function hud.ShowAura(id)
+		if auraPill then
+			auraPill:Destroy()
+			auraPill = nil
+		end
+		local status = Auras.StatusOf(id)
+		if not status then
+			return
+		end
+		local bad = status.Damage ~= nil or (status.Speed or 0) < 0
+		auraPill = New("Frame", { Name = "Aura", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -16), Size = UDim2.fromOffset(420, 50), Parent = bottom }, { Theme.List("Horizontal", 0, "Center", "Center") })
+		local pill = Theme.Pill({ Parent = auraPill }, { Text = status.Name, TextSize = 20, Height = 44, Back = bad and Theme.Sets.Crimson.Main or Theme.Sets.Teal.Main, Outline = 2.5, Border = true })
+		pill.UIPadding.PaddingLeft = UDim.new(0, 8)
+		Icons.Mushroom(id, { LayoutOrder = 1, Size = UDim2.fromOffset(38, 38), Parent = pill })
+		Theme.Label({ LayoutOrder = 3, Text = status.Text, TextSize = 16, Outline = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Parent = pill })
+		Motion.PopIn(auraPill)
 	end
 
 	-- Začal prodej: peněženka počká, až mince od obchodníka doletí.

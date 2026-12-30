@@ -148,6 +148,44 @@ local function despawn(model)
 	end)
 end
 
+-- Vymění původní díly houby za její vlastní model. Area se zvuky a efekty zůstává a přizpůsobí se nové velikosti.
+local function dress(model, mushroomId, spot, turn)
+	local looks = ReplicatedStorage:FindFirstChild("Mushrooms")
+	local look = looks and looks:FindFirstChild(mushroomId)
+	if not look then
+		return
+	end
+	local area = model.PrimaryPart
+	local top = spot.Y
+	for _, part in ipairs(model:GetDescendants()) do
+		if part:IsA("BasePart") and part ~= area then
+			top = math.max(top, part.Position.Y + part.Size.Y / 2)
+		end
+	end
+	for _, part in ipairs(model:GetDescendants()) do
+		if part:IsA("BasePart") and part ~= area then
+			part:Destroy()
+		end
+	end
+	local height, width = look:GetAttribute("Height"), look:GetAttribute("Width")
+	local scale = (top - spot.Y) / math.max(height, width * 0.85)
+	-- Každá roste trochu jinak nakloněná.
+	local lean = CFrame.Angles((math.random() - 0.5) * 0.16, 0, (math.random() - 0.5) * 0.16)
+	local origin = CFrame.new(spot - Vector3.new(0, 0.12 * scale, 0)) * CFrame.Angles(0, turn, 0) * lean
+	for _, template in ipairs(look:GetChildren()) do
+		if template:IsA("BasePart") then
+			local part = template:Clone()
+			part.Size = template.Size * scale
+			part.CFrame = origin * CFrame.new(template.CFrame.Position * scale) * template.CFrame.Rotation
+			part.Parent = model
+		end
+	end
+	area.Size = Vector3.new(width * 0.9, height, width * 0.9) * scale
+	area.CFrame = origin * CFrame.new(0, height * scale / 2, 0)
+	model:SetAttribute("LookOrigin", origin)
+	model:SetAttribute("LookScale", scale)
+end
+
 local function grow(origin, zone, container, mushroomId)
 	local data = MushroomData[mushroomId]
 	local template = ReplicatedStorage.Assets.Mushrooms:FindFirstChild(data.ModelName)
@@ -182,10 +220,18 @@ local function grow(origin, zone, container, mushroomId)
 
 	-- Šablony mají vlastní uložené měřítko, takže zvětšujeme vzhledem k němu.
 	model:ScaleTo(template:GetScale() * scale)
-	model:PivotTo(CFrame.new(spot) * CFrame.Angles(0, math.random() * math.pi * 2, 0))
+	local turn = math.random() * math.pi * 2
+	model:PivotTo(CFrame.new(spot) * CFrame.Angles(0, turn, 0))
 	local stemBottom = stem.Position.Y - stem.Size.Y / 2
 	model:PivotTo(model:GetPivot() + Vector3.new(0, spot.Y - stemBottom - 0.15 * scale, 0))
 	paint(model, data)
+	dress(model, mushroomId, spot, turn)
+	if data.Glow and model:GetAttribute("LookOrigin") then
+		local light = Instance.new("PointLight")
+		light.Color = data.CapColor
+		light.Range = data.Glow
+		light.Parent = area
+	end
 
 	local value = math.floor(MushroomSpawner.Lerp(data.MinValue, data.MaxValue, quality) * zone.ValueMultiplier + 0.5)
 	model:SetAttribute("MushroomId", mushroomId)
@@ -205,6 +251,10 @@ local function grow(origin, zone, container, mushroomId)
 	local taken = false
 	local function finish(winners)
 		taken = true
+		-- Poražený boss se u hráčů ještě efektně rozplácne (Ui/Shrooms).
+		if model:GetAttribute("MaxHP") and model:GetAttribute("LookOrigin") then
+			Remotes.Effect:FireAllClients("BossDown", { Id = mushroomId, Origin = model:GetAttribute("LookOrigin"), Scale = model:GetAttribute("LookScale") })
+		end
 		model:SetAttribute("Gone", true)
 		for _, winner in ipairs(winners) do
 			Remotes.Effect:FireClient(winner, "Collect", {
@@ -247,7 +297,7 @@ local function grow(origin, zone, container, mushroomId)
 			local hp = MushroomSpawner.Lerp(data.MinHP, data.MaxHP, quality)
 			model:SetAttribute("HP", hp)
 			model:SetAttribute("MaxHP", hp)
-			BossHandler.Setup(model, mushroomId, getDetector(), mayInteract, finish)
+			BossHandler.Setup(model, mushroomId, getDetector(), mayInteract, finish, groundAt)
 		elseif ability == "PlayerCountBoss" then
 			-- Spustí se až po vložení do světa, viz níže.
 			model:SetAttribute("Gather", true)
@@ -259,11 +309,20 @@ local function grow(origin, zone, container, mushroomId)
 		GatherHandler.Setup(model, mushroomId, data, spot, groundAt, mayInteract, finish)
 	end
 
-	task.delay(data.Lifetime, function()
-		if not taken and model.Parent then
-			despawn(model)
+	local function expire()
+		if taken or not model.Parent then
+			return
 		end
-	end)
+		-- Zraněný boss uprostřed souboje nezmizí, dá hráčům čas ho dorazit.
+		local hp, most = model:GetAttribute("HP"), model:GetAttribute("MaxHP")
+		if hp and hp < most and not model:GetAttribute("Overtime") then
+			model:SetAttribute("Overtime", true)
+			task.delay(60, expire)
+			return
+		end
+		despawn(model)
+	end
+	task.delay(data.Lifetime, expire)
 end
 
 local function getPlayers()

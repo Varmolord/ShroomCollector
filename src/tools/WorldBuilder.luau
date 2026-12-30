@@ -89,6 +89,9 @@ function WorldBuilder.PrepareModels(source)
 			local expected = asset.Origin + info.Center
 			local best, bestError = nil, 1.5
 			for _, candidate in ipairs(positions) do
+				if candidate.Used then
+					continue -- dva díly mohou mít stejné místo i velikost, každý se použije jen jednou
+				end
 				local distance = (candidate.Position - expected).Magnitude
 				if distance < bestError then
 					local size = candidate.Rotation:VectorToWorldSpace(candidate.Part.Size / scale)
@@ -102,6 +105,7 @@ function WorldBuilder.PrepareModels(source)
 			if not best then
 				return nil, "model " .. name .. " is incomplete"
 			end
+			best.Used = true
 			local template = best.Part:Clone()
 			template:ClearAllChildren()
 			template.Name = "Part" .. order
@@ -113,6 +117,7 @@ function WorldBuilder.PrepareModels(source)
 			template:SetAttribute("Leaf", info.Leaf)
 			template:SetAttribute("Bark", info.Bark)
 			template:SetAttribute("Joint", info.Joint)
+			template:SetAttribute("Glow", info.Glow)
 			template:SetAttribute("Offset", CFrame.new(best.Position - asset.Origin) * best.Rotation)
 			if PRECISE[name] then
 				-- Nastavit to jde jen v editoru; když to verze Studia odmítne, zůstane kolize z importu.
@@ -210,7 +215,7 @@ local function create(models, name, cframe, options)
 		if not (options.NoLeaves and leaf) then
 			local offset = template:GetAttribute("Offset")
 			local item = template:Clone()
-			for _, attribute in ipairs({ "Hex", "Leaf", "Bark", "Offset" }) do
+			for _, attribute in ipairs({ "Hex", "Leaf", "Bark", "Offset", "Glow" }) do
 				item:SetAttribute(attribute, nil)
 			end
 			item.Size = template.Size * scale
@@ -229,6 +234,9 @@ local function create(models, name, cframe, options)
 				light.Color = item.Color
 				light.Range = GLOW[hex]
 				light.Parent = item
+			elseif template:GetAttribute("Glow") then
+				item.Material = M.Neon
+				item.CastShadow = false
 			elseif name == "Crystal" or name == "IceSpikes" then
 				item.Material = M.Glass
 				item.Transparency = 0.1
@@ -790,6 +798,36 @@ local function buildCreatures(models)
 	folder.Parent = ReplicatedStorage
 end
 
+-- Modely všech hub. Spawner je dává do světa, UI je používá jako ikony. Height a Width = velikost předlohy.
+local function buildMushrooms(models)
+	local old = ReplicatedStorage:FindFirstChild("Mushrooms")
+	if old then
+		old:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Mushrooms"
+	for name, asset in pairs(Manifest) do
+		if name:sub(1, 4) == "Mush" then
+			local model = create(models, name, CFrame.new(), { Parent = folder })
+			model.Name = name:sub(5)
+			local height, width = 0, 0
+			for _, info in ipairs(asset.Parts) do
+				-- Vznášející se jiskry se do výšky nepočítají.
+				if not (info.Joint and info.Joint:find("Float")) then
+					height = math.max(height, info.Center.Y + info.Size.Y / 2)
+					width = math.max(width, math.abs(info.Center.X) + info.Size.X / 2, math.abs(info.Center.Z) + info.Size.Z / 2)
+				end
+			end
+			model:SetAttribute("Height", height)
+			model:SetAttribute("Width", width * 2)
+			for _, item in ipairs(model:GetChildren()) do
+				item.CanCollide, item.CanQuery, item.CanTouch = false, false, false
+			end
+		end
+	end
+	folder.Parent = ReplicatedStorage
+end
+
 -- Modely, které UI ukazuje jako 3D ikony (Ui/Icons).
 local ICONS = { "ShroomA", "ShroomB", "Coin", "CoinPouch", "CoinSack", "Acorn", "Squirrel", "Merchant", "QuestMaster", "Trader", "Stall", "ArrowSign" }
 local function buildIcons(models)
@@ -801,12 +839,14 @@ local function buildIcons(models)
 	folder.Name = "Icons"
 	local names = table.clone(ICONS)
 	for name in pairs(Manifest) do
-		if name:sub(1, 4) == "Icon" then
+		if name:sub(1, 4) == "Icon" or name:sub(1, 4) == "Mini" then
 			table.insert(names, name)
 		end
 	end
 	for _, name in ipairs(names) do
-		create(models, name, CFrame.new(), { Parent = folder })
+		for _, item in ipairs(create(models, name, CFrame.new(), { Parent = folder }):GetChildren()) do
+			item.CanCollide, item.CanQuery, item.CanTouch = false, false, false
+		end
 	end
 	folder.Parent = ReplicatedStorage
 end
@@ -1081,6 +1121,7 @@ function WorldBuilder.Build()
 	places.Parent = world
 	buildCreatures(models)
 	buildIcons(models)
+	buildMushrooms(models)
 	buildVillage(models, places, random)
 	for _, stand in ipairs(WorldMap.Stands) do
 		buildStand(models, places, stand)
