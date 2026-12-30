@@ -35,6 +35,10 @@ do
 	x, z = door("Smithy")
 	add({ Id = "Bram", Name = "Bram", Role = "Blacksmith", Text = "Works at his anvil inside the smithy.", Icon = "FolkBram", Set = "Crimson", Zone = "Forest", X = x, Z = z })
 end
+do
+	local x, z = door("Market")
+	add({ Id = "Market", Name = "Market", Role = "Trade with players", Text = "Put your things on a stall and buy from other players. Nobody asks where they came from.", Icon = "Stall", Set = "Gold", Zone = "Forest", X = x, Z = z })
+end
 add({ Id = "Barkley", Name = "Barkley", Role = "Quests", Text = "The old stump always has work for you. His quests pay well.", Icon = "QuestMaster", Set = "Blue", Zone = "Forest", X = WorldMap.QuestCamp.X, Z = WorldMap.QuestCamp.Z })
 for index = 2, #WorldMap.Stands do
 	local spot = WorldMap.Stands[index]
@@ -48,6 +52,8 @@ for _, zone in ipairs(WorldMap.Zones) do
 		add({ Id = "Giver" .. zone.Id, Name = info.Name, Role = "Quests", Text = "Has quests for everyone who visits " .. zone.Name .. ".", Icon = info.Model, Set = info.Set, Zone = zone.Id, X = spot.X, Z = spot.Z })
 	end
 end
+
+add({ Id = "Cottage", Name = "Lonely cottage", Role = "Locked door", Text = "A pretty little house with a golden snail on the roof. Nobody answers and the keyhole is tiny.", Icon = "Trader", Set = "Teal", Zone = "Forest", X = WorldMap.Cottage.X, Z = WorldMap.Cottage.Z, See = 48 })
 
 function Landmarks.Get(id)
 	return byId[id]

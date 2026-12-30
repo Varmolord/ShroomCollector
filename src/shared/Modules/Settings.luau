@@ -9,6 +9,7 @@ Settings.List = {
 	{ Id = "Shake", Name = "Camera shake", Kind = "Switch", Default = true, Text = "The screen shakes when a boss slams the ground" },
 	{ Id = "Sparkles", Name = "Mushroom effects", Kind = "Switch", Default = true, Text = "Turn off on slower phones and computers" },
 	{ Id = "TapRun", Name = "Tap to run", Kind = "Switch", Default = false, Text = "Press run once instead of holding it" },
+	{ Id = "Clock", Kind = "Switch", Default = false, Hidden = true }, -- zapnuté Shelbyho hodinky
 }
 
 local byId = {}

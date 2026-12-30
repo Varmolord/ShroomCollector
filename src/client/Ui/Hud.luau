@@ -1,4 +1,5 @@
 -- Obrazovka při hře: dřevěná lišta s životy, batohem, levelem a rychlými sloty, vedle ní tlačítka oken a mince.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
@@ -84,6 +85,8 @@ function Hud.Create(gui, onButton, action)
 			action("rod")
 		elseif item.Id == "Slime" then
 			action("slime")
+		elseif Hotbar.Tools[item.Id] then
+			action("useTool", item.Id)
 		elseif os.clock() - eatenAt >= Hotbar.EatSeconds then
 			local food = Hotbar.Food(item.Id)
 			if not food.Heal or not hud.Healthy then
@@ -129,7 +132,7 @@ function Hud.Create(gui, onButton, action)
 			for _, icon in ipairs(slot.Picture:GetChildren()) do
 				icon.ImageTransparency = item.Count > 0 and 0 or 0.6
 			end
-			slot.Count.Text = item and item.Id ~= "Rod" and tostring(item.Count) or ""
+			slot.Count.Text = item and item.Id ~= "Rod" and not (Hotbar.Tools[item.Id] and item.Count == 1) and tostring(item.Count) or ""
 		end
 	end
 
@@ -139,6 +142,9 @@ function Hud.Create(gui, onButton, action)
 			local item, share = layout[index], 0
 			if item and item.Id == "Slime" then
 				share = (hud.SlimeLeft or 0) / TraderGoods.SlimeSeconds
+			elseif item and Hotbar.Tools[item.Id] then
+				local ready = Players.LocalPlayer:GetAttribute("Wait" .. item.Id)
+				share = ready and (ready - workspace:GetServerTimeNow()) / Hotbar.Tools[item.Id].Wait or 0
 			elseif item and item.Id ~= "Rod" then
 				share = eating
 			end

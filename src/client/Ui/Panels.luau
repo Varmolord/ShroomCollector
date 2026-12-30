@@ -180,32 +180,45 @@ function render.Bag(body, side, state, action, view)
 		local data, entry = Items.Get(selected), state.Inventory[selected]
 		local set = Theme.Rarity[data.Rarity]
 		local frame, picture = detail(top, set)
-		local food = Hotbar.Food(selected)
-		if food then
+		local food, tool = Hotbar.Food(selected), Hotbar.Tools[selected]
+		local usable = food or tool
+		if usable then
 			picture.Size = UDim2.new(1, 0, 0, 132)
 		end
-		if food and view.Assign then
+		if usable and view.Assign then
 			slotPicker(picture, selected, state, action, view)
 		else
-			local size = food and 118 or 144
+			local size = usable and 118 or 144
 			Icons.SpinAlways(Icons.Item(selected, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(size, size), Parent = picture }))
 		end
 		Theme.Label({ LayoutOrder = 2, Text = data.Name, TextSize = 26, Center = true, Size = UDim2.new(1, 0, 0, 30), Parent = frame })
 		chip(frame, 3, data.Rarity, set)
+		-- Tlačítko na použití a na zařazení do rychlé lišty.
+		local function useRow(caption, use)
+			local row = New("Frame", { Name = "Use", LayoutOrder = 6, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 46), Parent = frame })
+			Theme.Button({ Name = "Eat", Size = UDim2.new(0.5, -5, 1, 0), Parent = row }, Theme.Sets.Green, { Text = caption, TextSize = 20, Radius = 14, Lip = 5 }, use)
+			Theme.Button({ Name = "Slot", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.5, -5, 1, 0), Parent = row }, view.Assign and Theme.Sets.Grey or Theme.Sets.Gold, { Text = view.Assign and "Back" or "Quick slot", TextSize = 17, Radius = 14, Lip = 5 }, function()
+				view.Assign = not view.Assign
+				view.Select("Bag", selected)
+			end)
+		end
 		if data.Lost then
-			Theme.Text({ LayoutOrder = 4, Text = "Shelby dropped this. Give it back for a reward, or keep it.", TextSize = 16, Center = true, Size = UDim2.new(1, 0, 0, 90), Parent = frame })
+			Theme.Text({ LayoutOrder = 4, Text = (tool and tool.Text .. ". " or "") .. "Shelby dropped this. Give it back for a reward, or keep it.", TextSize = 16, Center = true, Size = UDim2.new(1, 0, 0, 80), Parent = frame })
+			if tool then
+				useRow(tool.Button, function()
+					action("useTool", selected)
+				end)
+			end
+			return
+		elseif data.Stolen then
+			Theme.Text({ LayoutOrder = 4, Text = "Stolen from somebody's house. Traders won't touch it, but the market in the village asks no questions.", TextSize = 16, Center = true, Size = UDim2.new(1, 0, 0, 110), Parent = frame })
 			return
 		end
 		Theme.Pill({ LayoutOrder = 4, Parent = frame }, { Icon = "Coin", Text = Theme.Number(math.floor(entry.Value * state.SellMultiplier + 0.5)), TextSize = 30, Height = 48, Color = Theme.Coin, Back = Theme.PanelDark })
 		if food then
 			line(frame, 5, food.Heal and "MiniHeart" or "IconStar", food.Heal and "Heals " .. food.Heal .. " health" or food.Status.Text)
-			local row = New("Frame", { Name = "Use", LayoutOrder = 6, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 46), Parent = frame })
-			Theme.Button({ Name = "Eat", Size = UDim2.new(0.5, -5, 1, 0), Parent = row }, Theme.Sets.Green, { Text = "Eat", TextSize = 20, Radius = 14, Lip = 5 }, function()
+			useRow("Eat", function()
 				action("eat", selected)
-			end)
-			Theme.Button({ Name = "Slot", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.5, -5, 1, 0), Parent = row }, view.Assign and Theme.Sets.Grey or Theme.Sets.Gold, { Text = view.Assign and "Back" or "Quick slot", TextSize = 17, Radius = 14, Lip = 5 }, function()
-				view.Assign = not view.Assign
-				view.Select("Bag", selected)
 			end)
 			return
 		end
@@ -361,7 +374,7 @@ function render.Dex(body, side, state, _, view)
 			line(frame, 6, "FolkFinn", "Sell to Finn")
 			return
 		end
-		line(frame, 5, "Trader", data.Lost and "Shelby wants it back" or "Sell to Shelby")
+		line(frame, 5, data.Stolen and "Stall" or "Trader", data.Lost and "Shelby wants it back" or data.Stolen and "Only for the market" or "Sell to Shelby")
 	end
 end
 

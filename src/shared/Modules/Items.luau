@@ -4,8 +4,7 @@ local MushroomData = require(script.Parent:WaitForChild("MushroomData"))
 
 local Items = {}
 
-Items.GoodsOrder = { "Blueberry", "Acorn", "Plum", "Apple", "Pear", "Walnut", "Cherry", "LostWatch", "LostKey", "LostMug" }
-Items.LostOrder = { "LostWatch", "LostKey", "LostMug" } -- co může Shelbymu vypadnout z batohu
+Items.GoodsOrder = { "Blueberry", "Acorn", "Plum", "Apple", "Pear", "Walnut", "Cherry" }
 
 Items.Goods = {
 	Blueberry = {
@@ -111,55 +110,60 @@ Items.Goods = {
 		CapColor = Color3.fromRGB(200, 28, 56),
 		StemColor = Color3.fromRGB(92, 66, 46),
 	},
-	LostWatch = {
-		Name = "Pocket watch",
-		Source = "Falls out of Shelby's pack",
-		Lost = true, -- ztracená věc: Shelby za vrácení odmění víc, než kolik by zaplatil
-		Thanks = "My pocket watch! I was already late. For everything.",
-		Level = 1,
-		Rarity = "Shelby's lost item",
-		RarityColor = Color3.fromRGB(47, 156, 146),
-		RarityLevel = 1,
-		MinValue = 90,
-		MaxValue = 160,
-		RewardData = { XP = { Min = 5, Max = 10 } },
-		Round = true,
-		CapColor = Color3.fromRGB(255, 198, 46),
-		StemColor = Color3.fromRGB(28, 43, 42),
-	},
-	LostKey = {
-		Name = "Old key",
-		Source = "Falls out of Shelby's pack",
-		Lost = true, -- ztracená věc: Shelby za vrácení odmění víc, než kolik by zaplatil
-		Thanks = "My key! Do not ask what it opens. I forgot.",
-		Level = 1,
-		Rarity = "Shelby's lost item",
-		RarityColor = Color3.fromRGB(47, 156, 146),
-		RarityLevel = 1,
-		MinValue = 60,
-		MaxValue = 120,
-		RewardData = { XP = { Min = 5, Max = 10 } },
-		Round = true,
-		CapColor = Color3.fromRGB(176, 188, 192),
-		StemColor = Color3.fromRGB(28, 43, 42),
-	},
-	LostMug = {
-		Name = "Tea mug",
-		Source = "Falls out of Shelby's pack",
-		Lost = true, -- ztracená věc: Shelby za vrácení odmění víc, než kolik by zaplatil
-		Thanks = "My favourite mug! Tea tastes wrong without it.",
-		Level = 1,
-		Rarity = "Shelby's lost item",
-		RarityColor = Color3.fromRGB(47, 156, 146),
-		RarityLevel = 1,
-		MinValue = 50,
-		MaxValue = 100,
-		RewardData = { XP = { Min = 5, Max = 10 } },
-		Round = true,
-		CapColor = Color3.fromRGB(232, 85, 59),
-		StemColor = Color3.fromRGB(28, 43, 42),
-	},
 }
+
+-- Věci, které vypadnou Shelbymu z batohu: { id, jméno, cena od-do, co Shelby řekne za vrácení, barva }.
+-- Některé se dají i používat, viz Hotbar.Tools.
+local LOST = {
+	{ "LostWatch", "Pocket watch", 90, 160, "My pocket watch! I was already late. For everything.", Color3.fromRGB(255, 198, 46) },
+	{ "LostKey", "Old key", 60, 120, "My key! Do not ask what it opens. Really. Do not.", Color3.fromRGB(176, 188, 192) },
+	{ "LostMug", "Tea mug", 50, 100, "My favourite mug! Tea tastes wrong without it.", Color3.fromRGB(232, 85, 59) },
+	{ "LostCompass", "Brass compass", 90, 170, "So that is why I kept walking in circles.", Color3.fromRGB(214, 158, 60) },
+	{ "LostLantern", "Little lantern", 80, 150, "Finally! I have been sleeping with my eyes open. It was dark either way.", Color3.fromRGB(255, 210, 106) },
+	{ "LostSpyglass", "Spyglass", 110, 200, "Now I can see the next customer. Three days before he gets here.", Color3.fromRGB(176, 110, 60) },
+	{ "LostWhistle", "Tin whistle", 60, 110, "Good. I thought the silence was coming from me.", Color3.fromRGB(150, 180, 200) },
+	{ "LostCoin", "Two-faced coin", 70, 140, "Heads, I say thank you. Tails, I say it slowly.", Color3.fromRGB(245, 200, 90) },
+	{ "LostLetter", "Folded letter", 40, 90, "You did not read it, did you? Your face says you did.", Color3.fromRGB(246, 234, 210) },
+	{ "LostSock", "Striped sock", 20, 45, "My sock! I only have the one. And no feet, but still.", Color3.fromRGB(212, 86, 110) },
+	{ "LostSpoon", "Bent spoon", 25, 55, "It was straight before I met soup.", Color3.fromRGB(190, 200, 208) },
+	{ "LostDuck", "Rubber duck", 45, 95, "Captain Quack! We do not talk about the pond.", Color3.fromRGB(255, 214, 60) },
+}
+-- Co se dá ukrást v Shelbyho domečku: { id, jméno, cena od-do, barva }. Obchodníci kradené nekoupí, jen market.
+local STOLEN = {
+	{ "StolenTeapot", "Silver teapot", 260, 420, Color3.fromRGB(196, 206, 216) },
+	{ "StolenPortrait", "Grandma's portrait", 340, 560, Color3.fromRGB(150, 96, 60) },
+	{ "StolenVase", "Crystal vase", 420, 700, Color3.fromRGB(140, 220, 240) },
+	{ "StolenSnail", "Golden snail", 700, 1100, Color3.fromRGB(255, 198, 46) },
+	{ "StolenRecipe", "Secret slime recipe", 500, 820, Color3.fromRGB(126, 217, 87) },
+}
+Items.LostOrder, Items.StolenOrder = {}, {}
+local function thing(info, color)
+	return {
+		Name = info[2],
+		Level = 1,
+		RarityLevel = 1,
+		MinValue = info[3],
+		MaxValue = info[4],
+		RewardData = { XP = { Min = 5, Max = 10 } },
+		Round = true,
+		CapColor = color,
+		StemColor = Color3.fromRGB(28, 43, 42),
+	}
+end
+for _, info in ipairs(LOST) do
+	local item = thing(info, info[6])
+	item.Lost, item.Thanks = true, info[5]
+	item.Source, item.Rarity, item.RarityColor = "Falls out of Shelby's pack", "Shelby's lost item", Color3.fromRGB(47, 156, 146)
+	Items.Goods[info[1]] = item
+	table.insert(Items.LostOrder, info[1])
+end
+for _, info in ipairs(STOLEN) do
+	local item = thing(info, info[5])
+	item.Stolen = true
+	item.Source, item.Rarity, item.RarityColor = "Somebody's locked house", "Stolen", Color3.fromRGB(122, 54, 100)
+	Items.Goods[info[1]] = item
+	table.insert(Items.StolenOrder, info[1])
+end
 
 -- Další plody: { jméno, odkud je, strom, level, cena od-do, zkušenosti od-do, barva }.
 local MORE = {
@@ -207,7 +211,7 @@ for _, info in ipairs(MORE) do
 		CapColor = color,
 		StemColor = Color3.fromRGB(98, 160, 70),
 	}
-	table.insert(Items.GoodsOrder, #Items.GoodsOrder - #Items.LostOrder + 1, id)
+	table.insert(Items.GoodsOrder, id)
 end
 
 -- Ryby (viz Fishing). Kupuje je jen rybář Finn.
@@ -230,7 +234,14 @@ for _, id in ipairs(Fishing.Order) do
 		StemColor = fish.Color,
 		Icon = fish.Model,
 	}
-	table.insert(Items.GoodsOrder, #Items.GoodsOrder - #Items.LostOrder + 1, id)
+	table.insert(Items.GoodsOrder, id)
+end
+
+-- Předměty jsou až na konci.
+for _, list in ipairs({ Items.LostOrder, Items.StolenOrder }) do
+	for _, id in ipairs(list) do
+		table.insert(Items.GoodsOrder, id)
+	end
 end
 
 -- Kategorie v Dexu. Bossové jsou houby s životy.

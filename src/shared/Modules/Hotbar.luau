@@ -21,8 +21,22 @@ function Hotbar.Food(id)
 	return status and not Auras.IsBad(status) and { Status = status } or nil
 end
 
+-- Shelbyho věci, které k něčemu jsou. Button = co se s nimi dělá, Wait = kolik sekund se nedají použít znovu,
+-- Server = účinek má na starosti server (viz ToolService), ostatní si vyřeší klient (Ui/Tools).
+Hotbar.Tools = {
+	LostWatch = { Text = "Shows the real time", Button = "Look" },
+	LostKey = { Text = "It must open something...", Button = "Inspect" },
+	LostMug = { Text = "Hot tea keeps the cold away", Button = "Drink", Wait = 180, Server = true },
+	LostCompass = { Text = "Finds unknown places", Button = "Look", Wait = 3 },
+	LostLantern = { Text = "Lights up the dark", Button = "Light", Wait = 1, Server = true },
+	LostSpyglass = { Text = "Shows what is far away", Button = "Look" },
+	LostWhistle = { Text = "Shelby whistles back", Button = "Blow", Wait = 5 },
+	LostCoin = { Text = "Heads brings you luck", Button = "Flip", Wait = 150, Server = true },
+	LostLetter = { Text = "Somebody wrote to Shelby", Button = "Read", Wait = 2 },
+}
+
 function Hotbar.CanHold(id)
-	return id == "Rod" or id == "Slime" or Hotbar.Food(id) ~= nil
+	return type(id) == "string" and Hotbar.Tools[id] ~= nil or id == "Rod" or id == "Slime" or Hotbar.Food(id) ~= nil
 end
 
 function Hotbar.Count(state, id)
@@ -37,6 +51,11 @@ end
 
 -- Sem se samy zařadí jen věci, kterých není škoda. Houby si hráč musí do lišty dát z batohu.
 local AUTO = { "Rod", "Slime" }
+for _, id in ipairs(Items.LostOrder) do
+	if Hotbar.Tools[id] and id ~= "LostKey" then
+		table.insert(AUTO, id)
+	end
+end
 for _, id in ipairs(Items.GoodsOrder) do
 	if Hotbar.Heal[id] then
 		table.insert(AUTO, id)

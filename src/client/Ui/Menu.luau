@@ -57,6 +57,9 @@ local function buildSettings(gui, onToggle)
 
 	local refreshers = {}
 	for index, info in ipairs(Settings.List) do
+		if info.Hidden then
+			continue
+		end
 		local row = New("Frame", { Name = info.Id, Position = UDim2.fromOffset(0, (index - 1) * 74), Size = UDim2.new(1, 0, 0, 66), BackgroundColor3 = Theme.PanelDark, BorderSizePixel = 0, Parent = body }, { Theme.Corner(18) })
 		Theme.Label({ Name = "Title", Text = info.Name, TextSize = 23, Position = UDim2.fromOffset(20, info.Text and 10 or 20), Size = UDim2.fromOffset(260, 26), Parent = row })
 		if info.Text then

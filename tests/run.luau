@@ -205,7 +205,7 @@ local function newWorld()
 	local fakeParams = { new = function() return {} end }
 	env.RaycastParams, env.OverlapParams = fakeParams, fakeParams
 	env.warn = function() end
-	env.os = { time = function() return world.clock end, clock = function() return world.clock end }
+	env.os = { time = function() return world.clock end, clock = function() return world.clock end, date = function() return { hour = 21, min = 34, sec = 12, wday = 4, day = 30, month = 12 } end }
 	env.task = {
 		wait = function(seconds)
 			world.clock += seconds or 0
@@ -1033,6 +1033,140 @@ do
 	check("jde přeskočit", ended == "skip" and not card.Visible)
 end
 
+---------------------------------------------------------------- Shelbyho věci, domeček a tržiště
+do
+	local w = newWorld()
+	local M = "src/shared/Modules/"
+	local Items, Hotbar, Fruits, Interiors, WorldMap, Market = w.load(M .. "Items.luau"), w.load(M .. "Hotbar.luau"), w.load(M .. "FruitModels.luau"), w.load(M .. "Interiors.luau"), w.load(M .. "WorldMap.luau"), w.load(M .. "Market.luau")
+	local PD, E = w.load(S .. "PlayerData.luau"), w.load(S .. "Economy.luau")
+	local Tool, Loot, Houses, Shops = w.load(S .. "ToolService.luau"), w.load(S .. "LootService.luau"), w.load(S .. "HouseService.luau"), w.load(S .. "MarketService.luau")
+	check("věcí od Shelbyho je dost", #Items.LostOrder == 12 and #Items.StolenOrder == 5)
+	for _, list in { Items.LostOrder, Items.StolenOrder } do
+		for _, id in list do
+			check("předmět má model a kategorii: " .. id, Fruits.Has(id) and Items.Category(id) == "Items" and #Fruits.Create(id):GetChildren() >= 4)
+		end
+	end
+	local order = {}
+	for _, id in Items.GoodsOrder do
+		check("věc je v seznamu jen jednou: " .. id, not order[id])
+		order[id] = true
+	end
+	for id in Items.Goods do check("věc je v seznamu: " .. id, order[id] == true) end
+	for id in Hotbar.Tools do check("nástroj existuje: " .. id, Items.Goods[id] and Items.Goods[id].Lost and Hotbar.CanHold(id)) end
+	check("kradené a ponožka do lišty nepatří", not Hotbar.CanHold("StolenVase") and not Hotbar.CanHold("LostSock"))
+
+	local p, other = w.join(1), w.join(2)
+	PD.Open(p)
+	PD.Open(other)
+	local data = PD.Get(p)
+	local function lastPopup(who)
+		for index = #w.sent, 1, -1 do
+			if w.sent[index][1] == "Popup" and w.sent[index][2] == who then return w.sent[index][3] end
+		end
+	end
+	check("bez věci se nic nestane", not Tool.Use(p, "LostMug") and not Tool.Use(p, "Hack") and not Tool.Use(p, nil))
+	data.Inventory = { LostMug = { Count = 1, Value = 60 }, LostCoin = { Count = 1, Value = 90 }, LostLantern = { Count = 1, Value = 90 }, LostWatch = { Count = 1, Value = 90 } }
+	check("čaj zahřeje a chvíli chladne", Tool.Use(p, "LostMug") and (p:GetAttribute("Effects") or ""):find("Pinecap") and not Tool.Use(p, "LostMug"))
+	w.clock += 200
+	check("pak jde znovu a hrnek nezmizí", Tool.Use(p, "LostMug") and data.Inventory.LostMug.Count == 1)
+	check("mince: panna nosí štěstí", Tool.Use(p, "LostCoin", 0.2) and p:GetAttribute("Effects"):find("Golden") ~= nil)
+	check("lucerna se zapne a vypne", Tool.Use(p, "LostLantern") and p:GetAttribute("Lantern") == true)
+	w.clock += 2
+	check("lucerna podruhé zhasne", Tool.Use(p, "LostLantern") and not p:GetAttribute("Lantern"))
+	check("hodinky řeší klient", not Tool.Use(p, "LostWatch"))
+
+	-- Domeček na klíč a kradení.
+	check("domeček stojí v lese a volno kolem něj je", WorldMap.ZoneAt(WorldMap.Cottage.X, WorldMap.Cottage.Z).Id == "Forest" and not WorldMap.IsClear(WorldMap.Cottage.X, WorldMap.Cottage.Z, 0) and math.abs(WorldMap.Height(WorldMap.Cottage.X, WorldMap.Cottage.Z) - WorldMap.Cottage.Height) < 0.5)
+	p.Character = { PivotTo = function() end, FindFirstChild = function() return { Position = V0(-32, 5, 34) } end }
+	other.Character = p.Character
+	check("bez klíče zamčeno", not Houses.Enter(p, "Cottage", nil) and lastPopup(p):find("Locked") ~= nil)
+	data.Inventory.LostKey = { Count = 1, Value = 70 }
+	check("s klíčem dovnitř", Houses.Enter(p, "Cottage", nil))
+	check("ostatní domy klíč nechtějí", Houses.Enter(other, "Store", nil))
+	local wanted = {}
+	for _, info in Interiors.Rooms.Cottage.Loot do wanted[info[1]] = true end
+	for _, id in Items.StolenOrder do check("věc k ukradení leží v domečku: " .. id, wanted[id]) end
+	data.Coins = 0
+	w.clock += 100000
+	check("krádež", Loot.Steal(p, "StolenVase", 0.5) and data.Inventory.StolenVase.Count == 1 and data.Inventory.StolenVase.Value == 560)
+	check("podruhé hned ne", not Loot.Steal(p, "StolenVase", 0.5) and not Loot.Steal(p, "Apple", 0.5) and not Loot.Steal(p, nil))
+	local before = data.Inventory.StolenVase.Count
+	E.SellAll(p, "Goods") E.SellAll(p, "Mushrooms") E.SellAll(p, "Fish")
+	check("obchodníci kradené nevezmou", data.Inventory.StolenVase.Count == before and lastPopup(p) ~= nil)
+	check("vrátit Shelbymu jako ztracené to taky nejde", E.SettleLost(p, "StolenVase", true) == 0)
+	w.clock += Loot.Again + 1
+	check("po čase je tam nová", Loot.Steal(p, "StolenVase", 0.5) and data.Inventory.StolenVase.Count == 2)
+
+	-- Tržiště.
+	local theirs = PD.Get(other)
+	theirs.Coins, theirs.Inventory = 5000, {}
+	data.Coins, data.Inventory = 0, { StolenVase = { Count = 2, Value = 1200 }, Apple = { Count = 10, Value = 100 } }
+	for _, bad in { { Id = "StolenVase", Count = 3, Price = 5 }, { Id = "StolenVase", Count = 0, Price = 5 }, { Id = "StolenVase", Count = 1, Price = 0 }, { Id = "StolenVase", Count = 1, Price = 0 / 0 }, { Id = "Hack", Count = 1, Price = 5 }, { Id = "StolenVase", Count = 1, Price = 1e12 }, { Count = 1, Price = 1 }, "x", nil } do
+		check("špatná nabídka se odmítne", not Shops.Offer(p, bad))
+	end
+	check("nabídka vezme věc z batohu", Shops.Offer(p, { Id = "StolenVase", Count = 1, Price = 900 }) and data.Inventory.StolenVase.Count == 1 and data.Inventory.StolenVase.Value == 600 and #data.Market == 1)
+	local offer = Shops.Listings()[1]
+	check("nabídku všichni vidí", offer.Id == "StolenVase" and offer.Price == 900 and offer.Seller == 1)
+	check("sám od sebe se nekupuje", not Shops.Purchase(p, { Seller = 1, Key = offer.Key, Price = 900 }))
+	check("se změněnou cenou se nekoupí", not Shops.Purchase(other, { Seller = 1, Key = offer.Key, Price = 1 }))
+	theirs.Coins = 100
+	check("bez peněz taky ne", not Shops.Purchase(other, { Seller = 1, Key = offer.Key, Price = 900 }) and theirs.Coins == 100)
+	theirs.Coins = 5000
+	check("nákup přesune věc i mince", Shops.Purchase(other, { Seller = 1, Key = offer.Key, Price = 900 }) and theirs.Coins == 4100 and theirs.Inventory.StolenVase.Value == 600 and data.Coins == 855 and #data.Market == 0)
+	check("dvakrát se to neprodá", not Shops.Purchase(other, { Seller = 1, Key = offer.Key, Price = 900 }) and theirs.Coins == 4100)
+	check("stažení vrátí všechno", Shops.Offer(p, { Id = "Apple", Count = 4, Price = 50 }) and data.Inventory.Apple.Count == 6 and Shops.TakeBack(p, data.Market[1].Key) and data.Inventory.Apple.Count == 10 and data.Inventory.Apple.Value == 100 and not Shops.TakeBack(p, "nic"))
+	check("cizí nabídku stáhnout nejde", Shops.Offer(p, { Id = "Apple", Count = 1, Price = 50000 }) and not Shops.TakeBack(other, data.Market[1].Key))
+	check("předražené kolemjdoucí nekoupí", not Shops.Visit(0.5))
+	check("za férovou cenu ano, i kradené", Shops.Offer(p, { Id = "StolenVase", Count = 1, Price = 600 }) and Shops.Visit(0.99) and #data.Market == 1 and data.Coins == 855 + 570)
+	for _ = 1, 9 do Shops.Offer(p, { Id = "Apple", Count = 1, Price = 50000 }) end
+	check("pult má jen pár míst", #data.Market == Market.Slots)
+	other.Character = { FindFirstChild = function() return { Position = V0(400, 5, 400) } end }
+	check("zdálky se neobchoduje", not Shops.Offer(other, { Id = "StolenVase", Count = 1, Price = 5 }))
+	PD.Close(p)
+	w.inTest = true
+	local saved = nil
+	for _, value in w.storage do if value.Data and value.Data.Market and #value.Data.Market == Market.Slots or value.Market then saved = value end end
+	check("nabídky zůstanou uložené", saved ~= nil)
+
+	-- Klient: hodinky, kompas a okno tržiště.
+	local Tools, Options, Motion = w.load("src/client/Ui/Tools.luau"), w.load("src/client/Ui/Options.luau"), w.load("src/client/Ui/Motion.luau")
+	check("světové strany", Tools.Wind(0, -10) == "north" and Tools.Wind(10, 0) == "east" and Tools.Wind(-7, 7) == "south-west")
+	local near = Tools.Unknown({ Porcini = true }, 1, 26, -6)
+	check("kompas hledá nejbližší neznámé", near and near.Id ~= "Porcini" and near.Zone == "Forest")
+	local seen = {}
+	for _, info in w.load(M .. "Landmarks.luau").Order do seen[info.Id] = true end
+	check("kdo zná všechno, nemá co hledat", Tools.Unknown(seen, 99, 0, 0) == nil)
+	w.services.Players.LocalPlayer = { UserId = 2, GetAttribute = function() end, SetAttribute = function() end }
+	w.env.task.delay = function() end
+	local gui, said, sent = roblox.Instance.new("ScreenGui"), nil, {}
+	local tools = Tools.Create(gui, function(text) said = text end, function(name, id) sent[name] = id end)
+	tools.Update({ Inventory = { LostWatch = { Count = 1 }, LostKey = { Count = 1 }, LostMug = { Count = 1 } }, Seen = {}, Level = 1 })
+	check("hodinky jsou nejdřív schované", not gui.Clock.Visible)
+	tools.Use("LostWatch")
+	check("hodinky ukazují skutečný čas", gui.Clock.Visible and gui.Clock.Plate.Digits.Text == "21:34" and gui.Clock.Plate.Date.Text == "Wed 30 December" and gui.Clock.Face.Minute.Rotation > 200)
+	tools.Update({ Inventory = { LostKey = { Count = 1 }, LostMug = { Count = 1 } }, Seen = {}, Level = 1 })
+	check("bez hodinek hodiny zmizí", not gui.Clock.Visible)
+	tools.Use("LostKey")
+	check("klíč napoví", said:find("snail") ~= nil)
+	tools.Use("LostMug")
+	check("čaj pošle serveru", sent.tool == "LostMug")
+	local panel = w.load("src/client/Ui/MarketPanel.luau").Create(gui, function(name, info) sent[name] = info end, function() end)
+	panel.Update({ Coins = 1000, Level = 1, Upgrades = {}, Inventory = { StolenVase = { Count = 2, Value = 1200 }, Red = { Count = 30, Value = 300 } } })
+	panel.Open({ { Key = "a", Id = "Apple", Count = 3, Price = 90, Seller = 1, Name = "Adam" }, { Key = "b", Id = "Red", Count = 1, Price = 9, Seller = 2, Name = "Me" } })
+	check("nabídky ostatních", gui.Market.Body.Offers:FindFirstChild("a") and not gui.Market.Body.Offers:FindFirstChild("b"))
+	activated[gui.Market.Body.Offers.a:FindFirstChild("Buy", true)].Fire()
+	check("koupit", sent.marketBuy.Key == "a" and sent.marketBuy.Price == 90 and sent.marketBuy.Seller == 1)
+	activated[gui.Market.Body.TabStall].Fire()
+	check("můj pult ukáže moje nabídky", gui.Market.Body.Mine.List:FindFirstChild("b") ~= nil)
+	activated[gui.Market.Body.Mine.List.b.Back].Fire()
+	check("stáhnout", sent.marketBack == "b")
+	activated[gui.Market.Body.Bag.StolenVase].Fire()
+	activated[gui.Market.Body.Detail.Count.Less].Fire()
+	activated[gui.Market.Body.Detail.Price.More].Fire()
+	activated[gui.Market.Body.Detail.Offer].Fire()
+	check("vystavit za vlastní cenu", sent.marketOffer.Id == "StolenVase" and sent.marketOffer.Count == 1 and sent.marketOffer.Price == 660)
+end
+
 ---------------------------------------------------------------- úvodní obrazovka a nastavení
 do
 	local w = newWorld()
@@ -1490,7 +1624,7 @@ do
 	local Interiors, Map, Manifest = w.load(M .. "Interiors.luau"), w.load(M .. "WorldMap.luau"), w.load("src/tools/ModelManifest.luau")
 	local seen = {}
 	for _, building in Map.Buildings do
-		if building.Model ~= "Fountain" then
+		if building.Model ~= "Fountain" and building.Model ~= "Market" then
 			seen[building.Model] = true
 			check("dílna nestojí na cestě ani ve vodě: " .. building.Model, Map.Path(building.X, building.Z) > 16 and Map.RiverDistance(building.X, building.Z) > 30)
 		end

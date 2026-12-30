@@ -114,6 +114,7 @@ function Economy.Snapshot(player)
 		Fish = data.Fish,
 		Settings = data.Settings,
 		Slots = data.Slots,
+		Loot = data.Loot,
 		Seen = data.Seen,
 		NewPlayer = data.Tutorial == "start" or data.Tutorial == "" and data.Stats.Collected == 0,
 	}
@@ -273,6 +274,29 @@ local function take(data, id, count)
 	entry.Count -= count
 end
 
+-- Vezme kusy z batohu (na tržiště) a vrátí jejich cenu.
+function Economy.Take(player, id, count)
+	local data = PlayerData.Get(player)
+	local before = data.Inventory[id].Value
+	take(data, id, count)
+	dirty[player] = true
+	return before - (data.Inventory[id] and data.Inventory[id].Value or 0)
+end
+
+-- Vloží kusy do batohu bez zkušeností a úkolů (koupené nebo stažené z tržiště). False = nevejdou se.
+function Economy.Put(player, id, count, value)
+	local data = PlayerData.Get(player)
+	if not data or Economy.BackpackCount(data) + count > Progression.BackpackSize(data.Upgrades, data.Owned) then
+		return false
+	end
+	local entry = data.Inventory[id] or { Count = 0, Value = 0 }
+	entry.Count += count
+	entry.Value += value
+	data.Inventory[id] = entry
+	dirty[player] = true
+	return true
+end
+
 -- Odebere jeden kus (hráč ho snědl).
 function Economy.TakeOne(player, id)
 	local data = PlayerData.Get(player)
@@ -332,6 +356,14 @@ function Economy.SellAll(player, kind, zoneId)
 	end
 	zoneId = Traders.List[zoneId] and zoneId or Traders.Village
 	local sale = Sale.Of(data.Inventory, data.Quests.Active, kind, zoneId)
+	if kind == "Goods" then
+		for _, id in ipairs(Items.StolenOrder) do
+			if data.Inventory[id] then
+				warnPopup(player, "Shelby: Funny. I have exactly the same " .. Items.Get(id).Name:lower() .. " at home")
+				break
+			end
+		end
+	end
 	if sale.Count == 0 then
 		warnPopup(player, refusal(data, kind, zoneId, sale))
 		return 0

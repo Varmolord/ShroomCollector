@@ -24,6 +24,7 @@ local Creatures = require(Ui:WaitForChild("Creatures"))
 local Effects = require(Ui:WaitForChild("Effects"))
 local Guide = require(Ui:WaitForChild("Guide"))
 local Hud = require(Ui:WaitForChild("Hud"))
+local MarketPanel = require(Ui:WaitForChild("MarketPanel"))
 local Menu = require(Ui:WaitForChild("Menu"))
 local Motion = require(Ui:WaitForChild("Motion"))
 local Npcs = require(Ui:WaitForChild("Npcs"))
@@ -38,6 +39,7 @@ local Sounds = require(Ui:WaitForChild("Sounds"))
 local Theme = require(Ui:WaitForChild("Theme"))
 local Trader = require(Ui:WaitForChild("Trader"))
 local TraderShop = require(Ui:WaitForChild("TraderShop"))
+local Tools = require(Ui:WaitForChild("Tools"))
 local Tutorial = require(Ui:WaitForChild("Tutorial"))
 local Trees = require(Ui:WaitForChild("Trees"))
 local ZoneBanner = require(Ui:WaitForChild("ZoneBanner"))
@@ -49,10 +51,13 @@ gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-local fishing
+local fishing, tools
 local function action(name, argument)
 	if name == "rod" then
 		fishing.Use()
+		return
+	elseif name == "useTool" then
+		tools.Use(argument)
 		return
 	end
 	if name == "travel" then
@@ -128,12 +133,15 @@ local gearShop = GearShop.Create(gui, action, onToggle("Gear"))
 closers.Gear = gearShop.Close
 local fishShop = FishShop.Create(gui, action, onToggle("Fish"))
 closers.Fish = fishShop.Close
+local market = MarketPanel.Create(gui, action, onToggle("Market"))
+closers.Market = market.Close
 fishing = FishingGame.Create(gui)
 local openQuest, closeQuest = QuestDialog.Create(gui, action, onToggle("Quest"))
 closers.Quest = closeQuest
 Guide.Create(gui)
 local updateBanner = ZoneBanner.Create(gui)
 local popup = Effects.CreatePopups(gui)
+tools = Tools.Create(gui, popup, action)
 local celebrate = Celebrate.Create(gui, action)
 Effects.Hud = hud
 local bossBar = BossBar.Create(gui)
@@ -145,7 +153,7 @@ Coins.Arrived = function(player, kind, position)
 end
 
 -- Na malých displejích se UI zmenší, na velkých mírně zvětší. Okna se navíc musí vejít na výšku celá.
-local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true }
+local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true, Market = true }
 local function rescale()
 	local size = workspace.CurrentCamera.ViewportSize
 	local hudScale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.65, 1.3)
@@ -170,7 +178,9 @@ local function onState(state)
 	shop.Update(state)
 	gearShop.Update(state)
 	fishShop.Update(state)
+	market.Update(state)
 	fishing.Update(state)
+	tools.Update(state)
 	Mood.Owned = state.Owned
 	updateBanner(state)
 	celebrate.Update(state)
@@ -188,6 +198,10 @@ Remotes.Effect.OnClientEvent:Connect(function(kind, info)
 		togglePanel("Shop")
 	elseif kind == "OpenGear" then
 		gearShop.Open()
+	elseif kind == "OpenMarket" then
+		market.Open(info)
+	elseif kind == "Market" then
+		market.Listings(info)
 	elseif kind == "OpenFish" then
 		fishShop.Open()
 	else
@@ -219,6 +233,7 @@ bossBar.Start()
 ChallengeFx.Start()
 FishingFx.Start()
 fishing.Start()
+tools.Start()
 AuraFx.Start()
 -- Efekty hub a výdrž v zimě a horku se na obrazovce obnovují průběžně.
 task.spawn(function()

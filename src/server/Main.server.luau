@@ -19,6 +19,9 @@ local ForageService = require(Services:WaitForChild("ForageService"))
 local FruitTreeService = require(Services:WaitForChild("FruitTreeService"))
 local GearService = require(Services:WaitForChild("GearService"))
 local HouseService = require(Services:WaitForChild("HouseService"))
+local LootService = require(Services:WaitForChild("LootService"))
+local ToolService = require(Services:WaitForChild("ToolService"))
+local MarketService = require(Services:WaitForChild("MarketService"))
 local MushroomSpawner = require(Services:WaitForChild("MushroomSpawner"))
 local PlayerData = require(Services:WaitForChild("PlayerData"))
 local QuestService = require(Services:WaitForChild("QuestService"))
@@ -84,6 +87,14 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return FishingService.Sell(player)
 	elseif action == "eat" then
 		return FoodService.Eat(player, argument)
+	elseif action == "tool" then
+		return ToolService.Use(player, argument)
+	elseif action == "marketOffer" then
+		return MarketService.Offer(player, argument)
+	elseif action == "marketBack" then
+		return MarketService.TakeBack(player, argument)
+	elseif action == "marketBuy" then
+		return MarketService.Purchase(player, argument)
 	elseif action == "slot" then
 		return Economy.SetSlot(player, argument)
 	elseif action == "tutorial" then
@@ -122,6 +133,7 @@ SellStand.Start()
 QuestService.Start()
 ForageService.Start()
 HouseService.Start()
+LootService.Start()
 task.spawn(MushroomSpawner.Run)
 task.spawn(ZoneGuard.Run)
 task.spawn(EnemyService.Run)
@@ -132,6 +144,7 @@ task.spawn(GearService.Run)
 task.spawn(BeeService.Run)
 task.spawn(FishingService.Run)
 task.spawn(DiscoveryService.Run)
+task.spawn(MarketService.Run)
 
 while true do
 	task.wait(0.1)

@@ -1575,6 +1575,35 @@ local function buildRoom(models, parent, id)
 	local out = center * CFrame.new(0, 0, reach - 0.2) * CFrame.Angles(0, math.pi, 0)
 	furnish("Door", out)
 	prompt(model, out * CFrame.new(0, 4, 1), Vector3.new(4, 6, 1), "DoorPrompt", "Leave", "").Name = "Exit"
+	-- Věci k ukradení, každá na svém podstavci (čajník stojí rovnou na stole).
+	for index, info in ipairs(room.Loot or {}) do
+		local base = center * CFrame.new(info[2], 0, info[3])
+		local tall = index == 1 and 2.55 or 2.4
+		local stand = Instance.new("Model")
+		stand.Name = "Loot" .. info[1]
+		if index > 1 then
+			for _, piece in ipairs({ { 0.4, 2.6, 0.2 }, { 1.7, 1.7, 1.2 }, { 0.4, 2.3, 2.2 } }) do
+				local column = part(stand, { Name = "Stand", Size = Vector3.new(piece[1], piece[2], piece[2]), CFrame = base * CFrame.new(0, piece[3], 0) * CFrame.Angles(0, 0, math.pi / 2), Color = wood })
+				column.Shape = Enum.PartType.Cylinder
+			end
+		end
+		local loot = FruitModels.Create(info[1], 0.95)
+		local low = math.huge
+		for _, piece in ipairs(loot:GetChildren()) do
+			low = math.min(low, piece.CFrame.Position.Y - piece.Size.Y / 2)
+		end
+		for _, piece in ipairs(loot:GetChildren()) do
+			piece.CFrame = base * CFrame.new(0, tall - low, 0) * piece.CFrame
+			piece.Name = "Loot"
+			piece.Parent = stand
+		end
+		loot:Destroy()
+		stand.Parent = model
+		local anchor = prompt(stand, base * CFrame.new(0, tall + 1, 0), Vector3.new(2.4, 2.4, 2.4), "LootPrompt", "Steal", "")
+		local item = anchor:FindFirstChildOfClass("ProximityPrompt")
+		item.MaxActivationDistance, item.HoldDuration = 6, 1
+		item:SetAttribute("Item", info[1])
+	end
 	if room.Keeper then
 		buildKeeper(models, model, room.Keeper.Id, center * CFrame.new(room.Keeper.X, 0, room.Keeper.Z), "ShopPrompt")
 	end
@@ -1589,6 +1618,298 @@ local PIER = {
 	{ Vector3.new(6.4, 0.4, 3.4), Vector3.new(5.35, -0.08, 8.7), -20 },
 	{ Vector3.new(6.4, 0.4, 3.4), Vector3.new(-5.35, -0.08, 8.7), 20 },
 }
+
+-- Tržiště: tři stánky s pruhovanou stříškou, bedny se zbožím a cedule. Všechno z obyčejných dílů.
+local function buildMarket(parent, at)
+	local model = Instance.new("Model")
+	model.Name = "Market"
+	local v, turn = Vector3.new, CFrame.Angles
+	local wood, dark, cream = rgb(168, 118, 78), rgb(104, 70, 48), rgb(250, 240, 220)
+	local function add(base, size, x, y, z, color, rotation, shape, solid)
+		local item = part(model, { Name = "Piece", Size = size, CFrame = base * CFrame.new(x, y, z) * (rotation or CFrame.new()), Color = color, Material = M.SmoothPlastic, CanCollide = solid == true, CanTouch = false })
+		item.Shape = shape or Enum.PartType.Block
+	end
+	local ball, disc = Enum.PartType.Ball, Enum.PartType.Cylinder
+	local stalls = {
+		{ -8.6, 1.6, 0.36, rgb(214, 74, 62), { rgb(208, 48, 44), rgb(255, 160, 60), rgb(98, 58, 142) } },
+		{ 0, 0, 0, rgb(47, 156, 146), { rgb(255, 198, 46), rgb(127, 216, 255), rgb(236, 50, 130) } },
+		{ 8.6, 1.6, -0.36, rgb(236, 170, 40), { rgb(122, 66, 36), rgb(168, 190, 70), rgb(224, 64, 110) } },
+	}
+	for index, info in ipairs(stalls) do
+		local base = at * CFrame.new(info[1], 0, info[2]) * turn(0, info[3], 0)
+		for _, x in ipairs({ -3.4, 3.4 }) do
+			add(base, v(0.42, 9.2, 0.42), x, 4.6, -1.9, dark, nil, nil, true)
+			add(base, v(0.42, 7.6, 0.42), x, 3.8, 1.9, dark, nil, nil, true)
+		end
+		add(base, v(7.4, 2.6, 2.4), 0, 1.3, 1, wood, nil, nil, true)
+		add(base, v(7.8, 0.34, 3), 0, 2.76, 1, dark)
+		for plank = -2, 2 do
+			add(base, v(0.1, 2.5, 0.1), plank * 1.45, 1.3, 2.22, dark)
+		end
+		-- Stříška z pruhů, každý má dole zakulacený cíp.
+		for stripe = -3, 3 do
+			local color = stripe % 2 == 0 and info[4] or cream
+			add(base, v(1.18, 0.24, 5.4), stripe * 1.16, 8.5, 0.35, color, turn(0.34, 0, 0))
+			add(base, v(0.26, 1.18, 1.18), stripe * 1.16, 7.5, 2.95, color, turn(0, math.pi / 2, 0), disc)
+		end
+		-- Bedýnky na pultu a zboží v nich.
+		for crate = -1, 1 do
+			local x, color = crate * 2.3, info[5][crate + 2]
+			add(base, v(1.9, 0.8, 1.6), x, 3.3, 1.1, wood:Lerp(cream, 0.25), turn(0.18, 0, 0))
+			for item = 0, 5 do
+				add(base, v(0.72, 0.72, 0.72), x - 0.55 + item % 3 * 0.55, 3.82 + (item > 2 and 0.12 or 0), 0.8 + math.floor(item / 3) * 0.62, color:Lerp(Color3.new(1, 1, 1), item % 2 * 0.14), nil, ball)
+			end
+		end
+		-- Sudy a pytle kolem.
+		if index ~= 2 then
+			local side = index == 1 and -4.8 or 4.8
+			add(base, v(2.6, 2, 2), side, 1.3, 0.4, rgb(150, 100, 62), turn(0, 0, math.pi / 2), disc, true)
+			add(base, v(0.24, 2.1, 2.1), side, 0.7, 0.4, dark, turn(0, 0, math.pi / 2), disc)
+			add(base, v(0.24, 2.1, 2.1), side, 1.9, 0.4, dark, turn(0, 0, math.pi / 2), disc)
+			add(base, v(1.7, 2, 1.7), side * 1.1, 0.9, 2.4, rgb(214, 186, 140), nil, ball)
+		end
+	end
+	-- Velká cedule nad prostředním stánkem a lampičky mezi stánky.
+	local sign = at * CFrame.new(0, 11.4, -0.4)
+	add(sign, v(9, 2.5, 0.5), 0, 0, 0, rgb(201, 154, 102))
+	add(sign, v(9.6, 0.4, 0.8), 0, 1.35, 0, dark)
+	for _, x in ipairs({ -3.6, 3.6 }) do
+		add(sign, v(0.4, 3.6, 0.4), x, -2.4, -0.4, dark)
+	end
+	paintText(model, sign, v(8.4, 2.1, 0), { "Market" })
+	model.Text.Size = v(8.4, 2.1, 0.56)
+	for _, x in ipairs({ -4.4, 4.4 }) do
+		local lamp = part(model, { Name = "Lamp", Size = v(0.8, 0.8, 0.8), CFrame = at * CFrame.new(x, 7.2, 3), Color = rgb(255, 214, 130), Material = M.Neon, CanCollide = false })
+		lamp.Shape = ball
+		local light = Instance.new("PointLight")
+		light.Color, light.Range, light.Brightness, light.Parent = rgb(255, 206, 130), 22, 1.2, lamp
+	end
+	local anchor = prompt(model, at * CFrame.new(0, 3.4, 3.4), v(6, 4, 2), "MarketPrompt", "Trade", "Market")
+	anchor:FindFirstChildOfClass("ProximityPrompt").MaxActivationDistance = 18
+	model.Parent = parent
+end
+
+-- Shelbyho domeček: hrázděná chaloupka s prohnutou šindelovou střechou, verandou a záhonkem salátu.
+-- Celý je z obyčejných dílů, nový import modelů nepotřebuje.
+local function buildCottage(parent)
+	local spot = WorldMap.Cottage
+	local at = CFrame.new(spot.X, surface(spot.X, spot.Z, 4) - 0.2, spot.Z) * CFrame.Angles(0, math.rad(spot.Yaw), 0)
+	local model = Instance.new("Model")
+	model.Name = "Cottage"
+	local v, turn = Vector3.new, CFrame.Angles
+	local smooth, neon, disc, ball = M.SmoothPlastic, M.Neon, Enum.PartType.Cylinder, Enum.PartType.Ball
+	local side, upright = turn(0, math.pi / 2, 0), turn(0, 0, math.pi / 2) -- válec čelem dopředu a válec nastojato
+	local plaster, beam, wood, stone = rgb(250, 238, 212), rgb(104, 68, 46), rgb(158, 104, 64), rgb(172, 166, 156)
+	local roofs = { rgb(196, 84, 58), rgb(208, 98, 68), rgb(180, 72, 50) }
+	local white = Color3.new(1, 1, 1)
+	local function add(size, x, y, z, color, rotation, material, shape)
+		local item = part(model, { Name = "Piece", Size = size, CFrame = at * CFrame.new(x, y, z) * (rotation or CFrame.new()), Color = color, Material = material or smooth, CanTouch = false })
+		item.Shape = shape or Enum.PartType.Block
+		return item
+	end
+	local function wedge(size, cframe, color)
+		local item = Instance.new("WedgePart")
+		item.Name, item.Size, item.CFrame, item.Color, item.Material, item.Anchored, item.CanTouch = "Wedge", size, at * cframe, color, smooth, true, false
+		item.Parent = model
+	end
+
+	-- Dům: šířka X, hloubka Z, štít s dveřmi kouká dopředu.
+	local W, D, H = 14, 13, 7.4 -- stěny
+	local front, base, peak = D / 2, 1.2, 8.6 -- peak = výška štítu nad stěnou
+	add(v(W + 1.6, base, D + 1.6), 0, base / 2, 0, stone)
+	for index = 0, 9 do
+		add(v(1.5, 0.9, 0.5), -7 + index * 1.55, 0.5, front + 0.75, stone:Lerp(index % 2 == 0 and white or beam, 0.12))
+	end
+	add(v(W, H, D), 0, base + H / 2, 0, plaster)
+	for _, z in ipairs({ -1, 1 }) do
+		for _, x in ipairs({ -1, 1 }) do
+			wedge(v(0.6, peak, W / 2), CFrame.new(x * W / 4, base + H + peak / 2, z * (front - 0.3)) * turn(0, x * -math.pi / 2, 0), plaster)
+		end
+	end
+	-- Trámy: rohy, vodorovné, šikmé vzpěry a kříž ve štítu.
+	for _, x in ipairs({ -W / 2, W / 2 }) do
+		for _, z in ipairs({ -front, front }) do
+			add(v(0.9, H, 0.9), x, base + H / 2, z, beam)
+		end
+		add(v(0.5, H, 0.6), x, base + H / 2, 0, beam)
+		add(v(0.4, 0.6, D), x, base + H * 0.5, 0, beam)
+		add(v(0.4, 0.7, D + 0.6), x, base + H, 0, beam)
+	end
+	for _, z in ipairs({ -1, 1 }) do
+		local face = z * (front + 0.08)
+		add(v(W + 0.9, 0.8, 0.5), 0, base + H, face, beam)
+		add(v(W, 0.55, 0.4), 0, base + 0.3, face, beam)
+		add(v(0.55, peak - 1.6, 0.4), 0, base + H + peak / 2 - 0.9, face, beam)
+		add(v(5.6, 0.5, 0.4), 0, base + H + 4.1, face, beam)
+		for _, x in ipairs({ -1, 1 }) do
+			add(v(0.5, 4.4, 0.4), x * 3.4, base + H + 1.9, face, beam, turn(0, 0, x * -0.72))
+			if z == -1 then
+				add(v(0.5, 6.6, 0.4), x * 3.4, base + H / 2, face, beam, turn(0, 0, x * 0.7))
+			end
+		end
+	end
+	-- Prohnutá střecha: řady šindelů, nahoře strmé a u okapu ploché.
+	local rows = 9
+	local x, y = 0.25, base + H + peak + 0.75
+	for row = 1, rows do
+		local slope = 1.02 - (row - 1) / (rows - 1) * 0.5 -- sklon v radiánech
+		local length = 1.42
+		local nx, ny = x + math.cos(slope) * length, y - math.sin(slope) * length
+		for _, way in ipairs({ -1, 1 }) do
+			local tilt = turn(0, 0, way * -slope)
+			for column = 0, 7 do
+				local shift = row % 2 * 0.5 - 0.25
+				add(v(length + 0.45, 0.34, 2.02), way * (x + nx) / 2, (y + ny) / 2 + 0.1, -7.1 + column * 2.03 + shift, roofs[(row * 5 + column * 3 + (way > 0 and 1 or 0)) % 3 + 1], tilt * turn(0, 0, way * 0.07))
+			end
+			-- Podbití a lem na štítu.
+			for _, z in ipairs({ -1, 1 }) do
+				add(v(length + 0.3, 0.75, 0.4), way * (x + nx) / 2, (y + ny) / 2 - 0.35, z * 8.3, beam, tilt)
+			end
+		end
+		x, y = nx, ny
+	end
+	for index = 0, 8 do
+		add(v(2, 0.95, 0.95), 0, base + H + peak + 0.95 + math.sin(index / 8 * math.pi) * -0.35, -7.6 + index * 1.9, roofs[index % 3 + 1]:Lerp(beam, 0.12), side, smooth, disc)
+	end
+	for _, moss in ipairs({ { -4.6, 12.4, 3, 2.4 }, { 5.4, 11.3, -3.4, 3 }, { 3.2, 14.4, 5, 1.8 } }) do
+		add(v(moss[4], 0.8, moss[4]), moss[1], moss[2], moss[3], rgb(112, 158, 72), turn(0, 0, moss[1] > 0 and -0.75 or 0.75), smooth, ball)
+	end
+
+	-- Dveře s kulatým vrškem v kamenném oblouku, klika a klíčová dírka se šnečkem.
+	local gate = front + 0.35
+	add(v(3.7, 4.4, 0.5), 0, base + 2.2, gate, wood)
+	add(v(0.5, 3.7, 3.7), 0, base + 4.4, gate, wood, side, smooth, disc)
+	for _, px in ipairs({ -1.2, 0, 1.2 }) do
+		add(v(0.1, 5, 0.1), px, base + 3, gate + 0.27, beam)
+	end
+	for _, py in ipairs({ 1.1, 4.1 }) do
+		add(v(3.5, 0.34, 0.14), 0, base + py, gate + 0.3, rgb(72, 66, 72))
+	end
+	add(v(0.16, 1, 1), 1.1, base + 2.6, gate + 0.32, rgb(255, 198, 46), side, smooth, disc)
+	add(v(0.2, 0.34, 0.34), 1.1, base + 2.7, gate + 0.34, rgb(28, 33, 36), side, smooth, disc)
+	add(v(0.17, 0.42, 0.2), 1.1, base + 2.44, gate + 0.34, rgb(28, 33, 36))
+	for index = 0, 8 do
+		local angle = math.rad(index * 22.5)
+		add(v(0.95, 1.12, 0.9), math.cos(angle) * 2.35, base + 4.4 + math.sin(angle) * 2.35, gate, stone:Lerp(white, index % 2 * 0.2), turn(0, 0, angle + math.pi / 2))
+	end
+	for _, px in ipairs({ -2.35, 2.35 }) do
+		for row = 0, 3 do
+			add(v(1, 1.1, 0.9), px, base + 0.55 + row * 1.1, gate, stone:Lerp(white, row % 2 * 0.2))
+		end
+	end
+	-- Veranda: prkna, sloupky a malá stříška.
+	add(v(8.4, 0.5, 4.2), 0, 0.95, front + 2.8, wood)
+	add(v(6, 0.5, 1.4), 0, 0.4, front + 5.4, wood:Lerp(white, 0.1))
+	for _, px in ipairs({ -3.8, 3.8 }) do
+		add(v(0.5, 7, 0.5), px, 4.6, front + 4.4, beam)
+		add(v(0.4, 2.2, 0.4), px * 0.86, 7.1, front + 4.4, beam, turn(0, 0, px > 0 and -0.8 or 0.8))
+		add(v(0.3, 0.3, 3.6), px, 3, front + 2.7, beam)
+		for post = 0, 2 do
+			add(v(0.24, 1.8, 0.24), px, 2.1, front + 1.5 + post * 1.1, wood)
+		end
+	end
+	add(v(8.8, 0.5, 0.6), 0, 8.1, front + 4.4, beam)
+	for _, way in ipairs({ -1, 1 }) do
+		for row = 0, 3 do
+			add(v(1.55, 0.3, 5), way * (0.65 + row * 1.2), 10.6 - row * 0.62, front + 2.9, roofs[(row + (way > 0 and 1 or 0)) % 3 + 1], turn(0, 0, way * -0.48))
+		end
+		wedge(v(0.3, 2.1, 4), CFrame.new(way * 2, 9.4, front + 4.5) * turn(0, way * -math.pi / 2, 0), plaster)
+	end
+	-- Šnečí spirála ve štítu verandy, ať je jasné, kdo tu bydlí.
+	for index = 0, 15 do
+		local angle, reach = index * 0.62, 0.12 + index * 0.047
+		add(v(0.3, 0.24, 0.2), math.cos(angle) * reach, 9.35 + math.sin(angle) * reach, front + 4.74, rgb(255, 198, 46), turn(0, 0, angle + math.pi / 2))
+	end
+
+	-- Okna: kulaté ve štítu, dvě hranatá s okenicemi a truhlíky vpředu, po jednom na bocích.
+	local glass = rgb(255, 224, 138)
+	add(v(0.5, 2.9, 2.9), 0, base + H + 5.6, front + 0.1, beam, side, smooth, disc)
+	add(v(0.6, 2.2, 2.2), 0, base + H + 5.6, front + 0.12, glass, side, neon, disc)
+	add(v(0.22, 2.3, 0.66), 0, base + H + 5.6, front + 0.14, beam)
+	add(v(2.3, 0.22, 0.66), 0, base + H + 5.6, front + 0.14, beam)
+	local function window(frame, shutter)
+		local function piece(size, px, py, pz, color, material, shape)
+			local item = part(model, { Name = "Piece", Size = size, CFrame = at * frame * CFrame.new(px, py, pz), Color = color, Material = material or smooth, CanTouch = false })
+			item.Shape = shape or Enum.PartType.Block
+		end
+		piece(v(2.5, 3, 0.3), 0, 0, 0, beam)
+		piece(v(2, 2.5, 0.36), 0, 0, 0, glass, neon)
+		piece(v(0.2, 2.6, 0.44), 0, 0, 0, beam)
+		piece(v(2.1, 0.2, 0.44), 0, 0.2, 0, beam)
+		for _, px in ipairs({ -1.85, 1.85 }) do
+			piece(v(1.1, 3, 0.26), px, 0, 0.05, shutter)
+			piece(v(0.76, 0.2, 0.32), px, 0.8, 0.06, shutter:Lerp(white, 0.35))
+			piece(v(0.76, 0.2, 0.32), px, -0.8, 0.06, shutter:Lerp(white, 0.35))
+		end
+		piece(v(3.4, 0.8, 0.9), 0, -2, 0.5, wood)
+		for flower = -2, 2 do
+			piece(v(0.7, 0.7, 0.7), flower * 0.66, -1.5, 0.5, rgb(98, 160, 70), nil, ball)
+			piece(v(0.44, 0.44, 0.44), flower * 0.66, -1.05, 0.62, flower % 2 == 0 and rgb(236, 92, 120) or rgb(255, 214, 90), nil, ball)
+		end
+	end
+	local teal = rgb(47, 140, 132)
+	window(CFrame.new(-4.8, base + 4.3, front + 0.12), teal)
+	window(CFrame.new(4.8, base + 4.3, front + 0.12), teal)
+	for _, way in ipairs({ -1, 1 }) do
+		window(CFrame.new(way * (W / 2 + 0.12), base + 4.5, 3.2) * turn(0, way * math.pi / 2, 0), teal)
+		window(CFrame.new(way * (W / 2 + 0.12), base + 4.5, -3.2) * turn(0, way * math.pi / 2, 0), teal)
+	end
+
+	-- Kamenný komín z boku, nahoře trochu křivý.
+	for row = 0, 10 do
+		local lean = math.max(0, row - 6) * 0.09
+		add(v(3 - row * 0.09, 1.72, 3 - row * 0.09), -W / 2 - 1.1 + lean, 0.9 + row * 1.7, -0.2, stone:Lerp(row % 2 == 0 and white or beam, 0.1), turn(0, row % 2 * 0.06, -lean * 0.12))
+	end
+	add(v(3, 0.7, 3), -W / 2 - 0.7, 19.7, -0.2, stone:Lerp(beam, 0.25))
+	add(v(1, 1.3, 1.3), -W / 2 - 0.7, 20.5, -0.2, rgb(190, 104, 74), upright, smooth, disc)
+	-- Korouhvička se zlatým šnekem.
+	add(v(0.2, 2.6, 0.2), 0, base + H + peak + 2.4, 5, rgb(72, 66, 72))
+	local vane = FruitModels.Create("StolenSnail", 0.8)
+	for index, piece in ipairs(vane:GetChildren()) do
+		if index > 1 then -- bez podstavce
+			piece.CFrame = at * CFrame.new(0, base + H + peak + 4.4, 5) * turn(0, 0.7, 0) * piece.CFrame
+			piece.Name = "Piece"
+			piece.Parent = model
+		end
+	end
+	vane:Destroy()
+
+	-- Zahrádka: salát, plůtek, schránka, šlapáky a cedulka.
+	add(v(5.4, 0.5, 6.4), 11.4, 0.2, 2, rgb(110, 76, 52))
+	for row = 0, 3 do
+		for column = 0, 2 do
+			local px, pz = 9.8 + column * 1.6, -0.2 + row * 1.5
+			add(v(1.2, 0.8, 1.2), px, 0.75, pz, rgb(126, 190, 84), nil, smooth, ball)
+			add(v(0.75, 0.8, 0.75), px, 0.95, pz, rgb(168, 220, 116), nil, smooth, ball)
+		end
+	end
+	for index = 0, 11 do
+		local px = index < 6 and -14.4 + index * 1.7 or 5.9 + (index - 6) * 1.7
+		add(v(1.05, 2.5 + index % 2 * 0.3, 0.3), px, 1.2, front + 9, plaster:Lerp(wood, 0.12), turn(0, 0, (index % 3 - 1) * 0.04))
+	end
+	add(v(9.6, 0.36, 0.3), -10.2, 1.5, front + 8.8, wood)
+	add(v(9.6, 0.36, 0.3), 10.2, 1.5, front + 8.8, wood)
+	for index = 1, 5 do
+		add(v(0.3, 2.5, 2.5), index % 2 == 0 and 0.6 or -0.5, 0.16, front + 4.6 + index * 2.9, stone, upright, M.Slate, disc)
+	end
+	add(v(0.4, 3, 0.4), 4.2, 1.4, front + 10.2, beam)
+	add(v(2, 1.2, 1.2), 4.2, 3.2, front + 10.2, rgb(61, 130, 190), side, smooth, disc)
+	add(v(0.12, 0.9, 0.3), 4.9, 3.9, front + 10.4, rgb(212, 58, 52))
+	add(v(0.34, 3.4, 0.34), -4.4, 1.6, front + 10, beam)
+	add(v(4.2, 1.9, 0.3), -4.4, 3.6, front + 10.1, rgb(201, 154, 102), turn(0, 0.15, 0.04))
+	paintText(model, at * CFrame.new(-4.4, 3.6, front + 10.1) * turn(0, 0.15 + math.pi, 0.04), v(3.9, 1.6, 0), { "Go away", "please, slowly" })
+	model.Text.Size = v(3.9, 1.6, 0.36)
+	-- Lucerna na verandě.
+	add(v(0.12, 0.7, 0.12), 2.7, 7.5, front + 4.4, rgb(72, 66, 72))
+	local lamp = add(v(0.7, 0.9, 0.7), 2.7, 6.8, front + 4.4, glass, nil, neon)
+	add(v(1, 0.2, 1), 2.7, 7.3, front + 4.4, rgb(72, 66, 72))
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness, light.Parent = rgb(255, 206, 130), 28, 1.4, lamp
+
+	model.PrimaryPart = model:FindFirstChildWhichIsA("BasePart")
+	model.Parent = parent
+	buildDoor(model, "Cottage", at)
+end
 
 -- Kde hráči začínají. Vlastní startovní místo ve Workspace má přednost.
 local function buildSpawn(parent)
@@ -1609,7 +1930,13 @@ local function buildVillage(models, parent, random)
 	for index = 0, 5 do
 		local angle = math.rad(index * 60 + 12)
 		local x, z = math.cos(angle) * 37, math.sin(angle) * 37
-		create(models, "VillageLamp", CFrame.new(x, surface(x, z), z) * CFrame.Angles(0, -angle + math.pi, 0), { Parent = parent })
+		local blocked = false -- lampa nesmí stát přímo před tržištěm
+		for _, building in ipairs(WorldMap.Buildings) do
+			blocked = blocked or building.Model == "Market" and (building.X - x) ^ 2 + (building.Z - z) ^ 2 < 18 ^ 2
+		end
+		if not blocked then
+			create(models, "VillageLamp", CFrame.new(x, surface(x, z), z) * CFrame.Angles(0, -angle + math.pi, 0), { Parent = parent })
+		end
 	end
 	for _, house in ipairs(WorldBuilder.PlanHouses()) do
 		local at = CFrame.new(house.X, surface(house.X, house.Z, 5) - 0.3, house.Z) * CFrame.Angles(0, math.rad(house.Yaw), 0)
@@ -1617,6 +1944,10 @@ local function buildVillage(models, parent, random)
 	end
 	for _, building in ipairs(WorldMap.Buildings) do
 		local at = CFrame.new(building.X, surface(building.X, building.Z, 5) - 0.2, building.Z) * CFrame.Angles(0, math.rad(building.Yaw), 0)
+		if building.Model == "Market" then
+			buildMarket(parent, at)
+			continue
+		end
 		local model = create(models, building.Model, at, { Parent = parent })
 		buildDoor(model, building.Model, at)
 		if building.Model == "Fishery" then
@@ -1792,6 +2123,7 @@ function WorldBuilder.Build()
 			buildGate(models, places, zone)
 		end
 	end
+	buildCottage(places)
 	for _, exit in ipairs(TraderRoute.Exits()) do
 		buildSignpost(models, places, exit)
 	end

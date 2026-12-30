@@ -24,6 +24,8 @@ local TEMPLATE = {
 	Fish = {}, -- [id ryby] = největší chycená v cm
 	Settings = {}, -- [id nastavení] = hodnota, chybějící mají výchozí (viz Settings)
 	Tutorial = "", -- "" = nenabídnutý, start = rozehraný, done nebo skip
+	Market = {}, -- nabídky na tržišti: { Key, Id, Count, Value, Price }
+	Loot = {}, -- [věc ze Shelbyho domečku] = kdy ji hráč naposledy vzal
 	Seen = {}, -- [id biomu nebo postavy] = true, co už má hráč na mapě (viz Landmarks)
 	Slots = {}, -- ["1" až "9"] = co si hráč dal do rychlé lišty
 	Slime = 0, -- skleničky šnečího slizu

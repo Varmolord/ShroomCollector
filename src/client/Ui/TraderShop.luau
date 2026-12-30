@@ -44,7 +44,7 @@ function TraderShop.Create(gui, action, onToggle)
 		local value = Sale.Of(state.Inventory, state.Quest, "Goods").Value
 		for index, id in ipairs(Items.GoodsOrder) do
 			local entry = state.Inventory[id]
-			if entry and not Items.Get(id).Lost then
+			if entry and Items.Category(id) == "Fruit" then
 				local slot = Theme.Block({ Name = id, LayoutOrder = index, Parent = slots }, Theme.Rarity[Items.Get(id).Rarity], 18, 6)
 				Icons.Item(id, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, -3, 0, 3), Size = UDim2.fromOffset(56, 56), Parent = slot })
 				Theme.Label({ Text = "x" .. entry.Count, TextSize = 20, Outline = 2.5, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -6, 1, -5), Size = UDim2.fromOffset(60, 22), Parent = slot })

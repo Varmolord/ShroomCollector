@@ -6,6 +6,7 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Interiors = require(Modules:WaitForChild("Interiors"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
+local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
 local HouseService = {}
 
@@ -36,6 +37,13 @@ end
 
 function HouseService.Enter(player, room, outside)
 	if not Interiors.Rooms[room] then
+		return false
+	end
+	-- Zamčeno: bez klíče se dovnitř nesmí.
+	local key = Interiors.Rooms[room].Key
+	local data = key and PlayerData.Get(player)
+	if key and not (data and data.Inventory[key]) then
+		Economy.Popup(player, "Locked. The keyhole has a tiny snail carved around it", "warn")
 		return false
 	end
 	back[player] = outside

@@ -44,9 +44,13 @@ Interiors.Rooms = {
 	Fishery = { Name = "Finn's fishery", Door = 5.1, Width = 30, Depth = 26, Height = 15, Wall = rgb(207, 220, 214), Floor = rgb(140, 108, 78), Items = {
 		{ "Counter", 0, -5 }, { "Barrel", -12.6, -10 }, { "Barrel", -9.8, -10.6, 0, 0.8 }, { "Barrel", 12.6, -10 }, { "Shelf", 6, -11.6 }, { "Fireplace", -13, 0, 90, 0.85 }, { "Rug", 0, 3 }, { "Table", 9, 3 }, { "Stool", 5.6, 3.6 }, { "Stool", 12.4, 2.4 }, { "Workbench", -3, -11 },
 	} },
+	-- Shelbyho domeček v lese. Odemyká ho Starý klíč, Loot = co se tam dá vzít: { věc, x, z }.
+	Cottage = { Name = "A very small, very slow house", Key = "LostKey", Door = 6.7, Width = 28, Depth = 26, Height = 13, Wall = rgb(244, 226, 190), Floor = rgb(122, 84, 58), Items = {
+		{ "Bed", 0, -8 }, { "Rug", 0, 0 }, { "Fireplace", -9, -3.4, 68, 0.8 }, { "Shelf", 8.6, -5.4, -56, 0.8 }, { "Table", -5.6, 4.4, 0, 0.8 }, { "Stool", -8.4, 5.4 }, { "Plant", 6.6, 8 }, { "Barrel", 9.8, 3.4, 0, 0.8 },
+	}, Loot = { { "StolenTeapot", -5.6, 4.4 }, { "StolenPortrait", 5.2, -9 }, { "StolenVase", 8.4, 0.2 }, { "StolenSnail", 0, 3.2 }, { "StolenRecipe", -5.2, -8.6 } } },
 }
 
-Interiors.Order = { "HouseA", "HouseB", "HouseC", "HouseD", "CapRed", "CapGold", "CapBlue", "Inn", "Tannery", "Smithy", "Store", "Fishery" }
+Interiors.Order = { "HouseA", "HouseB", "HouseC", "HouseD", "CapRed", "CapGold", "CapBlue", "Inn", "Tannery", "Smithy", "Store", "Fishery", "Cottage" }
 Interiors.Flat = { Rug = true, Lamp = true, Window = true, Door = true, Stool = true } -- přes tohle se dá projít
 
 -- Střed podlahy místnosti ve světě.

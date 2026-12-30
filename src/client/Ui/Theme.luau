@@ -48,6 +48,7 @@ Theme.Rarity = {
 	["Forest fruit"] = { Main = rgb(92, 116, 214), Dark = rgb(61, 83, 173), Light = rgb(143, 162, 240) },
 	["Squirrel loot"] = { Main = rgb(185, 121, 63), Dark = rgb(138, 85, 40), Light = rgb(220, 164, 110) },
 	["Shelby's lost item"] = Theme.Sets.Teal,
+	["Stolen"] = { Main = rgb(122, 54, 100), Dark = rgb(86, 34, 72), Light = rgb(176, 96, 150) },
 	["Tree fruit"] = { Main = rgb(214, 104, 92), Dark = rgb(165, 70, 62), Light = rgb(242, 152, 140) },
 }
 

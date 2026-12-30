@@ -723,12 +723,16 @@ WorldMap.Buildings = {
 	{ Model = "Smithy", X = 46, Z = 38, Yaw = -129.6, Radius = 20 },
 	{ Model = "Store", X = 20, Z = -58, Yaw = -19, Radius = 17 },
 	{ Model = "Fishery", X = 14, Z = -84, Yaw = 180, Radius = 17 },
+	{ Model = "Market", X = -32, Z = 34, Yaw = 137, Radius = 13 },
 	{ Model = "Fountain", X = -18, Z = -12, Yaw = 0, Radius = 9 },
 }
 WorldMap.Nettie = { X = -47, Z = 13, Yaw = 90 }
 -- Rybář Finn stojí na konci mola. Local = kde přesně vzhledem k rybárně.
 WorldMap.Finn = { X = 17.8, Z = -110, Local = Vector3.new(-3.8, 1.18, 26) }
 WorldMap.Stands = { { Zone = "Forest", X = 26, Z = -6, Height = 0, Yaw = 90 } }
+
+-- Shelbyho domeček schovaný v lese. Yaw = dveřmi k nejbližší cestě, dopočítá se níž.
+WorldMap.Cottage = { X = -284, Z = 308, Height = 10.5, Space = 21, Yaw = 0 }
 
 function WorldMap.Height(x, z)
 	local height = gridHeight(x, z)
@@ -751,6 +755,11 @@ function WorldMap.Height(x, z)
 		if distance < giver.Space + 18 then
 			height = lerp(height, giver.Height, smooth(1 - (distance - giver.Space) / 18))
 		end
+	end
+	local cottage = WorldMap.Cottage
+	local away = length(x - cottage.X, z - cottage.Z)
+	if away < cottage.Space + 20 then
+		height = lerp(height, cottage.Height, smooth(1 - (away - cottage.Space) / 20))
 	end
 	height = lerp(height, 0, smooth(1 - (radius - WorldMap.HubRadius) / 40))
 	return lerp(height, WorldMap.WaterLevel - 8, WorldMap.RiverInfluence(x, z))
@@ -833,12 +842,26 @@ function WorldMap.IsClear(x, z, space)
 			return false
 		end
 	end
+	if length(x - WorldMap.Cottage.X, z - WorldMap.Cottage.Z) < WorldMap.Cottage.Space + space then
+		return false
+	end
 	for _, building in ipairs(WorldMap.Buildings) do
 		if length(x - building.X, z - building.Z) < building.Radius + space then
 			return false
 		end
 	end
 	return true
+end
+
+do
+	local cottage, best = WorldMap.Cottage, math.huge
+	for turn = 0, 345, 15 do
+		local angle = math.rad(turn)
+		local distance = WorldMap.Path(cottage.X + math.sin(angle) * 24, cottage.Z + math.cos(angle) * 24)
+		if distance < best then
+			best, cottage.Yaw = distance, turn
+		end
+	end
 end
 
 return WorldMap
