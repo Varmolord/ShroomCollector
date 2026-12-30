@@ -82,7 +82,7 @@ local function findSpot(origin, zone, container, spacing)
 		local angle = math.random() * math.pi * 2
 		local distance = MIN_DISTANCE + (MAX_DISTANCE - MIN_DISTANCE) * math.sqrt(math.random())
 		local x, z = origin.X + math.cos(angle) * distance, origin.Z + math.sin(angle) * distance
-		if WorldMap.GrowingAreaAt(x, z) == zone then
+		if WorldMap.GrowingAreaAt(x, z) == zone and WorldMap.IsClear(x, z, math.min(spacing, 6)) then
 			local spot, normal = groundAt(x, z)
 			local free = spot ~= nil and normal.Y >= MIN_FLATNESS
 			if free then

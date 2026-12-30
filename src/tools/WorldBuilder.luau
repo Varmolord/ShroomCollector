@@ -430,7 +430,7 @@ local BIOMES = {
 	Forest = {
 		Giant = { Chance = 0.85, "Oak", "Oak", "Oak", "Beech", "Beech", "Beech", "Sequoia" },
 		Mid = { Chance = 0.62, "Linden", "Linden", "Walnut", "AppleTree", "PearTree", "PlumTree", "BirchA", "BirchB", "Spruce", "Spruce", "Pine", "Fir" },
-		Small = { Chance = 0.78, "ShroomA", "ShroomB", "Fern", "Fern", "Fern", "Bush", "Bush", "Bush", "BerryBush", "BerryBush", "RockA", "RockB", "Log", "Uprooted", "Stump", "Roots", "Ruin" },
+		Small = { Chance = 0.78, "ShroomA", "ShroomB", "Fern", "Fern", "Fern", "Bush", "Bush", "Bush", "BerryBush", "BerryBush", "RockA", "RockB", "Log", "Uprooted", "Stump", "Roots" },
 		Detail = { Chance = 0.75, "Twigs", "Twigs", "Pebbles", "Pebbles", "Pinecones", "Fern", "Bush", "Daisies", "Daisies", "Tulips", "Tulips", "Bells", "Bells", "Broadleaf", "Broadleaf" },
 	},
 	Wilds = {
@@ -473,7 +473,7 @@ local BIOMES = {
 		Giant = { Chance = 0.12, "Oak" },
 		Mid = { Chance = 0.4, "DeadTree", "Spire", "Pine" },
 		Small = { Chance = 0.25, "RockA", "RockB", "Stump", "Log" },
-		Detail = { Chance = 0.25, "Pebbles", "Twigs", "DryBush", "DryTuft" },
+		Detail = { Chance = 0.25, "Pebbles", "Pebbles", "Twigs" },
 	},
 	Starfall = {
 		Giant = { Chance = 0 },
@@ -483,13 +483,10 @@ local BIOMES = {
 	},
 }
 
--- Větší místa k objevování. Umístí se jako první, na nejrovnější plácek, který se v zóně najde.
+-- Větší místa k objevování. Každá stavba patří jen do jedné zóny a stejné stavby stojí daleko od sebe.
 local LANDMARKS = {
-	{ Zone = "Canyon", "Cabin", "Wagon", "Well", "Cabin", "Wagon" },
-	{ Zone = "Forest", "Cabin", "Ruin", "Wagon", "Well", "Cabin", "Ruin", "Wagon", "Cabin", "Ruin" },
-	{ Zone = "Frost", "Cabin" },
-	{ Zone = "Swamp", "Cabin", "Wagon" },
-	{ Zone = "Blossom", "Well", "Wagon" },
+	{ Zone = "Canyon", Apart = 130, "Cabin", "Wagon", "Well", "Cabin" },
+	{ Zone = "Forest", Apart = 240, "Ruin", "Ruin", "Ruin", "Ruin" },
 }
 
 -- Drobnosti, které by ve vysoké trávě nebyly vidět. Na trávě místo nich vyroste něco vyššího.
@@ -615,25 +612,14 @@ function WorldBuilder.PlanProps(random)
 		table.insert(props, { Asset = asset, Biome = biome, CFrame = cframe * CFrame.new(0, -0.3 * scale, 0), Scale = scale })
 	end
 
-	-- Je místo volné od cest, vesnice, stánků, tábora a mostů?
-	local function isOpen(x, z, space)
-		if x * x + z * z < (WorldMap.HubRadius + space + 2) ^ 2 or WorldMap.Path(x, z) < space + 6 then
-			return false
-		end
-		local function clear(place, distance)
-			return (x - place.X) ^ 2 + (z - place.Z) ^ 2 > (distance + space) ^ 2
-		end
-		for _, stand in ipairs(WorldMap.Stands) do
-			if not clear(stand, 15) then
+	local built = {}
+	local function isFarFromSame(asset, x, z, apart)
+		for _, other in ipairs(built) do
+			if other.Asset == asset and (other.X - x) ^ 2 + (other.Z - z) ^ 2 < apart * apart then
 				return false
 			end
 		end
-		for _, bridge in ipairs(WorldMap.Bridges) do
-			if not clear(bridge.From, 9) or not clear(bridge.To, 9) then
-				return false
-			end
-		end
-		return clear(WorldMap.QuestCamp, 20)
+		return true
 	end
 
 	for _, group in ipairs(LANDMARKS) do
@@ -642,7 +628,7 @@ function WorldBuilder.PlanProps(random)
 				for _, asset in ipairs(group) do
 					local space = WorldBuilder.Assets[asset].Radius
 					local best, bestScore = nil, math.huge
-					for _ = 1, 60 do
+					for _ = 1, 150 do
 						local angle = random:NextNumber(0, math.pi * 2)
 						local distance = math.sqrt(random:NextNumber()) * (zone.Radius - space - 6)
 						local x, z = zone.X + math.cos(angle) * distance, zone.Z + math.sin(angle) * distance
@@ -651,12 +637,13 @@ function WorldBuilder.PlanProps(random)
 							local height = WorldMap.Height(x + offset[1], z + offset[2])
 							low, high = math.min(low, height), math.max(high, height)
 						end
-						if low > WorldMap.WaterLevel + 2 and high - low < bestScore and isOpen(x, z, space) and isFree(x, z, space * 3) then
+						if low > WorldMap.WaterLevel + 2 and high - low < bestScore and WorldMap.IsClear(x, z, space) and isFree(x, z, space + 12) and isFarFromSame(asset, x, z, group.Apart) then
 							best, bestScore = { x, (low + high) / 2, z }, high - low
 						end
 					end
 					if best then
 						place(asset, zone.Id, best[1], best[2], best[3])
+						table.insert(built, { Asset = asset, X = best[1], Z = best[3] })
 					end
 				end
 			end
@@ -685,8 +672,9 @@ function WorldBuilder.PlanProps(random)
 					local options = BIOMES[biome][layer.Name]
 					local asset = options[math.min(#options, math.floor(pick * #options) + 1)]
 					if asset and roll < options.Chance then
-						local space = WorldBuilder.Assets[asset].Radius
-						local free = isOpen(x, z, space)
+						local info = WorldBuilder.Assets[asset]
+						local space = info.Radius * info.Scale[2]
+						local free = WorldMap.IsClear(x, z, space)
 						if free then
 							local height = WorldMap.Height(x, z)
 							local slope = math.max(math.abs(WorldMap.Height(x + 3, z) - height), math.abs(WorldMap.Height(x, z + 3) - height))

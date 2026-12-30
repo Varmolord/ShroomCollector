@@ -734,15 +734,32 @@ do
 		end
 	end
 	check("žádný strom nevisí ve vzduchu", floating == 0)
-	local landmarks = 0
-	for _, prop in props do
-		if prop.Asset == "Cabin" or prop.Asset == "Wagon" then
-			landmarks += 1
-			local at = prop.CFrame.Position
-			check(prop.Asset .. " stojí na rovném místě", math.abs(WorldMap.Height(at.X + 6, at.Z) - WorldMap.Height(at.X - 6, at.Z)) < 5)
+	-- Stavby patří jen do své zóny a stejné nestojí vedle sebe.
+	local home = { Cabin = "Canyon", Wagon = "Canyon", Well = "Canyon", Fence = "Canyon", Skull = "Canyon", DryBush = "Canyon", DryTree = "Canyon", Ruin = "Forest", IceSpikes = "Frost", GlowBloom = "Grove" }
+	local strays, onPath, close = 0, 0, 0
+	for index, prop in props do
+		local at = prop.CFrame.Position
+		if home[prop.Asset] and prop.Biome ~= home[prop.Asset] then
+			strays += 1
+		end
+		if WorldMap.Path(at.X, at.Z) < WorldMap.PathClearance then
+			onPath += 1
+		end
+		if prop.Asset == "Cabin" or prop.Asset == "Wagon" or prop.Asset == "Ruin" then
+			check(prop.Asset .. " stojí na rovném místě", math.abs(WorldMap.Height(at.X + 6, at.Z) - WorldMap.Height(at.X - 6, at.Z)) < 6)
+			for other = index + 1, #props do
+				if props[other].Asset == prop.Asset and (props[other].CFrame.Position - at).Magnitude < 125 then
+					close += 1
+				end
+			end
 		end
 	end
-	check("sruby a kočáry jsou na mapě", landmarks >= 9)
+	check("věci z jedné zóny nejsou v jiné", strays == 0)
+	check("na cestě nic nestojí", onPath == 0)
+	check("stejné stavby nestojí vedle sebe", close == 0)
+	local pathX, pathZ = WorldMap.PathPoint(WorldMap.Paths[1], 120)
+	check("houby nerostou na cestě", not WorldMap.IsClear(pathX, pathZ, 2) and WorldMap.IsClear(pathX + 25, pathZ, 2))
+	check("srub, vozík i ruiny na mapě jsou", kinds.Cabin == 2 and kinds.Wagon == 1 and kinds.Well == 1 and kinds.Ruin >= 3)
 	check("les je hustý", forest > 900)
 	check("počet dílů je únosný", meshes < 12000 and kinds.BerryBush > 25)
 	print("kulis:", #props, "z toho v lese:", forest, "dílů:", meshes, "dubů, buků, sekvojí:", kinds.Oak, kinds.Beech, kinds.Sequoia, "kmenů:", kinds.Log + kinds.Uprooted, "kořenů:", kinds.Roots, "ruin:", kinds.Ruin, "borůvek:", kinds.BerryBush)

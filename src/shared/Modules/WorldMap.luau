@@ -468,4 +468,24 @@ for _, path in ipairs(WorldMap.Paths) do
 	end
 end
 
+-- Je místo volné? Vynechá cesty, vesnici, stánky, tábor a mosty. Space = kolik místa věc kolem sebe potřebuje.
+-- Řídí se tím kulisy i rostoucí houby.
+WorldMap.PathClearance = 7
+function WorldMap.IsClear(x, z, space)
+	if length(x, z) < WorldMap.HubRadius + space + 2 or WorldMap.Path(x, z) < WorldMap.PathClearance + space then
+		return false
+	end
+	for _, stand in ipairs(WorldMap.Stands) do
+		if length(x - stand.X, z - stand.Z) < 15 + space then
+			return false
+		end
+	end
+	for _, bridge in ipairs(WorldMap.Bridges) do
+		if length(x - bridge.From.X, z - bridge.From.Z) < 9 + space or length(x - bridge.To.X, z - bridge.To.Z) < 9 + space then
+			return false
+		end
+	end
+	return length(x - WorldMap.QuestCamp.X, z - WorldMap.QuestCamp.Z) >= 20 + space
+end
+
 return WorldMap
