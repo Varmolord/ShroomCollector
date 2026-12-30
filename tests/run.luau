@@ -693,7 +693,7 @@ do
 	for _, prop in props do
 		kinds[prop.Asset] = (kinds[prop.Asset] or 0) + 1
 		local info = Builder.Assets[prop.Asset]
-		meshes += #Manifest[info.Model or prop.Asset].Parts + (info.Fruit and 14 or 0)
+		meshes += #Manifest[info.Model or prop.Asset].Parts + (info.Fruit and 21 or 0)
 		if prop.Biome == "Forest" then forest += 1 end
 	end
 	for name in Builder.Assets do
@@ -705,7 +705,7 @@ do
 	end
 	check("na mapě jsou ovocné stromy", fruitTrees > 60)
 	for _, model in { "Walnut", "Linden", "Cherry" } do
-		check("ovoce má na stromě místo: " .. model, #Builder.FruitSpots(model, random) == 6)
+		check("ovoce má na stromě místo: " .. model, #Builder.FruitSpots(model, random) == 9)
 	end
 	print("ovocných stromů:", fruitTrees)
 

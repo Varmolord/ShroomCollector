@@ -11,7 +11,7 @@ local Trees = {}
 local SHAKE_SECONDS = 0.45
 local BOUNCE_SECONDS = 0.4
 local BOUNCE_HEIGHT = 1.6
-local FRUIT_RADIUS = 0.55
+local FRUIT_RADIUS = 0.8
 
 local shaking = {}
 local falling = {}

@@ -32,12 +32,14 @@ local SHAPES = {
 	},
 }
 
+local BASE_SCALE = 1.45 -- o něco větší než ve skutečnosti, aby bylo ovoce na stromě dobře vidět
+
 function FruitModels.Has(id)
 	return SHAPES[id] ~= nil
 end
 
 function FruitModels.Create(id, scale)
-	scale = scale or 1
+	scale = (scale or 1) * BASE_SCALE
 	local model = Instance.new("Model")
 	model.Name = id
 	for _, shape in ipairs(SHAPES[id]) do

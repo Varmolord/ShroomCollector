@@ -362,7 +362,7 @@ WorldBuilder.Assets = {
 	Walnut = { Radius = 4.6, Scale = { 0.9, 1.35 }, Tree = true, Fruit = "Walnut" }, -- ořešák
 	AppleTree = { Radius = 4.6, Scale = { 0.9, 1.15 }, Tree = true, Model = "Walnut", Fruit = "Apple", Leaves = { rgb(104, 168, 62), rgb(122, 184, 74), rgb(88, 150, 56) } },
 	PearTree = { Radius = 4.4, Scale = { 0.9, 1.15 }, Tree = true, Model = "Linden", Fruit = "Pear", Leaves = { rgb(118, 160, 78), rgb(136, 176, 92), rgb(100, 144, 70) } },
-	PlumTree = { Radius = 4.4, Scale = { 0.85, 1.05 }, Tree = true, Model = "Linden", Fruit = "Plum", Leaves = { rgb(122, 74, 92), rgb(140, 88, 104), rgb(104, 62, 82) } },
+	PlumTree = { Radius = 4.4, Scale = { 0.85, 1.05 }, Tree = true, Model = "Linden", Fruit = "Plum", Leaves = { rgb(136, 178, 104), rgb(154, 194, 118), rgb(116, 160, 90) } },
 	CherryTree = { Radius = 4.6, Scale = { 0.95, 1.2 }, Tree = true, Model = "Cherry", Fruit = "Cherry" },
 	BirchA = { Radius = 2.8, Scale = { 0.85, 1.35 }, Tree = true }, -- bříza
 	BirchB = { Radius = 2.8, Scale = { 0.85, 1.35 }, Tree = true },
@@ -833,7 +833,7 @@ for index = 0, 4 do
 	local angle = index * 1.257
 	table.insert(LOBES.Walnut, { math.cos(angle) * 5.4, 14 + index % 2 * 2, math.sin(angle) * 5.4, 4, 0.8 })
 end
-local FRUIT_COUNT = 6
+local FRUIT_COUNT = 9
 
 -- Místa na spodní polovině koruny, která nejsou schovaná uvnitř jiného chomáče.
 function WorldBuilder.FruitSpots(modelName, random)
@@ -843,8 +843,8 @@ function WorldBuilder.FruitSpots(modelName, random)
 			break
 		end
 		local lobe = lobes[#spots % #lobes + 1]
-		local angle, down = random:NextNumber(0, math.pi * 2), random:NextNumber(0.15, 0.75)
-		local out = math.sqrt(1 - down * down) * lobe[4]
+		local angle, down = random:NextNumber(0, math.pi * 2), random:NextNumber(-0.1, 0.65)
+		local out = math.sqrt(1 - down * down) * lobe[4] * 0.97
 		local spot = Vector3.new(lobe[1] + math.cos(angle) * out, lobe[2] - down * lobe[4] * lobe[5], lobe[3] + math.sin(angle) * out)
 		local hidden = false
 		for _, other in ipairs(lobes) do

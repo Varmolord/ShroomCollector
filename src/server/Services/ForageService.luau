@@ -77,7 +77,7 @@ function ForageService.Drop(id, position)
 	local template = creatures and creatures:FindFirstChild(id)
 	if FruitModels.Has(id) then
 		local model = FruitModels.Create(id)
-		model:PivotTo(CFrame.new(position + Vector3.new(0, 0.55, 0)) * CFrame.Angles(math.random() - 0.5, math.random() * 6, math.random() - 0.5))
+		model:PivotTo(CFrame.new(position + Vector3.new(0, 0.8, 0)) * CFrame.Angles(math.random() - 0.5, math.random() * 6, math.random() - 0.5))
 		model.Parent = anchor
 	elseif template then
 		local model = template:Clone()
