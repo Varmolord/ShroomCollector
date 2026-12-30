@@ -79,7 +79,6 @@ WorldMap.Zones = {
 		Name = "Sunny Beach",
 		Level = 8,
 		ValueMultiplier = 2.2,
-		NoTrader = true, -- přijde s přístavem
 		Color = Color3.fromRGB(62, 176, 200),
 		Mushrooms = {
 			{ id = "Coral", chance = 50, max = 25 },
@@ -156,7 +155,6 @@ WorldMap.Zones = {
 		Name = "Mushroom Kingdom",
 		Level = 24,
 		ValueMultiplier = 3.8,
-		NoTrader = true, -- přijde s hradem
 		Color = Color3.fromRGB(122, 44, 160),
 		Mushrooms = {
 			{ id = "Squire", chance = 50, max = 25 },
@@ -721,6 +719,8 @@ WorldMap.Givers = { Forest = { Id = "Forest", X = camp.X, Z = camp.Z, Height = c
 -- Domy ve vesnici, na jejichž místě nic neroste.
 WorldMap.Buildings = {
 	{ Model = "Tannery", X = -60, Z = 10, Yaw = 90, Radius = 20 },
+	{ Model = "Smithy", X = 46, Z = 38, Yaw = -129.6, Radius = 20 },
+	{ Model = "Store", X = 20, Z = -58, Yaw = -19, Radius = 17 },
 	{ Model = "Fountain", X = -18, Z = -12, Yaw = 0, Radius = 9 },
 }
 WorldMap.Nettie = { X = -47, Z = 13, Yaw = 90 }

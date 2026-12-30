@@ -4,6 +4,7 @@ local MushroomData = require(script.Parent:WaitForChild("MushroomData"))
 local Progression = require(script.Parent:WaitForChild("Progression"))
 local QuestGivers = require(script.Parent:WaitForChild("QuestGivers"))
 local Spawning = require(script.Parent:WaitForChild("Spawning"))
+local EnemyData = require(script.Parent:WaitForChild("EnemyData"))
 local WorldMap = require(script.Parent:WaitForChild("WorldMap"))
 
 local Quests = {}
@@ -40,7 +41,7 @@ function Quests.Describe(quest)
 	if quest.Kind == "Collect" then
 		return "Bring " .. quest.Goal .. "x " .. Items.Get(quest.Target).Name
 	elseif quest.Kind == "Enemy" then
-		return "Chase off " .. quest.Goal .. "x " .. quest.Target
+		return "Chase off " .. quest.Goal .. "x " .. EnemyData[quest.Target].Name
 	elseif quest.Kind == "Boss" then
 		return "Defeat " .. quest.Goal .. "x " .. MushroomData[quest.Target].Name
 	elseif quest.Kind == "Earn" then
@@ -142,6 +143,15 @@ function Quests.NextAt(giverId, progress, playerLevel, random)
 	if story and playerLevel >= zone.Level + story.Level then
 		quest = create({ Kind = story.Kind, Target = story.Target, Goal = story.Goal, Text = story.Text, Level = zone.Level + story.Level }, progress + 1, 1)
 	else
+		local foe = nil
+		for kind, enemy in pairs(EnemyData) do
+			foe = enemy.Zones[giverId] and kind or foe
+		end
+		if foe and random(3) == 1 then
+			quest = create({ Kind = "Enemy", Target = foe, Goal = 2 + random(4), Level = math.min(playerLevel, zone.Level + 6), Text = "Those " .. EnemyData[foe].Name:lower() .. "s are getting too bold. Would you chase a few of them away?" }, nil, 0.5)
+			quest.Giver = giverId
+			return quest
+		end
 		local options = jobTargets(zone, playerLevel)
 		local id = options[random(#options)]
 		local bush = not Items.IsMushroom(id)

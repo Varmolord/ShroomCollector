@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local EnemyData = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("EnemyData"))
+local FruitModels = require(ReplicatedStorage.Modules:WaitForChild("FruitModels"))
 local Plates = require(script.Parent:WaitForChild("Plates"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -41,6 +42,55 @@ local function createModel(name, size, color)
 	return model
 end
 
+-- Klouby nového nepřítele. Střed otáčení se pozná z dílů: noha se kýve v kyčli, křídlo u těla, ocas u zadku.
+function Creatures.Rig(model)
+	local groups, parts = {}, {}
+	local base = model.PrimaryPart
+	for _, item in ipairs(model:GetDescendants()) do
+		if item:IsA("BasePart") and item ~= base then
+			local joint = item:GetAttribute("Joint")
+			local offset = base.CFrame:ToObjectSpace(item.CFrame)
+			table.insert(parts, { Part = item, Offset = offset, Joint = joint })
+			if joint then
+				local low, high = offset.Position - item.Size / 2, offset.Position + item.Size / 2
+				local group = groups[joint] or { Low = low, High = high }
+				group.Low, group.High = group.Low:Min(low), group.High:Max(high)
+				groups[joint] = group
+			end
+		end
+	end
+	for joint, group in pairs(groups) do
+		local middle = (group.Low + group.High) / 2
+		if joint == "LegA" or joint == "LegB" then
+			group.Pivot = Vector3.new(0, group.High.Y, middle.Z)
+		elseif joint == "WingL" or joint == "ClawL" then
+			group.Pivot = Vector3.new(group.High.X, middle.Y, joint == "ClawL" and group.Low.Z or middle.Z)
+		elseif joint == "WingR" or joint == "ClawR" then
+			group.Pivot = Vector3.new(group.Low.X, middle.Y, joint == "ClawR" and group.Low.Z or middle.Z)
+		elseif joint == "Tail" then
+			group.Pivot = Vector3.new(0, group.Low.Y + 0.6, group.High.Z)
+		else
+			group.Pivot = Vector3.new(0, middle.Y, group.Low.Z)
+		end
+	end
+	return next(groups) and { Parts = parts, Groups = groups } or nil
+end
+
+-- Natočení kloubu. walk = krok, pace = 0 stojí až 1 běží, swing = síla kousnutí nebo hodu.
+function Creatures.Joint(joint, t, walk, pace, swing)
+	if joint == "LegA" or joint == "LegB" then
+		return CFrame.Angles(math.sin(walk + (joint == "LegA" and 0 or math.pi)) * 0.5 * pace, 0, 0)
+	elseif joint == "WingL" or joint == "WingR" then
+		return CFrame.Angles(0, 0, math.sin(t * 46) * 0.55 * (joint == "WingR" and 1 or -1))
+	elseif joint == "ClawL" or joint == "ClawR" then
+		local side = joint == "ClawR" and 1 or -1
+		return CFrame.Angles(-swing * 0.9 + math.sin(t * 2.2 + side) * 0.08, side * (math.sin(t * 1.6) * 0.08 - swing * 0.5), 0)
+	elseif joint == "Tail" then
+		return CFrame.Angles(swing * 0.7 + math.sin(t * 2) * 0.05, math.sin(t * 3 + walk * 0.5) * (0.12 + pace * 0.14), 0)
+	end
+	return CFrame.Angles(-swing * 0.4 + math.sin(t * 1.9) * 0.04, math.sin(t * 0.8) * 0.22 * (1 - pace), math.sin(walk) * 0.05 * pace)
+end
+
 local function createBar(body, data)
 	local gui, column = Plates.Create(body, 200, 64, SHOW_BAR_DISTANCE)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0)
@@ -59,9 +109,9 @@ local function add(body)
 	if not data or visuals[body] then
 		return
 	end
-	local model = createModel(body.Name, Vector3.new(2, 3, 3), Color3.fromRGB(196, 98, 45))
+	local model = createModel(data.Model or body.Name, Vector3.new(2, 3, 3), Color3.fromRGB(196, 98, 45))
 	model.Parent = folder
-	local visual = { Model = model, CFrame = body.CFrame, Hop = 0, ActionStart = -1, Kind = nil }
+	local visual = { Model = model, CFrame = body.CFrame, Hop = 0, ActionStart = -1, Kind = nil, Rig = data.Model and model.PrimaryPart and Creatures.Rig(model), Hover = data.Hover or 0 }
 	visuals[body] = visual
 	local refresh = createBar(body, data)
 	body:GetAttributeChangedSignal("HP"):Connect(refresh)
@@ -87,6 +137,26 @@ local function animate(body, visual, dt)
 	visual.CFrame = before:Lerp(body.CFrame, blend)
 	local speed = (visual.CFrame.Position - before.Position).Magnitude / math.max(dt, 0.001)
 
+	if visual.Rig then
+		local t = os.clock()
+		local pace = math.clamp(speed / 14, 0, 1)
+		visual.Hop += dt * (3 + speed * 0.75)
+		local progress = (t - visual.ActionStart) / ACTION_SECONDS
+		local swing = progress < 1 and math.sin(progress * math.pi) or 0
+		local lift = visual.Hover > 0 and visual.Hover + math.sin(t * 3) * 0.35 or math.abs(math.sin(visual.Hop)) * 0.18 * pace
+		local base = visual.CFrame * CFrame.new(0, -2.5 + lift, -swing * 1.8) * HALF_TURN * CFrame.Angles(pace * 0.06 + swing * 0.12, 0, math.sin(visual.Hop) * 0.04 * pace)
+		visual.Model.PrimaryPart.CFrame = base
+		for _, info in ipairs(visual.Rig.Parts) do
+			local group = info.Joint and visual.Rig.Groups[info.Joint]
+			if group then
+				info.Part.CFrame = base * CFrame.new(group.Pivot) * Creatures.Joint(info.Joint, t, visual.Hop, pace, swing) * CFrame.new(-group.Pivot) * info.Offset
+			else
+				info.Part.CFrame = base * info.Offset
+			end
+		end
+		return
+	end
+
 	-- Skáče podle rychlosti, vestoje jen lehce dýchá.
 	local pose
 	if speed > 2 then
@@ -110,7 +180,7 @@ end
 
 -- Žalud letí obloukem z packy na místo dopadu.
 function Creatures.Throw(info)
-	local model = createModel(info.Item, Vector3.new(0.9, 1.2, 0.9), Color3.fromRGB(185, 121, 63))
+	local model = FruitModels.Has(info.Item) and not getTemplate(info.Item) and FruitModels.Create(info.Item) or createModel(info.Item, Vector3.new(0.9, 1.2, 0.9), Color3.fromRGB(185, 121, 63))
 	model:PivotTo(CFrame.new(info.From))
 	model.Parent = folder
 	table.insert(flying, { Model = model, From = info.From, To = info.To, Duration = info.Duration, Start = os.clock() })

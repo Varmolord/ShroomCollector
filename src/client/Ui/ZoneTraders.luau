@@ -270,6 +270,71 @@ Acts.Starfall = {
 	end,
 }
 
+-- Chobotnice: žongluje čtyřmi mušlemi / vyletí jí klobouk a zamává všemi chapadly / chytá mince a potěšením vystříkne inkoust.
+Acts.Beach = {
+	Period = 4,
+	Sounds = { Idle = { { 0.5, "VoiceBubble" }, { 2.5, "VoiceBubble", 1.15 } }, Greet = { { 0.2, "CloverHello", 0.8 } }, Trade = { { 0.5, "CoinTick" }, { 1.5, "BossSplash", 1.6 } } },
+	Pose = function(J, t, u, I, G, S, rig)
+		local toss = t * 1.1
+		local function throwing(side)
+			return v(side * 2.5, 4 + max(0, sin(toss * TAU + side)) * 0.5, 2.5)
+		end
+		local wave = sin(u * 11) * 0.7
+		arm(J, rig, "R", throwing(1):Lerp(v(3.1 + wave * 0.4, 5.6, 1.6), G):Lerp(v(1.3, 3.6 + abs(sin(u * 9)) * 0.6, 3), S))
+		arm(J, rig, "L", throwing(-1):Lerp(v(-3.1 + wave * 0.4, 5.6, 1.6), G):Lerp(v(-1.3, 3.6 + abs(cos(u * 9)) * 0.6, 3), S))
+		for side, d in pairs({ R = 1, L = -1 }) do
+			J["Tent" .. side] = about(v(d * 1.2, 2.6, 0.9), G * -0.9 - S * 0.3 + sin(t * 2.3 + d) * 0.12, sin(t * 1.7 + d) * 0.2, d * G * (0.5 + wave * 0.4))
+		end
+		for i = 0, 3 do
+			local k = (toss * 0.5 + i / 4) % 1
+			local from, to = k < 0.5 and 1 or -1, k < 0.5 and -1 or 1
+			local h = k % 0.5 * 2
+			J["Shell" .. i] = put(arc(v(from * 2.5, 4.5, 2.6), v(to * 2.5, 4.5, 2.6), h, 3.1), I * 1.15, t * 5 + i, t * 3, 0)
+		end
+		local hop = G * abs(sin(u * 5.2)) * (1 - ease(u, 2, 2.6))
+		J.Hat = about(v(0, 6.7, -0.1), 0, G * u * 2.4, S * sin(u * 9) * 0.08, 1, v(0, hop * 1.7, 0))
+		for i = 0, 4 do
+			local k = clamp((u - 0.3 - i * 0.28) / 0.55)
+			J["Coin" .. i] = put(arc(v(0, 3.2, 5), v(i % 2 == 0 and 1.3 or -1.3, 4.2, 3.1), k, 1.8), (k > 0 and k < 1) and S or 0, u * 11 + i, 0, 0)
+		end
+		for i = 0, 5 do
+			local k, a = clamp((u - 1.5) / 0.9), i / 6 * TAU
+			J["Drop" .. i] = put(v(cos(a) * k * 2, 4.4 + k * (1 - k) * 5 - k, 1.8 + k * 1.8 + sin(a) * k), (k > 0 and k < 1) and S * 1.4 or 0)
+		end
+		J.Eyes = about(v(0, 4.9, 1.7), 0, 0, 0, 1, v(I * sin(toss * TAU) * 0.13, I * 0.14, 0))
+		local bob = sin(t * 2.6)
+		return { y = bob * 0.12 + hop * 0.35, rz = I * sin(t * 1.3) * 0.07 + G * sin(u * 5.2) * 0.12, sx = 1 - bob * 0.025, sy = 1 + bob * 0.04 + S * abs(sin(u * 9)) * 0.04 }
+	end,
+}
+
+-- Páv: čte královský svitek přes monokl / rozevře ocas a hluboce se ukloní / počítá mince a poletují z něj pírka.
+Acts.Kingdom = {
+	Period = 6,
+	Sounds = { Idle = { { 1.2, "PageTurn" }, { 4.2, "PageTurn", 1.1 } }, Greet = { { 0.25, "NoxHello", 1.35 } }, Trade = { { 0.4, "CoinTick" }, { 1.1, "VoiceMagic", 1.2 } } },
+	Pose = function(J, t, u, I, G, S, rig)
+		local open = G * (ease(u, 0.15, 0.75) - ease(u, 2.55, 2.95)) + S * 0.55 * (ease(u, 0.9, 1.3) - ease(u, 2.5, 2.9))
+		J.Fan = about(v(0, 2, -1.35), -0.9 * (1 - open), 0, G * sin(u * 16) * 0.03 * open, v(0.3 + 0.7 * open, 0.72 + 0.28 * open, 1))
+		local read = v(0, 4.05 + sin(t * 1.2) * 0.08, 3)
+		local bow = G * (ease(u, 0.9, 1.4) - ease(u, 2, 2.5))
+		arm(J, rig, "R", v(0.95, 4, 2.9):Lerp(v(0.4, 3.4, 2.6), G):Lerp(v(1.6, 3.7 + abs(sin(u * 8)) * 0.4, 3.1), S))
+		arm(J, rig, "L", v(-0.95, 4, 2.9):Lerp(v(-3, 3.6 + bow * 0.6, 0.6), G):Lerp(v(-1.5, 3.4, 3), S))
+		J.Scroll = put(read, I, -0.45, 0, sin(t * 0.8) * 0.03)
+		local line = (u * 0.7) % 1
+		J.Head = about(v(0, 5, 0.3), I * 0.3 + bow * 0.4, I * (line - 0.5) * 0.35 + S * sin(u * 5) * 0.2, S * 0.08 * sin(u * 8))
+		J.Monocle = J.Head
+		J.Eyes = J.Head
+		for i = 0, 4 do
+			local k = clamp((u - 0.35 - i * 0.3) / 0.5)
+			J["Coin" .. i] = put(v(1.7 - (i % 3) * 0.1, 3 + i * 0.12 + (1 - k) * 2.2, 3.7), u > 0.35 + i * 0.3 and S or 0, 0, 0, (1 - k) * 6)
+		end
+		for i = 0, 7 do
+			local k, a = clamp((u - 1 - i % 3 * 0.15) / 1.7), i * 2.4
+			J["Plume" .. i] = put(v(cos(a) * (1 + k * 2.6), 6.5 + k * (1 - k) * 4 - k * 3.5, -0.6 + sin(a) * (0.6 + k * 2.4)), (k > 0 and k < 1) and S * 1.3 or 0, sin(u * 5 + i), u * 2 + i, sin(u * 4 + i))
+		end
+		return { rx = bow * 0.42, ry = I * sin(t * 0.6) * 0.06, y = S * abs(sin(u * 8)) * 0.07, sy = 1 + open * 0.03 }
+	end,
+}
+
 ZoneTraders.Acts = Acts
 
 -- Klouby a pohyb celého těla. weight je síla uvítání nebo prodeje (phase), yaw natočení k hráči.

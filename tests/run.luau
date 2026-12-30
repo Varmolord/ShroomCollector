@@ -690,7 +690,7 @@ do
 	-- Postavy: klouby jsou na modelu, nic neuletí a každá se hýbe jinak.
 	local seen = {}
 	for id in Folk.Acts do
-		local model = id == "Nettie" and "FolkNettie" or Givers.Get(id).Model
+		local model = Manifest["Folk" .. id] and (id == "Nettie" or id == "Bram" or id == "Mabel") and "Folk" .. id or Givers.Get(id).Model
 		local known = { Eyes = true }
 		for _, info in Manifest[model].Parts do known[info.Joint or "Body"] = true end
 		local trace, ok, lost = "", true, ""
@@ -956,6 +956,91 @@ do
 	end
 	check("skok skončí na novém místě", Shrooms.Hop(V0(8, 0, 3), 1).Position.Magnitude < 0.01 and (Shrooms.Hop(V0(8, 0, 3), 0).Position - V0(8, 0, 3)).Magnitude < 0.01)
 	Fx.Show(Fx.Create(), Challenges.List.Toxic, 1, 0.5, nil)
+end
+
+---------------------------------------------------------------- domy a nepřátelé
+do
+	local w = newWorld()
+	local M = "src/shared/Modules/"
+	local Interiors, Map, Manifest = w.load(M .. "Interiors.luau"), w.load(M .. "WorldMap.luau"), w.load("src/tools/ModelManifest.luau")
+	local seen = {}
+	for _, building in Map.Buildings do
+		if building.Model ~= "Fountain" then
+			seen[building.Model] = true
+			check("dílna nestojí na cestě ani ve vodě: " .. building.Model, Map.Path(building.X, building.Z) > 16 and Map.RiverDistance(building.X, building.Z) > 30)
+		end
+	end
+	for index, id in Interiors.Order do
+		local room = Interiors.Rooms[id]
+		local inside = Interiors.Inside(id).Position - Interiors.Origin(id)
+		check("místnosti jsou nad sebou", index == 1 or Interiors.Origin(id).Y - Interiors.Origin(Interiors.Order[index - 1]).Y > room.Height + 20)
+		for _, item in room.Items do
+			local info = Manifest["Furn" .. item[1]]
+			check("nábytek existuje: " .. item[1], info ~= nil)
+			local reach = 0
+			for _, part in info.Parts do reach = math.max(reach, math.min(part.Size.X, part.Size.Z) / 2) end
+			local x, z = item[2], item[3]
+			local edge = room.Round and room.Round - math.sqrt(x * x + z * z) or math.min(room.Width / 2 - math.abs(x), room.Depth / 2 - math.abs(z))
+			check("nábytek je v místnosti: " .. id .. " " .. item[1], edge > 0.5)
+			check("u dveří je volno: " .. id .. " " .. item[1], Interiors.Flat[item[1]] or math.sqrt((x - inside.X) ^ 2 + (z - inside.Z) ^ 2) > 5)
+		end
+	end
+	-- Dveře tam a zpět
+	local delayed = {}
+	w.env.task.delay = function(_, fn) table.insert(delayed, fn) end
+	local HS = w.load(S .. "HouseService.luau")
+	local p, place = w.join(1), nil
+	p.Character = { PivotTo = function(_, target) place = target end }
+	check("neznámý dům nejde otevřít", not HS.Enter(p, "Castle"))
+	local outside = roblox.CFrame.new(5, 3, 7)
+	check("vstup do domu", HS.Enter(p, "Inn", outside) and not HS.Enter(p, "Inn", outside))
+	delayed[1]()
+	check("hráč je uvnitř", Interiors.Contains(place.Position))
+	HS.Leave(p)
+	delayed[2]()
+	check("hráč se vrátí před stejný dům", place == outside)
+
+	-- Nepřátelé
+	local Foes, ES, Spawning, Items = w.load(M .. "EnemyData.luau"), w.load(S .. "EnemyService.luau"), w.load(M .. "Spawning.luau"), w.load(M .. "Items.luau")
+	local Creatures, Auras = w.load("src/client/Ui/Creatures.luau"), w.load(M .. "Auras.luau")
+	for _, zone in Map.Zones do
+		check("v zóně žijí nepřátelé: " .. zone.Id, #ES.Kinds(zone.Id) >= 1 and Spawning.Zones[zone.Id].Enemies ~= nil)
+	end
+	for kind, foe in Foes do
+		check("kořist existuje: " .. kind, Items.Get(foe.Loot) ~= nil)
+		check("nepřítel nezabije na jednu ránu a dá se utéct: " .. kind, foe.BiteDamage < 30 and foe.ChaseSpeed < 25)
+		check("trest nepřítele je špatný efekt: " .. kind, foe.Effect == nil or Auras.IsBad(Auras.StatusOf(foe.Effect)))
+		if foe.Model then
+			check("nepřítel má model: " .. kind, Manifest[foe.Model] ~= nil)
+			local model = roblox.Instance.new("Model")
+			local base = roblox.Instance.new("Part")
+			base.CFrame, base.Parent = roblox.CFrame.new(), model
+			model.PrimaryPart = base
+			for _, info in Manifest[foe.Model].Parts do
+				local part = roblox.Instance.new("Part")
+				part.Size, part.CFrame = info.Size, roblox.CFrame.new(info.Center)
+				part:SetAttribute("Joint", info.Joint)
+				part.Parent = model
+			end
+			local rig = Creatures.Rig(model)
+			check("nepřítel má klouby: " .. kind, rig ~= nil and rig.Groups.LegA ~= nil and rig.Groups.Head ~= nil)
+			for joint, group in rig.Groups do
+				for step = 0, 20 do
+					local pose = Creatures.Joint(joint, step * 0.13, step * 0.4, step % 3 / 2, step % 5 / 4)
+					check("kloub nepřítele neuletí", pose.Position.Magnitude < 0.01 and group.Pivot.Magnitude < 8)
+				end
+			end
+		end
+	end
+	check("bez hodu se nehází", ES.Decide(Foes.Wolf, 20, 0, false, true, true) == "chase" and ES.Decide(Foes.Crab, 20, 0, false, true, true) == "throw")
+	check("u obchodníků je klid", ES.IsSafe(Map.Stands[2].X, Map.Stands[2].Z) and ES.IsSafe(Map.Givers.Swamp.X, Map.Givers.Swamp.Z))
+	local Quests = w.load(M .. "Quests.luau")
+	for _, zone in Map.Zones do
+		if zone.Id ~= "Forest" then
+			local quest = Quests.NextAt(zone.Id, 99, 40, function() return 1 end)
+			check("zakázka na nepřítele: " .. zone.Id, quest.Kind == "Enemy" and #Quests.Describe(quest) > 10 and Foes[quest.Target].Zones[zone.Id])
+		end
+	end
 end
 
 ---------------------------------------------------------------- úkoly
@@ -1452,7 +1537,7 @@ do
 			if key == "GetChildren" then return function() return storage:GetChildren() end end
 		end,
 	})
-	w.modulePaths = { TraderRoute = "src/shared/Modules/TraderRoute.luau", WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau", Items = "src/shared/Modules/Items.luau", QuestGivers = "src/shared/Modules/QuestGivers.luau", Spawning = "src/shared/Modules/Spawning.luau" }
+	w.modulePaths = { TraderRoute = "src/shared/Modules/TraderRoute.luau", WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau", Items = "src/shared/Modules/Items.luau", QuestGivers = "src/shared/Modules/QuestGivers.luau", Spawning = "src/shared/Modules/Spawning.luau", Interiors = "src/shared/Modules/Interiors.luau" }
 	local replicated, modulesFolder, mapModule = Instance.new("Folder"), Instance.new("Folder"), Instance.new("ModuleScript")
 	modulesFolder.Name, mapModule.Name = "Modules", "WorldMap"
 	mapModule.Parent, modulesFolder.Parent = modulesFolder, replicated
@@ -1465,7 +1550,7 @@ do
 	local routeModule = Instance.new("ModuleScript")
 	routeModule.Name = "TraderRoute"
 	routeModule.Parent = modulesFolder
-	for _, name in { "Items", "QuestGivers", "Spawning" } do
+	for _, name in { "Items", "QuestGivers", "Spawning", "Interiors" } do
 		local extra = Instance.new("ModuleScript")
 		extra.Name = name
 		extra.Parent = modulesFolder
@@ -1569,6 +1654,11 @@ do
 	check("každý strom je vyšší než každá houba", shortestTree > tallestMushroom)
 	print(string.format("nejnižší strom %.1f, nejvyšší houba %.1f", shortestTree, tallestMushroom))
 
+	check("ve vesnici je dost domů", #Builder.PlanHouses() >= 7)
+	print("domů:", #Builder.PlanHouses())
+	for _, house in Builder.PlanHouses() do
+		check("dům má vnitřek: " .. house.Model, w.load("src/shared/Modules/Interiors.luau").Rooms[house.Model] ~= nil)
+	end
 	local props = Builder.PlanProps(random)
 	local kinds, forest, meshes = {}, 0, 0
 	for _, prop in props do

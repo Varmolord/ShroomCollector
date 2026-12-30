@@ -26,6 +26,15 @@ NpcRigs.Canyon = {
 	L = { Shoulder = v(-0.85, 4.95, 0.2), Elbow = v(-1.75, 4.15, 0.9), Hand = v(-1.9, 4.6, 2), Pole = v(-0.8, -1, 0.1) },
 }
 
+NpcRigs.Beach = {
+	R = { Shoulder = v(1.45, 3, 0.3), Elbow = v(2.6, 2.7, 1.4), Hand = v(2.6, 4.05, 2.42), Pole = v(0.8, -1, 0.1) },
+	L = { Shoulder = v(-1.45, 3, 0.3), Elbow = v(-2.6, 2.7, 1.4), Hand = v(-2.6, 4.05, 2.42), Pole = v(-0.8, -1, 0.1) },
+}
+NpcRigs.Kingdom = {
+	R = { Shoulder = v(1.45, 3, 0.3), Elbow = v(2.6, 2.7, 1.5), Hand = v(2.6, 4.3, 2.35), Pole = v(0.8, -1, 0.1) },
+	L = { Shoulder = v(-1.45, 3, 0.3), Elbow = v(-2.6, 2.7, 1.5), Hand = v(-2.6, 4.3, 2.35), Pole = v(-0.8, -1, 0.1) },
+}
+
 -- Otočení, které převede směr a na směr b.
 local function rotationBetween(a, b)
 	a, b = a.Unit, b.Unit

@@ -145,6 +145,8 @@ Remotes.NotifyNewMushroom.OnClientEvent:Connect(celebrate.Found)
 Remotes.Effect.OnClientEvent:Connect(function(kind, info)
 	if kind == "OpenTrader" then
 		shop.Open()
+	elseif kind == "OpenShop" then
+		togglePanel("Shop")
 	elseif kind == "OpenGear" then
 		gearShop.Open()
 	else

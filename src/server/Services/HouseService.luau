@@ -1,0 +1,76 @@
+-- Dveře domů: přenesou hráče dovnitř a zase zpátky k domu, ze kterého přišel. V posteli a u krbu si odpočine.
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Interiors = require(Modules:WaitForChild("Interiors"))
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local Economy = require(script.Parent:WaitForChild("Economy"))
+
+local HouseService = {}
+
+local FADE = 0.35 -- než se hráč přenese, obrazovka stihne ztmavnout
+local VILLAGE = CFrame.new(0, 5, 14)
+
+local back = setmetatable({}, { __mode = "k" }) -- [hráč] = kam se vrátí
+local moving = setmetatable({}, { __mode = "k" })
+
+local function send(player, target, title)
+	if moving[player] or not player.Character then
+		return false
+	end
+	moving[player] = true
+	Remotes.Effect:FireClient(player, "Door", { Title = title })
+	task.delay(FADE, function()
+		moving[player] = nil
+		-- Místnost je daleko, musí se hráči nejdřív načíst.
+		pcall(function()
+			player:RequestStreamAroundAsync(target.Position, 2)
+		end)
+		if player.Character then
+			player.Character:PivotTo(target)
+		end
+	end)
+	return true
+end
+
+function HouseService.Enter(player, room, outside)
+	if not Interiors.Rooms[room] then
+		return false
+	end
+	back[player] = outside
+	return send(player, Interiors.Inside(room), Interiors.Rooms[room].Name)
+end
+
+function HouseService.Leave(player)
+	return send(player, back[player] or VILLAGE)
+end
+
+function HouseService.Start()
+	for _, prompt in ipairs(CollectionService:GetTagged("DoorPrompt")) do
+		prompt.Triggered:Connect(function(player)
+			local room = prompt:GetAttribute("Room")
+			if room then
+				HouseService.Enter(player, room, prompt:GetAttribute("Outside"))
+			else
+				HouseService.Leave(player)
+			end
+		end)
+	end
+	for _, prompt in ipairs(CollectionService:GetTagged("ShopPrompt")) do
+		prompt.Triggered:Connect(function(player)
+			Remotes.Effect:FireClient(player, "OpenShop")
+		end)
+	end
+	for _, prompt in ipairs(CollectionService:GetTagged("RestPrompt")) do
+		prompt.Triggered:Connect(function(player)
+			local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			if humanoid and humanoid.Health > 0 then
+				humanoid.Health = humanoid.MaxHealth
+				Economy.Popup(player, "You feel rested. Health restored", "good")
+			end
+		end)
+	end
+end
+
+return HouseService

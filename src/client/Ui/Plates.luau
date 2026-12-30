@@ -20,6 +20,8 @@ local PERSON_DISTANCE = 90
 local PEOPLE = {
 	Merchant = { Name = "Mr. Porcini", Role = "Mushroom merchant", Icon = "Coin", Set = "Gold", Height = 13.4 },
 	FolkNettie = { Name = "Nettie", Role = "Leatherworker", Icon = "IconTag", Set = "Red", Height = 8.4 },
+	FolkBram = { Name = "Bram", Role = "Blacksmith", Icon = "IconGlove", Set = "Crimson", Height = 8.6 },
+	FolkMabel = { Name = "Mabel", Role = "Upgrades and luck", Icon = "IconClover", Set = "Purple", Height = 8 },
 	QuestMaster = { Name = "Barkley", Role = "Quests", Icon = "IconBook", Set = "Blue", Height = 8.8 },
 }
 

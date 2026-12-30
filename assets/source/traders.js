@@ -1,6 +1,7 @@
 import { T, R, seed, mesh, at, G, lathe, ico, box, cyl, limb } from './lib.js';
 import { SHROOMS } from './shrooms.js';
 import { good } from './stall.js';
+import { octopus, boatStand, peacock, canopy } from './rooms.js';
 // Obchodníci zón a jejich stánky. Čelem k +Z, pult má desku ve výšce 2.75. Ruce sedí na stejné kostře jako Mr. Porcini.
 const J = (name, ...c) => { const g = G(...c); g.userData.joint = name; return g; };
 const sc = (m, x, y, z) => { m.scale.set(x, y, z); return m; };
@@ -219,4 +220,4 @@ function observatory() { seed(563); const W = '#8a7fd0', D = '#3a3570', D2 = '#4
 
 // Kloub, který se točí i na stánku. Ostatní klouby na stáncích (poletující části hub) se sloučí.
 export const MARKET_JOINTS = ['Scope', 'Globe', 'Smoke'];
-export const TRADERS = { Frost: [walrus, sled], Canyon: [fennec, tent], Grove: [chameleon, carousel], Swamp: [frog, raft], Blossom: [rabbit, cart], Volcano: [golem, forge], Starfall: [owl, observatory] };
+export const TRADERS = { Frost: [walrus, sled], Canyon: [fennec, tent], Grove: [chameleon, carousel], Swamp: [frog, raft], Blossom: [rabbit, cart], Volcano: [golem, forge], Starfall: [owl, observatory], Beach: [octopus, boatStand], Kingdom: [peacock, canopy] };

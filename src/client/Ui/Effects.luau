@@ -162,6 +162,8 @@ function Effects.Play(kind, info)
 	elseif kind == "Hurt" then
 		Sounds.Play("Hurt", Sounds.Vary(0.1))
 		floatText(info.Position, "-" .. info.Damage, Theme.Red, 28)
+	elseif kind == "Door" then
+		Effects.Fade(info.Title)
 	elseif kind == "Failed" then
 		Sounds.Play("UiError")
 		floatText(info.Position, "Missed!", Theme.Sets.Crimson.Light, 28)
@@ -209,6 +211,23 @@ function Effects.Play(kind, info)
 			Sounds.At(Voices[info.Id], info.Position, 1.1 * Sounds.Vary())
 		end
 	end
+end
+
+-- Ztmavení při průchodu dveřmi. Title = jméno místnosti, venku chybí.
+function Effects.Fade(title)
+	Sounds.Play("Travel", 1.2)
+	local gui = Theme.New("ScreenGui", { Name = "DoorFade", IgnoreGuiInset = true, DisplayOrder = 50, Parent = Players.LocalPlayer:WaitForChild("PlayerGui") })
+	local black = Theme.New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(16, 26, 24), BackgroundTransparency = 1, BorderSizePixel = 0, Parent = gui })
+	local label = Theme.Label({ Text = title or "", TextSize = 40, Outline = 3, Center = true, Size = UDim2.fromScale(1, 1), TextTransparency = 1, Parent = black })
+	TweenService:Create(black, TweenInfo.new(0.3), { BackgroundTransparency = 0 }):Play()
+	TweenService:Create(label, TweenInfo.new(0.3), { TextTransparency = 0 }):Play()
+	task.delay(1.1, function()
+		TweenService:Create(black, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(label, TweenInfo.new(0.4), { TextTransparency = 1 }):Play()
+		task.delay(0.6, function()
+			gui:Destroy()
+		end)
+	end)
 end
 
 function Effects.StartRainbow()

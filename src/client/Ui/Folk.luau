@@ -15,6 +15,7 @@ local ACTIVE_DISTANCE = 110
 local GREET_DISTANCE = 20
 local GREET_SECONDS = 2.6
 local GREET_COOLDOWN = 22
+local PITCH = { Nettie = 1.45, Bram = 0.72, Mabel = 1.3 }
 
 local v, about, ease = Vector3.new, Puppet.About, Puppet.Ease
 local sin, cos, abs, max, pi = math.sin, math.cos, math.abs, math.max, math.pi
@@ -154,6 +155,31 @@ Acts.Nettie = { Head = 4.1, Rig = {
 	J.Head = about(v(0, 4.1, 0), 0.2 * (1 - g) - pull * 0.08, -0.12 * (1 - g), sin(t * 0.9) * 0.05)
 	return { y = 0, rz = sin(t * 1.2) * 0.02 }
 end }
+-- Bram: buší kladivem a utírá si čelo. Zdraví kladivem nad hlavou.
+Acts.Bram = { Head = 4.6, Rig = {
+	R = { Shoulder = v(1.5, 3.9, 0.2), Elbow = v(2.8, 3.6, 0.9), Hand = v(2.9, 5, 1.7), Pole = v(0.8, -1, 0.1) },
+	L = { Shoulder = v(-1.5, 3.9, 0.2), Elbow = v(-2.5, 2.8, 0.8), Hand = v(-1.9, 2.7, 2.3), Pole = v(-0.8, -1, 0.1) },
+}, Pose = function(J, t, g, bones)
+	local beat = t % 1.5
+	local lift = (ease(beat, 0.1, 0.8) - ease(beat, 0.85, 0.98)) * (1 - g)
+	hold(J, bones, "R", v(2.6, 3.6, 2.4):Lerp(v(2.7, 5.7, 1), lift):Lerp(v(2.6, 6.2 + sin(t * 7) * 0.2, 0.8), g), 0.9 - lift * 1.3 - g * 0.9, 0, 0)
+	arm(J, bones, "L", v(-1.9, 2.7, 2.3):Lerp(v(-2.6, 3, 0.9), g))
+	J.Head = about(v(0, 4.6, 0), 0.16 * (1 - g) - lift * 0.1, 0.1 * (1 - g), 0)
+	return { y = 0, rx = 0.05 * (1 - lift) * (1 - g), rz = sin(t * 0.9) * 0.02 }
+end }
+
+-- Mabel: protřepává lektvar a hypnotizuje ho pohledem. Zdraví zamrskáním ocasu a packou.
+Acts.Mabel = { Head = 4.3, Rig = {
+	R = { Shoulder = v(1, 3.4, 0.2), Elbow = v(2.1, 2.9, 0.8), Hand = v(2.1, 3.7, 1.9), Pole = v(0.8, -1, 0.1) },
+	L = { Shoulder = v(-1, 3.4, 0.2), Elbow = v(-2, 2.3, 0.6), Hand = v(-1.8, 2.1, 1.7), Pole = v(-0.8, -1, 0.1) },
+}, Pose = function(J, t, g, bones)
+	local shake = sin(t * 0.9) > 0.1 and sin(t * 21) * 0.13 or 0
+	hold(J, bones, "R", v(1.6, 3.9 + shake, 2.2), 0, 0, shake * 1.4)
+	arm(J, bones, "L", v(-1.5 + sin(t * 2) * 0.3, 3.2 + cos(t * 2) * 0.2, 2.1):Lerp(v(-1.9, 5.3 + sin(t * 12) * 0.25, 1), g))
+	J.Tail = about(v(0, 0.9, -1), 0, sin(t * 1.6) * 0.45 + g * sin(t * 9) * 0.3, 0)
+	J.Head = about(v(0, 4.3, 0), 0.05, -0.18 * (1 - g), sin(t * 1.1) * 0.08)
+	return { y = 0, rz = sin(t * 1.1) * 0.035 }
+end }
 Folk.Acts = Acts
 
 -- Poloha všech kloubů v daném čase.
@@ -184,7 +210,7 @@ local function update(model, npc, now, dt, root)
 	local near = offset ~= nil and offset.Magnitude < GREET_DISTANCE
 	if near and not npc.Near and now > npc.NextGreet then
 		npc.Greet, npc.NextGreet = now, now + GREET_COOLDOWN
-		Sounds.At("BarkleyHello", npc.Origin.Position + v(0, 4, 0), npc.Id == "Nettie" and 1.45 or QuestGivers.Get(npc.Id).Pitch)
+		Sounds.At("BarkleyHello", npc.Origin.Position + v(0, 4, 0), PITCH[npc.Id] or QuestGivers.Get(npc.Id).Pitch)
 	end
 	npc.Near = near
 	local yaw = near and offset.Z > -2 and math.clamp(math.atan2(offset.X, offset.Z), -0.7, 0.7) or 0

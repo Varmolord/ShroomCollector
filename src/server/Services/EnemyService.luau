@@ -10,6 +10,7 @@ local Progression = require(Modules:WaitForChild("Progression"))
 local Spawning = require(Modules:WaitForChild("Spawning"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local AuraService = require(script.Parent:WaitForChild("AuraService"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
 local ForageService = require(script.Parent:WaitForChild("ForageService"))
 local MushroomSpawner = require(script.Parent:WaitForChild("MushroomSpawner"))
@@ -19,11 +20,13 @@ local EnemyService = {}
 
 local TICK = 1 / 12
 local CHECK_INTERVAL = 2
-local MAX_TOTAL = 16
+local MAX_TOTAL = 28
 local SPAWN_DISTANCE = { 45, 75 }
 local DESPAWN_DISTANCE = 150
 local VILLAGE_SAFE = 40 -- kolik studů za vesnicí a kolem tábora je klid
 local CAMP_SAFE = 55
+local STAND_SAFE = 42
+local ROOF = 600 -- výš už jsou jen vnitřky domů
 local CLICK_DISTANCE = 26
 local MIN_CLICK_INTERVAL = 0.07
 
@@ -37,9 +40,28 @@ end
 
 -- Vesnice a tábor s úkoly jsou bezpečné.
 function EnemyService.IsSafe(x, z)
+	for _, places in ipairs({ WorldMap.Stands, WorldMap.Givers }) do
+		for _, place in pairs(places) do
+			if (x - place.X) ^ 2 + (z - place.Z) ^ 2 < STAND_SAFE ^ 2 then
+				return true
+			end
+		end
+	end
 	local camp = WorldMap.QuestCamp
 	return math.sqrt(x * x + z * z) < WorldMap.HubRadius + VILLAGE_SAFE
 		or math.sqrt((x - camp.X) ^ 2 + (z - camp.Z) ^ 2) < CAMP_SAFE
+end
+
+-- Kdo v zóně žije.
+function EnemyService.Kinds(zoneId)
+	local kinds = {}
+	for kind, data in pairs(EnemyData) do
+		if data.Zones[zoneId] then
+			table.insert(kinds, kind)
+		end
+	end
+	table.sort(kinds)
+	return kinds
 end
 
 -- Co má nepřítel udělat: "bite", "throw", "chase", "return" nebo "wander".
@@ -53,7 +75,7 @@ function EnemyService.Decide(data, distance, homeDistance, targetSafe, biteReady
 	if distance <= data.BiteRange then
 		return biteReady and "bite" or "wait"
 	end
-	if throwReady and distance >= data.ThrowRange[1] and distance <= data.ThrowRange[2] then
+	if throwReady and data.ThrowRange and distance >= data.ThrowRange[1] and distance <= data.ThrowRange[2] then
 		return "throw"
 	end
 	return "chase"
@@ -66,7 +88,7 @@ local function getTargets()
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 		local data = PlayerData.Get(player)
-		if root and humanoid and humanoid.Health > 0 and data then
+		if root and humanoid and humanoid.Health > 0 and data and root.Position.Y < ROOF then
 			table.insert(result, { Player = player, Root = root, Humanoid = humanoid, Level = data.Level, Character = character })
 		end
 	end
@@ -243,6 +265,9 @@ local function update(enemy, targets)
 			enemy.NextBite = now + data.BiteCooldown
 			enemy.Body:SetAttribute("Bite", (enemy.Body:GetAttribute("Bite") or 0) + 1)
 			hurt(target, data.BiteDamage)
+			if data.Effect then
+				AuraService.Give(target.Player, data.Effect)
+			end
 		elseif action == "throw" then
 			enemy.NextThrow = now + data.ThrowCooldown
 			enemy.Body:SetAttribute("Throw", (enemy.Body:GetAttribute("Throw") or 0) + 1)
@@ -276,8 +301,9 @@ local function trySpawn(targets)
 				local x, z = origin.X + math.cos(angle) * distance, origin.Z + math.sin(angle) * distance
 				local zone = WorldMap.GrowingAreaAt(x, z)
 				local ground, normal = MushroomSpawner.GroundAt(x, z)
-				if zone and EnemyData.Squirrel.Zones[zone.Id] and ground and normal.Y > 0.8 and not EnemyService.IsSafe(x, z) then
-					spawn("Squirrel", ground)
+				if zone and #EnemyService.Kinds(zone.Id) > 0 and ground and normal.Y > 0.8 and not EnemyService.IsSafe(x, z) then
+					local kinds = EnemyService.Kinds(zone.Id)
+					spawn(kinds[math.random(#kinds)], ground)
 					nextFor[target.Player] = now + plan.Every * (0.7 + math.random() * 0.6)
 					break
 				end
