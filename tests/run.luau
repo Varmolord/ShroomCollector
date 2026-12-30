@@ -153,6 +153,8 @@ local function newWorld()
 		Lighting = roblox.Instance.new("Lighting"),
 		UserInputService = { TouchEnabled = false, InputBegan = signal() },
 		ProximityPromptService = {},
+		StarterGui = { SetCoreGuiEnabled = function() end },
+		ReplicatedFirst = { RemoveDefaultLoadingScreen = function() end },
 		TweenService = {
 			Create = function(_, item, _, goal)
 				return {
@@ -791,6 +793,88 @@ do
 	check("veverka v klidu jí a při útoku ne", Creatures.SquirrelAction(nil, 0, 3) == "Eat" and Creatures.SquirrelAction(nil, 0, 1) == nil and Creatures.SquirrelAction("Throw", 0.2, 9) == "Throw")
 	local Enemies = w.load("src/shared/Modules/EnemyData.luau")
 	check("kanec je větší a silnější než veverka", Enemies.Boar.Scale > 1.4 and Enemies.Boar.HP > Enemies.Squirrel.HP * 2 and Enemies.Boar.BiteDamage > Enemies.Squirrel.BiteDamage and Enemies.Boar.ChaseSpeed < 25)
+end
+
+---------------------------------------------------------------- úvodní obrazovka a nastavení
+do
+	local w = newWorld()
+	local Settings = w.load("src/shared/Modules/Settings.luau")
+	check("nastavení se hlídá", Settings.Clean("Music", 99) == 10 and Settings.Clean("Music", -3) == 0 and Settings.Clean("Music", "x") == nil and Settings.Clean("Music", 0 / 0) == nil and Settings.Clean("Shake", 1) == nil and Settings.Clean("Shake", false) == false and Settings.Clean("Hack", true) == nil and Settings.Clean(nil, 1) == nil)
+	check("vypnuté nastavení se nepřepíše výchozím", Settings.Get({ Shake = false }, "Shake") == false and Settings.Get({}, "Shake") == true and Settings.Get(nil, "Music") == 7)
+	local PD, E = w.load(S .. "PlayerData.luau"), w.load(S .. "Economy.luau")
+	local p = w.join(1)
+	PD.Open(p)
+	check("nastavení se uloží", E.SetSetting(p, { Id = "Shake", Value = false }) and E.SetSetting(p, { Id = "Music", Value = 3 }) and not E.SetSetting(p, { Id = "Coins", Value = 3 }) and not E.SetSetting(p, "x") and not E.SetSetting(p, nil))
+	check("nastavení dojde klientovi", E.Snapshot(p).Settings.Shake == false and E.Snapshot(p).Settings.Music == 3)
+
+	local WorldMap = w.load("src/shared/Modules/WorldMap.luau")
+	local playerGui = roblox.Instance.new("Folder")
+	p.WaitForChild = function() return playerGui end
+	w.services.Players.LocalPlayer = p
+	local bound, sent = {}, {}
+	w.services.RunService.BindToRenderStep = function(_, name, _, fn) bound[name] = fn end
+	w.services.RunService.UnbindFromRenderStep = function(_, name) bound[name] = nil end
+	w.services.ReplicatedStorage.Remotes.Action = nil
+	w.env.workspace.CurrentCamera = {}
+	w.env.game.CreatorId = 0
+	local Menu, Options = w.load("src/client/Ui/Menu.luau"), w.load("src/client/Ui/Options.luau")
+	local hud, toggles, started = roblox.Instance.new("ScreenGui"), {}, false
+	local menu = Menu.Create(hud, function(name) table.insert(toggles, name or "closed") end, function() started = true end)
+	local gui = playerGui.ShroomMenu
+	menu.Start()
+	check("nastavení má ozubené kolečko i bez importu", gui.SettingsWindow.Emblem:FindFirstChildOfClass("Model") ~= nil and #gui.SettingsWindow.Emblem:FindFirstChildOfClass("Model"):GetChildren() == 11 and gui.Title.Settings:FindFirstChildWhichIsA("ViewportFrame", true) ~= nil)
+	check("v menu je HUD schovaný a kamera ukazuje vesnici", not hud.Enabled and bound.ShroomMenuCamera ~= nil and w.services.ProximityPromptService.Enabled == false)
+	menu.Update({ Level = 1, Coins = 0, Dex = {} })
+	check("nováček nevidí prázdný postup", not gui.Title.Progress.Visible)
+	menu.Update({ Level = 12, Coins = 4300, Dex = { Red = true, Iced = true, Blueberry = true } })
+	check("postup počítá jen houby", gui.Title.Progress.Visible and gui.Title.Progress.Caption.Text:find("2 / ") ~= nil and Menu.Species >= 100)
+	for _, name in { "Settings", "Help", "Credits" } do
+		activated[gui.Title[name]].Fire()
+		check("okno se otevře: " .. name, gui[name .. "Window"].Visible and not gui.Title.Visible)
+		activated[gui[name .. "Window"].Close].Fire()
+		check("po zavření je zpátky menu: " .. name, gui.Title.Visible)
+	end
+	check("okna v menu nehlásí nic hře", #toggles == 0)
+	Options.Load({ Shake = false, Music = 3 })
+	local rows = gui.SettingsWindow.Body
+	check("uložené nastavení je vidět", rows.Shake:FindFirstChild("Caption", true).Text == "Off" and rows.Music.Level.Value.Text == "30%")
+	activated[rows.Shake.Switch].Fire()
+	activated[rows.Music.More].Fire()
+	check("nastavení jde změnit", Options.Get("Shake") == true and Options.Get("Music") == 4 and rows.Music.Level.Value.Text == "40%")
+	activated[rows.TapRun.Switch].Fire()
+	check("běh na jedno zmáčknutí se předá postavě", p:GetAttribute("TapRun") == true)
+	Options.Load({ Music = 9 })
+	check("pozdější stav nastavení nepřepíše", Options.Get("Music") == 4)
+	-- Kamera nesmí vjet do domků ani pod zem.
+	for step = 0, 700 do
+		local from, to = Menu.CameraAt(step * 0.2, WorldMap.Height)
+		check("kamera je nad zemí", from.Y > WorldMap.Height(from.X, from.Z) + 10 and (to - from).Magnitude > 20)
+		for _, building in WorldMap.Buildings do
+			check("kamera se vyhne stavbě " .. building.Model, building.Model == "Fountain" or (building.X - from.X) ^ 2 + (building.Z - from.Z) ^ 2 > 11 ^ 2)
+		end
+	end
+	w.env.task.delay = function(_, fn) fn() end
+	activated[gui.Title.Play].Fire()
+	check("Play spustí hru", started and hud.Enabled and not gui.Title.Visible and not gui.Shade.Visible and bound.ShroomMenuCamera == nil and w.services.ProximityPromptService.Enabled == true)
+	menu.OpenSettings()
+	check("nastavení jde otevřít i ze hry", gui.SettingsWindow.Visible and not gui.Title.Visible and toggles[1] == "Settings")
+	menu.CloseSettings()
+	check("a zase zavřít", toggles[2] == "closed" and not gui.Title.Visible)
+
+	-- Načítací obrazovka se postaví a po ohlášení menu zmizí.
+	w.env.task.delay = function() end
+	w.env.game.IsLoaded = function() return true end
+	w.env.workspace.CurrentCamera = nil
+	p:SetAttribute("MenuReady", true)
+	local source = fs.readFile("src/first/Loading.client.luau")
+	local env = table.clone(w.env)
+	local frames = {}
+	w.services.RunService.RenderStepped = { Connect = function(_, fn) table.insert(frames, fn) return { Disconnect = function() frames = {} end } end }
+	env.task = { wait = function(t) w.clock += t or 0; for _, fn in frames do fn(0.1) end end }
+	local seen = false
+	env.TweenInfo = { new = function() seen = playerGui:FindFirstChild("ShroomLoading") ~= nil; return { Time = 1 } end }
+	luau.load(source, { debugName = "Loading", environment = env })()
+	check("načítání se ukáže a zmizí", seen and playerGui:FindFirstChild("ShroomLoading") == nil and #frames == 0)
 end
 
 ---------------------------------------------------------------- rybaření

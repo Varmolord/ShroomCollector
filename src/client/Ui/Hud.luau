@@ -61,10 +61,8 @@ function Hud.Create(gui, onButton, action)
 		end
 	end
 
-	-- Hlasitost: vše, bez hudby, ticho.
-	local soundButton
-	soundButton = Theme.Button({ Name = "Sound", Position = UDim2.fromOffset(0, 312), Size = UDim2.fromOffset(108, 36), Parent = column }, Theme.Sets.Grey, { Text = Sounds.Modes[Sounds.Mode], TextSize = 16, Radius = 12, Lip = 4 }, function()
-		soundButton:FindFirstChild("Caption", true).Text = Sounds.NextMode()
+	Theme.Button({ Name = "Settings", Position = UDim2.fromOffset(0, 312), Size = UDim2.fromOffset(108, 36), Parent = column }, Theme.Sets.Grey, { Text = "Settings", Icon = "IconGear", IconSize = 25, TextSize = 15, Radius = 12, Lip = 4 }, function()
+		onButton("Settings")
 	end)
 
 	-- Dole uprostřed: batoh a level.

@@ -34,10 +34,37 @@ local GOODS = { Blueberry = "IconBerries", Acorn = "Acorn" }
 local VIEWS = {
 	Merchant = { 0.3, 0.08, 1 }, QuestMaster = { 0.3, 0.08, 1 }, Trader = { 0.6, 0.12, 1 }, ArrowSign = { 0.35, 0.1, 1 }, Stall = { 0.5, 0.2, 1 },
 	PackSatchel = { 0.5, 0.2, 1 }, PackLeaf = { 0.5, 0.2, 1 }, PackCap = { 0.5, 0.2, 1 }, PackBasket = { 0.5, 0.35, 1 }, PackExplorer = { 0.5, 0.2, 1 }, PackRoyal = { 0.5, 0.2, 1 },
-	IconTag = { 0.45, 0.18, 1 }, Coin = { 0.35, 0.12, 1 }, CoinSack = { 0.3, 0.25, 1 }, CoinPouch = { 0.3, 0.25, 1 },
+	IconTag = { 0.45, 0.18, 1 }, IconGear = { 0.35, 0.14, 1 }, Coin = { 0.35, 0.12, 1 }, CoinSack = { 0.3, 0.25, 1 }, CoinPouch = { 0.3, 0.25, 1 },
 }
 
+-- Ozubené kolečko se skládá tady z obyčejných dílů, takže není potřeba v balíčku modelů.
+local gear = nil
+local GEAR_TEETH = 8
+local function buildGear()
+	local model = Instance.new("Model")
+	local function add(shape, size, cframe, color)
+		local part = Instance.new("Part")
+		part.Shape, part.Size, part.CFrame, part.Color = shape, size, cframe, color
+		part.Material, part.Anchored = Enum.Material.SmoothPlastic, true
+		part.Parent = model
+	end
+	local steel, light, dark = rgb(150, 166, 184), rgb(205, 216, 228), rgb(44, 62, 70)
+	local facing = CFrame.Angles(0, math.pi / 2, 0) -- válec má osu X, natočí se čelem
+	for index = 1, GEAR_TEETH do
+		local tooth = CFrame.Angles(0, 0, index / GEAR_TEETH * math.pi * 2) * CFrame.new(0, 1.5, 0)
+		add(Enum.PartType.Block, Vector3.new(0.66, 0.9, 0.62), tooth, steel)
+	end
+	add(Enum.PartType.Cylinder, Vector3.new(0.7, 2.9, 2.9), facing, steel)
+	add(Enum.PartType.Cylinder, Vector3.new(0.86, 2.2, 2.2), facing, light)
+	add(Enum.PartType.Cylinder, Vector3.new(0.94, 1.1, 1.1), facing, dark)
+	return model
+end
+
 local function template(name)
+	if name == "IconGear" then
+		gear = gear or buildGear()
+		return gear
+	end
 	local folder = ReplicatedStorage:FindFirstChild("Icons")
 	return folder and folder:FindFirstChild(name)
 end

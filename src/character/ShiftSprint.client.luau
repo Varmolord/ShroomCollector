@@ -37,13 +37,24 @@ local function update()
 end
 
 ContextActionService:BindAction(ACTION, function(_, state)
-	held = state == Enum.UserInputState.Begin
+	if player:GetAttribute("TapRun") then
+		-- Jedno zmáčknutí běh zapne, druhé vypne.
+		if state == Enum.UserInputState.Begin then
+			held = not held
+		end
+	else
+		held = state == Enum.UserInputState.Begin
+	end
 	update()
 	return Enum.ContextActionResult.Pass
 end, true, Configuration.RunKey, Enum.KeyCode.ButtonL3)
 ContextActionService:SetTitle(ACTION, "Run")
 
 humanoid:GetPropertyChangedSignal("MoveDirection"):Connect(update)
+player:GetAttributeChangedSignal("TapRun"):Connect(function()
+	held = false
+	update()
+end)
 player:GetAttributeChangedSignal("SpeedBonus"):Connect(update)
 player:GetAttributeChangedSignal("SlimeBoost"):Connect(update)
 player:GetAttributeChangedSignal("Effects"):Connect(update)

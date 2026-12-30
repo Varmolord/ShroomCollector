@@ -32,6 +32,11 @@
         }
       }
     },
+    "ReplicatedFirst": {
+      "Loading": {
+        "$path": "src/first/Loading.client.luau"
+      }
+    },
     "ServerScriptService": {
       "$path": "src/server"
     },

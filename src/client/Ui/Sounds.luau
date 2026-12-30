@@ -23,8 +23,7 @@ local BACKGROUND = {
 	Swamp = { "AmbSwamp", 1 }, Blossom = { "AmbForest", 1.12 }, Volcano = { "AmbVolcano", 1 }, Starfall = { "AmbMagic", 0.84 },
 }
 Sounds.Background = BACKGROUND
-Sounds.Modes = { "Sound on", "No music", "Sound off" }
-Sounds.Mode = 1
+local loudness, musicLoudness = 1, 0.7 -- podle nastavení hráče (Ui/Options)
 
 local pack = nil
 local voices = {}
@@ -75,7 +74,7 @@ end
 
 local function play(name, position, pitch, volume)
 	local info = Bank[name]
-	if not effects or not info or Sounds.Mode == 3 then
+	if not effects or not info or loudness <= 0 then
 		return
 	end
 	local now = os.clock()
@@ -121,13 +120,12 @@ function Sounds.Vary(amount)
 	return 1 + (math.random() * 2 - 1) * (amount or 0.08)
 end
 
-function Sounds.NextMode()
-	Sounds.Mode = Sounds.Mode % #Sounds.Modes + 1
+-- Hlasitost zvuků a hudby, 0 až 1.
+function Sounds.SetVolume(sounds, tune)
+	loudness, musicLoudness = sounds, tune
 	if effects then
-		effects.Volume = Sounds.Mode == 3 and 0 or 1
-		music.Volume = Sounds.Mode == 1 and 1 or 0
+		effects.Volume, music.Volume = loudness, musicLoudness
 	end
-	return Sounds.Modes[Sounds.Mode]
 end
 
 function Sounds.Start()
@@ -137,7 +135,7 @@ function Sounds.Start()
 	end
 	effects, music = Instance.new("SoundGroup"), Instance.new("SoundGroup")
 	effects.Name, music.Name = "ShroomEffects", "ShroomMusic"
-	effects.Volume, music.Volume = Sounds.Mode == 3 and 0 or 1, Sounds.Mode == 1 and 1 or 0
+	effects.Volume, music.Volume = loudness, musicLoudness
 	effects.Parent, music.Parent = SoundService, SoundService
 
 	local function loop(name, group)

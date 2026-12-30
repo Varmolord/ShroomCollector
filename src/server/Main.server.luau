@@ -80,6 +80,8 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return FishingService.BuyRod(player, argument)
 	elseif action == "sellFish" then
 		return FishingService.Sell(player)
+	elseif action == "setting" then
+		return Economy.SetSetting(player, argument)
 	elseif action == "popBubble" then
 		return BubbleTrap.Tap(player)
 	elseif action == "slime" then

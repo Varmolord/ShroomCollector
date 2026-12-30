@@ -7,6 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 
 local BossAttacks = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("BossAttacks"))
+local Options = require(script.Parent:WaitForChild("Options"))
 local Shrooms = require(script.Parent:WaitForChild("Shrooms"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 
@@ -230,6 +231,9 @@ local function drip()
 end
 
 local function quake(point, strength)
+	if not Options.Get("Shake") then
+		return
+	end
 	local character = Players.LocalPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")

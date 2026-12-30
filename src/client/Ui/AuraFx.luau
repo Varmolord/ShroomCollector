@@ -6,6 +6,8 @@ local RunService = game:GetService("RunService")
 
 local Auras = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Auras"))
 
+local Options = require(script.Parent:WaitForChild("Options"))
+
 local AuraFx = {}
 
 local SEE_DISTANCE = 60
@@ -102,7 +104,7 @@ local function refresh()
 		return a.Distance < b.Distance
 	end)
 	local keep = {}
-	for index = 1, math.min(#found, MAX_SWARMS) do
+	for index = 1, math.min(#found, Options.Get("Sparkles") and MAX_SWARMS or 0) do
 		local model = found[index].Model
 		local id = model:GetAttribute("MushroomId")
 		keep[model] = true

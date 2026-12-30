@@ -24,8 +24,10 @@ local Creatures = require(Ui:WaitForChild("Creatures"))
 local Effects = require(Ui:WaitForChild("Effects"))
 local Guide = require(Ui:WaitForChild("Guide"))
 local Hud = require(Ui:WaitForChild("Hud"))
+local Menu = require(Ui:WaitForChild("Menu"))
 local Motion = require(Ui:WaitForChild("Motion"))
 local Npcs = require(Ui:WaitForChild("Npcs"))
+local Options = require(Ui:WaitForChild("Options"))
 local Panels = require(Ui:WaitForChild("Panels"))
 local Plates = require(Ui:WaitForChild("Plates"))
 local Prompts = require(Ui:WaitForChild("Prompts"))
@@ -89,9 +91,16 @@ local function onToggle(source)
 end
 
 local hud
+local menu = Menu.Create(gui, onToggle("Settings"))
+closers.Settings = menu.CloseSettings
+menu.Start()
 local togglePanel, updatePanel
 togglePanel, updatePanel, closers.Panels = Panels.Create(gui, action, onToggle("Panels"))
 hud = Hud.Create(gui, function(name)
+	if name == "Settings" then
+		menu.OpenSettings()
+		return
+	end
 	if name == "Dex" then
 		hud.SeenDex()
 	end
@@ -126,6 +135,7 @@ local function rescale()
 	local hudScale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.65, 1.3)
 	local panelScale = math.clamp(math.min(size.X / 1120, (size.Y - 58) / 680), 0.4, 1.4)
 	gui:SetAttribute("PanelScale", panelScale)
+	menu.Rescale(math.clamp(math.min(size.X / 860, size.Y / 640), 0.42, 1.35), panelScale)
 	for _, item in ipairs(gui:GetChildren()) do
 		Motion.SetScale(item, WINDOWS[item.Name] and panelScale or hudScale)
 	end
@@ -134,6 +144,10 @@ workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale
 rescale()
 
 local function onState(state)
+	Options.Load(state.Settings)
+	menu.Update(state)
+	-- Teď už je co ukázat, načítací obrazovka (ReplicatedFirst) může zmizet.
+	Players.LocalPlayer:SetAttribute("MenuReady", true)
 	hud.Update(state)
 	updatePanel(state)
 	shop.Update(state)

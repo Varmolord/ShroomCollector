@@ -6,6 +6,7 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Auras = require(Modules:WaitForChild("Auras"))
 local Fishing = require(Modules:WaitForChild("Fishing"))
+local Settings = require(Modules:WaitForChild("Settings"))
 local Gamepasses = require(Modules:WaitForChild("Gamepasses"))
 local Gear = require(Modules:WaitForChild("Gear"))
 local Items = require(Modules:WaitForChild("Items"))
@@ -110,6 +111,7 @@ function Economy.Snapshot(player)
 		Owned = data.Owned,
 		Slime = data.Slime,
 		Fish = data.Fish,
+		Settings = data.Settings,
 	}
 end
 
@@ -384,6 +386,17 @@ function Economy.BuyGear(player, id)
 	data.Owned[Gear.Key(id)] = true
 	dirty[player] = true
 	Economy.Popup(player, "Nettie: Fits you perfectly! You'll wear the " .. item.Name:lower() .. " whenever you need it", "good")
+	return true
+end
+
+-- Uloží jedno nastavení z menu.
+function Economy.SetSetting(player, info)
+	local data = PlayerData.Get(player)
+	local value = type(info) == "table" and Settings.Clean(info.Id, info.Value)
+	if not data or type(info) ~= "table" or value == nil then
+		return false
+	end
+	data.Settings[info.Id] = value
 	return true
 end
 
