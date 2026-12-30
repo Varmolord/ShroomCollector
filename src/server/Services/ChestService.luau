@@ -16,8 +16,8 @@ local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
 local ChestService = {}
 
-ChestService.Most = 2 -- kolik jich může být na serveru najednou
-ChestService.Every = { 480, 900 } -- po kolika sekundách se objeví další
+ChestService.Most = 1 -- kolik jich může být na serveru najednou
+ChestService.Every = { 1200, 2100 } -- po kolika sekundách se objeví další
 ChestService.Lifetime = 1200
 local AWAY = 130 -- nikdy se neobjeví někomu před nosem
 local TRIES = 60
@@ -72,7 +72,7 @@ function ChestService.Reward(player, grade, random)
 	if not EquipmentService.Give(player, item) then
 		return false
 	end
-	local coins = math.floor((200 + data.Level * 90) * (0.8 + random() * 0.7) * grade / 10 + 0.5) * 10
+	local coins = math.floor((80 + data.Level * 35) * (0.8 + random() * 0.7) * grade / 10 + 0.5) * 10
 	Economy.AddCoins(player, coins)
 	Economy.AddXP(player, 40 + data.Level * 12)
 	local found = { coins .. " coins" }

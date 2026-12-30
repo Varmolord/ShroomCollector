@@ -83,7 +83,7 @@ function CaveService.OpenCocoon(player, id, index, random)
 		EnemyService.Ambush(id, "CaveSpider", Caves.Point(id, spot))
 		Economy.Popup(player, "It was a trap! Angry spiders jump out", "warn")
 	elseif roll < 0.65 then
-		local coins = 60 + data.Level * 35
+		local coins = 25 + data.Level * 14
 		Economy.AddCoins(player, coins)
 		Economy.AddXP(player, 20 + data.Level * 6)
 		Economy.Popup(player, "You freed a lost traveller! He gives you " .. coins .. " coins", "good")

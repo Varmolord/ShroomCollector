@@ -8,9 +8,13 @@ Progression.BaseDamage = 1
 Progression.CritChance = 0.05
 Progression.CritMultiplier = 2
 
+-- Rychlost celé hry: jak strmě roste XP na další level a jaký díl ceny obchodníci platí.
+Progression.LevelGrowth = 2.4
+Progression.CoinScale = 0.35
+
 -- XP potřebné k přechodu z dané úrovně na další.
 function Progression.XPForLevel(level)
-	return math.floor(100 * level ^ 1.4 / 10 + 0.5) * 10
+	return math.floor(100 * level ^ Progression.LevelGrowth / 10 + 0.5) * 10
 end
 
 -- gear = data hráče nebo jejich přehled (Gears a Worn), kvůli statům nasazené výbavy. Může chybět.
@@ -28,12 +32,12 @@ end
 
 -- Každá úroveň hráče přidává k ceně 2 %, každá úroveň vylepšení 10 %.
 function Progression.SellMultiplier(upgrades, level, gear)
-	return 1 + 0.1 * (upgrades.Merchant or 0) + 0.02 * (level - 1) + Equipment.Stat(gear, "Value")
+	return Progression.CoinScale * (1 + 0.1 * (upgrades.Merchant or 0) + 0.02 * (level - 1) + Equipment.Stat(gear, "Value"))
 end
 
 -- O kolik víc stojí Shelbyho ztracené věci s levelem hráče.
 function Progression.LostScale(level)
-	return 1 + (level - 1) * 0.6
+	return 1 + (level - 1) * 0.25
 end
 
 function Progression.SpeedBonus(upgrades, gear)
@@ -52,7 +56,7 @@ end
 -- Odměna za první nález druhu: mince a XP. Roste se vzácností i s levelem houby.
 function Progression.DiscoveryReward(rarityLevel, level)
 	local scale = rarityLevel * (1 + (level - 1) / 5)
-	return math.floor(50 * scale), math.floor(40 * scale)
+	return math.floor(20 * scale), math.floor(40 * scale)
 end
 
 return Progression

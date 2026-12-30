@@ -154,7 +154,7 @@ local function defeat(enemy)
 			end
 			if data.Guardian then
 				local owner = PlayerData.Get(player)
-				Economy.AddCoins(player, 300 + owner.Level * 120)
+				Economy.AddCoins(player, 120 + owner.Level * 45)
 				EquipmentService.Give(player, Equipment.Roll({ Level = owner.Level, Luck = 2, Least = 2 }))
 				Economy.Popup(player, "The way to the treasure is free!", "good")
 			end

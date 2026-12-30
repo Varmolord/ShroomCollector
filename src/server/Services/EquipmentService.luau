@@ -228,7 +228,7 @@ function EquipmentService.Start()
 	-- Z bosse občas vypadne kus výbavy.
 	Economy.OnEvent(function(player, kind)
 		local data = kind == "Boss" and PlayerData.Get(player)
-		if data and math.random() < 0.3 then
+		if data and math.random() < 0.15 then
 			EquipmentService.Give(player, Equipment.Roll({ Level = data.Level, Luck = 2, Least = 2 }))
 		end
 	end)

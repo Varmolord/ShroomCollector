@@ -51,8 +51,8 @@ function Quests.Describe(quest)
 end
 
 function Quests.Reward(level, share)
-	local coins = math.floor(200 * level ^ 1.6 * share / 10 + 0.5) * 10
-	local xp = math.floor(Progression.XPForLevel(level) * 0.4 * share / 5 + 0.5) * 5
+	local coins = math.floor(80 * level ^ 1.6 * share / 10 + 0.5) * 10
+	local xp = math.floor(40 * level ^ 1.4 * share / 5 + 0.5) * 5
 	return coins, xp
 end
 

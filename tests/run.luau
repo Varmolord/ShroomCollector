@@ -318,14 +318,14 @@ do
 	local p = w.join(1)
 	local data = PD.Open(p)
 	check("sběr červené houby", E.Collect(p, "Red", 10) and data.Inventory.Red.Count == 1)
-	check("odměna za objev jen jednou", data.Coins == 50 and E.Collect(p, "Red", 10) and data.Coins == 50)
+	check("odměna za objev jen jednou", data.Coins == 20 and E.Collect(p, "Red", 10) and data.Coins == 20)
 	check("houba nad úroveň se nedá sebrat", not E.Collect(p, "Rainbow", 500))
 	for _ = 1, 40 do
 		E.Collect(p, "Red", 10)
 	end
 	check("batoh má limit", data.Inventory.Red.Count == 20)
 	local before = data.Coins
-	local expected = math.floor(200 * (1 + 0.02 * (data.Level - 1)) + 0.5)
+	local expected = math.floor(200 * w.load("src/shared/Modules/Progression.luau").SellMultiplier({}, data.Level) + 0.5)
 	check("prodej", E.SellAll(p, "Mushrooms") == expected and data.Coins == before + expected and next(data.Inventory) == nil)
 	check("prázdný batoh nic nevydělá", E.SellAll(p, "Mushrooms") == 0)
 	data.Coins = 60
@@ -1181,7 +1181,7 @@ do
 	activated[gui.Market.Body.Detail.Count.Less].Fire()
 	activated[gui.Market.Body.Detail.Price.More].Fire()
 	activated[gui.Market.Body.Detail.Offer].Fire()
-	check("vystavit za vlastní cenu", sent.marketOffer.Id == "StolenVase" and sent.marketOffer.Count == 1 and sent.marketOffer.Price == 660)
+	check("vystavit za vlastní cenu", sent.marketOffer.Id == "StolenVase" and sent.marketOffer.Count == 1 and sent.marketOffer.Price == 231)
 end
 
 ---------------------------------------------------------------- úvodní obrazovka a nastavení
@@ -1970,10 +1970,10 @@ do
 	check("borůvky jdou do batohu", E.Collect(p, "Blueberry", 12) and data.Inventory.Blueberry.Count == 1)
 	check("borůvky jsou v Dexu v kategorii ovoce", data.Dex.Blueberry == true and Items.Category("Blueberry") == "Fruit" and Items.Category("King") == "Bosses" and Items.Category("LostKey") == "Items")
 	E.Collect(p, "Red", 10)
-	check("Porcini kupuje jen houby", E.SellAll(p, "Mushrooms") >= 10 and data.Inventory.Red == nil and data.Inventory.Blueberry.Count == 1)
+	check("Porcini kupuje jen houby", E.SellAll(p, "Mushrooms") >= 3 and data.Inventory.Red == nil and data.Inventory.Blueberry.Count == 1)
 	check("Porcini borůvky nechce", E.SellAll(p, "Mushrooms") == 0 and data.Inventory.Blueberry.Count == 1)
 	E.Collect(p, "Red", 10)
-	check("Shelby kupuje jen plody", E.SellAll(p, "Goods") >= 12 and data.Inventory.Blueberry == nil and data.Inventory.Red.Count == 1)
+	check("Shelby kupuje jen plody", E.SellAll(p, "Goods") >= 4 and data.Inventory.Blueberry == nil and data.Inventory.Red.Count == 1)
 	do
 		local TS = w.load(S .. "TraderService.luau")
 		local Goods, Gear = w.load("src/shared/Modules/TraderGoods.luau"), w.load("src/shared/Modules/Equipment.luau")

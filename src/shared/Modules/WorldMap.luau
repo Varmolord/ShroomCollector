@@ -40,7 +40,7 @@ WorldMap.Zones = {
 		Id = "Frost",
 		Name = "Frost Ridge",
 		Level = 3,
-		ValueMultiplier = 1.5,
+		ValueMultiplier = 1.2,
 		Color = Color3.fromRGB(58, 125, 181),
 		Mushrooms = {
 			{ id = "Iced", chance = 50, max = 25 },
@@ -59,7 +59,7 @@ WorldMap.Zones = {
 		Id = "Canyon",
 		Name = "Sun Canyon",
 		Level = 6,
-		ValueMultiplier = 2,
+		ValueMultiplier = 1.35,
 		Color = Color3.fromRGB(201, 116, 38),
 		Mushrooms = {
 			{ id = "Sun", chance = 45, max = 20 },
@@ -78,7 +78,7 @@ WorldMap.Zones = {
 		Id = "Beach",
 		Name = "Sunny Beach",
 		Level = 8,
-		ValueMultiplier = 2.2,
+		ValueMultiplier = 1.45,
 		Color = Color3.fromRGB(62, 176, 200),
 		Mushrooms = {
 			{ id = "Coral", chance = 50, max = 25 },
@@ -98,7 +98,7 @@ WorldMap.Zones = {
 		Id = "Grove",
 		Name = "Rainbow Grove",
 		Level = 10,
-		ValueMultiplier = 2.5,
+		ValueMultiplier = 1.6,
 		Color = Color3.fromRGB(140, 74, 170),
 		Mushrooms = {
 			{ id = "Crystal", chance = 50, max = 25 },
@@ -117,7 +117,7 @@ WorldMap.Zones = {
 		Id = "Swamp",
 		Name = "Murky Swamp",
 		Level = 15,
-		ValueMultiplier = 3,
+		ValueMultiplier = 1.8,
 		Color = Color3.fromRGB(92, 112, 46),
 		Mushrooms = {
 			{ id = "Bog", chance = 55, max = 25 },
@@ -136,7 +136,7 @@ WorldMap.Zones = {
 		Id = "Blossom",
 		Name = "Blossom Hills",
 		Level = 20,
-		ValueMultiplier = 3.5,
+		ValueMultiplier = 2,
 		Color = Color3.fromRGB(214, 98, 146),
 		Mushrooms = {
 			{ id = "Blossom", chance = 60, max = 30 },
@@ -155,7 +155,7 @@ WorldMap.Zones = {
 		Id = "Kingdom",
 		Name = "Mushroom Kingdom",
 		Level = 24,
-		ValueMultiplier = 3.8,
+		ValueMultiplier = 2.15,
 		Color = Color3.fromRGB(122, 44, 160),
 		Mushrooms = {
 			{ id = "Squire", chance = 50, max = 25 },
@@ -174,7 +174,7 @@ WorldMap.Zones = {
 		Id = "Volcano",
 		Name = "Ember Volcano",
 		Level = 28,
-		ValueMultiplier = 4.2,
+		ValueMultiplier = 2.35,
 		Color = Color3.fromRGB(196, 62, 34),
 		Mushrooms = {
 			{ id = "Ash", chance = 50, max = 25 },
@@ -193,7 +193,7 @@ WorldMap.Zones = {
 		Id = "Starfall",
 		Name = "Starfall Peak",
 		Level = 33,
-		ValueMultiplier = 5,
+		ValueMultiplier = 2.6,
 		Color = Color3.fromRGB(88, 76, 176),
 		Mushrooms = {
 			{ id = "Void", chance = 50, max = 25 },
