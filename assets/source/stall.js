@@ -1,4 +1,6 @@
 import { T, R, seed, mesh, at, G, lathe, ico, box, cyl, limb, shroom, mat } from './lib.js';
+// Kloub: díly uvnitř se při exportu oddělí, aby se jimi dalo ve hře hýbat (viz NpcRigs.luau).
+const J = (name, ...c) => { const g = G(...c); g.userData.joint = name; return g; };
 const WOOD = '#8a5f3f', DARK = '#5f4230', LIGHT = '#c99a66', CREAM = '#f1e3c6', MOSS = '#6f8f3c', BRASS = '#d9a441';
 
 export function bolete() { seed(11); const g = new T.Group();
@@ -9,33 +11,35 @@ export function bolete() { seed(11); const g = new T.Group();
   const c = G(lathe([[0, 2.7], [1.3, 2.5], [2.7, 1.65], [3.35, .5], [3.1, -.15]], 12, '#93532c', .1), lathe([[3.1, -.15], [2.2, -.25], [1, .05], [0, .1]], 12, '#dcb765', .05));
   const m = ico(1.25, MOSS, .16); m.scale.y = .32; c.add(at(m, -1.15, 2.2, .5, .1, 0, .42)); const m2 = ico(.7, '#86a548', .16); m2.scale.y = .35; c.add(at(m2, -2.0, 1.75, 1.2, .3, 0, .6));
   c.add(at(shroom(.3, '#e8893a', '#f6ead2', .15, false), -1.3, 2.45, .5), at(shroom(.2, '#e8893a', '#f6ead2', -.2, false), -.75, 2.6, .85));
-  g.add(at(c, 0, 5.05, -.35, -.2, 0, -.1));
+  g.add(J('Hat', at(c, 0, 5.05, -.35, -.2, 0, -.1)));
   // obličej
-  for (const x of [-.52, .52]) { g.add(at(ico(.17, '#2b2020', 0, 1, { roughness: .3 }), x, 4.0, 1.34)); const t = mesh(new T.TorusGeometry(.4, .06, 5, 9), BRASS, { metalness: .5, roughness: .4 }); g.add(at(t, x, 3.95, 1.5));
+  for (const x of [-.52, .52]) { g.add(J('Eyes', at(ico(.17, '#2b2020', 0, 1, { roughness: .3 }), x, 4.0, 1.34))); const t = mesh(new T.TorusGeometry(.4, .06, 5, 9), BRASS, { metalness: .5, roughness: .4 }); g.add(at(t, x, 3.95, 1.5));
     g.add(at(box(.75, .2, .28, '#f4efe2', .05), x * 1.1, 4.52, 1.42, 0, 0, x > 0 ? -.2 : .2)); }
   g.add(at(box(.3, .07, .07, BRASS, 0), 0, 3.98, 1.55), at(ico(.36, '#dcb99a', .1), 0, 3.55, 1.62));
   // bílý knír a krátký rozcuchaný vous
   for (const d of [-1, 1]) { const k = mesh(new T.ConeGeometry(.36, 1.5, 6), '#f4efe2'); g.add(at(k, d * .72, 3.2, 1.7, 0, 0, d * -1.85)); }
   for (let i = -2; i <= 2; i++) { const k = mesh(new T.ConeGeometry(.36, 1.45 - Math.abs(i) * .22, 5), i % 2 ? '#e6dfcc' : '#f4efe2'); g.add(at(k, i * .4, 2.55 + Math.abs(i) * .12, 1.62 - Math.abs(i) * .1, Math.PI - .12, 0, 0)); }
-  // ruce: jedna s mincí, druhá na pultu
-  g.add(limb([1.45, 3, .3], [2.6, 2.7, 1.5], .42, .34, '#e3d1ad'), limb([2.6, 2.7, 1.5], [2.75, 4.0, 2.3], .34, .3, '#e3d1ad'), at(ico(.46, '#ecdcbc', .08), 2.75, 4.2, 2.4));
-  g.add(at(cyl(.5, .5, .14, 10, '#ffc94a', 0, { metalness: .4, roughness: .35 }), 2.8, 4.95, 2.45, 1.35, 0, .2));
-  g.add(limb([-1.45, 3, .3], [-2.4, 2.9, 2.2], .42, .34, '#e3d1ad'), at(ico(.48, '#ecdcbc', .08), -2.45, 2.95, 2.55)); return g; }
+  // ruce: R drží minci, L leží na pultu
+  g.add(J('ArmR', limb([1.45, 3, .3], [2.6, 2.7, 1.5], .42, .34, '#e3d1ad')), J('ForeR', limb([2.6, 2.7, 1.5], [2.75, 4.0, 2.3], .34, .3, '#e3d1ad'), at(ico(.46, '#ecdcbc', .08), 2.75, 4.2, 2.4)));
+  g.add(J('Item', at(cyl(.5, .5, .14, 10, '#ffc94a', 0, { metalness: .4, roughness: .35 }), 2.8, 4.95, 2.45, 1.35, 0, .2)));
+  g.add(J('ArmL', limb([-1.45, 3, .3], [-2.6, 2.5, 1.2], .42, .36, '#e3d1ad')), J('ForeL', limb([-2.6, 2.5, 1.2], [-2.45, 2.95, 2.5], .36, .32, '#e3d1ad'), at(ico(.48, '#ecdcbc', .08), -2.45, 2.95, 2.55))); return g; }
 
 export function stump() { seed(23); const g = new T.Group(), B = '#7d5a43', B2 = '#6a4a37';
   g.add(lathe([[0, 0], [2.5, 0], [2.0, .8], [1.75, 2.4], [1.8, 4.2], [2.05, 5.4]], 11, B, .12), at(cyl(1.95, 1.95, .2, 11, '#d9b27c', .05), 0, 5.4, 0));
   for (const r of [1.4, .85, .35]) g.add(at(mesh(new T.TorusGeometry(r, .05, 3, 11), '#a87b4c'), 0, 5.52, 0, Math.PI / 2));
   for (let i = 0; i < 6; i++) { const a = i * 1.05 + .3; g.add(limb([Math.cos(a) * 1.6, .9, Math.sin(a) * 1.6], [Math.cos(a) * 3.1, .05, Math.sin(a) * 3.1], .55, .18, B2)); }
   // výhonek s listy
-  g.add(limb([.3, 5.4, 0], [.6, 6.4, .1], .18, .1, B2)); for (const [x, y, z, r] of [[1.0, 6.45, .3, .5], [.2, 6.6, .1, .45], [.65, 6.95, .1, .5]]) { const l = ico(r, R() > .5 ? '#7fae45' : '#94bd52', .16); l.scale.y = .65; g.add(at(l, x, y, z)); }
+  const sap = J('Hat', limb([.3, 5.4, 0], [.6, 6.4, .1], .18, .1, B2)); for (const [x, y, z, r] of [[1.0, 6.45, .3, .5], [.2, 6.6, .1, .45], [.65, 6.95, .1, .5]]) { const l = ico(r, R() > .5 ? '#7fae45' : '#94bd52', .16); l.scale.y = .65; sap.add(at(l, x, y, z)); } g.add(sap);
   // choroše na boku
   for (const [y, a, r] of [[4.7, 2.5, .95], [3.8, 2.75, .8], [4.4, .35, .7]]) { const f = lathe([[0, .35], [r * .7, .25], [r, 0], [r * .8, -.12], [0, -.1]], 9, '#e8893a', .04); g.add(at(f, Math.cos(a) * 1.9, y, Math.sin(a) * 1.7)); }
   // obličej: velké ospalé oči, nos ze suku, lišejníkový knír, tyrkysová šála
-  for (const x of [-.72, .72]) { g.add(at(ico(.48, '#fbf4e2', 0, 2), x, 3.95, 1.42), at(ico(.2, '#2f2622', 0, 1), x * .92, 3.88, 1.86)); const l = lathe([[.56, 0], [.42, .36], [0, .56]], 9, B2, .02); g.add(at(l, x, 4.05, 1.4, .05, 0, x > 0 ? -.18 : .18)); }
+  for (const x of [-.72, .72]) { g.add(J('Eyes', at(ico(.48, '#fbf4e2', 0, 2), x, 3.95, 1.42), at(ico(.2, '#2f2622', 0, 1), x * .92, 3.88, 1.86))); const l = lathe([[.56, 0], [.42, .36], [0, .56]], 9, B2, .02); g.add(at(l, x, 4.05, 1.4, .05, 0, x > 0 ? -.18 : .18)); }
   g.add(at(ico(.42, B2, .12), 0, 3.4, 1.85)); for (const d of [-1, 1]) for (let i = 0; i < 3; i++) { const k = mesh(new T.ConeGeometry(.34, 1.7 - i * .3, 6), ['#cddfb8', '#b9cfa2', '#a9c190'][i]); g.add(at(k, d * (.75 - i * .18), 2.98 - i * .22, 1.85 - i * .03, 0, 0, d * -(1.75 + i * .45))); }
   g.add(at(lathe([[1.85, .3], [2.15, .1], [2.1, -.35], [1.8, -.45]], 11, '#2f8f8b', .06), 0, 2.3, 0), at(box(.7, 1.7, .2, '#27797a', .06), 1.1, 1.35, 1.92, -.1, 0, .12));
-  g.add(limb([1.6, 3, .4], [2.9, 2.6, 1.3], .38, .3, B2), limb([2.9, 2.6, 1.3], [2.9, 4.1, 2.2], .3, .24, B2), at(ico(.42, B, .14), 2.9, 4.25, 2.25), at(cyl(.5, .5, .14, 10, '#ffc94a', 0, { metalness: .4, roughness: .35 }), 2.95, 5, 2.3, 1.35, 0, .2));
-  g.add(limb([-1.6, 3, .4], [-2.5, 2.9, 2.3], .38, .28, B2), at(ico(.44, B, .14), -2.55, 2.95, 2.6)); return g; }
+  // ruce: R drží svitek s úkolem
+  g.add(J('ArmR', limb([1.6, 3, .4], [2.9, 2.6, 1.3], .38, .3, B2)), J('ForeR', limb([2.9, 2.6, 1.3], [2.9, 4.1, 2.2], .3, .24, B2), at(ico(.42, B, .14), 2.9, 4.25, 2.25)));
+  g.add(J('Item', at(cyl(.3, .3, 1.7, 8, '#f1e3c6', .02), 2.95, 4.75, 2.35, 0, 0, 1.35), at(cyl(.34, .34, .3, 8, '#c8442f', 0), 2.95, 4.75, 2.35, 0, 0, 1.35)));
+  g.add(J('ArmL', limb([-1.6, 3, .4], [-2.8, 2.4, 1.2], .38, .32, B2)), J('ForeL', limb([-2.8, 2.4, 1.2], [-2.55, 2.95, 2.5], .32, .28, B2), at(ico(.44, B, .14), -2.55, 2.95, 2.6))); return g; }
 
 export function stall() { seed(5); const g = new T.Group();
   // pult z padlého kmene

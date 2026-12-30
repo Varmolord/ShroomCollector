@@ -265,7 +265,7 @@ for _, zone in ipairs(WorldMap.Zones) do
 	if distance > 0 then
 		zone.DirX, zone.DirZ = zone.X / distance, zone.Z / distance
 		local stop = distance - zone.Radius
-		table.insert(WorldMap.Paths, { DirX = zone.DirX, DirZ = zone.DirZ, Stop = stop, Height = zone.Elevation, Phase = zone.Level })
+		table.insert(WorldMap.Paths, { Name = zone.Name, DirX = zone.DirX, DirZ = zone.DirZ, Stop = stop, Height = zone.Elevation, Phase = zone.Level })
 		-- Stánek stojí kousek za vstupem, čelem k cestě.
 		table.insert(WorldMap.Stands, {
 			X = zone.DirX * (stop + 12) - zone.DirZ * 24,
@@ -278,7 +278,7 @@ end
 do
 	local camp = WorldMap.QuestCamp
 	local distance = length(camp.X, camp.Z)
-	table.insert(WorldMap.Paths, { DirX = camp.X / distance, DirZ = camp.Z / distance, Stop = distance - 30, Height = camp.Height, Phase = 0 })
+	table.insert(WorldMap.Paths, { Name = "Barkley", DirX = camp.X / distance, DirZ = camp.Z / distance, Stop = distance - 30, Height = camp.Height, Phase = 0 })
 end
 
 -- O kolik se cesta v dané vzdálenosti od vesnice stáčí do strany.
@@ -483,6 +483,14 @@ function WorldMap.IsClear(x, z, space)
 	for _, bridge in ipairs(WorldMap.Bridges) do
 		if length(x - bridge.From.X, z - bridge.From.Z) < 9 + space or length(x - bridge.To.X, z - bridge.To.Z) < 9 + space then
 			return false
+		end
+	end
+	for _, zone in ipairs(WorldMap.Zones) do
+		if zone.Distance > 0 then
+			local gateX, gateZ = WorldMap.Entrance(zone, -10)
+			if length(x - gateX, z - gateZ) < 13 + space then
+				return false -- brána do zóny
+			end
 		end
 	end
 	return length(x - WorldMap.QuestCamp.X, z - WorldMap.QuestCamp.Z) >= 20 + space

@@ -7,6 +7,7 @@ local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local Creatures = require(script.Parent:WaitForChild("Creatures"))
+local Npcs = require(script.Parent:WaitForChild("Npcs"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local Trees = require(script.Parent:WaitForChild("Trees"))
 
@@ -145,6 +146,8 @@ function Effects.Play(kind, info)
 		floatText(info.Position, "-" .. info.Damage, Theme.Red, 28)
 	elseif kind == "Throw" then
 		Creatures.Throw(info)
+	elseif kind == "Sold" then
+		Npcs.PayOut(info)
 	elseif kind == "FruitFall" then
 		Trees.Fall(info)
 	elseif kind == "Collect" then
@@ -163,23 +166,6 @@ function Effects.StartRainbow()
 			local cap = model:FindFirstChild("Cap", true)
 			if cap then
 				cap.Color = color
-			end
-		end
-	end)
-end
-
--- Obchodníci a zadavatel úkolů se jemně pohupují, aby nepůsobili jako sochy.
-function Effects.StartNpcs()
-	local rest = setmetatable({}, { __mode = "k" })
-	RunService.Heartbeat:Connect(function()
-		local camera = workspace.CurrentCamera.CFrame.Position
-		for index, model in ipairs(CollectionService:GetTagged("Npc")) do
-			if model.PrimaryPart then
-				rest[model] = rest[model] or model:GetPivot()
-				if (rest[model].Position - camera).Magnitude < 90 then
-					local phase = os.clock() * 1.8 + index
-					model:PivotTo(rest[model] * CFrame.new(0, math.sin(phase) * 0.06, 0) * CFrame.Angles(0, math.sin(phase * 0.4) * 0.05, math.sin(phase * 0.5) * 0.02))
-				end
 			end
 		end
 	end)

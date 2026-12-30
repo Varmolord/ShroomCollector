@@ -51,6 +51,11 @@ Houby rostou jen kolem hráčů a hledají si povrch samy, takže terén může 
 
 Modely se generují z `assets/source` (`npm install && node build.mjs`), spolu s nimi i `src/tools/ModelManifest.luau`.
 
+### Cedule a postavy
+
+Rozcestníky ve vesnici (`ArrowSign`) a brány zón (`ZoneGate`) staví `WorldBuilder`, text na desky maluje sám podle `WorldMap`.
+Pohyby obchodníka a Barkleyho jsou v `src/client/Ui/Npcs.luau`, klouby v `src/shared/Modules/NpcRigs.luau`. Animace běží jen u hráče, server je neposílá.
+
 ## Nepřátelé a lesní plody
 
 Vlastnosti veverky (HP, rychlost, poškození, dohled) jsou v `src/shared/Modules/EnemyData.luau`, chování v

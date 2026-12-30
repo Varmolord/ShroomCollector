@@ -509,6 +509,28 @@ do
 	end
 	E.SellAll(p)
 
+	-- Animace postav: ruce dosáhnou na cíl a paže se nenatahují.
+	local Rigs, Npcs = w.load("src/shared/Modules/NpcRigs.luau"), w.load("src/client/Ui/Npcs.luau")
+	for _, name in { "Merchant", "QuestMaster" } do
+		local rig = Rigs[name]
+		local shoulder, elbow, hand = Rigs.SolveArm(rig.R, rig.R.Hand)
+		check("klidová póza ruky sedí: " .. name, (hand - rig.R.Hand).Magnitude < 0.05)
+		for action, info in Npcs.Actions do
+			for step = 0, 20 do
+				local t = info.Duration * step / 20
+				local pose = Npcs.RestPose(rig)
+				info.Play(pose, t, rig, 1)
+				for _, side in { "R", "L" } do
+					local a, f = Rigs.SolveArm(rig[side], pose[side])
+					local joined = (a * rig[side].Elbow - f * rig[side].Elbow).Magnitude
+					if joined > 0.02 or (a * rig[side].Shoulder - rig[side].Shoulder).Magnitude > 0.02 then
+						check("paže drží pohromadě: " .. name .. " " .. action, false)
+					end
+				end
+			end
+		end
+	end
+
 	local Enemy = w.load(S .. "EnemyService.luau")
 	local sq = EnemyData.Squirrel
 	local D = Enemy.Decide

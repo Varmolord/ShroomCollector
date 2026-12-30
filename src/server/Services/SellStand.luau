@@ -3,6 +3,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local WorldMap = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("WorldMap"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
 
@@ -88,7 +89,14 @@ function SellStand.Start()
 	local prompts = CollectionService:GetTagged("SellPrompt")
 	if #prompts > 0 then
 		for _, prompt in ipairs(prompts) do
-			prompt.Triggered:Connect(Economy.SellAll)
+			local stand = prompt:FindFirstAncestor("SellStand")
+			local npc = stand and stand:FindFirstChild("Merchant")
+			prompt.Triggered:Connect(function(player)
+				local coins = Economy.SellAll(player)
+				if coins > 0 and npc then
+					Remotes.Effect:FireAllClients("Sold", { Npc = npc, Coins = coins, By = player })
+				end
+			end)
 		end
 		return
 	end

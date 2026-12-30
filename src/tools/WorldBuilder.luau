@@ -112,6 +112,7 @@ function WorldBuilder.PrepareModels(source)
 			template:SetAttribute("Hex", info.Color)
 			template:SetAttribute("Leaf", info.Leaf)
 			template:SetAttribute("Bark", info.Bark)
+			template:SetAttribute("Joint", info.Joint)
 			template:SetAttribute("Offset", CFrame.new(best.Position - asset.Origin) * best.Rotation)
 			if PRECISE[name] then
 				-- Nastavit to jde jen v editoru; když to verze Studia odmítne, zůstane kolize z importu.
@@ -866,13 +867,21 @@ local function createFruitTree(models, asset, cframe, options, random)
 	return model
 end
 
+-- Postava, kterou u hráče rozhýbe Ui/Npcs. Kloub zůstává na dílech jako atribut.
+local function createNpc(models, name, cframe, scale, parent)
+	local model = create(models, name, cframe, { Parent = parent, Scale = scale })
+	model:SetAttribute("Origin", cframe)
+	model:SetAttribute("Scale", scale)
+	CollectionService:AddTag(model, "Npc")
+end
+
 local function buildStand(models, parent, stand)
 	local at = CFrame.new(stand.X, WorldMap.Height(stand.X, stand.Z), stand.Z) * CFrame.Angles(0, math.rad(stand.Yaw) + math.pi, 0)
 	local model = Instance.new("Model")
 	model.Name = "SellStand"
 	create(models, "Stall", at, { Parent = model })
 	part(model, { Name = "Step", Size = Vector3.new(6, 1.2, 4), CFrame = at * CFrame.new(0, 0.6, -0.4), Color = rgb(138, 95, 63) })
-	CollectionService:AddTag(create(models, "Merchant", at * CFrame.new(0, 1.15, -0.2), { Parent = model }), "Npc")
+	createNpc(models, "Merchant", at * CFrame.new(0, 1.15, -0.2), 1, model)
 	local anchor = prompt(model, at * CFrame.new(0, 3.5, 4), Vector3.new(8, 2, 2), "SellPrompt", "Sell all", "Mr. Porcini")
 	billboard(anchor, { "Sell Mushrooms" }, Vector2.new(12, 2.2), 11.5, 110)
 	model.Parent = parent
@@ -886,7 +895,7 @@ local function buildCamp(models, parent)
 	local model = Instance.new("Model")
 	model.Name = "QuestCamp"
 	create(models, "Camp", at, { Parent = model })
-	CollectionService:AddTag(create(models, "QuestMaster", at, { Parent = model, Scale = 1.15 }), "Npc")
+	createNpc(models, "QuestMaster", at, 1.15, model)
 	create(models, "Lantern", at * CFrame.new(-13, 0, 4), { Parent = model })
 	create(models, "Lantern", at * CFrame.new(12, 0, 0), { Parent = model })
 	local anchor = prompt(model, at * CFrame.new(0, 3.5, 3), Vector3.new(4, 4, 2), "QuestPrompt", "Talk", "Barkley")
@@ -903,14 +912,52 @@ local function buildBridge(models, parent, bridge)
 	part(model, { Name = "Floor", Size = Vector3.new(WorldMap.BridgeLength + 1, 1, 7.6), CFrame = at * CFrame.new(0, -0.5, 0), Transparency = 1 })
 end
 
-local function signpost(parent, x, z, color, lines)
-	local base = Vector3.new(x, WorldMap.Height(x, z), z)
-	local model = Instance.new("Model")
-	model.Name = "Sign"
-	part(model, { Size = Vector3.new(0.8, 9, 0.8), CFrame = CFrame.new(base + Vector3.new(0, 3.5, 0)), Color = rgb(110, 76, 59) })
-	local board = part(model, { Size = Vector3.new(2.4, 2.4, 2.4), CFrame = CFrame.new(base + Vector3.new(0, 8.6, 0)) * CFrame.Angles(0, math.rad(45), 0), Color = color, Material = M.SmoothPlastic })
-	billboard(board, lines, Vector2.new(15, 4.4), 4.2, 230)
-	model.Parent = parent
+-- Text namalovaný na desce cedule, z obou stran.
+local function paintText(parent, cframe, size, lines)
+	local board = part(parent, { Name = "Text", Size = Vector3.new(size.X, size.Y, 0.1), CFrame = cframe, Transparency = 1, CanCollide = false, CanQuery = false })
+	for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+		local gui = Instance.new("SurfaceGui")
+		gui.Face = face
+		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
+		gui.PixelsPerStud = 40
+		gui.LightInfluence = 1
+		gui.ZOffset = 1
+		for index, text in ipairs(lines) do
+			local label = Instance.new("TextLabel")
+			label.BackgroundTransparency = 1
+			label.Position = UDim2.fromScale(0, index == 1 and 0 or 0.62)
+			label.Size = UDim2.fromScale(1, #lines == 1 and 1 or (index == 1 and 0.64 or 0.36))
+			label.Font = Enum.Font.FredokaOne
+			label.Text = text
+			label.TextScaled = true
+			label.TextColor3 = rgb(74, 48, 34)
+			label.Parent = gui
+		end
+		gui.Parent = board
+	end
+end
+
+-- Rozcestník ve vesnici: šipka míří po cestě.
+local function buildArrowSign(models, parent, path, text)
+	local along, side = WorldMap.HubRadius - 6, 9
+	local x, z = path.DirX * along - path.DirZ * side, path.DirZ * along + path.DirX * side
+	local position = Vector3.new(x, WorldMap.Height(x, z), z)
+	-- Osa X modelu (hrot šipky) míří od vesnice ven.
+	local at = CFrame.lookAt(position, position + Vector3.new(path.DirX, 0, path.DirZ)) * CFrame.Angles(0, math.rad(90), 0)
+	local model = create(models, "ArrowSign", at, { Parent = parent })
+	paintText(model, at * CFrame.new(0.35, 6.1, 0), Vector3.new(4.6, 1.25, 0), { text })
+	-- Text musí být až před deskou, která je 1.1 studu silná.
+	model.Text.Size = Vector3.new(4.6, 1.25, 1.16)
+end
+
+-- Brána u vstupu do zóny, hráč pod ní prochází.
+local function buildGate(models, parent, zone)
+	local x, z = WorldMap.Entrance(zone, -10)
+	local position = Vector3.new(x, WorldMap.Height(x, z), z)
+	local at = CFrame.lookAt(position, position + Vector3.new(zone.DirX, 0, zone.DirZ))
+	local model = create(models, "ZoneGate", at, { Parent = parent, Colors = { ["#3fa0a0"] = zone.Color } })
+	paintText(model, at * CFrame.new(0, 11.4, 0), Vector3.new(11.6, 2.8, 0), { zone.Name, "Level " .. zone.Level })
+	model.Text.Size = Vector3.new(11.6, 2.8, 0.6)
 end
 
 local function buildVillage(models, parent, random)
@@ -1046,12 +1093,12 @@ function WorldBuilder.Build()
 	end
 	for _, zone in ipairs(WorldMap.Zones) do
 		if zone.Distance > 0 then
-			local x, z = WorldMap.Entrance(zone, -8)
-			signpost(places, x + zone.DirZ * 13, z - zone.DirX * 13, zone.Color, { zone.Name, "Level " .. zone.Level })
+			buildGate(models, places, zone)
 		end
 	end
-	local trail = WorldMap.Paths[#WorldMap.Paths]
-	signpost(places, trail.DirX * 58 - trail.DirZ * 11, trail.DirZ * 58 + trail.DirX * 11, rgb(39, 121, 122), { "Barkley", "Quests" })
+	for _, path in ipairs(WorldMap.Paths) do
+		buildArrowSign(models, places, path, path.Name)
+	end
 	world.Parent = workspace
 
 	if recording then
