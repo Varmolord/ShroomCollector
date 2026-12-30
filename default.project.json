@@ -3,25 +3,50 @@
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
-      "Modules": { "$path": "src/shared/Modules", "$ignoreUnknownInstances": true },
-      "ShiftSprintConfiguration": { "$path": "src/shared/ShiftSprintConfiguration.luau" },
+      "Modules": {
+        "$path": "src/shared/Modules"
+      },
+      "ShiftSprintConfiguration": {
+        "$path": "src/shared/ShiftSprintConfiguration.luau"
+      },
       "Remotes": {
         "$className": "Folder",
-        "$ignoreUnknownInstances": true,
-        "GetShroomDex": { "$className": "RemoteEvent" },
-        "NotifyNewMushroom": { "$className": "RemoteEvent" }
+        "$ignoreUnknownInstances": false,
+        "NotifyNewMushroom": {
+          "$className": "RemoteEvent"
+        },
+        "State": {
+          "$className": "RemoteEvent"
+        },
+        "Popup": {
+          "$className": "RemoteEvent"
+        },
+        "Effect": {
+          "$className": "RemoteEvent"
+        },
+        "Action": {
+          "$className": "RemoteFunction"
+        }
       }
     },
-    "ServerScriptService": { "$path": "src/server", "$ignoreUnknownInstances": true },
+    "ServerScriptService": {
+      "$path": "src/server"
+    },
     "StarterPlayer": {
-      "StarterPlayerScripts": { "$path": "src/client", "$ignoreUnknownInstances": true },
-      "StarterCharacterScripts": { "$path": "src/character", "$ignoreUnknownInstances": true }
+      "StarterPlayerScripts": {
+        "$path": "src/client"
+      },
+      "StarterCharacterScripts": {
+        "$path": "src/character"
+      }
     },
     "StarterGui": {
       "NewMushroomUI": {
         "$className": "ScreenGui",
         "$ignoreUnknownInstances": true,
-        "NewShroom": { "$path": "src/gui/NewMushroomUI/NewShroom.client.luau" }
+        "NewShroom": {
+          "$path": "src/gui/NewMushroomUI/NewShroom.client.luau"
+        }
       }
     },
     "Workspace": {
@@ -31,8 +56,12 @@
         "SpawnPoint01": {
           "$className": "Folder",
           "$ignoreUnknownInstances": true,
-          "Spawner01": { "$path": "src/world/SpawnPoint01/Spawner01.server.luau" },
-          "SpawnConfig01": { "$path": "src/world/SpawnPoint01/SpawnConfig01.luau" }
+          "Spawner01": {
+            "$path": "src/world/SpawnPoint01/Spawner01.server.luau"
+          },
+          "SpawnConfig01": {
+            "$path": "src/world/SpawnPoint01/SpawnConfig01.luau"
+          }
         }
       }
     }

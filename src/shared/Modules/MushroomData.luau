@@ -12,11 +12,11 @@ local Mushrooms = {
 		MinSize = 1,                                         -- Minimální scale velikost modelu
 		MaxSize = 3,                                         -- Maximální velikost
 		CapColor = Color3.fromRGB(255, 0, 0),
-		StemColor = Color3.fromRGB(255, 2550, 255),          -- Výchozí barva modelu
+		StemColor = Color3.fromRGB(255, 255, 255),          -- Výchozí barva modelu
 
 		-- 💰 HODNOTA A RARITA
 		MinValue = 5,                                       -- Minimální hodnota (např. při prodeji)
-		MaxValue = 50,                                       -- Maximální hodnota
+		MaxValue = 20,                                       -- Maximální hodnota
 		Rarity = "Uncommon", 
 		RarityColor = Color3.fromRGB(54, 54, 54), 
 		RarityLevel = 1,-- Rarita ("Common", "Rare", "Epic"…)
@@ -104,8 +104,8 @@ local Mushrooms = {
 		StemColor = Color3.fromRGB(0, 255, 255),          -- Výchozí barva modelu
 
 		-- 💰 HODNOTA A RARITA
-		MinValue = 10,                                       -- Minimální hodnota (např. při prodeji)
-		MaxValue = 250,                                       -- Maximální hodnota
+		MinValue = 30,                                       -- Minimální hodnota (např. při prodeji)
+		MaxValue = 90,                                       -- Maximální hodnota
 		Rarity = "Rare", 
 		RarityColor = Color3.fromRGB(0, 85, 127), 
 		RarityLevel = 2,-- Rarita ("Common", "Rare", "Epic"…)
@@ -127,7 +127,7 @@ local Mushrooms = {
 		-- 🎁 ODMĚNY
 		RewardData = {
 			Coins = { Min = 10, Max = 25 },                  -- Rozmezí coinů
-			XP = { Min = 5, Max = 10 },                      -- Zkušenosti za sběr
+			XP = { Min = 15, Max = 25 },                      -- Zkušenosti za sběr
 			Items = {}                                       -- Volitelné předměty (dropy)
 		},
 
@@ -190,11 +190,11 @@ local Mushrooms = {
 		MinSize = 1,                                         -- Minimální scale velikost modelu
 		MaxSize = 3,                                         -- Maximální velikost
 		CapColor = Color3.fromRGB(0, 170, 0),
-		StemColor = Color3.fromRGB(255, 2550, 255),          -- Výchozí barva modelu
+		StemColor = Color3.fromRGB(255, 255, 255),          -- Výchozí barva modelu
 
 		-- 💰 HODNOTA A RARITA
-		MinValue = 10,                                       -- Minimální hodnota (např. při prodeji)
-		MaxValue = 10000,                                       -- Maximální hodnota
+		MinValue = 150,                                       -- Minimální hodnota (např. při prodeji)
+		MaxValue = 900,                                       -- Maximální hodnota
 		Rarity = "Rare", 
 		RarityColor = Color3.fromRGB(0, 85, 127),
 		RarityLevel = 3,-- Rarita ("Common", "Rare", "Epic"…)
@@ -206,8 +206,8 @@ local Mushrooms = {
 		MaxSpawn = 2,                                        -- Kolik těchto hub může být současně ve světě
 
 		-- ❤️ BOSS STATY (jen pokud je boss typ)
-		MinHP = 10,                                         -- Minimální HP pro boss houby (ClickBoss)
-		MaxHP = 10000,                                         -- Maximální HP
+		MinHP = 25,                                         -- Minimální HP pro boss houby (ClickBoss)
+		MaxHP = 200,                                         -- Maximální HP
 
 		-- 🔁 RESPAWN / DESPAWN
 		RespawnDelay = 300,                                   -- Po kolika sekundách může být houba znovu spawnutá
@@ -216,7 +216,7 @@ local Mushrooms = {
 		-- 🎁 ODMĚNY
 		RewardData = {
 			Coins = { Min = 10, Max = 25 },                  -- Rozmezí coinů
-			XP = { Min = 5, Max = 10 },                      -- Zkušenosti za sběr
+			XP = { Min = 60, Max = 100 },                      -- Zkušenosti za sběr
 			Items = {}                                       -- Volitelné předměty (dropy)
 		},
 
@@ -278,11 +278,11 @@ local Mushrooms = {
 		MinSize = 1,                                         -- Minimální scale velikost modelu
 		MaxSize = 3,                                         -- Maximální velikost
 		CapColor = Color3.fromRGB(255, 255, 0),
-		StemColor = Color3.fromRGB(255, 2550, 255),          -- Výchozí barva modelu
+		StemColor = Color3.fromRGB(255, 255, 255),          -- Výchozí barva modelu
 
 		-- 💰 HODNOTA A RARITA
-		MinValue = 10,                                       -- Minimální hodnota (např. při prodeji)
-		MaxValue = 100,                                       -- Maximální hodnota
+		MinValue = 80,                                       -- Minimální hodnota (např. při prodeji)
+		MaxValue = 250,                                       -- Maximální hodnota
 		Rarity = "Epic", 
 		RarityColor = Color3.fromRGB(170, 0, 255),
 		RarityLevel = 3,-- Rarita ("Common", "Rare", "Epic"…)
@@ -304,7 +304,7 @@ local Mushrooms = {
 		-- 🎁 ODMĚNY
 		RewardData = {
 			Coins = { Min = 10, Max = 25 },                  -- Rozmezí coinů
-			XP = { Min = 5, Max = 10 },                      -- Zkušenosti za sběr
+			XP = { Min = 30, Max = 50 },                      -- Zkušenosti za sběr
 			Items = {}                                       -- Volitelné předměty (dropy)
 		},
 
@@ -367,11 +367,11 @@ local Mushrooms = {
 		MaxSize = 5,                                         -- Maximální velikost
 		CapColor = Color3.fromRGB(255, 255, 0),
 		RainbowColor = true,
-		StemColor = Color3.fromRGB(255, 2550, 255),          -- Výchozí barva modelu
+		StemColor = Color3.fromRGB(255, 255, 255),          -- Výchozí barva modelu
 
 		-- 💰 HODNOTA A RARITA
-		MinValue = 50,                                       -- Minimální hodnota (např. při prodeji)
-		MaxValue = 1000,                                       -- Maximální hodnota
+		MinValue = 500,                                       -- Minimální hodnota (např. při prodeji)
+		MaxValue = 1500,                                       -- Maximální hodnota
 		Rarity = "Epic", 
 		RarityColor = Color3.fromRGB(170, 0, 255),
 		RarityLevel = 5,-- Rarita ("Common", "Rare", "Epic"…)
@@ -380,7 +380,9 @@ local Mushrooms = {
 		-- ⚙️ SCHOPNOSTI A LOGIKA
 		Abilities = { "PlayerCountBoss" },                         -- Typ interakce (Clickable, ClickBoss, Timed, Exploding, atd.)
 		MinPlayers = 1,
-		MaxPlayers = 5,
+		MaxPlayers = 5,                                       -- S kolika hráči se sběr ještě zrychluje
+		GatherRadius = 18,                                    -- Poloměr kruhu, ve kterém se stojí
+		GatherSeconds = 60,                                   -- Jak dlouho to trvá jednomu hráči
 		Lifetime = 600,                                       -- Jak dlouho houba vydrží na mapě (v sekundách)
 		MaxSpawn = 3,                                        -- Kolik těchto hub může být současně ve světě
 
@@ -395,7 +397,7 @@ local Mushrooms = {
 		-- 🎁 ODMĚNY
 		RewardData = {
 			Coins = { Min = 10, Max = 25 },                  -- Rozmezí coinů
-			XP = { Min = 5, Max = 10 },                      -- Zkušenosti za sběr
+			XP = { Min = 150, Max = 250 },                      -- Zkušenosti za sběr
 			Items = {}                                       -- Volitelné předměty (dropy)
 		},
 

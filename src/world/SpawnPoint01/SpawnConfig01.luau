@@ -1,13 +1,12 @@
-local config = {
-	SpawnCooldown = 5, -- kolik sekund mezi spawny
+return {
+	SpawnCooldown = 2, -- sekundy mezi houbami pro jednoho hráče na poli, s více hráči se zkracuje
+	MinCooldown = 0.4,
 	MaxShroomSpawn = 50,
 	Mushrooms = {
-		{ id = "Red", chance = 99 }, -- Red shroom
-		{ id = "Iced", chance = 12.5 }, -- Iced shroom
-		{ id = "Click", chance = 25 }, -- ClickBoss
-		{ id = "Sun", chance = 12.5 }, -- Sun shroom
-		{ id = "Rainbow", chance = 6.25 }, -- PlayerCount mushrooom
-	}
+		{ id = "Red", chance = 99 },
+		{ id = "Iced", chance = 12.5 },
+		{ id = "Click", chance = 10 }, -- klikací boss
+		{ id = "Sun", chance = 12.5 },
+		{ id = "Rainbow", chance = 4 }, -- houba pro více hráčů
+	},
 }
-
-return config

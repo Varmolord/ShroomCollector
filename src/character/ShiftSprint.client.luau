@@ -1,34 +1,38 @@
-local player = game.Players.LocalPlayer
-local character = player.Character or player.CharacterAdded:Wait()
-local humanoid = character:WaitForChild("Humanoid")
-
-local camera = game.Workspace.CurrentCamera
-
-local UIS = game:GetService("UserInputService")
+-- Sprint: Shift na klávesnici, L3 na ovladači, tlačítko na mobilu.
+local ContextActionService = game:GetService("ContextActionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
-local Configuration = require(game.ReplicatedStorage:WaitForChild("ShiftSprintConfiguration"))
+local Configuration = require(ReplicatedStorage:WaitForChild("ShiftSprintConfiguration"))
+local ACTION = "Sprint"
 
-function IsWalking()
-	if humanoid.MoveDirection.Magnitude > 0 then
-		return true
-	else
-		return false
+local player = Players.LocalPlayer
+local humanoid = script.Parent:WaitForChild("Humanoid")
+local held = false
+local running = nil
+
+local function update()
+	local bonus = player:GetAttribute("SpeedBonus") or 0
+	local shouldRun = held and humanoid.MoveDirection.Magnitude > 0
+	humanoid.WalkSpeed = (shouldRun and Configuration.RunSpeed or Configuration.WalkSpeed) + bonus
+	if shouldRun ~= running then
+		running = shouldRun
+		TweenService:Create(
+			workspace.CurrentCamera,
+			TweenInfo.new(Configuration.TweenFovDuration, Enum.EasingStyle.Linear),
+			{ FieldOfView = shouldRun and Configuration.RunFov or Configuration.WalkFov }
+		):Play()
 	end
 end
 
-UIS.InputBegan:Connect(function(key, proccess)
-	if key.KeyCode == Configuration.RunKey then
-		if IsWalking() then
-			humanoid.WalkSpeed = Configuration.RunSpeed
-			TweenService:Create(camera, TweenInfo.new(Configuration.TweenFovDuration, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut), {FieldOfView = Configuration.RunFov}):Play()
-		end
-	end
-end)
+ContextActionService:BindAction(ACTION, function(_, state)
+	held = state == Enum.UserInputState.Begin
+	update()
+	return Enum.ContextActionResult.Pass
+end, true, Configuration.RunKey, Enum.KeyCode.ButtonL3)
+ContextActionService:SetTitle(ACTION, "Run")
 
-UIS.InputEnded:Connect(function(key, proccess)
-	if key.KeyCode == Configuration.RunKey then
-		humanoid.WalkSpeed = Configuration.WalkSpeed
-		TweenService:Create(camera, TweenInfo.new(Configuration.TweenFovDuration, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut), {FieldOfView = Configuration.WalkFov}):Play()
-	end
-end)
+humanoid:GetPropertyChangedSignal("MoveDirection"):Connect(update)
+player:GetAttributeChangedSignal("SpeedBonus"):Connect(update)
+update()

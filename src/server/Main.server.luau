@@ -1,0 +1,75 @@
+-- Spouští server hry: data hráčů, výkup a komunikaci s klientem.
+local MarketplaceService = game:GetService("MarketplaceService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local Gamepasses = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Gamepasses"))
+local Services = script.Parent:WaitForChild("Services")
+local Economy = require(Services:WaitForChild("Economy"))
+local PlayerData = require(Services:WaitForChild("PlayerData"))
+local SellStand = require(Services:WaitForChild("SellStand"))
+
+local ACTION_INTERVAL = 0.1
+local lastAction = {}
+
+local function onPlayerAdded(player)
+	local data = PlayerData.Open(player)
+	if not data then
+		return
+	end
+
+	local leaderstats = Instance.new("Folder")
+	leaderstats.Name = "leaderstats"
+	for _, name in ipairs({ "Level", "Coins" }) do
+		local value = Instance.new("IntValue")
+		value.Name = name
+		value.Value = data[name]
+		value.Parent = leaderstats
+	end
+	leaderstats.Parent = player
+
+	Economy.MarkDirty(player)
+	Economy.CheckGamepasses(player)
+end
+
+Remotes.Action.OnServerInvoke = function(player, action, argument)
+	if action == "ready" then
+		return Economy.Snapshot(player)
+	end
+	local now = os.clock()
+	if now - (lastAction[player] or 0) < ACTION_INTERVAL then
+		return false
+	end
+	lastAction[player] = now
+	if action == "buy" then
+		return Economy.Buy(player, argument)
+	end
+	return false
+end
+
+MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
+	if purchased and passId == Gamepasses.RARITY_BOOST then
+		Economy.SetRarityPass(player, true)
+		Economy.Popup(player, "Thank you! Rare mushrooms now grow more often for you", "good")
+	end
+end)
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+for _, player in ipairs(Players:GetPlayers()) do
+	task.spawn(onPlayerAdded, player)
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	lastAction[player] = nil
+	PlayerData.Close(player)
+	Economy.Forget(player)
+end)
+
+PlayerData.Start()
+SellStand.Start()
+
+while true do
+	task.wait(0.1)
+	Economy.Flush()
+end
