@@ -1,0 +1,40 @@
+{
+  "name": "ShroomCollector",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Modules": { "$path": "src/shared/Modules", "$ignoreUnknownInstances": true },
+      "ShiftSprintConfiguration": { "$path": "src/shared/ShiftSprintConfiguration.luau" },
+      "Remotes": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "GetShroomDex": { "$className": "RemoteEvent" },
+        "NotifyNewMushroom": { "$className": "RemoteEvent" }
+      }
+    },
+    "ServerScriptService": { "$path": "src/server", "$ignoreUnknownInstances": true },
+    "StarterPlayer": {
+      "StarterPlayerScripts": { "$path": "src/client", "$ignoreUnknownInstances": true },
+      "StarterCharacterScripts": { "$path": "src/character", "$ignoreUnknownInstances": true }
+    },
+    "StarterGui": {
+      "NewMushroomUI": {
+        "$className": "ScreenGui",
+        "$ignoreUnknownInstances": true,
+        "NewShroom": { "$path": "src/gui/NewMushroomUI/NewShroom.client.luau" }
+      }
+    },
+    "Workspace": {
+      "MushroomSpawns": {
+        "$className": "Folder",
+        "$ignoreUnknownInstances": true,
+        "SpawnPoint01": {
+          "$className": "Folder",
+          "$ignoreUnknownInstances": true,
+          "Spawner01": { "$path": "src/world/SpawnPoint01/Spawner01.server.luau" },
+          "SpawnConfig01": { "$path": "src/world/SpawnPoint01/SpawnConfig01.luau" }
+        }
+      }
+    }
+  }
+}
