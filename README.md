@@ -10,6 +10,14 @@ Sbírej houby na poli, prodej je u stánku, kup vylepšení a dostaň se ke vzá
 - **Click shroom:** boss s HP. Houbu získá hráč s největším poškozením, ostatní mince podle podílu.
 - **Rainbow shroom:** stůj v kruhu 60 s. S více hráči to jde rychleji a houbu dostanou všichni.
 
+## Zóny a levely
+
+Osm zón se odemyká levelem: 1, 3, 6, 10, 15, 20, 26 a 33. Kolem zamčené zóny je bariéra, kterou má každý hráč podle
+svého levelu (`src/client/Ui/Barriers.luau`), a server navíc vrací každého, kdo by se dovnitř dostal jinak
+(`src/server/Services/ZoneGuard.luau`). Do odemčených zón se dá cestovat přes tlačítko Map.
+
+Nový druh houby je jeden řádek `species(...)` na konci `MushroomData.luau` a jeden záznam v zóně ve `WorldMap.luau`.
+
 ## Kde co upravit
 
 | Co | Soubor |

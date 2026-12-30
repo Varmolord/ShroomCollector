@@ -7,12 +7,13 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Gamepasses = require(Modules:WaitForChild("Gamepasses"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
 local Upgrades = require(Modules:WaitForChild("Upgrades"))
+local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local Panels = {}
 
 local SIZE = Vector2.new(520, 430)
-local TITLES = { Bag = "Backpack", Shop = "Upgrades", Dex = "ShroomDex" }
+local TITLES = { Bag = "Backpack", Shop = "Upgrades", Dex = "ShroomDex", Map = "Travel" }
 
 -- Houby seřazené od nejběžnější po nejvzácnější.
 local order = {}
@@ -20,7 +21,11 @@ for id in pairs(MushroomData) do
 	table.insert(order, id)
 end
 table.sort(order, function(a, b)
-	return MushroomData[a].Level < MushroomData[b].Level
+	local first, second = MushroomData[a], MushroomData[b]
+	if first.Level ~= second.Level then
+		return first.Level < second.Level
+	end
+	return first.MaxValue < second.MaxValue
 end)
 
 local function card(parent, index, height)
@@ -199,6 +204,49 @@ function render.Dex(body, state)
 		Size = UDim2.new(1, 0, 0, 24),
 		Parent = body,
 	})
+end
+
+function render.Map(body, state, action)
+	local places = { { Id = "Village", Name = "Village", Level = 1, Color = Theme.InkSoft } }
+	for _, zone in ipairs(WorldMap.Zones) do
+		table.insert(places, zone)
+	end
+	for index, place in ipairs(places) do
+		local open = state.Level >= place.Level
+		local item = card(body, index, 58)
+		Theme.New("Frame", {
+			AnchorPoint = Vector2.new(0, 0.5),
+			Position = UDim2.fromScale(0, 0.5),
+			Size = UDim2.fromOffset(26, 26),
+			BackgroundColor3 = place.Color,
+			BackgroundTransparency = open and 0 or 0.6,
+			Parent = item,
+		}, { Theme.Corner(13) })
+		Theme.Label({
+			Text = place.Name,
+			Font = Theme.Title,
+			TextSize = 20,
+			TextColor3 = open and Theme.Ink or Theme.InkSoft,
+			Position = UDim2.fromOffset(40, 0),
+			Size = UDim2.new(1, -176, 1, 0),
+			Parent = item,
+		})
+		local button = Theme.Button({
+			Name = place.Id,
+			Text = open and "Go" or ("Level " .. place.Level),
+			TextSize = 18,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.fromScale(1, 0.5),
+			Size = UDim2.fromOffset(110, 40),
+			AutoButtonColor = open,
+			Parent = item,
+		}, open and Theme.Green or Theme.InkSoft)
+		if open then
+			button.Activated:Connect(function()
+				action("travel", place.Id)
+			end)
+		end
+	end
 end
 
 function Panels.Create(gui, action)

@@ -10,6 +10,7 @@ local Economy = require(Services:WaitForChild("Economy"))
 local MushroomSpawner = require(Services:WaitForChild("MushroomSpawner"))
 local PlayerData = require(Services:WaitForChild("PlayerData"))
 local SellStand = require(Services:WaitForChild("SellStand"))
+local ZoneGuard = require(Services:WaitForChild("ZoneGuard"))
 
 local ACTION_INTERVAL = 0.1
 local lastAction = {}
@@ -45,6 +46,8 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 	lastAction[player] = now
 	if action == "buy" then
 		return Economy.Buy(player, argument)
+	elseif action == "travel" then
+		return ZoneGuard.Travel(player, argument)
 	end
 	return false
 end
@@ -70,6 +73,7 @@ end)
 PlayerData.Start()
 SellStand.Start()
 task.spawn(MushroomSpawner.Run)
+task.spawn(ZoneGuard.Run)
 
 while true do
 	task.wait(0.1)

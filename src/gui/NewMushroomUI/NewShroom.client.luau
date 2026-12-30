@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local event = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("NotifyNewMushroom")
+local Theme = require(game:GetService("Players").LocalPlayer:WaitForChild("PlayerScripts"):WaitForChild("Ui"):WaitForChild("Theme"))
 local MushroomData = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("MushroomData"))
 
 local gui = script.Parent
@@ -11,7 +12,8 @@ local frame = gui:WaitForChild("NotificationFrame")
 local textFrame = frame:WaitForChild("TextFrame")
 local nameLabel = textFrame:WaitForChild("NameLabel")
 local rewardLabel = textFrame:WaitForChild("RewardLabel")
-local imageLabel = frame:WaitForChild("ImageFrame"):WaitForChild("ImageLabel")
+local imageFrame = frame:WaitForChild("ImageFrame")
+local imageLabel = imageFrame:WaitForChild("ImageLabel")
 
 local SHOW_SECONDS = 3
 local fadeInfo = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
@@ -31,6 +33,17 @@ local function show(item)
 	nameLabel.TextColor3 = item.Data.CapColor or Color3.new(1, 1, 1)
 	rewardLabel.Text = "+" .. item.XP .. " XP | +" .. item.Coins .. " coins"
 	imageLabel.Image = item.Data.Image or ""
+	-- Druhy bez vlastního obrázku se nakreslí v barvách houby.
+	local icon = nil
+	if not item.Data.Image then
+		icon = Theme.Mushroom(10, item.Data.CapColor, item.Data.StemColor)
+		icon.AnchorPoint = Vector2.new(0.5, 0.5)
+		icon.Position = UDim2.fromScale(0.5, 0.5)
+		icon.Size = UDim2.fromScale(0.8, 0.8)
+		icon.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		icon.ZIndex = 5
+		icon.Parent = imageFrame
+	end
 
 	frame.BackgroundTransparency = 1
 	imageLabel.ImageTransparency = 1
@@ -43,6 +56,9 @@ local function show(item)
 	fade(true)
 	task.wait(0.5)
 	frame.Visible = false
+	if icon then
+		icon:Destroy()
+	end
 end
 
 frame.Visible = false

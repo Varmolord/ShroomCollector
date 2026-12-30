@@ -299,10 +299,14 @@ do
 	check("spawnují se všechny druhy", base.Red and base.Iced and base.Click and base.Rainbow)
 	check("štěstí přidá vzácné houby", lucky.Rainbow > base.Rainbow * 1.5 and lucky.Red < base.Red)
 	check("gamepass přidá vzácné houby", pass.Rainbow > base.Rainbow)
-	check("plný druh se přeskočí", sample({}, false, { Red = 40 }).Red == nil)
+	check("plný druh se přeskočí", sample({}, false, { Red = 25 }).Red == nil)
+	local full = {}
+	for _, entry in config.Mushrooms do
+		full[entry.id] = entry.max
+	end
 	check(
 		"plné pole nic nevybere",
-		Spawner.Choose(config.Mushrooms, { Red = 40, Iced = 6, Click = 2, Rainbow = 1 }, {}, false, 0.5) == nil
+		Spawner.Choose(config.Mushrooms, full, {}, false, 0.5) == nil
 	)
 
 	for _, zone in WorldMap.Zones do
@@ -321,8 +325,43 @@ do
 		end
 		check("cesta je schůdná: " .. zone.Id, steepest < 0.8)
 	end
+	for index, zone in WorldMap.Zones do
+		for other = index + 1, #WorldMap.Zones do
+			local b = WorldMap.Zones[other]
+			local gap = math.sqrt((zone.X - b.X) ^ 2 + (zone.Z - b.Z) ^ 2) - zone.Radius - b.Radius
+			check("zóny se nepřekrývají: " .. zone.Id .. " a " .. b.Id, gap > 0)
+			-- Cesta do zóny nesmí vést skrz bariéru jiné zóny.
+			for distance = 0, b.Distance - b.Radius, 5 do
+				local inside = WorldMap.ZoneAt(b.DirX * distance, b.DirZ * distance)
+				check("cesta do " .. b.Id .. " nevede skrz zamčenou zónu", inside == nil or inside == b or inside.Level == 1)
+			end
+		end
+	end
+	check("v bažině jsou tůně", (function()
+		local pools = 0
+		for x = -540, -260, 6 do
+			for z = 280, 560, 6 do
+				if WorldMap.Height(x, z) < WorldMap.WaterLevel - 1 then
+					pools += 1
+				end
+			end
+		end
+		return pools > 40
+	end)())
+	check("ve vesnici nic neroste", WorldMap.GrowingAreaAt(10, 10) == nil)
+	check("mezi zónami rostou běžné houby", WorldMap.GrowingAreaAt(0, 600) == WorldMap.Wilds)
+	local placed = {}
+	for _, zone in WorldMap.Zones do
+		for _, entry in zone.Mushrooms do
+			placed[entry.id] = true
+		end
+	end
+	for id, mushroom in MushroomData do
+		check("druh někde roste: " .. id, placed[id])
+		check("druh má platné rozsahy: " .. id, mushroom.MinValue < mushroom.MaxValue and mushroom.RewardData.XP.Min < mushroom.RewardData.XP.Max)
+	end
 	check("vesnice je rovná", math.abs(WorldMap.Height(0, 0)) < 0.01 and math.abs(WorldMap.Height(40, 30)) < 0.01)
-	check("okraj světa uzavírají hory", WorldMap.Height(0, -505) > 50 and WorldMap.Height(505, 0) > 50)
+	check("okraj světa uzavírají hory", WorldMap.Height(0, -850) > 50 and WorldMap.Height(850, 0) > 50)
 
 	local winner, coins = Boss.SplitReward({ a = 60, b = 35, c = 5 }, 100, 200)
 	check("odměna za bosse podle podílu", winner == "a" and coins.b == 70 and coins.c == nil and coins.a == nil)
@@ -353,14 +392,18 @@ do
 	updateHud(state)
 	update(state)
 	local window = gui:FindFirstChild("Panel")
-	for _, name in { "Bag", "Shop", "Dex" } do
+	for _, name in { "Bag", "Shop", "Dex", "Map" } do
 		toggle(name)
 		check("panel " .. name, window.Visible and #window:GetDescendants() > 20)
 	end
 	toggle("Shop")
 	activated[window:FindFirstChild("Click", true)].Fire()
 	check("tlačítko nákupu", bought == "Click")
-	toggle("Shop")
+	toggle("Map")
+	activated[window:FindFirstChild("Village", true)].Fire()
+	check("cestování do vesnice", bought == "Village")
+	check("zamčená zóna nemá aktivní tlačítko", activated[window:FindFirstChild("Volcano", true)] == nil)
+	toggle("Map")
 	check("panel se zavře", not window.Visible)
 	state.Inventory, state.RarityPass = {}, true
 	update(state)
@@ -435,13 +478,13 @@ do
 	for _, prop in props do
 		kinds[prop.Kind] = (kinds[prop.Kind] or 0) + 1
 	end
-	check("počet kulis je rozumný", #props > 200 and #props < 900)
-	check("každá zóna má své kulisy", kinds.SnowPine and kinds.Cactus and kinds.Crystal and kinds.LeafTree and kinds.GiantMushroom)
+	check("počet kulis je rozumný", #props > 500 and #props < 1800)
+	check("každá zóna má své kulisy", kinds.SnowPine and kinds.Cactus and kinds.Crystal and kinds.LeafTree and kinds.GiantMushroom and kinds.DeadTree and kinds.CherryTree and kinds.Spire)
 	w.env.workspace.Terrain = fakeTerrain
 	local ok, err = pcall(Builder.Build)
 	-- Složku World nejde v testu vložit do falešného workspace, zbytek stavby proběhnout musí.
 	check("stavba světa: " .. tostring(err), ok or tostring(err):find("lune_roblox::instance::Instance") ~= nil)
-	check("terén se zapíše celý", chunks == 16 and badSize == 0)
+	check("terén se zapíše celý", chunks == 49 and badSize == 0)
 	check("jezírko má vodu", water > 100)
 	check("stará mapa se archivuje, nemaže", storage:FindFirstChild("OldMap") and storage.OldMap:FindFirstChild("Baseplate") ~= nil)
 	print("kulis:", #props)

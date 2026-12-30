@@ -26,6 +26,7 @@ local FAST_BELOW = 8
 local ZONE_LIMIT = 70
 local CLEANUP_DISTANCE = 170
 local MIN_FLATNESS = 0.75 -- na strmých svazích houby nerostou
+local VISIBLE_MARGIN = 60 -- houby rostou i za bariérou, když hráč stojí u ní a dívá se dovnitř
 local TICK = 0.2
 
 -- Vylosuje houbu podle šancí v configu. Druhy, které už mají v zóně maximum, přeskočí.
@@ -79,7 +80,7 @@ local function findSpot(origin, zone, container, spacing)
 		local angle = math.random() * math.pi * 2
 		local distance = MIN_DISTANCE + (MAX_DISTANCE - MIN_DISTANCE) * math.sqrt(math.random())
 		local x, z = origin.X + math.cos(angle) * distance, origin.Z + math.sin(angle) * distance
-		if WorldMap.ZoneAt(x, z) == zone then
+		if WorldMap.GrowingAreaAt(x, z) == zone then
 			local spot, normal = groundAt(x, z)
 			local free = spot ~= nil and normal.Y >= MIN_FLATNESS
 			if free then
@@ -103,6 +104,15 @@ local function paint(model, data)
 		if part:IsA("BasePart") then
 			if part.Name == "Cap" and data.CapColor then
 				part.Color = data.CapColor
+				if data.CapMaterial then
+					part.Material = data.CapMaterial
+				end
+				if data.Glow then
+					local light = Instance.new("PointLight")
+					light.Color = data.CapColor
+					light.Range = data.Glow
+					light.Parent = part
+				end
 			elseif part.Name == "Stem" and data.StemColor then
 				part.Color = data.StemColor
 			end
@@ -183,6 +193,10 @@ local function grow(origin, zone, container, mushroomId)
 	model:SetAttribute("Spacing", spacing)
 	for _, gui in ipairs(model:GetDescendants()) do
 		if gui:IsA("BillboardGui") then
+			local nameLabel = gui:FindFirstChild("Name")
+			if nameLabel and nameLabel:IsA("TextLabel") then
+				nameLabel.Text = data.Name
+			end
 			gui.Adornee = area
 			gui.StudsOffset = Vector3.new(0, area.Size.Y / 2 + 2, 0)
 		end
@@ -295,7 +309,7 @@ local function spawnFor(info, zone, container)
 			nearby += 1
 		end
 	end
-	if nearby < NEARBY_TARGET and total < ZONE_LIMIT then
+	if nearby < (zone.NearbyTarget or NEARBY_TARGET) and total < ZONE_LIMIT then
 		local hasPass = Economy.HasRarityPass(info.Player)
 		local id = MushroomSpawner.Choose(zone.Mushrooms, counts, info.Data.Upgrades, hasPass, math.random())
 		if id then
@@ -317,11 +331,15 @@ function MushroomSpawner.Run()
 	root.Name = "Mushrooms"
 	root.Parent = workspace
 	local containers = {}
-	for _, zone in ipairs(WorldMap.Zones) do
+	local function addContainer(zone)
 		local container = Instance.new("Folder")
 		container.Name = zone.Id
 		container.Parent = root
 		containers[zone.Id] = container
+	end
+	addContainer(WorldMap.Wilds)
+	for _, zone in ipairs(WorldMap.Zones) do
+		addContainer(zone)
 	end
 
 	local nextSpawn = setmetatable({}, { __mode = "k" })
@@ -335,7 +353,8 @@ function MushroomSpawner.Run()
 			cleanup(containers, players)
 		end
 		for _, info in ipairs(players) do
-			local zone = WorldMap.ZoneAt(info.Position.X, info.Position.Z)
+			local x, z = info.Position.X, info.Position.Z
+			local zone = WorldMap.ZoneNear(x, z, VISIBLE_MARGIN) or WorldMap.GrowingAreaAt(x, z)
 			if zone and now >= (nextSpawn[info.Player] or 0) then
 				nextSpawn[info.Player] = now + spawnFor(info, zone, containers[zone.Id])
 			end

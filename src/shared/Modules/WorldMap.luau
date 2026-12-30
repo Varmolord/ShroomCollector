@@ -3,10 +3,10 @@
 local WorldMap = {}
 
 WorldMap.Seed = 41.7
-WorldMap.HalfSize = 512
+WorldMap.HalfSize = 896
 WorldMap.WaterLevel = -4
 WorldMap.HubRadius = 55
-WorldMap.EdgeStart = 432 -- odsud ven rostou hory, které svět uzavírají
+WorldMap.EdgeStart = 745 -- odsud ven rostou hory, které svět uzavírají
 
 -- Mushrooms: chance = váha při losování, max = kolik jich smí být v zóně najednou.
 WorldMap.Zones = {
@@ -21,10 +21,13 @@ WorldMap.Zones = {
 		ValueMultiplier = 1,
 		Color = Color3.fromRGB(62, 140, 78),
 		Mushrooms = {
-			{ id = "Red", chance = 80, max = 40 },
-			{ id = "Iced", chance = 12, max = 6 },
-			{ id = "Click", chance = 6, max = 2 },
-			{ id = "Rainbow", chance = 2, max = 1 },
+			{ id = "Button", chance = 60, max = 20 },
+			{ id = "Red", chance = 45, max = 25 },
+			{ id = "Moss", chance = 18, max = 10 },
+			{ id = "Iced", chance = 8, max = 4 },
+			{ id = "Click", chance = 5, max = 2 },
+			{ id = "Rainbow", chance = 1.5, max = 1 },
+			{ id = "Golden", chance = 0.4, max = 1 },
 		},
 	},
 	{
@@ -38,47 +41,147 @@ WorldMap.Zones = {
 		ValueMultiplier = 1.5,
 		Color = Color3.fromRGB(58, 125, 181),
 		Mushrooms = {
-			{ id = "Iced", chance = 70, max = 30 },
-			{ id = "Red", chance = 15, max = 10 },
-			{ id = "Click", chance = 15, max = 3 },
+			{ id = "Iced", chance = 50, max = 25 },
+			{ id = "Snowcap", chance = 45, max = 25 },
+			{ id = "Moss", chance = 10, max = 6 },
+			{ id = "Sun", chance = 6, max = 3 },
+			{ id = "Click", chance = 12, max = 3 },
+			{ id = "Golden", chance = 0.5, max = 1 },
 		},
 	},
 	{
 		Id = "Canyon",
 		Name = "Sun Canyon",
-		Level = 5,
+		Level = 6,
 		X = 295,
 		Z = 60,
 		Radius = 125,
 		Elevation = 14,
-		ValueMultiplier = 2.5,
+		ValueMultiplier = 2,
 		Color = Color3.fromRGB(201, 116, 38),
 		Mushrooms = {
-			{ id = "Sun", chance = 70, max = 25 },
-			{ id = "Red", chance = 12, max = 10 },
-			{ id = "Click", chance = 18, max = 3 },
+			{ id = "Sun", chance = 45, max = 20 },
+			{ id = "Cactus", chance = 50, max = 25 },
+			{ id = "Red", chance = 8, max = 6 },
+			{ id = "Click", chance = 12, max = 3 },
+			{ id = "Rainbow", chance = 2, max = 1 },
+			{ id = "Golden", chance = 0.6, max = 1 },
 		},
 	},
 	{
 		Id = "Grove",
 		Name = "Rainbow Grove",
-		Level = 8,
+		Level = 10,
 		X = 0,
 		Z = 305,
 		Radius = 115,
 		Elevation = 26,
-		ValueMultiplier = 4,
+		ValueMultiplier = 2.5,
 		Color = Color3.fromRGB(140, 74, 170),
 		Mushrooms = {
-			{ id = "Sun", chance = 35, max = 15 },
-			{ id = "Iced", chance = 35, max = 15 },
-			{ id = "Click", chance = 15, max = 3 },
-			{ id = "Rainbow", chance = 15, max = 3 },
+			{ id = "Crystal", chance = 50, max = 25 },
+			{ id = "Sun", chance = 30, max = 15 },
+			{ id = "Snowcap", chance = 10, max = 6 },
+			{ id = "Click", chance = 10, max = 3 },
+			{ id = "Rainbow", chance = 9, max = 3 },
+			{ id = "Golden", chance = 0.7, max = 1 },
+		},
+	},
+	{
+		Id = "Swamp",
+		Name = "Murky Swamp",
+		Level = 15,
+		X = -400,
+		Z = 420,
+		Radius = 140,
+		Elevation = -1,
+		MinHeight = -9, -- pod hladinou vzniknou tůně
+		ValueMultiplier = 3,
+		Color = Color3.fromRGB(92, 112, 46),
+		Mushrooms = {
+			{ id = "Bog", chance = 55, max = 25 },
+			{ id = "Toxic", chance = 40, max = 20 },
+			{ id = "Moss", chance = 8, max = 6 },
+			{ id = "King", chance = 7, max = 2 },
+			{ id = "Rainbow", chance = 3, max = 1 },
+			{ id = "Golden", chance = 0.8, max = 1 },
+		},
+	},
+	{
+		Id = "Blossom",
+		Name = "Blossom Hills",
+		Level = 20,
+		X = -430,
+		Z = -400,
+		Radius = 140,
+		Elevation = 20,
+		ValueMultiplier = 3.5,
+		Color = Color3.fromRGB(214, 98, 146),
+		Mushrooms = {
+			{ id = "Blossom", chance = 60, max = 30 },
+			{ id = "Crystal", chance = 22, max = 12 },
+			{ id = "Button", chance = 8, max = 6 },
+			{ id = "King", chance = 8, max = 2 },
+			{ id = "Rainbow", chance = 4, max = 2 },
+			{ id = "Golden", chance = 1, max = 1 },
+		},
+	},
+	{
+		Id = "Volcano",
+		Name = "Ember Volcano",
+		Level = 26,
+		X = 430,
+		Z = -400,
+		Radius = 140,
+		Elevation = 16,
+		ValueMultiplier = 4,
+		Color = Color3.fromRGB(196, 62, 34),
+		Mushrooms = {
+			{ id = "Ash", chance = 50, max = 25 },
+			{ id = "Lava", chance = 42, max = 22 },
+			{ id = "Sun", chance = 6, max = 5 },
+			{ id = "King", chance = 10, max = 3 },
+			{ id = "Golden", chance = 1.2, max = 1 },
+		},
+	},
+	{
+		Id = "Starfall",
+		Name = "Starfall Peak",
+		Level = 33,
+		X = 400,
+		Z = 420,
+		Radius = 140,
+		Elevation = 48,
+		ValueMultiplier = 5,
+		Color = Color3.fromRGB(88, 76, 176),
+		Mushrooms = {
+			{ id = "Void", chance = 50, max = 25 },
+			{ id = "Star", chance = 38, max = 20 },
+			{ id = "Crystal", chance = 10, max = 8 },
+			{ id = "King", chance = 10, max = 3 },
+			{ id = "Rainbow", chance = 6, max = 2 },
+			{ id = "Golden", chance = 1.5, max = 1 },
 		},
 	},
 }
 
-WorldMap.Pond = { X = 160, Z = -90, Radius = 40 }
+-- Krajina mezi zónami. Rostou tu běžné houby, jen řidčeji.
+WorldMap.Wilds = {
+	Id = "Wilds",
+	Name = "Wilds",
+	Level = 1,
+	ValueMultiplier = 1,
+	NearbyTarget = 12,
+	Mushrooms = {
+		{ id = "Button", chance = 55, max = 40 },
+		{ id = "Red", chance = 30, max = 25 },
+		{ id = "Moss", chance = 25, max = 25 },
+		{ id = "Click", chance = 2, max = 2 },
+		{ id = "Golden", chance = 0.5, max = 1 },
+	},
+}
+
+WorldMap.Pond = { X = 190, Z = -70, Radius = 40 }
 
 local function smooth(value)
 	value = math.clamp(value, 0, 1)
@@ -142,6 +245,37 @@ function WorldMap.ZoneAt(x, z)
 	return nil
 end
 
+-- Kde houby rostou: v zóně, v krajině kolem, nebo (ve vesnici a v horách) nikde.
+function WorldMap.GrowingAreaAt(x, z)
+	local zone = WorldMap.ZoneAt(x, z)
+	if zone then
+		return zone
+	end
+	local radius = length(x, z)
+	if radius > WorldMap.HubRadius + 5 and radius < WorldMap.EdgeStart then
+		return WorldMap.Wilds
+	end
+	return nil
+end
+
+-- Zóna, ve které místo leží, nebo která začíná nejvýš margin studů od něj.
+function WorldMap.ZoneNear(x, z, margin)
+	local best, bestDistance = nil, margin
+	for _, zone in ipairs(WorldMap.Zones) do
+		local distance = length(x - zone.X, z - zone.Z) - zone.Radius
+		if distance <= bestDistance then
+			best, bestDistance = zone, distance
+		end
+	end
+	return best
+end
+
+-- Místo na cestě kousek před vstupem do zóny (offset ve studech, záporný = před zónou).
+function WorldMap.Entrance(zone, offset)
+	local along = zone.Distance - zone.Radius + offset
+	return zone.DirX * along, zone.DirZ * along
+end
+
 -- Zóna, která v daném místě určuje vzhled krajiny, a síla jejího vlivu (0 až 1).
 function WorldMap.Influence(x, z)
 	local best, strength = nil, 0
@@ -182,11 +316,30 @@ function relief.Grove(x, z)
 	return (step + smooth((raw / 7 - step - 0.55) / 0.45)) * 7 + noise(x, z, 20) * 2
 end
 
+function relief.Swamp(x, z)
+	return noise(x, z, 34, 13.5) * 20 + noise(x, z, 15) * 3
+end
+function relief.Blossom(x, z)
+	return noise(x, z, 48, 15.5) * 30 + noise(x, z, 20) * 3
+end
+function relief.Volcano(x, z)
+	-- Kužel s kráterem uprostřed zóny.
+	local distance = length(x - 430, z + 400)
+	local cone = smooth(1 - (distance - 16) / 80) * 46
+	local crater = smooth(1 - (distance - 6) / 16) * 22
+	return cone - crater + noise(x, z, 24, 17.5) * 9
+end
+function relief.Starfall(x, z)
+	-- Krátery po dopadech: mělké mísy s vyvýšeným okrajem.
+	local ring = math.abs(noise(x, z, 42, 19.5))
+	return smooth(ring / 0.35) * 14 + noise(x, z, 18) * 4
+end
+
 function WorldMap.Height(x, z)
 	local height = math.max(1.5, 8 + noise(x, z, 75) * 20 + noise(x, z, 28) * 5)
 	local zone, strength = WorldMap.Influence(x, z)
 	if zone then
-		height = lerp(height, math.max(1.5, zone.Elevation + relief[zone.Id](x, z)), strength)
+		height = lerp(height, math.max(zone.MinHeight or 1.5, zone.Elevation + relief[zone.Id](x, z)), strength)
 	end
 
 	local radius = length(x, z)

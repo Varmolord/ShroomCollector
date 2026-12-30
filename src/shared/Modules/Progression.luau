@@ -37,8 +37,10 @@ function Progression.RarityWeight(rarityLevel, upgrades, hasRarityPass)
 	return weight
 end
 
-function Progression.DiscoveryReward(rarityLevel)
-	return 50 * rarityLevel, 40 * rarityLevel -- mince, XP
+-- Odměna za první nález druhu: mince a XP. Roste se vzácností i s levelem houby.
+function Progression.DiscoveryReward(rarityLevel, level)
+	local scale = rarityLevel * (1 + (level - 1) / 5)
+	return math.floor(50 * scale), math.floor(40 * scale)
 end
 
 return Progression

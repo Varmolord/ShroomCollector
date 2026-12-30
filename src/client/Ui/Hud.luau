@@ -6,7 +6,7 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local Hud = {}
 
-local WIDTH = 230
+local WIDTH = 264
 
 local function row(parent, order, height)
 	return Theme.New("Frame", {
@@ -96,12 +96,12 @@ function Hud.Create(gui, onButton)
 	}, {
 		Theme.New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
-	for order, info in ipairs({ { "Bag", Theme.Green }, { "Shop", Theme.Red }, { "Dex", Theme.Blue } }) do
+	for order, info in ipairs({ { "Bag", Theme.Green }, { "Shop", Theme.Red }, { "Dex", Theme.Blue }, { "Map", Theme.Purple } }) do
 		local button = Theme.Button({
 			Name = info[1],
 			LayoutOrder = order,
 			Text = info[1],
-			Size = UDim2.new(0, (WIDTH - 14) / 3, 1, 0),
+			Size = UDim2.new(0, (WIDTH - 21) / 4, 1, 0),
 			Parent = buttons,
 		}, info[2])
 		button.Activated:Connect(function()

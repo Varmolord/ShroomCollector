@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Ui = script.Parent:WaitForChild("Ui")
+local Barriers = require(Ui:WaitForChild("Barriers"))
 local Effects = require(Ui:WaitForChild("Effects"))
 local Hud = require(Ui:WaitForChild("Hud"))
 local Panels = require(Ui:WaitForChild("Panels"))
@@ -41,6 +42,7 @@ local function onState(state)
 	updateHud(state)
 	updatePanel(state)
 	updateBanner(state)
+	Barriers.Update(state.Level)
 end
 
 Remotes.State.OnClientEvent:Connect(onState)

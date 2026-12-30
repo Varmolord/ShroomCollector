@@ -7,6 +7,7 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Gamepasses = require(Modules:WaitForChild("Gamepasses"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
 local Progression = require(Modules:WaitForChild("Progression"))
+local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Upgrades = require(Modules:WaitForChild("Upgrades"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
@@ -127,9 +128,9 @@ function Economy.AddXP(player, amount)
 	end
 	if data.Level > before then
 		Economy.Popup(player, "Level up! You are now level " .. data.Level, "good")
-		for _, mushroom in pairs(MushroomData) do
-			if mushroom.Level > before and mushroom.Level <= data.Level then
-				Economy.Popup(player, "You can now collect the " .. mushroom.Name, "good")
+		for _, zone in ipairs(WorldMap.Zones) do
+			if zone.Level > before and zone.Level <= data.Level then
+				Economy.Popup(player, zone.Name .. " is now open!", "good")
 			end
 		end
 	end
@@ -183,7 +184,7 @@ function Economy.Collect(player, mushroomId, value, ignoreCapacity)
 
 	if not data.Dex[mushroomId] then
 		data.Dex[mushroomId] = true
-		local coins, xp = Progression.DiscoveryReward(mushroom.RarityLevel)
+		local coins, xp = Progression.DiscoveryReward(mushroom.RarityLevel, mushroom.Level)
 		Economy.AddCoins(player, coins)
 		Economy.AddXP(player, xp)
 		Remotes.NotifyNewMushroom:FireClient(player, mushroomId, coins, xp)

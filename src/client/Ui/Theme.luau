@@ -9,6 +9,7 @@ Theme.Red = Color3.fromRGB(205, 52, 44)
 Theme.Green = Color3.fromRGB(62, 140, 78)
 Theme.Gold = Color3.fromRGB(247, 187, 62)
 Theme.Blue = Color3.fromRGB(58, 125, 181)
+Theme.Purple = Color3.fromRGB(128, 78, 168)
 Theme.White = Color3.new(1, 1, 1)
 Theme.Title = Enum.Font.FredokaOne
 Theme.Body = Enum.Font.GothamMedium
