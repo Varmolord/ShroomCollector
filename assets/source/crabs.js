@@ -1,6 +1,6 @@
 // Návrhy bosse pro Sunny Beach: tři obří krabi. Čelem k +Z.
 import { T, R, seed, mesh, at, G, lathe, ico, box, cyl, limb, shroom } from './lib.js';
-import { sc, tube, cone } from './beasts.js';
+import { sc, tube, cone, J } from './beasts.js';
 import { SHROOMS } from './shrooms.js';
 import { NEW } from './shrooms2.js';
 const C = Math.cos, S = Math.sin, PI = Math.PI, INK = '#2b2020', W = '#6b4a35', W2 = '#8a6244', L = '#b98a5e', GOLD = '#ffc62e', CREAM = '#fff1d8';
@@ -33,14 +33,23 @@ export function wreck() { seed(3001); const F = '#d9543c', F2 = '#a93a2a', B = '
   H.add(mini(SHROOMS.MushShell(), .55, -2.4, 3.1, -2.4), mini(SHROOMS.MushCoral(), .55, 2.1, 3.1, -3.2), mini(shroom(1, '#c8354a'), .8, 1.8, 3.2, 3), ...[[-2.7, 1.6, 1], [2.6, 1.2, -1.6], [2.4, 1.9, .8], [-2, 1.4, -3.4]].map(([x, y, z]) => at(cyl(.2, .42, .4, 7, '#d8d4c4'), x, y, z, 0, 0, x > 0 ? -1.2 : 1.2)), ...[-2.4, .6, 2.6].map((x, i) => at(sc(ico(.55, '#4f9a5a', .1, 1), .7, 1.6, .3), x, 4.2 - i * .2, 5.75)));
   g.add(at(H, 0, 4, -3, -.2, 0, .05)); return g; }
 
-// 2) Útesák: pradávný krab, na krunýři mu roste celý korálový útes.
+// 2) Útesák: pradávný krab, na krunýři mu roste celý korálový útes. Ve hře je to boss Reefback.
+// Klouby ClawL, ClawR (rameno), LegL, LegR a Pearl (perla v otevřené lastuře) hýbe Ui/Shrooms.
+const still = m => { m.traverse(q => { delete q.userData.joint; }); return m; };
+const emptyShell = () => { const m = still(SHROOMS.MushPearl()); m.children.filter(q => q.position.y >= 2.15 && Math.abs(q.position.z) < .9 && q.position.z >= 0).forEach(q => m.remove(q)); return m; };
 export function reef() { seed(3003); const F = '#2f8f9e', F2 = '#1f6675', B = '#a8e6dc', K = '#e0709a', g = G();
   g.add(at(sc(ico(3.8, F, .06, 2), 1.3, .62, 1.05), 0, 4, .4), at(sc(ico(3.2, B, .03, 2), 1.15, .45, .95), 0, 3.05, 1), mouth(3.35, 4.25, F2, 1.8), ...eyes(1.4, 5, 6.9, 3.5, F, .66, '#8affd8', F2));
-  for (const d of [-1, 1]) g.add(...leg(d, 3.8, 3.7, 1.7, 4, 1.6, F, F2, .62), ...leg(d, 4, 3.6, 0, 4.7, -.5, F, F2, .62), ...leg(d, 3.8, 3.5, -1.6, 4, -2.8, F, F2, .58), ...curve([[d * 3.4, 4.2, 2.6], [d * 5.8, 4.8, 3.6], [d * 6.2, 6, 4.4]], .9, .75, F));
-  g.add(claw(1, 1.45, F, B, 6.2, 5.8, 4.5, .22, -.2), claw(-1, 1.45, F, B, -6.2, 5.8, 4.5, .22, .2));
+  for (const d of [-1, 1]) g.add(J(d > 0 ? 'LegR' : 'LegL', ...leg(d, 3.8, 3.7, 1.7, 4, 1.6, F, F2, .62), ...leg(d, 4, 3.6, 0, 4.7, -.5, F, F2, .62), ...leg(d, 3.8, 3.5, -1.6, 4, -2.8, F, F2, .58)),
+    J(d > 0 ? 'ClawR' : 'ClawL', ...curve([[d * 3.4, 4.2, 2.6], [d * 5.8, 4.8, 3.6], [d * 6.2, 6, 4.4]], .9, .75, F), claw(d, 1.45, F, B, d * 6.2, 5.8, 4.5, .22, d * -.2)));
   const cap = G(dome(5.4, 3.6, K, 16, .1), ...Array.from({ length: 13 }, (_, i) => { const a = i * 2.4, k = .35 + i % 4 * .17; return at(sc(ico(.45 + i % 3 * .14, '#ffd9e4', .04, 1), 1, .4, 1), S(a) * 5.4 * k, 3.6 * Math.sqrt(1 - k * k * .92) + .05, C(a) * 5.4 * k, C(a) * k * .8, 0, -S(a) * k * .8); }), ...Array.from({ length: 22 }, (_, i) => { const a = i / 22 * PI * 2; return at(cyl(.22, .46, .5, 7, '#e8e2d0'), S(a) * 5.35, .1, C(a) * 5.35, C(a) * 1.2, 0, -S(a) * 1.2); }));
-  cap.add(mini(SHROOMS.MushCoral(), 1.15, -2.3, 2.7, 1, .4, .25), mini(NEW.MushAnemone(), .95, 2.5, 2.5, 1.4, 0, -.25), mini(SHROOMS.MushPearl(), 1.25, .2, 3.4, -.2), mini(NEW.MushUrchin(), .7, -3.6, 1.7, -1, 0, .45), mini(NEW.MushStarfish(), .65, 3.9, 1.5, -.6, 0, -.45), mini(SHROOMS.MushShell(), .8, -.9, 2.3, 3.1), mini(SHROOMS.MushCoral(), .85, 1.8, 2.8, -2.4, 1));
-  for (const [x, z, h] of [[-3, -2, 2.6], [-2.4, -2.6, 3.4], [3.3, -2.2, 2.8]]) cap.add(...curve([[x, 1.8, z], [x + .4, 1.8 + h * .4, z], [x - .3, 1.8 + h * .75, z + .2], [x + .2, 1.8 + h, z]], .28, .08, '#5fc27a', 5)); for (const [x, y, k] of [[-1.6, 8.4, .26], [1.4, 9.2, .2], [.5, 10, .15], [3.2, 7.6, .18]]) cap.add(at(ico(k, '#d8f6ff', 0, 1), x, y - 1, 1)); g.add(at(cap, 0, 5.1, -.6, -.1)); return g; }
+  cap.add(mini(still(SHROOMS.MushCoral()), 1.15, -2.3, 2.7, 1, .4, .25), mini(still(NEW.MushAnemone()), .95, 2.5, 2.5, 1.4, 0, -.25), mini(emptyShell(), 1.25, 0, 3.4, .4), mini(still(NEW.MushUrchin()), .7, -3.6, 1.7, -1, 0, .45), mini(still(NEW.MushStarfish()), .65, 3.9, 1.5, -.6, 0, -.45), mini(still(SHROOMS.MushShell()), .8, -.9, 2.3, 3.1), mini(still(SHROOMS.MushCoral()), .85, 1.8, 2.8, -2.4, 1));
+  for (const [x, z, h] of [[-3, -2, 2.6], [-2.4, -2.6, 3.4], [3.3, -2.2, 2.8]]) cap.add(...curve([[x, 1.8, z], [x + .4, 1.8 + h * .4, z], [x - .3, 1.8 + h * .75, z + .2], [x + .2, 1.8 + h, z]], .28, .08, '#5fc27a', 5)); g.add(at(cap, 0, 5.1, -.6, -.1));
+  g.add(J('Pearl', at(ico(1.15, '#fff6fb', 0, 3, { roughness: .15, metalness: .1, ...glow('#ffd9ee', .5) }), ...PEARL), at(sc(ico(.24, '#ffffff', 0, 1), 1.3, .8, .4), PEARL[0] - .42, PEARL[1] + .52, PEARL[2] + .95))); return g; }
+const PEARL = [0, 11.3, -.6];
+
+// Ježek, kterého Útesák rozhazuje po zemi.
+export function urchin() { seed(3011); const g = G(at(sc(ico(.8, '#5b3f8c', .04, 1), 1, .8, 1), 0, .6, 0)); for (let i = 0; i < 34; i++) { const y = 1 - 1.35 * (i + .5) / 34, a = i * 2.4, r = Math.sqrt(1 - y * y), n = new T.Vector3(S(a) * r, y, C(a) * r), l = i % 3 ? 1.6 : 1.95; g.add(limb([n.x * .6, .6 + n.y * .5, n.z * .6], [n.x * l, .6 + n.y * l * .95, n.z * l], .13, .02, i % 3 ? '#7a58b8' : '#3f2b66', 4, 0)); }
+  g.add(...two(d => [at(ico(.2, '#fff8ea', 0, 1), d * .27, .85, .62), at(ico(.1, INK, 0, 1), d * .27, .85, .79)])); return g; }
 
 // 3) Kapitán Klepeto: pirátský krab s děrovaným kloboukem hřibem, páskou přes oko a kanonem místo klepeta.
 export function captain() { seed(3005); const F = '#e2553c', F2 = '#ad3626', B = '#ffd0b0', N = '#2f3152', g = G();
@@ -53,3 +62,4 @@ export function captain() { seed(3005); const F = '#e2553c', F2 = '#ad3626', B =
   const h = G(dome(3.1, 2.7, N, 13, .05), ...[0, 1, 2].map(i => { const a = i * PI * 2 / 3 + PI / 3, q = G(at(sc(ico(1, N, .03, 2), 3.1, 1.25, .5), 0, .75, 2.55, -.28)); q.add(at(sc(ico(1, GOLD, .01, 2), 3.15, .22, .55), 0, 1.85, 2.3, -.28)); q.rotation.y = a + PI / 3 * 2; return q; }), ...[[.9, 1.1], [-1.2, .7], [.2, -1.2], [-1.6, -.9], [1.8, -.2]].map(([x, z]) => at(sc(ico(.42, CREAM, 0, 1), 1, .4, 1), x, 2.62 - (x * x + z * z) * .27, z, z * .4, 0, -x * .4)));
   h.add(at(G(at(sc(ico(.8, CREAM, .02, 1), 1.2, .85, .4), 0, .4, 0), at(box(.6, .7, .4, CREAM, .02), 0, -.35, 0), ...two(d => at(ico(.17, INK, 0, 1), d * .3, .3, .32)), limb([-1.1, -.9, -.1], [1.1, .2, -.1], .11, .11, CREAM, 5, 0), limb([1.1, -.9, -.1], [-1.1, .2, -.1], .11, .11, CREAM, 5, 0)), 0, 1.15, 3.35, -.2), ...curve([[-2.2, 1.6, -.6], [-3.4, 3.4, -1.4], [-4.8, 4, -2.4], [-6, 3.4, -3]], .55, .12, '#e2354a', 6)); h.scale.setScalar(1.22); g.add(at(G(h), 0, 7.5, -1.1, .02, 0, .07)); return g; }
 export const CRABS = { wreck, reef, captain };
+export const REEFBACK = { MushReefback: reef, MiniUrchin: urchin };

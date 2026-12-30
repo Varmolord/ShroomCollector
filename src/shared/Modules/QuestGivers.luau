@@ -33,6 +33,7 @@ QuestGivers.List = {
 			{ Kind = "Collect", Target = "Coral", Goal = 18, Level = 1, Text = "Coral shrooms glow under water. They'd make a fine lighthouse." },
 			{ Kind = "Collect", Target = "SeaGrape", Goal = 12, Level = 2, Text = "Sea grapes keep the crew healthy. The crew is me." },
 			{ Kind = "Collect", Target = "Pearl", Goal = 4, Level = 4, Text = "I once dropped a Pearl shroom overboard and I still think about it. Find me another." },
+			{ Kind = "Boss", Target = "Reefback", Goal = 1, Level = 4, Text = "See that reef over there? It has legs. Old Reefback sat on my first ship, so jump his waves and pop his pearl for me." },
 		},
 		Jobs = { "All hands on deck! That means yours.", "The tide brought me an idea. And a chore." },
 	},

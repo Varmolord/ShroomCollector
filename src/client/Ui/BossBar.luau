@@ -64,6 +64,13 @@ function BossBar.Create(gui)
 		rows[index].Fill = share
 	end
 
+	-- Perla, která bosse léčí: vlastní menší pruh pod životy.
+	local pearlBar, pearlFill, pearlLabel = Theme.Bar({ Name = "Pearl", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 40, 0, 140), Size = UDim2.fromOffset(330, 30), Visible = false, Parent = root }, Theme.Sets.Purple.Main, Theme.Sets.Purple.Light, 16)
+	Theme.Stroke(Theme.Ink, 3, true).Parent = pearlBar
+	-- Rada, co se děje a jak se tomu vyhnout.
+	local hint = Theme.Pill({ Name = "Hint", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 40, 0, 178), Visible = false, Parent = root }, { Text = "", TextSize = 20, Height = 36, Back = Theme.Sets.Crimson.Main, Outline = 2, Border = true })
+	local hintUntil = 0
+
 	local shown, ghostValue = nil, 1
 	local self = {}
 
@@ -99,7 +106,19 @@ function BossBar.Create(gui)
 		ghost.Size = UDim2.fromScale(ghostValue, 1)
 		local rage = model:GetAttribute("Rage") == true
 		title.TextColor3 = rage and Theme.Sets.Crimson.Light or Theme.White
-		local entries, total = BossBar.Parse(model:GetAttribute("Board")), math.max(1, most - hp)
+		local entries, total = BossBar.Parse(model:GetAttribute("Board")), math.max(1, model:GetAttribute("Dealt") or most - hp)
+		local pearl = model:GetAttribute("Pearl") or 0
+		pearlBar.Visible = pearl > 0
+		if pearl > 0 then
+			pearlLabel.Text = "Break the pearl! It heals " .. title.Text
+			Theme.Fill(pearlFill, pearl / math.max(1, model:GetAttribute("PearlMax") or 1))
+		end
+		-- V bublině má přednost rada, jak z ní ven.
+		local taps = Players.LocalPlayer:GetAttribute("Bubble")
+		if taps then
+			hint.Caption.Text = "Click fast to pop the bubble! " .. taps
+		end
+		hint.Visible = taps ~= nil or os.clock() < hintUntil
 		for index, row in ipairs(rows) do
 			local entry = entries[index]
 			row.Frame.Visible = entry ~= nil
@@ -109,6 +128,18 @@ function BossBar.Create(gui)
 				row.Share.Text = math.floor(entry.Damage / total * 100 + 0.5) .. "%"
 				row.Fill.Size = UDim2.fromScale(math.clamp(entry.Damage / total, 0.05, 1), 1)
 			end
+		end
+	end
+
+	-- Boss se chystá zaútočit. Radu dostane jen ten, kdo jeho pruh právě vidí.
+	function self.Warn(info)
+		local style = BossAttacks.List[info.Id]
+		local attack = style and style.Attacks[info.Attack]
+		if attack and attack.Hint and info.Model == shown and shown then
+			hint.Caption.Text = attack.Hint
+			hintUntil = os.clock() + attack.Wait + 1
+			hint.Visible = true
+			Motion.PopIn(hint)
 		end
 	end
 

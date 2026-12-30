@@ -91,6 +91,7 @@ WorldMap.Zones = {
 			{ id = "Anemone", chance = 16, max = 8 },
 			{ id = "Crabcap", chance = 30, max = 15 },
 			{ id = "Parasol", chance = 34, max = 17 },
+			{ id = "Reefback", chance = 7, max = 1 },
 		},
 	},
 	{

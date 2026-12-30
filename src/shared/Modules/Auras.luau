@@ -81,6 +81,7 @@ Auras.List = {
 	Click = { Item = "Ball", Count = 6, Motion = "Rise", Size = 0.3, Colors = { rgb(216, 240, 184) } },
 	Yeti = { Item = "MiniFlake", Count = 12, Motion = "Fall", Size = 0.7, Status = "Chilly" },
 	King = { Item = "Ball", Count = 9, Motion = "Orbit", Size = 0.35, Colors = { rgb(255, 198, 46) }, Glow = true },
+	Reefback = { Item = "Ball", Count = 9, Motion = "Rise", Size = 0.35, Colors = { rgb(200, 240, 255), rgb(255, 217, 238) } },
 	Witch = { Item = "Ball", Count = 9, Motion = "Rise", Size = 0.35, Colors = { rgb(170, 240, 40), rgb(167, 88, 224) }, Glow = true, Status = "Poisoned" },
 	Puffball = { Item = "Ball", Count = 4, Motion = "Rise", Size = 0.22, Colors = { rgb(205, 185, 142), rgb(243, 234, 214) } },
 	Trumpet = { Item = "Ball", Count = 5, Motion = "Rise", Size = 0.18, Colors = { rgb(122, 100, 116) } },

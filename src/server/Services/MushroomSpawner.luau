@@ -96,7 +96,7 @@ local function findSpot(origin, zone, container, spacing)
 					end
 				end
 			end
-			if free and #workspace:GetPartBoundsInRadius(spot, 3, sceneryParams) == 0 then
+			if free and #workspace:GetPartBoundsInRadius(spot, math.max(3, spacing * 0.75), sceneryParams) == 0 then
 				return spot
 			end
 		end
@@ -190,6 +190,11 @@ local function dress(model, mushroomId, spot, turn, variant)
 	area.CFrame = origin * CFrame.new(0, height * scale / 2, 0)
 	model:SetAttribute("LookOrigin", origin)
 	model:SetAttribute("LookScale", scale)
+	for _, part in ipairs(look:GetChildren()) do
+		if part:GetAttribute("Joint") == "Pearl" and part.Size.Y > 1 then
+			model:SetAttribute("PearlHeight", part.Position.Y)
+		end
+	end
 	look:Destroy()
 end
 
@@ -262,7 +267,7 @@ local function grow(origin, zone, container, mushroomId, variant)
 		taken = true
 		-- Poražený boss se u hráčů ještě efektně rozplácne (Ui/Shrooms).
 		if model:GetAttribute("MaxHP") and model:GetAttribute("LookOrigin") then
-			Remotes.Effect:FireAllClients("BossDown", { Id = mushroomId, Variant = variant, Origin = model:GetAttribute("LookOrigin"), Scale = model:GetAttribute("LookScale") })
+			Remotes.Effect:FireAllClients("BossDown", { Id = mushroomId, Variant = variant, Origin = model:GetAttribute("LookOrigin"), Scale = model:GetAttribute("LookScale"), NoPearl = model:GetAttribute("Pearl") == 0 })
 		end
 		model:SetAttribute("Gone", true)
 		for _, winner in ipairs(winners) do

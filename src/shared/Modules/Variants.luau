@@ -45,6 +45,7 @@ local LOOKS = {
 	Bog = { { "Rusty bog", 0.04, 1.2, 0.95, "Wide" }, { "Ghost bog", 0.45, 0.6, 1.3, "Trio" } },
 	Toxic = { { "Acid toxic", 0.14, 1.1, 1, "Tall" }, { "Radioactive toxic", 0.93, 1.1, 1, "Twin" } },
 	Eyeball = { { "Jaundiced eyeball", 0.13, 1, 1 }, { "Demon eyeball", 0.98, 1.2, 0.75 } },
+	Reefback = { { "Lava reefback", 0.03, 1, 0.9, nil, 0.52 }, { "Moonlit reefback", 0.72, 1, 0.8, nil, 0.52 } },
 	Witch = { { "Hedge witch", 0.08, 0.9, 0.9 }, { "Frost witch", 0.56, 0.9, 1 } },
 	Blossom = { { "Lilac blossom", 0.77, 0.9, 1, "Tall" }, { "Golden blossom", 0.13, 1.4, 1, "Trio" } },
 	Heart = { { "Peach heart", 0.06, 0.8, 1.1, "Wide" }, { "Midnight heart", 0.72, 0.8, 0.8, "Twin" } },

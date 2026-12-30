@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local BossAttacks = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("BossAttacks"))
 local Challenges = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Challenges"))
 local Variants = require(ReplicatedStorage.Modules:WaitForChild("Variants"))
 local Voices = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("MushroomVoices"))
@@ -22,12 +23,26 @@ local WOBBLE_SECONDS = 1.3
 local HOP_SECONDS = 0.42
 
 local v = Vector3.new
+local SHOULDER, HIP = v(3.4, 4.2, 2.6), v(3.8, 3.7, 0) -- klouby Útesáka, vlevo zrcadlově
+
+Shrooms.PearlBroke = nil -- nastaví Ui/BossFx
 local active = {} -- [model] = { Parts, Origin, Scale, Boss, Seed, HitAt }
 local fallen = {} -- poražení bossové, kteří ještě dohrávají animaci
 
 -- Posun jednoho kloubu v souřadnicích předlohy. Vrací nil, když se díl nehýbe.
 -- look = místo hráče v souřadnicích předlohy, když je poblíž.
-function Shrooms.Joint(joint, t, seed, look)
+-- act = co právě dělá boss: { Kind, Time, Wait }, pearl = jak moc je vysunutá perla (0 až 1).
+function Shrooms.Joint(joint, t, seed, look, act, pearl)
+	if joint == "ClawL" or joint == "ClawR" then
+		return Shrooms.Claw(joint == "ClawR" and 1 or -1, t, seed, act)
+	elseif joint == "LegL" or joint == "LegR" then
+		local side = joint == "LegR" and 1 or -1
+		local pivot = v(HIP.X * side, HIP.Y, HIP.Z)
+		return CFrame.new(pivot) * CFrame.Angles(math.sin(t * 2.4 + seed + side) * 0.05, 0, math.sin(t * 1.9 + seed + side * 1.3) * 0.03) * CFrame.new(-pivot)
+	elseif joint == "Pearl" then
+		local up = pearl or 0
+		return CFrame.new(0, BossAttacks.PearlLift * up + math.sin(t * 3) * 0.25 * up, 0)
+	end
 	local eye = joint:match("^Eye(%d)")
 	if eye then
 		-- Oči hráče sledují. Každé se otáčí kolem svého středu a občas uhne jinam.
@@ -53,6 +68,32 @@ function Shrooms.Joint(joint, t, seed, look)
 		return CFrame.new(WING_PIVOT) * CFrame.Angles(0, 0, flap) * CFrame.new(-WING_PIVOT)
 	end
 	return nil
+end
+
+-- Klepeto se otáčí v rameni. Před vlnou se obě zvednou a prásknou do země, ježky hází pravým, u bublin se rozevřou.
+function Shrooms.Claw(side, t, seed, act)
+	local lift, spread = math.sin(t * 1.5 + seed + side) * 0.07, math.sin(t * 1.1 + seed) * 0.05
+	if act then
+		local time, wait = act.Time, act.Wait
+		local back = 1 - math.clamp((time - wait) / 0.35, 0, 1)
+		if act.Kind == "Wave" then
+			local strike = wait - 0.16
+			if time < strike then
+				lift = -0.6 * math.sin(math.min(time / (wait * 0.5), 1) * math.pi / 2)
+			else
+				lift = -0.6 + 2.1 * math.min((time - strike) / 0.16, 1)
+				lift *= back
+			end
+		elseif act.Kind == "Throw" and side == 1 then
+			local release = wait * 0.35
+			lift = time < release and -0.7 * math.sin(time / release * math.pi / 2) or math.max(0, 1.1 - (time - release) * 2.2)
+		elseif act.Kind == "Bubble" then
+			local open = math.sin(math.min(time / (wait * 0.4), 1) * math.pi / 2) * back
+			lift, spread = lift + math.sin(time * 26) * 0.05 * open, 0.5 * open
+		end
+	end
+	local pivot = v(SHOULDER.X * side, SHOULDER.Y, SHOULDER.Z)
+	return CFrame.new(pivot) * CFrame.Angles(lift, 0, -spread * side) * CFrame.new(-pivot)
 end
 
 -- Boss dýchá, kolébá se a po zásahu sebou škubne dozadu.
@@ -81,6 +122,18 @@ function Shrooms.AttackPose(kind, t, wait)
 		end
 		local settle = 1 - (t - wait) / 0.35
 		return CFrame.new(0, -0.4 * settle, 0) * CFrame.Angles(0, 0, math.sin((t - wait) * 40) * 0.06 * settle)
+	end
+	if kind == "Wave" then
+		-- Vzepře se dozadu a dopadne.
+		if t < wait then
+			local rear = math.sin(math.min(t / (wait * 0.6), 1) * math.pi / 2)
+			return CFrame.new(0, 0.5 * rear, 0) * CFrame.Angles(-0.2 * rear, 0, math.sin(t * 40) * 0.012 * rear)
+		end
+		local settle = 1 - (t - wait) / 0.35
+		return CFrame.new(0, -0.3 * settle, 0) * CFrame.Angles(0.14 * settle, 0, 0)
+	elseif kind == "Bubble" then
+		local puff = math.sin(math.clamp(t / wait, 0, 1) * math.pi)
+		return CFrame.new(0, 0.35 * puff + math.sin(t * 22) * 0.05 * puff, 0) * CFrame.Angles(-0.12 * puff, 0, 0)
 	end
 	-- Hod: nápřah dozadu, prudký švih dopředu a návrat.
 	local release = wait * 0.35
@@ -140,7 +193,7 @@ local function track(model)
 	local parts = {}
 	for _, part in ipairs(model:GetChildren()) do
 		local joint = part:GetAttribute("Joint")
-		if part:IsA("BasePart") and part ~= model.PrimaryPart and part.Name ~= "Area" and part.Name ~= "RingLight" then
+		if part:IsA("BasePart") and part ~= model.PrimaryPart and part.Name ~= "Area" and part.Name ~= "PearlTarget" and part.Name ~= "RingLight" then
 			local offset = origin:ToObjectSpace(part.CFrame)
 			table.insert(parts, { Part = part, Joint = joint or "Body", Position = offset.Position / scale, Rotation = offset.Rotation })
 		end
@@ -156,7 +209,7 @@ local function pose(entry, body, t, look)
 		if info.Joint == "Body" and not whole then
 			continue
 		end
-		local moved = Shrooms.Joint(info.Joint, t, entry.Seed, look)
+		local moved = Shrooms.Joint(info.Joint, t, entry.Seed, look, entry.Act, entry.Pearl)
 		local place = CFrame.new(info.Position) * info.Rotation
 		if moved then
 			place = moved * place
@@ -196,8 +249,28 @@ local function bossPose(model, entry, now, dt)
 		local attack = Shrooms.AttackPose(entry.Attack.Kind, now - entry.Attack.Start, entry.Attack.Wait)
 		if attack then
 			pose_ = attack * pose_
+			entry.Act = { Kind = entry.Attack.Kind, Time = now - entry.Attack.Start, Wait = entry.Attack.Wait }
 		else
+			entry.Act = nil
 			entry.Attack = nil
+		end
+	end
+	if (model:GetAttribute("Stunned") or 0) > workspace:GetServerTimeNow() then
+		pose_ = CFrame.new(0, -0.7, 0) * CFrame.Angles(0.06, math.sin(now * 5) * 0.12, math.sin(now * 3.5) * 0.1) * pose_ -- motá se mu hlava
+	end
+	-- Perla: vysunutá léčí, rozbitá zmizí.
+	local pearl = model:GetAttribute("Pearl")
+	local up = pearl and pearl > 0 and 1 or 0
+	entry.Pearl = (entry.Pearl or up) + (up - (entry.Pearl or up)) * (1 - math.exp(-dt * 4))
+	if pearl == 0 and not entry.Broken then
+		entry.Broken = true
+		for _, info in ipairs(entry.Parts) do
+			if info.Joint == "Pearl" then
+				if info.Part.Size.Y > 1 and Shrooms.PearlBroke then
+					Shrooms.PearlBroke(info.Part.Position)
+				end
+				info.Part.Transparency = 1
+			end
 		end
 	end
 	-- K cíli se otáčí nejkratší cestou.
@@ -217,9 +290,11 @@ function Shrooms.Down(info)
 	local model = look
 	local parts = {}
 	for _, part in ipairs(model:GetChildren()) do
-		if part:IsA("BasePart") then
+		if info.NoPearl and part:GetAttribute("Joint") == "Pearl" then
+			part:Destroy() -- perlu už hráči rozbili
+		elseif part:IsA("BasePart") then
 			part.Anchored = true
-			table.insert(parts, { Part = part, Crown = part:GetAttribute("Joint") == "Crown", Position = part.CFrame.Position, Rotation = part.CFrame.Rotation, Size = part.Size })
+			table.insert(parts, { Part = part, Crown = part:GetAttribute("Joint") == "Crown" or part:GetAttribute("Joint") == "Pearl", Position = part.CFrame.Position, Rotation = part.CFrame.Rotation, Size = part.Size })
 		end
 	end
 	model.Parent = workspace
@@ -284,7 +359,7 @@ function Shrooms.Start()
 							for slot, info in ipairs(active[model].Parts) do
 								active[model].Parts[slot] = known[info.Part] or info
 							end
-							for _, key in ipairs({ "Seed", "HitAt", "Attack", "Turn", "Yaw", "Hop", "Tapped", "TapAt", "Moved" }) do
+							for _, key in ipairs({ "Seed", "HitAt", "Attack", "Turn", "Yaw", "Act", "Pearl", "Broken", "Hop", "Tapped", "TapAt", "Moved" }) do
 								active[model][key] = before[key]
 							end
 						end

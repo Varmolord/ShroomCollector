@@ -87,6 +87,10 @@ local function createMushroom(model, area)
 			end
 		end
 		model:GetAttributeChangedSignal("Rage"):Connect(rage)
+		-- Vysunuté perle uhne jmenovka nahoru, aby na ni bylo vidět.
+		model:GetAttributeChangedSignal("Pearl"):Connect(function()
+			gui.StudsOffsetWorldSpace = Vector3.new(0, (model:GetAttribute("Pearl") or 0) > 0 and 6 or 0, 0)
+		end)
 		rage()
 	elseif gather then
 		local bar, fill, label = Theme.Bar({ LayoutOrder = 2, Size = UDim2.fromOffset(170, 26), Parent = column }, Theme.Purple, Theme.Sets.Purple.Light, 17)

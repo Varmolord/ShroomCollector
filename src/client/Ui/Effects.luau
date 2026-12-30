@@ -190,6 +190,9 @@ function Effects.Play(kind, info)
 		Trees.Fall(info)
 	elseif kind == "BossAttack" then
 		BossFx.Play(info)
+		if Effects.Bosses then
+			Effects.Bosses.Warn(info)
+		end
 	elseif kind == "NewPack" then
 		Sounds.Play("PackNew")
 	elseif kind == "BossDown" then

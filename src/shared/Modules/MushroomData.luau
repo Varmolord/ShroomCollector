@@ -527,6 +527,7 @@ species("Phoenix", "Red", "Phoenix shroom", 28, "Legendary", 5, { 1800, 3600 }, 
 species("Moon", "Red", "Moon shroom", 33, "Epic", 4, { 1100, 2100 }, { 310, 430 }, rgb(255, 233, 168), rgb(201, 194, 236), { Glow = 12 })
 species("Planet", "Red", "Planet shroom", 35, "Legendary", 5, { 2600, 4800 }, { 520, 740 }, rgb(232, 138, 90), rgb(138, 127, 208), { Glow = 12 })
 species("Yeti", "Click", "Yeti shroom", 5, "Epic", 4, { 700, 2200 }, { 120, 220 }, rgb(79, 154, 214), rgb(244, 249, 252), { MinHP = 120, MaxHP = 420, MinSize = 3, MaxSize = 5 })
+species("Reefback", "Click", "Old Reefback", 8, "Epic", 4, { 1200, 3400 }, { 180, 320 }, rgb(47, 143, 158), rgb(224, 112, 154), { MinHP = 200, MaxHP = 700, MinSize = 5.5, MaxSize = 6.5 })
 species("Witch", "Click", "Witch shroom", 17, "Legendary", 5, { 3000, 7000 }, { 450, 760 }, rgb(61, 42, 92), rgb(154, 184, 106), { MinHP = 500, MaxHP = 1400, MinSize = 4, MaxSize = 6 })
 
 -- Pláž a království.

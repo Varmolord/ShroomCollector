@@ -1440,7 +1440,7 @@ do
 		end
 		for id, style in BA.List do
 			for _, attack in style.Attacks do
-				check("útok jde přežít i uhnout: " .. id, attack.Damage < 35 and attack.Wait >= 1.1 and attack.Radius < 20)
+				check("útok jde přežít i uhnout: " .. id, attack.Damage < 35 and attack.Wait >= 1.1 and (attack.Radius < 20 or attack.Kind == "Wave"))
 				for step = 0, 30 do
 					local t = attack.Wait * step / 20
 					local pose = ShroomsUi.AttackPose(attack.Kind, t, attack.Wait)
@@ -1460,6 +1460,81 @@ do
 		local targets = BF.Targets({ [near] = 100, [far] = 100, [dead] = 100, [old] = 80 }, V(0, 0, 0), 101)
 		check("boss míří jen na útočníky poblíž", #targets == 1 and targets[1].Player == near)
 		local king = BA.List.King.Attacks[1]
+		-- Útesák: vlna jde přeskočit, bublina prasknout, perla je nad tělem a léčí jen omezeně.
+		local reef, wave = BA.List.Reefback, BA.List.Reefback.Attacks[1]
+		local flat = function(x, z) return V(x, 0, z) end
+		local function ride(jumpAt, distance)
+			local seen, hits, dude = {}, 0, { Player = {}, Root = { Position = V(distance, 3, 0) } }
+			for step = 0, 60 do
+				local t = step * 0.05
+				local since = jumpAt and t - jumpAt or -1
+				dude.Root.Position = V(distance, 3 + (since > 0 and since < 0.7 and 28 * since * (0.7 - since) * 2 or 0), 0)
+				hits += #BF.WaveStep(wave, V(0, 0, 0), { dude }, t, seen, flat)
+			end
+			return hits
+		end
+		check("vlna smete stojícího jednou", ride(nil, 15) == 1 and ride(nil, 4) == 1)
+		check("vlna jde přeskočit", ride((15 - BA.WaveStart) / wave.Speed - 0.35, 15) == 0)
+		check("moc brzký skok nepomůže", ride(0, 28) == 1)
+		check("za okraj vlna nedosáhne", ride(nil, wave.Radius + 3) == 0)
+		check("vlna je pomalejší než sprint hráče", wave.Speed < 25)
+		local FxB = w.load("src/client/Ui/BossFx.luau")
+		check("vlna naroste a zmizí", FxB.WaveHeight(18, 32) > 2.5 and FxB.WaveHeight(32, 32) < 0.6)
+		for _, joint in { "ClawL", "ClawR", "LegL", "LegR", "Pearl" } do
+			local found = false
+			for _, info in Manifest.MushReefback.Parts do found = found or info.Joint == joint end
+			check("krab má kloub " .. joint, found)
+		end
+		for _, kind in { "Wave", "Throw", "Bubble" } do
+			for step = 0, 40 do
+				local tip = ShroomsUi.Joint("ClawR", 1, 0, nil, { Kind = kind, Time = step * 0.045, Wait = 1.4 }) * V(5.6, 12.6, 4.9)
+				check("klepeto nezajede hluboko do země: " .. kind, tip.Y > -1.5 and tip.Magnitude < 25)
+			end
+		end
+		check("klepeto práskne dolů", (ShroomsUi.Joint("ClawR", 1, 0, nil, { Kind = "Wave", Time = 1.4, Wait = 1.4 }) * V(5.6, 12.6, 4.9)).Y < 3)
+		local top, ball = 0, 0
+		for _, info in Manifest.MushReefback.Parts do
+			if info.Joint == "Pearl" and info.Size.Y > 1 then ball = info.Center.Y elseif not (info.Joint and info.Joint:find("Float")) then top = math.max(top, info.Center.Y + info.Size.Y / 2) end
+		end
+		check("vysunutá perla vyčnívá nad tělo a jde na ni kliknout", ball + BA.PearlLift > top + 0.8)
+		check("ježek má model", Manifest.MiniUrchin ~= nil)
+		check("perla nevyléčí bosse celého", BA.RageBelow + reef.Pearl.Heal * reef.Pearl.Seconds < 0.6)
+		-- Celý souboj na falešném modelu.
+		do
+			local BW = newWorld()
+			local PDB, Bubble, Handler = BW.load(S .. "PlayerData.luau"), BW.load(S .. "BubbleTrap.luau"), BW.load(S .. "BossHandler.luau")
+			local hero = BW.join(5)
+			PDB.Open(hero)
+			hero.DisplayName = "Hero"
+			local model, area, orb = roblox.Instance.new("Model"), roblox.Instance.new("Part"), roblox.Instance.new("Part")
+			model.Parent = roblox.Instance.new("Folder")
+			area.Name, area.Size, area.Position, area.Parent, model.PrimaryPart = "Area", V(16, 12, 16), V(0, 6, 0), model, area
+			orb.Size, orb.Parent = V(2, 2, 2), model
+			orb:SetAttribute("Joint", "Pearl")
+			for name, value in { HP = 100, MaxHP = 100, LookScale = 0.9, PearlHeight = 11.3, LookOrigin = CF() } do model:SetAttribute(name, value) end
+			local clicks, orbClicks = nil, nil
+			local connect = function(_, fn) if clicks then orbClicks = fn else clicks = fn end end
+			roblox.implementProperty("ClickDetector", "MouseClick", function() return { Connect = connect } end)
+			local winners, stop = nil, false
+			BW.env.task.spawn = function() stop = true end -- souboj i léčení běží na pozadí, tady nejsou potřeba
+			Handler.Setup(model, "Reefback", { MouseClick = { Connect = connect }, MaxActivationDistance = 32 }, function() return true end, function(list) winners = list end, flat, function() return 5 end)
+			local function hit(fn) BW.clock += 0.2; fn(hero) end
+			for _ = 1, 400 do if model:GetAttribute("Pearl") then break end hit(clicks) end
+			check("perla se vysune, když se krab rozzuří", (model:GetAttribute("Pearl") or 0) > 0 and model:GetAttribute("HP") < 34 and model:FindFirstChild("PearlTarget") ~= nil and stop)
+			check("plocha perly je nad tělem", model.PearlTarget.Position.Y > 13)
+			local before = model:GetAttribute("HP")
+			check("léčení přidá život a nepřeteče", Handler.Heal(20, 100, 0.015, 0.5) == 21 and Handler.Heal(100, 100, 0.015, 0.5) == 100)
+			hero.Character = roblox.Instance.new("Model")
+			check("bublina hráče chytí jen jednou", Bubble.Trap(hero) and not Bubble.Trap(hero) and hero:GetAttribute("Bubble") == BA.BubbleTaps)
+			hit(clicks)
+			check("z bubliny se na bosse útočit nedá", model:GetAttribute("HP") == before)
+			for _ = 1, BA.BubbleTaps do Bubble.Tap(hero) end
+			check("bublina praskne", hero:GetAttribute("Bubble") == nil and #hero.Character:GetChildren() == 0 and not Bubble.Tap(hero))
+			for _ = 1, 100 do if model:GetAttribute("Pearl") == 0 then break end hit(orbClicks) end
+			check("rozbitá perla bosse omráčí", model:GetAttribute("Pearl") == 0 and model:GetAttribute("Stunned") > BW.clock and model:FindFirstChild("PearlTarget") == nil and model:GetAttribute("HP") == before)
+			for _ = 1, 100 do if winners then break end hit(clicks) end
+			check("krab jde porazit a odměna přijde", winners and winners[1] == hero and model:GetAttribute("Dealt") > 100)
+		end
 		check("koulí je víc než hráčů", #BF.Points(king, V(0, 0, 0), targets, function(x, z) return V(x, 0, z) end, math.random) == 1 + king.Extra)
 	end
 

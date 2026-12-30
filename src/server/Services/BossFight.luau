@@ -4,12 +4,15 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local BossAttacks = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("BossAttacks"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local AuraService = require(script.Parent:WaitForChild("AuraService"))
+local BubbleTrap = require(script.Parent:WaitForChild("BubbleTrap"))
 
 local BossFight = {}
 
 local FIRST_PAUSE = 1.6
 local PUDDLE_TICK = 0.5
 local PUDDLE_DAMAGE = 4
+local WAVE_STEP = 0.05
+local WAVE_GRACE = 0.2 -- o kolik dřív nebo později se ještě uzná výskok, vyrovná to zpoždění sítě
 
 local function getTarget(player)
 	local character = player.Character
@@ -35,7 +38,7 @@ end
 
 -- Kam útok dopadne. Koule míří na hráče, ty navíc kolem nich.
 function BossFight.Points(attack, center, targets, ground, random)
-	if attack.Kind == "Slam" then
+	if attack.Kind == "Slam" or attack.Kind == "Wave" then
 		return { center }
 	end
 	local points = {}
@@ -53,15 +56,49 @@ function BossFight.Points(attack, center, targets, ground, random)
 	return points
 end
 
+local function hurt(target, damage, mushroomId)
+	target.Humanoid:TakeDamage(damage) -- respektuje ochranu po oživení
+	Remotes.Effect:FireClient(target.Player, "Hurt", { Position = target.Root.Position, Damage = damage })
+	AuraService.Give(target.Player, mushroomId)
+end
+
+-- Jeden krok vlny. seen = { [hráč] = { Air = kdy byl naposledy ve vzduchu, Hit = kdy ho čelo minulo, Done } }.
+-- Vrátí ty, které vlna smetla: neskočili ani chvíli před ní, ani těsně po ní.
+function BossFight.WaveStep(attack, center, targets, t, seen, ground)
+	local swept, front = {}, BossAttacks.WaveFront(attack, t)
+	for _, target in ipairs(targets) do
+		local state = seen[target.Player] or {}
+		seen[target.Player] = state
+		local position = target.Root.Position
+		local floor = ground(position.X, position.Z)
+		local height = position.Y - (floor and floor.Y or center.Y)
+		if height > BossAttacks.JumpHeight then
+			state.Air = t
+		end
+		local distance = math.sqrt((position.X - center.X) ^ 2 + (position.Z - center.Z) ^ 2)
+		if not state.Hit and distance <= front and front <= attack.Radius then
+			state.Hit = t
+		end
+		if state.Hit and not state.Done and t >= state.Hit + WAVE_GRACE then
+			state.Done = true
+			if not (state.Air and state.Air >= state.Hit - WAVE_GRACE) then
+				table.insert(swept, target)
+			end
+		end
+	end
+	return swept
+end
+
 local function strike(players, attack, points, damage, mushroomId)
 	for player in pairs(players) do
 		local target = getTarget(player)
-		if target then
+		if target and not player:GetAttribute("Bubble") then -- v bublině ho nic netrefí
 			for _, point in ipairs(points) do
 				if BossAttacks.Hits(attack, point, target.Root.Position) then
-					target.Humanoid:TakeDamage(damage) -- respektuje ochranu po oživení
-					Remotes.Effect:FireClient(player, "Hurt", { Position = target.Root.Position, Damage = damage })
-					AuraService.Give(player, mushroomId)
+					hurt(target, damage, mushroomId)
+					if attack.Kind == "Bubble" then
+						BubbleTrap.Trap(player)
+					end
 					break
 				end
 			end
@@ -77,6 +114,18 @@ function BossFight.Setup(model, mushroomId, ground)
 
 	local function alive()
 		return model.Parent ~= nil and not model:GetAttribute("Gone") and (model:GetAttribute("HP") or 0) > 0
+	end
+
+	local function wave(attack, center)
+		local seen, t = {}, 0
+		while alive() and BossAttacks.WaveFront(attack, t - WAVE_GRACE) < attack.Radius + 2 do
+			for _, target in ipairs(BossFight.WaveStep(attack, center, BossFight.Targets(provoked, center, os.clock()), t, seen, ground)) do
+				if not target.Player:GetAttribute("Bubble") then
+					hurt(target, attack.Damage, mushroomId)
+				end
+			end
+			t += task.wait(WAVE_STEP)
+		end
 	end
 
 	local function run()
@@ -107,7 +156,11 @@ function BossFight.Setup(model, mushroomId, ground)
 			if not alive() then
 				break -- poražený boss už nikomu neublíží
 			end
-			strike(provoked, attack, points, attack.Damage, mushroomId)
+			if attack.Kind == "Wave" then
+				task.spawn(wave, attack, center)
+			else
+				strike(provoked, attack, points, attack.Damage, mushroomId)
+			end
 			if attack.Puddle then
 				task.spawn(function()
 					for _ = 1, attack.Puddle / PUDDLE_TICK do
@@ -120,6 +173,10 @@ function BossFight.Setup(model, mushroomId, ground)
 				end)
 			end
 			task.wait(style.Pause * (rage and BossAttacks.RageSpeed or 1))
+			-- Po rozbití perly je chvíli omráčený.
+			while alive() and (model:GetAttribute("Stunned") or 0) > workspace:GetServerTimeNow() do
+				task.wait(0.1)
+			end
 		end
 		fighting = false
 	end
