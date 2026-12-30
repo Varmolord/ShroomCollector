@@ -351,6 +351,12 @@ function Fight.Create(gui, isBusy)
 		return true
 	end
 
+	-- Kam hráč míří, pro schopnosti class.
+	function self.Direction(ranged)
+		local root = body()
+		return root and direction(root, ranged)
+	end
+
 	function self.Energy()
 		local most = player:GetAttribute("EnergyMost") or Weapons.Energy.Most
 		local at = player:GetAttribute("EnergyAt")
@@ -370,17 +376,25 @@ function Fight.Create(gui, isBusy)
 		nextDodge = now + Weapons.Dodge.Every
 		Remotes.Fight:FireServer("Dodge")
 		Fight.Counts.Dodges += 1
-		local way = humanoid.MoveDirection.Magnitude > 0.1 and humanoid.MoveDirection or root.CFrame.LookVector
+		self.Dash(Weapons.Dodge.Speed, Weapons.Dodge.Seconds, humanoid.MoveDirection.Magnitude > 0.1 and humanoid.MoveDirection or root.CFrame.LookVector)
+	end
+
+	-- Prudký pohyb jedním směrem. Záporná rychlost = dozadu.
+	function self.Dash(speed, seconds, way)
+		local root = body()
+		if not root or v(way.X, 0, way.Z).Magnitude < 0.05 then
+			return
+		end
 		way = v(way.X, 0, way.Z).Unit
 		local started = os.clock()
 		local connection
 		connection = RunService.Heartbeat:Connect(function()
-			local t = (os.clock() - started) / Weapons.Dodge.Seconds
+			local t = (os.clock() - started) / seconds
 			if t >= 1 or not root.Parent then
 				connection:Disconnect()
 				return
 			end
-			root.AssemblyLinearVelocity = way * Weapons.Dodge.Speed * (1 - t * 0.55) + v(0, root.AssemblyLinearVelocity.Y, 0)
+			root.AssemblyLinearVelocity = way * speed * (1 - t * 0.55) + v(0, root.AssemblyLinearVelocity.Y, 0)
 		end)
 	end
 

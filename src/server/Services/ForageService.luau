@@ -18,6 +18,7 @@ local DROP_SECONDS = 45
 local MAX_DROPS = 120
 
 local drops = nil
+local takers = setmetatable({}, { __mode = "k" }) -- [věc na zemi] = funkce, která ji dá hráči
 
 local function roll(id)
 	local item = Items.Get(id)
@@ -98,18 +99,39 @@ function ForageService.Drop(id, position, seconds)
 	end
 
 	local taken = false
+	local function take(player)
+		if taken or not Economy.Collect(player, id, value) then
+			return false
+		end
+		taken = true
+		takers[anchor] = nil
+		showCollect(player, anchor.CFrame.Position, id, value)
+		anchor:Destroy()
+		return true
+	end
+	takers[anchor] = take
 	anchor.Touched:Connect(function(hit)
 		local player = Players:GetPlayerFromCharacter(hit.Parent)
-		if player and not taken and Economy.Collect(player, id, value) then
-			taken = true
-			showCollect(player, anchor.Position, id, value)
-			anchor:Destroy()
+		if player then
+			take(player)
 		end
 	end)
 	anchor.Parent = drops
 	task.delay(seconds or DROP_SECONDS, function()
 		anchor:Destroy()
 	end)
+end
+
+-- Přinese hráči nejbližší věc ležící na zemi (veverka).
+function ForageService.Fetch(player, position, reach)
+	local best, bestDistance = nil, reach
+	for _, anchor in ipairs(drops and drops:GetChildren() or {}) do
+		local distance = (anchor.CFrame.Position - position).Magnitude
+		if takers[anchor] and distance <= bestDistance then
+			best, bestDistance = anchor, distance
+		end
+	end
+	return best ~= nil and takers[best](player)
 end
 
 function ForageService.Start()

@@ -16,6 +16,7 @@ local FoodService = require(Services:WaitForChild("FoodService"))
 local CaveService = require(Services:WaitForChild("CaveService"))
 local ChestService = require(Services:WaitForChild("ChestService"))
 local CombatService = require(Services:WaitForChild("CombatService"))
+local ClassService = require(Services:WaitForChild("ClassService"))
 local CraftService = require(Services:WaitForChild("CraftService"))
 local GatherService = require(Services:WaitForChild("GatherService"))
 local DeathService = require(Services:WaitForChild("DeathService"))
@@ -31,6 +32,7 @@ local LootService = require(Services:WaitForChild("LootService"))
 local ToolService = require(Services:WaitForChild("ToolService"))
 local MarketService = require(Services:WaitForChild("MarketService"))
 local MushroomSpawner = require(Services:WaitForChild("MushroomSpawner"))
+local PetService = require(Services:WaitForChild("PetService"))
 local PlayerData = require(Services:WaitForChild("PlayerData"))
 local QuestService = require(Services:WaitForChild("QuestService"))
 local SellStand = require(Services:WaitForChild("SellStand"))
@@ -113,6 +115,16 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return EquipmentService.Wear(player, argument)
 	elseif action == "outfit" then
 		return GearService.SetOutfit(player, argument)
+	elseif action == "rollClass" then
+		return ClassService.Roll(player)
+	elseif action == "chooseClass" then
+		return ClassService.Choose(player, argument)
+	elseif action == "callPet" then
+		return PetService.Call(player, argument)
+	elseif action == "petFirst" then
+		return PetService.First(player, argument)
+	elseif action == "releasePet" then
+		return PetService.Release(player, argument)
 	elseif action == "craftBegin" then
 		return CraftService.Begin(player, argument)
 	elseif action == "craftFinish" then
@@ -173,6 +185,7 @@ CaveService.Start()
 DeathService.Start()
 CombatService.Start()
 CraftService.Start()
+ClassService.Start()
 task.spawn(ChestService.Run)
 task.spawn(MushroomSpawner.Run)
 task.spawn(ZoneGuard.Run)
@@ -186,6 +199,7 @@ task.spawn(BeeService.Run)
 task.spawn(FishingService.Run)
 task.spawn(DiscoveryService.Run)
 task.spawn(MarketService.Run)
+task.spawn(PetService.Run)
 
 while true do
 	task.wait(0.1)

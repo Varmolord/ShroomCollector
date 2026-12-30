@@ -11,6 +11,8 @@ local FishingFx = require(script.Parent:WaitForChild("FishingFx"))
 local FishingGame = require(script.Parent:WaitForChild("FishingGame"))
 local Payout = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Payout"))
 local Chests = require(script.Parent:WaitForChild("Chests"))
+local PetView = require(script.Parent:WaitForChild("PetView"))
+local ClassFx = require(script.Parent:WaitForChild("ClassFx"))
 local Danger = require(script.Parent:WaitForChild("Danger"))
 local Fight = require(script.Parent:WaitForChild("Fight"))
 local Gather = require(script.Parent:WaitForChild("Gather"))
@@ -266,6 +268,10 @@ function Effects.Play(kind, info)
 		Gather.Work(info)
 	elseif kind == "TreeFall" then
 		Gather.Fall(info)
+	elseif kind == "PetHelp" then
+		PetView.Help(info)
+	elseif kind == "Ability" then
+		ClassFx.Show(info)
 	elseif kind == "JobLevel" then
 		Sounds.Play("LevelUp", 1.25)
 	elseif kind == "Danger" then

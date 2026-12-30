@@ -230,6 +230,10 @@ function Hud.Create(gui, onButton, action)
 				return
 			end
 		end
+		if input.KeyCode == Enum.KeyCode.T then
+			action("openPets") -- peti nemají na liště vlastní tlačítko
+			return
+		end
 		for index, digit in ipairs(DIGITS) do
 			if input.KeyCode == Enum.KeyCode[digit] or input.KeyCode == Enum.KeyCode["Keypad" .. digit] then
 				if layout[index] then

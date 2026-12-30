@@ -418,7 +418,7 @@ local function spawnFor(info, zone, container)
 	if nearby < Spawning.Zones[zone.Id].Mushrooms.Nearby and total < ZONE_LIMIT then
 		local hasPass = Economy.HasRarityPass(info.Player)
 		-- Štěstí z talismanu se počítá jako další úrovně vylepšení.
-		local upgrades = { Luck = (info.Data.Upgrades.Luck or 0) + Equipment.Stat(info.Data, "Luck") }
+		local upgrades = { Luck = (info.Data.Upgrades.Luck or 0) + Progression.Luck(info.Data) }
 		local id = MushroomSpawner.Choose(zone.Mushrooms, counts, upgrades, hasPass, math.random())
 		if id then
 			grow(info.Position, zone, container, id, Variants.Roll(upgrades, hasPass, math.random()))

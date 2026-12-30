@@ -89,6 +89,13 @@ Tutorial.Steps = {
 		Progress = function() return math.min(3, Fight.Counts.Swings) + math.min(1, Fight.Counts.Dodges), 4 end,
 	},
 	{
+		Id = "Class", Icon = "MoonSword", Title = "Find out who you are",
+		Text = "Open your character with C and roll your class. It gives you a special ability. Three rolls are free.",
+		Touch = "Tap the sword button and roll your class. It gives you a special ability. Three rolls are free.",
+		Button = "Character",
+		Progress = function(context) return (context.State.Class or "") ~= "" and 1 or 0, 1 end,
+	},
+	{
 		Id = "Bag", Icon = "IconPack", Title = "Open your backpack",
 		Text = "Everything you find lands in your bag. Click Bag or press B to see what it is worth.", Touch = "Everything you find lands in your bag. Tap Bag to see what it is worth.",
 		Button = "Bag",

@@ -133,6 +133,7 @@ function QuestService.Respond(player, giverId)
 		Economy.AddCoins(player, active.Coins)
 		Economy.AddXP(player, active.XP)
 		Economy.Popup(player, "Quest reward: " .. active.Coins .. " coins and " .. active.XP .. " XP", "good")
+		Economy.Emit(player, "Quest", giverId, 1)
 		QuestService.Talk(player, giverId)
 		return true
 	end

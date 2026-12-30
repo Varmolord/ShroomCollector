@@ -24,6 +24,10 @@ local Celebrate = require(Ui:WaitForChild("Celebrate"))
 local Chests = require(Ui:WaitForChild("Chests"))
 local Coins = require(Ui:WaitForChild("Coins"))
 local Creatures = require(Ui:WaitForChild("Creatures"))
+local ClassFx = require(Ui:WaitForChild("ClassFx"))
+local PetPanel = require(Ui:WaitForChild("PetPanel"))
+local PetView = require(Ui:WaitForChild("PetView"))
+local ClassPanel = require(Ui:WaitForChild("ClassPanel"))
 local CraftScene = require(Ui:WaitForChild("CraftScene"))
 local Danger = require(Ui:WaitForChild("Danger"))
 local EquipPanel = require(Ui:WaitForChild("EquipPanel"))
@@ -59,7 +63,7 @@ gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-local fishing, tools, handcraft
+local fishing, tools, handcraft, classPanel, petPanel
 local function action(name, argument)
 	if name == "rod" then
 		fishing.Use()
@@ -68,7 +72,13 @@ local function action(name, argument)
 		tools.Use(argument)
 		return
 	end
-	if name == "handcraft" then
+	if name == "openClass" then
+		classPanel.Open()
+		return
+	elseif name == "openPets" then
+		petPanel.Toggle()
+		return
+	elseif name == "handcraft" then
 		handcraft.Open(argument.Place, argument.Id)
 		return
 	end
@@ -133,6 +143,12 @@ local togglePanel, updatePanel
 togglePanel, updatePanel, closers.Panels = Panels.Create(gui, action, onToggle("Panels"))
 local equipPanel = EquipPanel.Create(gui, action, onToggle("Character"))
 closers.Character = equipPanel.Close
+classPanel = ClassPanel.Create(gui, function(name, argument)
+	return Remotes.Action:InvokeServer(name, argument)
+end, onToggle("Class"))
+closers.Class = classPanel.Close
+petPanel = PetPanel.Create(gui, action, onToggle("Pets"))
+closers.Pets = petPanel.Close
 local jobPanel = JobPanel.Create(gui, onToggle("Jobs"))
 closers.Jobs = jobPanel.Close
 hud = Hud.Create(gui, function(name)
@@ -184,6 +200,9 @@ local fight = Fight.Create(gui, function()
 	-- Při otevřeném okně nebo s prutem v ruce se nebojuje.
 	return open ~= nil or not gui.Enabled or fishing.Busy()
 end)
+local ability = ClassFx.Create(gui, fight, function()
+	return open ~= nil or not gui.Enabled or fishing.Busy()
+end)
 Danger.Create(gui)
 local gather = Gather.Create(gui, function()
 	return open ~= nil or not gui.Enabled or fishing.Busy()
@@ -197,7 +216,7 @@ Coins.Arrived = function(player, kind, position)
 end
 
 -- Na malých displejích se UI zmenší, na velkých mírně zvětší. Okna se navíc musí vejít na výšku celá.
-local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true, Market = true, Forge = true, Enchant = true, Character = true, Jobs = true, Kitchen = true }
+local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true, Market = true, Forge = true, Enchant = true, Character = true, Jobs = true, Class = true, Pets = true, Kitchen = true }
 local function rescale()
 	local size = workspace.CurrentCamera.ViewportSize
 	local hudScale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.65, 1.3)
@@ -228,6 +247,9 @@ local function onState(state)
 	kitchen.Update(state)
 	equipPanel.Update(state)
 	jobPanel.Update(state)
+	classPanel.Update(state)
+	petPanel.Update(state)
+	ability.Update(state)
 	gather.Update(state)
 	fight.Update(state)
 	fishing.Update(state)
@@ -259,6 +281,10 @@ Remotes.Effect.OnClientEvent:Connect(function(kind, info)
 		kitchen.Open()
 	elseif kind == "OpenEnchant" then
 		enchant.Open()
+	elseif kind == "EggHatch" then
+		celebrate.Pet(info.Pet)
+	elseif kind == "EggFound" then
+		Sounds.Play("NewMushroom")
 	elseif kind == "NewGear" then
 		celebrate.Gear(info.Item)
 	elseif kind == "OpenFish" then
@@ -283,6 +309,8 @@ ZoneTraders.Start()
 Creatures.Start()
 Fight.Start(fight)
 Gather.Start(gather)
+ClassFx.Start(ability)
+PetView.Start()
 Danger.Start()
 Trader.Start()
 Ambience.Start()

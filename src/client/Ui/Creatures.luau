@@ -7,6 +7,7 @@ local EnemyData = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild
 local CaveBeasts = require(script.Parent:WaitForChild("CaveBeasts"))
 local FruitModels = require(ReplicatedStorage.Modules:WaitForChild("FruitModels"))
 local Squirrel = require(script.Parent:WaitForChild("Squirrel"))
+local ClassFx = require(script.Parent:WaitForChild("ClassFx"))
 local Plates = require(script.Parent:WaitForChild("Plates"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -167,6 +168,9 @@ local function add(body)
 		body:GetAttributeChangedSignal("HP"):Connect(refresh)
 		refresh()
 	end
+	body:GetAttributeChangedSignal("Stunned"):Connect(function()
+		ClassFx.Stun(body)
+	end)
 	for _, kind in ipairs({ "Bite", "Throw" }) do
 		body:GetAttributeChangedSignal(kind):Connect(function()
 			visual.ActionStart = os.clock()

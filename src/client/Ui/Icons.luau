@@ -6,6 +6,7 @@ local Equipment = require(Modules:WaitForChild("Equipment"))
 local FruitModels = require(Modules:WaitForChild("FruitModels"))
 local Items = require(Modules:WaitForChild("Items"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
+local PetModels = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("PetModels"))
 local Materials = require(Modules:WaitForChild("Materials"))
 local MealModels = require(Modules:WaitForChild("MealModels"))
 local Variants = require(Modules:WaitForChild("Variants"))
@@ -217,6 +218,9 @@ local function slant(name, model)
 end
 
 function Icons.Model(name, properties)
+	if name == "IconPaw" then
+		return Icons.Supply(name, properties)
+	end
 	if Materials.Has(name) or Items.Goods[name] and Items.Goods[name].Meal then
 		return Icons.Item(name, properties)
 	end
@@ -251,6 +255,15 @@ local SUPPLIES = {
 		{ BALL, v(0.5, 0.5, 0.5), v(0.95, 0.95, 0.4), v(0, 0, 0), rgb(255, 255, 255), Enum.Material.Neon },
 		{ BALL, v(0.3, 0.3, 0.3), v(-1, -0.7, 0.5), v(0, 0, 0), rgb(255, 255, 255), Enum.Material.Neon },
 	},
+	IconPaw = {
+		{ BALL, v(1.5, 1.5, 1.5), v(0, -0.45, 0), v(0, 0, 0), rgb(255, 214, 178), Enum.Material.SmoothPlastic },
+		{ BALL, v(1.1, 1.1, 1.1), v(-0.45, -0.7, 0), v(0, 0, 0), rgb(255, 214, 178), Enum.Material.SmoothPlastic },
+		{ BALL, v(1.1, 1.1, 1.1), v(0.45, -0.7, 0), v(0, 0, 0), rgb(255, 214, 178), Enum.Material.SmoothPlastic },
+		{ BALL, v(0.72, 0.72, 0.72), v(-1.05, 0.2, 0), v(0, 0, 0), rgb(255, 186, 150), Enum.Material.SmoothPlastic },
+		{ BALL, v(0.8, 0.8, 0.8), v(-0.42, 0.78, 0), v(0, 0, 0), rgb(255, 186, 150), Enum.Material.SmoothPlastic },
+		{ BALL, v(0.8, 0.8, 0.8), v(0.42, 0.78, 0), v(0, 0, 0), rgb(255, 186, 150), Enum.Material.SmoothPlastic },
+		{ BALL, v(0.72, 0.72, 0.72), v(1.05, 0.2, 0), v(0, 0, 0), rgb(255, 186, 150), Enum.Material.SmoothPlastic },
+	},
 	Map = {
 		{ BLOCK, v(2.6, 2, 0.12), v(0, 0, 0), v(0, 0, 0), rgb(240, 220, 170), Enum.Material.SmoothPlastic },
 		{ ROUND, v(2.2, 0.42, 0.42), v(-1.3, 0, 0.1), v(0, 0, 90), rgb(214, 184, 122), Enum.Material.SmoothPlastic },
@@ -282,6 +295,7 @@ for index, turn in ipairs({ -28, 4, 34 }) do
 	table.insert(SUPPLIES.Nails, { ROUND, v(2, 0.26, 0.26), (lean * CFrame.new(0, 0, 0)).Position, v(0, 0, turn + 90), rgb(160, 172, 184), Enum.Material.Metal })
 	table.insert(SUPPLIES.Nails, { ROUND, v(0.18, 0.72, 0.72), (lean * CFrame.new(0, 1.02, 0)).Position, v(0, 0, turn + 90), rgb(198, 208, 218), Enum.Material.Metal })
 end
+VIEWS.IconPaw, VIEWS.Pet, VIEWS.Egg = { 0.25, 0.08, 1 }, { math.pi + 0.5, 0.12, 1 }, { 0.3, 0.1, 1 }
 VIEWS.Rope, VIEWS.Nails, VIEWS.Map, VIEWS.Dust, VIEWS.Gem = { 0.25, 0.15, 1 }, { 0.2, 0.1, 1 }, { 0.2, 0.12, 1 }, { 0.3, 0.12, 1 }, { 0.3, 0.12, 1 }
 
 function Icons.BuildSupply(id)
@@ -303,6 +317,18 @@ function Icons.Supply(id, properties)
 		return Icons.Model("IconSlime", properties)
 	end
 	return show(id, Icons.BuildSupply(id), properties)
+end
+
+function Icons.Pet(kind, properties)
+	local frame = show("Pet", PetModels.Build(kind), properties)
+	frame:SetAttribute("Pet", kind)
+	return frame
+end
+
+function Icons.Egg(kind, properties)
+	local frame = show("Egg", PetModels.Egg(kind), properties)
+	frame:SetAttribute("Egg", kind)
+	return frame
 end
 
 -- Samotný model věci bez rámečku (pro Ui/CraftScene).

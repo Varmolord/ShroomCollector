@@ -13,6 +13,7 @@ local Gamepasses = require(Modules:WaitForChild("Gamepasses"))
 local Gear = require(Modules:WaitForChild("Gear"))
 local Hotbar = require(Modules:WaitForChild("Hotbar"))
 local Items = require(Modules:WaitForChild("Items"))
+local Pets = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Pets"))
 local Progression = require(Modules:WaitForChild("Progression"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Quests = require(Modules:WaitForChild("Quests"))
@@ -121,6 +122,13 @@ function Economy.Snapshot(player)
 		Dust = data.Dust,
 		Outfit = data.Outfit,
 		Jobs = data.Jobs,
+		Class = data.Class,
+		Classes = data.Classes,
+		Offer = data.Offer,
+		Rolls = data.Rolls,
+		Pets = data.Pets,
+		PetsOut = data.PetsOut,
+		Eggs = data.Eggs,
 		Recipes = data.Recipes,
 		Shelby = data.Shelby,
 		Slots = data.Slots,
@@ -296,7 +304,7 @@ function Economy.Collect(player, mushroomId, value, ignoreCapacity, extra)
 	end
 
 	local xpRange = mushroom.RewardData.XP
-	local bonus = (status.XP or 1) * (1 + Equipment.Stat(data, "XP")) * (tier and tier.XP or 1) * (lucky and Variants.LuckyXP or 1) * share
+	local bonus = (status.XP or 1) * (1 + Equipment.Stat(data, "XP") + Pets.Stat(data, "XP")) * (tier and tier.XP or 1) * (lucky and Variants.LuckyXP or 1) * share
 	Economy.AddXP(player, math.max(1, math.floor(math.random(xpRange.Min, xpRange.Max) * bonus + 0.5)))
 	Economy.Emit(player, "Collect", mushroomId, 1)
 	dirty[player] = true

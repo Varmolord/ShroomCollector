@@ -1,5 +1,7 @@
 -- Vzorce pro postup hráče. Sdílí je server (výpočty) i klient (zobrazení).
+local Classes = require(script.Parent:WaitForChild("Classes"))
 local Equipment = require(script.Parent:WaitForChild("Equipment"))
+local Pets = require(script.Parent:WaitForChild("Pets"))
 local Weapons = require(script.Parent:WaitForChild("Weapons"))
 
 local Progression = {}
@@ -25,24 +27,29 @@ end
 
 -- Síla jedné rány bez násobků zbraně a šance na kritický zásah.
 function Progression.Attack(level, gear)
-	return Weapons.Strength(level, Equipment.Stat(gear, "Power") + Equipment.Stat(gear, "Damage"))
+	return Weapons.Strength(level, Equipment.Stat(gear, "Power") + Equipment.Stat(gear, "Damage") + Pets.Stat(gear, "Damage"))
+end
+
+-- Totéž i s výhodou classy pro zbraň, kterou hráč právě drží.
+function Progression.Damage(level, gear)
+	return Progression.Attack(level, gear) * Classes.Damage(gear, (Equipment.Fighting(gear)))
 end
 
 function Progression.Crit(gear)
-	return Progression.CritChance + Equipment.Stat(gear, "Crit")
+	return Progression.CritChance + Equipment.Stat(gear, "Crit") + Classes.Bonus(gear, "Crit")
 end
 
 function Progression.MaxHealth(level, gear)
-	return math.floor(100 + (level - 1) * 4 + Equipment.Stat(gear, "Health") + 0.5)
+	return math.floor((100 + (level - 1) * 4 + Equipment.Stat(gear, "Health") + Pets.Stat(gear, "Health")) * (1 + Classes.Bonus(gear, "Health")) + 0.5)
 end
 
 function Progression.MaxEnergy(gear)
-	return math.floor(Weapons.Energy.Most + Equipment.Stat(gear, "Energy") + 0.5)
+	return math.floor(Weapons.Energy.Most + Equipment.Stat(gear, "Energy") + Pets.Stat(gear, "Energy") + Classes.Bonus(gear, "Energy") + 0.5)
 end
 
 -- Každá úroveň hráče přidává k ceně 2 %, každá úroveň vylepšení 10 %.
 function Progression.SellMultiplier(upgrades, level, gear)
-	return Progression.CoinScale * (1 + 0.1 * (upgrades.Merchant or 0) + 0.02 * (level - 1) + Equipment.Stat(gear, "Value"))
+	return Progression.CoinScale * (1 + 0.1 * (upgrades.Merchant or 0) + 0.02 * (level - 1) + Equipment.Stat(gear, "Value") + Pets.Stat(gear, "Value"))
 end
 
 -- O kolik víc stojí Shelbyho ztracené věci s levelem hráče.
@@ -51,7 +58,12 @@ function Progression.LostScale(level)
 end
 
 function Progression.SpeedBonus(upgrades, gear)
-	return (upgrades.Speed or 0) + Equipment.Stat(gear, "Speed")
+	return (upgrades.Speed or 0) + Equipment.Stat(gear, "Speed") + Pets.Stat(gear, "Speed") + Classes.Bonus(gear, "Speed")
+end
+
+-- Štěstí z výbavy a od petů, počítá se jako další úrovně vylepšení.
+function Progression.Luck(gear)
+	return Equipment.Stat(gear, "Luck") + Pets.Stat(gear, "Luck")
 end
 
 -- Násobič váhy při výběru houby. Nejběžnější houby (RarityLevel 1) se nemění.

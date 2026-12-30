@@ -213,6 +213,14 @@ local function spawn(kind, position, cave)
 		Body = body,
 		Radius = math.min(body.Size.X, body.Size.Z) / 2,
 		Level = data.Level,
+		Affect = not data.Guardian and function(effect, seconds)
+			local key = effect == "Stun" and "StunUntil" or "SlowUntil"
+			enemy[key] = math.max(enemy[key] or 0, os.clock() + seconds)
+			body:SetAttribute(effect == "Stun" and "Stunned" or "Slowed", workspace:GetServerTimeNow() + seconds)
+			if effect == "Stun" then
+				enemy.Strike = nil
+			end
+		end or nil,
 		Hit = function(player, damage, crit, info)
 			if enemy.Dead then
 				return 0
@@ -247,7 +255,7 @@ local function move(enemy, goal, speed)
 	if offset.Magnitude < 0.5 then
 		return false
 	end
-	local step = math.min(offset.Magnitude, speed * TICK)
+	local step = math.min(offset.Magnitude, speed * TICK * (os.clock() < (enemy.SlowUntil or 0) and 0.45 or 1))
 	local nextPosition = enemy.Position + offset.Unit * step
 	local ground = groundFor(enemy.Cave, nextPosition.X, nextPosition.Z, 3 + (enemy.Data.Body or 1))
 	-- Do vody a na příkré skály nejde.
@@ -307,7 +315,7 @@ local function update(enemy, targets)
 	local action = EnemyService.Decide(data, distance, homeDistance, safe, now >= enemy.NextBite, now >= enemy.NextThrow)
 	enemy.Returning = action == "return"
 
-	if enemy.Strike or pushed and now < pushed.Until then
+	if enemy.Strike or pushed and now < pushed.Until or now < (enemy.StunUntil or 0) then
 		action = "wait"
 	end
 	if action == "return" then
@@ -320,7 +328,7 @@ local function update(enemy, targets)
 			enemy.Goal = enemy.Home + Vector3.new(math.random(-18, 18), 0, math.random(-18, 18))
 		end
 		move(enemy, enemy.Goal, data.WanderSpeed)
-	else
+	elseif target then
 		local toTarget = flat(target.Root.Position - enemy.Position)
 		if toTarget.Magnitude > 0.1 then
 			enemy.Facing = toTarget.Unit

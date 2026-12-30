@@ -34,6 +34,15 @@ local TEMPLATE = {
 	Outfit = "", -- co má hráč na hlavě: "" = podle počasí, "None" = nic, jinak id od Nettie
 	Jobs = {}, -- [profese] = zkušenosti (viz Professions)
 	Recipes = {}, -- [jídlo] = true, nalezené recepty
+	Class = "", -- právě zvolená class (viz Classes)
+	Classes = {}, -- [class] = body mistrovství
+	Offer = "", -- vylosovaná class, o které se hráč ještě nerozhodl
+	Rolls = 3, -- kolik losování má hráč k dispozici
+	LevelRolls = 0, -- kolik rollů už dostal za levely
+	Pets = {}, -- [uid] = vylíhnutý pet (viz Pets)
+	PetsOut = {}, -- uid petů, které má hráč venku
+	PetSerial = 0,
+	Eggs = {}, -- { Kind, Walked }, líhne se první v řadě
 	Dust = 0, -- čarovný prach z rozebrané výbavy
 	Shelby = { Window = -1, Offers = {} }, -- co Shelby hráči zrovna nabízí
 	Market = {}, -- nabídky na tržišti: { Key, Id, Count, Value, Price }

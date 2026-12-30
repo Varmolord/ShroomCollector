@@ -4,7 +4,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Auras = require(Modules:WaitForChild("Auras"))
+local Classes = require(Modules:WaitForChild("Classes"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
+local Pets = require(Modules:WaitForChild("Pets"))
 local Progression = require(Modules:WaitForChild("Progression"))
 local WeaponModels = require(Modules:WaitForChild("WeaponModels"))
 local Weapons = require(Modules:WaitForChild("Weapons"))
@@ -23,7 +25,7 @@ local fighters = setmetatable({}, { __mode = "k" })
 local function stateOf(player)
 	local state = fighters[player]
 	if not state then
-		state = { Energy = Weapons.Energy.Most, At = 0, NextAttack = 0, NextDodge = 0, Step = 0, Last = 0 }
+		state = { Energy = Weapons.Energy.Most, At = 0, NextAttack = 0, NextDodge = 0, Step = 0, Last = 0, Fights = setmetatable({}, { __mode = "k" }) }
 		fighters[player] = state
 	end
 	return state
@@ -73,9 +75,14 @@ end
 
 -- Kolik která rána udělá. Vrací poškození a jestli byla kritická.
 function CombatService.Damage(data, kind, factor, level, random)
-	local damage = Progression.Attack(data.Level, data) * kind.Power * factor * Weapons.Gap(data.Level, level or data.Level)
+	local damage = Progression.Damage(data.Level, data) * kind.Power * factor * Weapons.Gap(data.Level, level or data.Level)
 	local crit = (random or math.random)() < Progression.Crit(data)
 	return math.max(1, math.floor(damage * (crit and Weapons.CritMultiplier or 1) + 0.5)), crit
+end
+
+-- Zuřivost Beastfrienda zesílí rány na pár sekund.
+local function rage(player)
+	return (player:GetAttribute("RageUntil") or 0) > workspace:GetServerTimeNow() and Classes.Get("Beastfriend").Ability.Power or 1
 end
 
 local function strike(player, target, kind, factor, direction)
@@ -83,8 +90,11 @@ local function strike(player, target, kind, factor, direction)
 	if not data or not targets[target] then
 		return
 	end
+	if not kind.Pet then
+		stateOf(player).Fights[target] = os.clock()
+	end
 	local boost = Auras.Active(player)
-	local damage, crit = CombatService.Damage(data, kind, factor * (boost and boost.Power or 1), target.Level)
+	local damage, crit = CombatService.Damage(data, kind, factor * (boost and boost.Power or 1) * rage(player), target.Level)
 	local dealt = target.Hit(player, damage, crit, { Push = kind.Push, Direction = direction })
 	local _, humanoid = bodyOf(player)
 	local leech = Equipment.Stat(data, "Leech")
@@ -212,6 +222,71 @@ function CombatService.Attack(player, direction)
 	return true
 end
 
+---------------------------------------------------------------- pro schopnosti class a pety
+CombatService.IsDirection = isDirection
+
+-- Všechno v okruhu kolem místa.
+function CombatService.Around(position, radius)
+	local found = {}
+	for target in pairs(targets) do
+		if (target.Body.Position - position).Magnitude - target.Radius <= radius then
+			table.insert(found, target)
+		end
+	end
+	return found
+end
+
+-- Všechno v pruhu před hráčem. direction je vodorovný.
+function CombatService.Lane(from, direction, range, width)
+	local found = {}
+	for target in pairs(targets) do
+		local offset = target.Body.Position - from
+		local along = offset.X * direction.X + offset.Z * direction.Z
+		local side = math.abs(offset.X * direction.Z - offset.Z * direction.X)
+		if along > -target.Radius and along < range + target.Radius and side < width + target.Radius and math.abs(offset.Y) < 10 + target.Radius then
+			table.insert(found, target)
+		end
+	end
+	return found
+end
+
+-- Rána schopností. info = { Push, Direction nebo From }.
+function CombatService.Strike(player, target, power, info)
+	local away = info.From and Vector3.new(target.Body.Position.X - info.From.X, 0, target.Body.Position.Z - info.From.Z)
+	local direction = info.Direction or away.Magnitude > 0.1 and away.Unit or Vector3.new(0, 0, 1)
+	strike(player, target, { Power = power, Push = info.Push, Pet = info.Pet }, 1, direction)
+end
+
+-- Bojuje hráč s tímhle cílem? Buď do něj nedávno bouchl, nebo dostal ránu a cíl je blízko. Podle toho pomáhají peti.
+function CombatService.IsFighting(player, target)
+	local root = bodyOf(player)
+	if not root then
+		return false
+	end
+	return os.clock() - (stateOf(player).Fights[target] or -math.huge) < 8 or CombatService.InFight(player, 4) and (target.Body.Position - root.Position).Magnitude < 18
+end
+
+-- Omráčí nebo zpomalí. Elity a strážci v jeskyních jsou na to moc velcí.
+function CombatService.Affect(target, effect, seconds)
+	if target.Affect then
+		target.Affect(effect, seconds)
+	end
+end
+
+-- Vystřelí jednu střelu zbraní daného druhu, i když ji hráč nedrží.
+function CombatService.Fire(player, name, factor, direction)
+	local root, _, character = bodyOf(player)
+	if root then
+		shoot(player, Weapons.Kinds[name], factor / Weapons.Kinds[name].Power, root.Position + Vector3.new(0, 1.2, 0) + direction * 1.5, direction, character)
+	end
+end
+
+-- Na chvíli hráče nic nezasáhne.
+function CombatService.Shelter(player, seconds)
+	local state = stateOf(player)
+	state.SafeUntil = math.max(state.SafeUntil or 0, os.clock() + seconds)
+end
+
 ---------------------------------------------------------------- obrana
 function CombatService.Dodge(player)
 	local state, now = stateOf(player), os.clock()
@@ -249,7 +324,8 @@ function CombatService.Hurt(player, humanoid, damage)
 		end
 	end
 	local boost = Auras.Active(player)
-	damage = math.max(1, math.floor(damage * (1 - (boost and boost.Guard or 0)) + 0.5))
+	local wall = (player:GetAttribute("WallUntil") or 0) > workspace:GetServerTimeNow() and Classes.Get("Guard").Ability.Guard or 0
+	damage = math.max(1, math.floor(damage * (1 - (boost and boost.Guard or 0)) * (1 - Classes.Bonus(data, "Guard")) * (1 - math.min(0.3, Pets.Stat(data, "Guard"))) * (1 - wall) + 0.5))
 	state.HurtAt = now
 	humanoid:TakeDamage(damage) -- respektuje ochranu po oživení
 	return damage

@@ -7,6 +7,7 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Caves = require(Modules:WaitForChild("Caves"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Materials = require(Modules:WaitForChild("Materials"))
+local Pets = require(Modules:WaitForChild("Pets"))
 local Professions = require(Modules:WaitForChild("Professions"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -44,7 +45,7 @@ end
 
 -- Kolik kusů hráč získá: podle levelu profese a nástroje jich občas je dvakrát tolik.
 function GatherService.Yield(data, job, count, random)
-	return count * ((random or math.random)() < Professions.Bonus(data, job) + Equipment.Stat(data, "Bounty") and 2 or 1)
+	return count * ((random or math.random)() < Professions.Bonus(data, job) + Equipment.Stat(data, "Bounty") + (job == "Mining" and Pets.Stat(data, "Ore") or 0) and 2 or 1)
 end
 
 local function allowed(player, data, id)

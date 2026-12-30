@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Classes = require(Modules:WaitForChild("Classes"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Gear = require(Modules:WaitForChild("Gear"))
 local Progression = require(Modules:WaitForChild("Progression"))
@@ -34,14 +35,14 @@ function EquipPanel.Totals(state)
 		return string.format("%.0f%%", value * 100)
 	end
 	return {
-		{ "Damage", tostring(math.floor(Progression.Attack(state.Level, state) * kind.Power + 0.5)) },
+		{ "Damage", tostring(math.floor(Progression.Damage(state.Level, state) * kind.Power + 0.5)) },
 		{ "Attacks / s", string.format("%.1f", (1 + Equipment.Stat(state, "Haste")) / kind.Every) },
 		{ "Critical", percent(Progression.Crit(state)) },
 		{ "Life steal", string.format("%.1f%%", Equipment.Stat(state, "Leech") * 100) },
 		{ "Health", tostring(math.floor(Progression.MaxHealth(state.Level, state) + 0.5)) },
 		{ "Energy", tostring(math.floor(Progression.MaxEnergy(state) + 0.5)) },
 		{ "Block", percent(Equipment.Worn(state, "Shield") and math.min(Weapons.Block.Most, Weapons.Block.Base + Equipment.Stat(state, "Block")) or 0) },
-		{ "Luck", string.format("+%.1f", Equipment.Stat(state, "Luck")) },
+		{ "Luck", string.format("+%.1f", Progression.Luck(state)) },
 	}
 end
 
@@ -290,6 +291,13 @@ function EquipPanel.Create(gui, action, onToggle)
 				end
 			end
 		end
+		local class = Classes.Get(state.Class)
+		Theme.Button({ Name = "ClassButton", LayoutOrder = 2, Size = UDim2.fromOffset(188, 48), Parent = side }, class and Theme.Rarity[class.Rarity] or Theme.Sets.Green, { Text = (class and class.Name or "Roll class") .. ((state.Rolls or 0) > 0 and " (" .. state.Rolls .. ")" or ""), TextSize = 18, Radius = 16, Lip = 5 }, function()
+			action("openClass")
+		end)
+		Theme.Button({ Name = "PetsButton", LayoutOrder = 3, Size = UDim2.fromOffset(100, 48), Parent = side }, Theme.Sets.Green, { Text = "Pets", TextSize = 18, Radius = 16, Lip = 5 }, function()
+			action("openPets")
+		end)
 		Theme.Pill({ LayoutOrder = 1, Parent = side }, { Text = "Level " .. state.Level, TextSize = 21, Height = 46, Color = Theme.Gold })
 		Theme.Label({ Name = "Kind", Text = nameOf(view.Slot), TextSize = 18, Position = UDim2.fromOffset(420, 0), Size = UDim2.fromOffset(260, 20), Parent = parts })
 		drawSlots()

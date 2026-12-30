@@ -8,6 +8,7 @@ local Auras = require(Modules:WaitForChild("Auras"))
 local Climate = require(Modules:WaitForChild("Climate"))
 local DayCycle = require(Modules:WaitForChild("DayCycle"))
 local Gear = require(Modules:WaitForChild("Gear"))
+local Pets = require(Modules:WaitForChild("Pets"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
@@ -106,7 +107,7 @@ local function update(player)
 	end
 	local info = Climate.At(zone.Id, DayCycle.Night(DayCycle.Clock(workspace:GetServerTimeNow())))
 	local item = info and Gear.Best(data.Owned, info.Kind)
-	local relief = info ~= nil and (Auras.Resists(player, info.Kind) or GearService.HasRelief(position.X, position.Y - 3, position.Z, info.Kind))
+	local relief = info ~= nil and (Auras.Resists(player, info.Kind) or info.Kind == "Cold" and Pets.Has(data, "Warm") or GearService.HasRelief(position.X, position.Y - 3, position.Z, info.Kind))
 	state.Comfort = Climate.Step(state.Comfort, info, item and item.Factor or 1, relief, TICK)
 	if info then
 		state.Kind = info.Kind

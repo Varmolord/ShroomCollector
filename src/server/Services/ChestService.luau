@@ -92,6 +92,7 @@ function ChestService.Reward(player, grade, random)
 	if random() < 0.3 then
 		JobService.Learn(player)
 	end
+	Economy.Emit(player, "Chest", nil, 1)
 	Economy.Popup(player, "In the chest: " .. table.concat(found, ", "), "good")
 	return true
 end

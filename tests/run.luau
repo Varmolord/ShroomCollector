@@ -1017,6 +1017,12 @@ do
 	check("bez úskoku krok souboje nekončí", card.Title.Text == "Learn to fight")
 	Fight.Counts.Dodges = 1
 	finished("souboj")
+	tick()
+	check("dál je volba classy", card.Title.Text == "Find out who you are")
+	state = table.clone(state)
+	state.Class = "Guard"
+	tutorial.Update(state)
+	finished("class")
 	open = "PanelBag"
 	finished("batoh")
 	open = nil
@@ -2327,6 +2333,229 @@ do
 	activated[gui.Kitchen.Body.Detail.Cook].Fire()
 	check("z kuchařky se jde vařit", panel.handcraft.Place == "Cook" and panel.handcraft.Id == "MushroomSoup")
 	check("okno profesí", #gui.Jobs.Body:GetChildren() == #Jobs.List and gui.Jobs.Body.Mining.Level.Text ~= "Level 1" and gui.Jobs.Body.Cooking.Level.Text == "Level 1")
+end
+
+---------------------------------------------------------------- classy a peti
+do
+	local w = newWorld()
+	local M, V = "src/shared/Modules/", roblox.Vector3.new
+	local Classes, Pets, Looks, Progression, Foes = w.load(M .. "Classes.luau"), w.load(M .. "Pets.luau"), w.load(M .. "PetModels.luau"), w.load(M .. "Progression.luau"), w.load(M .. "EnemyData.luau")
+	local sum = 0
+	for _, class in Classes.List do sum += class.Chance end
+	check("šance class dají 100 %", math.abs(sum - 100) < 1e-9 and Classes.Roll(0) == "Bruiser" and Classes.Roll(0.99999) == "MyceliumLord")
+	local counts = {}
+	for step = 0, 9999 do local id = Classes.Roll((step + 0.5) / 10000) counts[id] = (counts[id] or 0) + 1 end
+	for _, class in Classes.List do check("class padá, jak slibuje: " .. class.Id, math.abs(counts[class.Id] / 100 - class.Chance) < 0.02) end
+
+	w.env.workspace = { FindFirstChild = function() return nil end, Raycast = function() return nil end, GetServerTimeNow = function() return w.clock end }
+	w.env.task.delay = function(_, fn, ...) fn(...) end
+	local PD, Combat, Service, Economy = w.load(S .. "PlayerData.luau"), w.load(S .. "CombatService.luau"), w.load(S .. "ClassService.luau"), w.load(S .. "Economy.luau")
+	local p = w.join(1)
+	PD.Open(p)
+	local data = PD.Get(p)
+	local function always(value) return function() return value end end
+	local first = Service.Roll(p, always(0))
+	check("první roll rovnou dá classu", first.New and data.Class == "Bruiser" and data.Rolls == 2 and data.Offer == "")
+	local again = Service.Roll(p, always(0))
+	check("stejná class dá mistrovství", again.Mastery == 1 and data.Classes.Bruiser == 1 and data.Rolls == 1)
+	local other = Service.Roll(p, always(0.3))
+	check("jiná class se nabídne", other.Ask and data.Offer == "Scout" and data.Class == "Bruiser" and data.Rolls == 0)
+	data.Rolls = 1
+	check("bez rozhodnutí se nelosuje", Service.Roll(p, always(0)) == false and data.Rolls == 1)
+	check("nechat si starou dá mistrovství", Service.Choose(p, false) and data.Class == "Bruiser" and data.Classes.Bruiser == 2 and data.Offer == "" and not Service.Choose(p, true))
+	data.Classes.Bruiser = Classes.MostMastery
+	local dust = data.Dust
+	check("plné mistrovství dá prach", Service.Roll(p, always(0)).Dust == Classes.MasteryDust and data.Dust == dust + Classes.MasteryDust and data.Classes.Bruiser == Classes.MostMastery)
+	check("bez rollů nic", Service.Roll(p, always(0)) == false)
+	data.Level = 24
+	Service.GrantRolls(p)
+	local none = data.Rolls
+	data.Level = 50
+	Service.GrantRolls(p)
+	Service.GrantRolls(p)
+	check("roll každých 25 levelů, jen jednou", none == 0 and data.Rolls == 2 and data.LevelRolls == 2)
+	Service.Roll(p, always(0.3))
+	Service.Choose(p, true)
+	check("nová class se vezme a mistrovství staré zůstane", data.Class == "Scout" and data.Classes.Scout == 0 and data.Classes.Bruiser == Classes.MostMastery)
+
+	-- Schopnosti: každá něco udělá, má odpočet a stojí energii.
+	local human = { Health = 100, MaxHealth = 100 }
+	function human:TakeDamage(amount) self.Health -= amount end
+	local root = { Position = V(0, 3, 0), CFrame = roblox.CFrame.new(0, 3, 0) }
+	p.Character = { FindFirstChild = function(_, name) return name == "HumanoidRootPart" and root or nil end, FindFirstChildOfClass = function() return human end }
+	local function foe(x, z)
+		local target = { Body = { Position = V(x, 3, z) }, Radius = 1.5, Level = 50, Taken = 0, Count = 0, Effects = {} }
+		target.Hit = function(_, damage) target.Taken += damage target.Count += 1 return damage end
+		target.Affect = function(kind, seconds) target.Effects[kind] = seconds end
+		target.Off = Combat.Add(target)
+		return target
+	end
+	for _, class in Classes.List do
+		data.Class = class.Id
+		p:SetAttribute("RageUntil", nil)
+		p:SetAttribute("WallUntil", nil)
+		w.clock += 100
+		human.Health = 50
+		local near, far = foe(0, -6), foe(0, -200)
+		check("špatný směr schopnost nespustí: " .. class.Id, not Service.Use(p, "x") and not Service.Use(p, V(0, 0, 0)))
+		local before = Combat.EnergyOf(p)
+		check("schopnost funguje: " .. class.Id, Service.Use(p, V(0, 0, -1)) and Combat.EnergyOf(p) <= before - class.Ability.Energy + 0.01 and p:GetAttribute("AbilityReady") > w.clock)
+		check("schopnost má odpočet: " .. class.Id, not Service.Use(p, V(0, 0, -1)) and far.Count == 0)
+		if class.Id == "Guard" then
+			check("štítová zeď chrání", Combat.Hurt(p, human, 30) <= 12)
+		elseif class.Id == "Beastfriend" then
+			check("zuřivost trvá", p:GetAttribute("RageUntil") > w.clock)
+		else
+			check("schopnost zraní nepřítele: " .. class.Id, near.Count >= 1 and near.Taken > 0)
+		end
+		check("omráčení", not class.Ability.Stun or near.Effects.Stun == class.Ability.Stun)
+		check("mrak léčí", class.Id ~= "Sporemage" or human.Health > 50)
+		near.Off()
+		far.Off()
+	end
+	local plain, strong = { Level = 20, Gears = {}, Worn = {} }, nil
+	for _, class in Classes.List do
+		strong = { Level = 20, Gears = {}, Worn = {}, Class = class.Id, Classes = {} }
+		check("class hráče neoslabí: " .. class.Id, Progression.Damage(20, strong) >= Progression.Damage(20, plain) and Progression.MaxHealth(20, strong) >= Progression.MaxHealth(20, plain))
+	end
+
+	-- Peti: vejce, líhnutí, růst, pomoc.
+	for id in Pets.List do
+		check("pet má model a je v pořadí: " .. id, Looks.Has(id) and #Looks.Build(id):GetChildren() >= 10 and table.find(Pets.Order, id) ~= nil)
+	end
+	for id, egg in Pets.Eggs do
+		local total, seen = 0, {}
+		for _, info in egg.Odds do total += info[2] end
+		for step = 0, 999 do
+			local number, turn = step / 1000, 0
+			local pet = Pets.Hatch(id, function() turn += 1 return turn == 1 and number or (number * 7 + turn * 0.37) % 1 end)
+			seen[pet.Kind] = (seen[pet.Kind] or 0) + 1
+			if not (Pets.Valid(pet) and pet.Stats[1][1] ~= pet.Stats[2][1] and pet.Stats[1][2] >= 0.25 and pet.Stats[1][2] <= 1) then check("pet je v pořádku", false) end
+		end
+		local right = total == 100
+		for _, info in egg.Odds do right = right and math.abs(seen[info[1]] / 10 - info[2]) < 0.2 end
+		check("vejce dodrží šance: " .. id, right and #Looks.Egg(id):GetChildren() > 5)
+	end
+	local grown = { Kind = "Squirrel", Level = 1, XP = 0, Stats = { { "Damage", 1 }, { "Health", 1 } } }
+	local small = Pets.ValueOf(grown, grown.Stats[1])
+	check("pet roste jen do stropu", Pets.Grow(grown, Pets.Need(1)) == 1 and grown.Level == 2 and Pets.Grow(grown, 1e9) == Pets.MaxLevel - 2 and grown.Level == Pets.MaxLevel and Pets.ValueOf(grown, grown.Stats[1]) == Pets.Stats.Damage.Most and small < Pets.Stats.Damage.Most / 2)
+	check("staty peta se počítají jen venku", Progression.MaxHealth(1, { Pets = { a = grown }, PetsOut = { "a" }, Gears = {}, Worn = {} }) == 160 and Progression.MaxHealth(1, { Pets = { a = grown }, PetsOut = {}, Gears = {}, Worn = {} }) == 100)
+	check("neznámý pet nic nerozbije", #Pets.Out({ Pets = { a = { Kind = "Ghost" } }, PetsOut = { "a", "b" } }) == 0)
+
+	local drops = {}
+	w.services.CollectionService.AddTag = function() end
+	local PetS, Forage = w.load(S .. "PetService.luau"), w.load(S .. "ForageService.luau")
+	check("první vejce je jisté a jen jednou", PetS.FirstEgg(p) and not PetS.FirstEgg(p) and #data.Eggs == 1)
+	check("chůze líhne", PetS.Walk(p, 100, always(0)) == nil and data.Eggs[1].Walked == 100)
+	local pet = PetS.Walk(p, 1e5, always(0))
+	check("první pet jde rovnou ven", pet.Kind == "Squirrel" and #data.Eggs == 0 and #data.PetsOut == 1 and data.Pets[data.PetsOut[1]] == pet and PetS.Walk(p, 100) == nil)
+	for _ = 1, Pets.MaxEggs do PetS.GiveEgg(p, "Star") end
+	check("vejce mají strop", not PetS.GiveEgg(p, "Star") and not PetS.GiveEgg(p, "Nope"))
+	data.Eggs[3].Kind = "Cave"
+	check("pořadí líhnutí jde změnit", PetS.First(p, 3) and data.Eggs[1].Kind == "Cave" and not PetS.First(p, 99) and not PetS.First(p, "x"))
+	local moth = PetS.Walk(p, 1e5, always(0.99))
+	local mine, new = data.PetsOut[1], nil
+	for uid, item in data.Pets do if item == moth then new = uid end end
+	check("venku je jen jeden", PetS.Call(p, new) and #data.PetsOut == 1 and data.PetsOut[1] == new and not PetS.Call(p, "nic"))
+	p:SetAttribute("SecondPet", true)
+	check("s druhým místem dva", PetS.Call(p, mine) and #data.PetsOut == 2)
+	PetS.Publish(p)
+	check("ostatní vidí pety", select(2, p:GetAttribute("Pets"):gsub(":", "")) == 4)
+	check("peta venku nejde pustit", not PetS.Release(p, mine) and PetS.Call(p, mine) and PetS.Release(p, mine) and data.Pets[mine] == nil and not PetS.Release(p, mine))
+	check("první peti nesmí překročit počet", (function()
+		for index = 1, Pets.Max do data.Pets["x" .. index] = { Kind = "Bat", Level = 1, XP = 0, Stats = {} } end
+		data.Eggs = { { Kind = "Star", Walked = 0 } }
+		local none = PetS.Walk(p, 1e5, always(0)) == nil and #data.Eggs == 1
+		data.Pets = {}
+		return none and PetS.Walk(p, 1e5, always(0)) ~= nil
+	end)())
+	-- Dráček pomáhá jen proti tomu, s kým hráč bojuje.
+	local dragon = { Kind = "Dragonling", Level = 10, XP = 0, Stats = {} }
+	data.Pets, data.PetsOut, data.Class = { d = dragon }, { "d" }, "Scout"
+	w.clock += 100
+	local calm = foe(0, -10)
+	check("pet si sám nezačíná", not PetS.Help(p, "d", dragon, w.clock) and calm.Count == 0)
+	Combat.Strike(p, calm, 1, { Push = 0, From = root.Position })
+	check("pet pomůže a pak čeká", PetS.Help(p, "d", dragon, w.clock) and calm.Count == 2 and not PetS.Help(p, "d", dragon, w.clock))
+	local base = PetS.Strength(p, data, dragon)
+	data.Class = "Beastfriend"
+	check("Beastfriend má silnější pety", PetS.Strength(p, data, dragon) > base * 1.3)
+	w.clock += 100
+	check("na starý boj pet zapomene", not PetS.Help(p, "d", dragon, w.clock))
+	calm.Off()
+	-- Veverka nosí věci ze země.
+	w.env.workspace.FindFirstChild = nil
+	local held = roblox.Instance.new("Folder")
+	w.env.workspace = held
+	local w3 = newWorld()
+	w3.env.workspace = held
+	local Forage2, PD3 = w3.load(S .. "ForageService.luau"), w3.load(S .. "PlayerData.luau")
+	roblox.implementProperty("BasePart", "Touched", function() return signal() end)
+	Forage2.Start()
+	local q = w3.join(2)
+	PD3.Open(q)
+	Forage2.Drop("Acorn", V(10, 0, 0))
+	check("veverka přinese jen to, co je blízko", not Forage2.Fetch(q, V(100, 0, 0), 30) and Forage2.Fetch(q, V(0, 0, 0), 30) and PD3.Get(q).Inventory.Acorn.Count == 1 and not Forage2.Fetch(q, V(0, 0, 0), 30))
+
+	-- Klient.
+	local w2 = newWorld()
+	local gui, sent, answer = roblox.Instance.new("ScreenGui"), {}, { Id = "Guard", New = true }
+	w2.env.task.delay = function(_, fn, ...) table.insert(sent, { fn, ... }) end
+	local hero = w2.join(1)
+	w2.services.Players.LocalPlayer = hero
+	local asked = {}
+	local Panel = w2.load("src/client/Ui/ClassPanel.luau")
+	check("šance se píšou celé", Panel.Chance(26) == "26%" and Panel.Chance(3.5) == "3.5%" and Panel.Chance(0.3) == "0.3%")
+	local panel = Panel.Create(gui, function(name, value) table.insert(asked, { name, value }) return answer end, function() end)
+	local state = { Level = 3, Class = "", Classes = {}, Offer = "", Rolls = 3, Dust = 0 }
+	panel.Update(state)
+	panel.Open()
+	local body = gui.Class.Body
+	check("šance jsou v okně dřív, než hráč losuje", body.Odds.MyceliumLord.Chance.Text == "0.3%" and body.Odds.Bruiser.Chance.Text == "26%")
+	w2.env.task.spawn = function(fn, ...) if type(fn) == "function" then local thread = coroutine.create(fn) coroutine.resume(thread, ...) end end
+	activated[body.Roll].Fire()
+	check("losuje se přes server a roztočí se pás", asked[1][1] == "rollClass" and body:FindFirstChild("Reel") ~= nil)
+	state = { Level = 3, Class = "Guard", Classes = { Guard = 0 }, Offer = "", Rolls = 2, Dust = 0 }
+	panel.Update(state)
+	check("výsledek se během točení neprozradí", body:FindFirstChild("Reel") ~= nil and body:FindFirstChild("Mine") == nil)
+	for _, later in sent do later[1](table.unpack(later, 2)) end
+	check("po dotočení je class v okně", body:FindFirstChild("Mine") and body:FindFirstChild("Reel") == nil)
+	panel.Update({ Level = 3, Class = "Guard", Classes = { Guard = 2 }, Offer = "Lancer", Rolls = 1, Dust = 0 })
+	activated[body.Take].Fire()
+	activated[body.Keep].Fire()
+	check("hráč si vybere", asked[2][1] == "chooseClass" and asked[2][2] == true and asked[3][2] == false)
+
+	local PetP, PetV = w2.load("src/client/Ui/PetPanel.luau"), w2.load("src/client/Ui/PetView.luau")
+	local acts = {}
+	local petPanel = PetP.Create(gui, function(name, value) acts[name] = value end, function() end)
+	petPanel.Update({ Pets = {}, PetsOut = {}, Eggs = {} })
+	petPanel.Toggle()
+	check("prázdné okno poradí, kde vzít vejce", gui.Pets.Body.Eggs:FindFirstChild("NoEggs") ~= nil)
+	petPanel.Update({ Pets = { a = grown, b = dragon }, PetsOut = { "a" }, Eggs = { { Kind = "Forest", Walked = 900 }, { Kind = "Star", Walked = 0 } } })
+	local pets = gui.Pets.Body
+	activated[pets.List.b].Fire()
+	activated[pets.Detail.Release].Fire()
+	check("vypuštění se napřed zeptá", acts.releasePet == nil)
+	activated[pets.Detail.Release].Fire()
+	check("a pak pustí", acts.releasePet == "b")
+	activated[pets.List.b].Fire()
+	activated[pets.Detail.Call].Fire()
+	check("pet jde zavolat", acts.callPet == "b")
+	activated[pets.Eggs.Egg2].Fire()
+	check("u vejce jsou šance", pets.Detail:FindFirstChild("OddsMoonMoth") ~= nil and pets.Detail.First ~= nil)
+	activated[pets.Detail.First].Fire()
+	check("vejce jde upřednostnit", acts.petFirst == 2)
+	local parsed = PetV.Parse("p1:Bat:3,p2:MoonMoth:12,p3:Ghost:1")
+	check("peti se přečtou z atributu", #parsed == 2 and parsed[2].Kind == "MoonMoth" and parsed[2].Level == 12 and #PetV.Parse(nil) == 0 and #PetV.Parse("") == 0)
+
+	-- Pohyb za hráčem: běhací pet za ním, létající vedle, oba na opačných stranách.
+	local spot = roblox.CFrame.new(0, 3, 0)
+	check("peti si nepřekážejí", PetV.Spot(spot, 1).X > 0 and PetV.Spot(spot, 2).X < 0 and PetV.Spot(spot, 1).Z > 0)
+	for _, joint in { "Body", "Head", "Tail", "LegA", "LegB", "WingL", "WingR" } do
+		local fine = true
+		for t = 0, 40 do local pose = Looks.Pose(joint, t % 2 == 0, t * 0.17, t * 0.3, (t % 5) / 4, (t % 3) / 2) fine = fine and pose.Position.Magnitude < 3 end
+		check("kloub peta zůstane na místě: " .. joint, fine)
+	end
 end
 
 ---------------------------------------------------------------- ztracený batoh
