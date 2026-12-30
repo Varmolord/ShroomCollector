@@ -27,6 +27,8 @@ local ZONE_LIMIT = 70
 local CLEANUP_DISTANCE = 170
 local MIN_FLATNESS = 0.75 -- na strmých svazích houby nerostou
 local VISIBLE_MARGIN = 60 -- houby rostou i za bariérou, když hráč stojí u ní a dívá se dovnitř
+local LABEL_SIZE = UDim2.fromOffset(180, 135) -- cedulka nad bossem a společnou houbou
+local LABEL_DISTANCE = 40 -- ze kolika studů od kamery je vidět
 local TICK = 0.2
 
 -- Vylosuje houbu podle šancí v configu. Druhy, které už mají v zóně maximum, přeskočí.
@@ -199,6 +201,14 @@ local function grow(origin, zone, container, mushroomId)
 			end
 			gui.Adornee = area
 			gui.StudsOffset = Vector3.new(0, area.Size.Y / 2 + 2, 0)
+			gui.Size = LABEL_SIZE
+			gui.MaxDistance = LABEL_DISTANCE
+			-- Obrysy mají pevnou tloušťku v pixelech, proto se zmenší spolu s cedulkou.
+			for _, stroke in ipairs(gui:GetDescendants()) do
+				if stroke:IsA("UIStroke") then
+					stroke.Thickness = math.max(1, stroke.Thickness * 0.45)
+				end
+			end
 		end
 	end
 	if data.RainbowColor then
