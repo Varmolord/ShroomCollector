@@ -106,8 +106,8 @@ function PetPanel.Create(gui, action, onToggle)
 		local set, out = Theme.Rarity[info.Rarity], table.find(state.PetsOut, uid) ~= nil
 		local frame = detail()
 		local picture = Theme.Block({ LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 128), Parent = frame }, set, 18, 7)
-		Icons.SpinAlways(Icons.Pet(pet.Kind, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(122, 122), Parent = picture }))
-		Theme.Label({ Name = "PetName", LayoutOrder = 2, Text = info.Name, TextSize = 23, Center = true, Size = UDim2.new(1, 0, 0, 26), Parent = frame })
+		Icons.SpinAlways(Icons.Pet(pet.Kind, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(122, 122), Parent = picture }, pet.Skin))
+		Theme.Label({ Name = "PetName", LayoutOrder = 2, Text = Pets.Name(pet), TextSize = 23, Center = true, Size = UDim2.new(1, 0, 0, 26), Parent = frame })
 		local most = pet.Level >= Pets.MaxLevel
 		local _, fill, label = Theme.Bar({ LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 24), Parent = frame }, Theme.Gold, Theme.Sets.Gold.Light, 14)
 		label.Text = most and "Level " .. pet.Level .. ", grown up" or "Level " .. pet.Level .. ", " .. math.floor(pet.XP) .. " / " .. Pets.Need(pet.Level)
@@ -121,7 +121,7 @@ function PetPanel.Create(gui, action, onToggle)
 		Theme.Button({ Name = "Call", LayoutOrder = 8, Size = UDim2.new(1, 0, 0, 46), Parent = frame }, out and Theme.Sets.Grey or Theme.Sets.Green, { Text = out and "Send home" or "Take with you", TextSize = 19, Radius = 16, Lip = 6 }, function()
 			action("callPet", uid)
 		end)
-		if not out then
+		if not out and not pet.Skin then
 			-- Napoprvé se jen zeptá, vypuštění nejde vzít zpátky.
 			Theme.Button({ Name = "Release", LayoutOrder = 9, Size = UDim2.new(1, 0, 0, 34), Parent = frame }, view.Sure and Theme.Sets.Red or Theme.Sets.Grey, { Text = view.Sure and "Really let it go?" or "Set free for dust", TextSize = 15, Radius = 12, Lip = 4 }, function()
 				if view.Sure then
@@ -157,7 +157,7 @@ function PetPanel.Create(gui, action, onToggle)
 			local _, face = Theme.Tile({ Name = info.Uid, LayoutOrder = index, Parent = grid }, Theme.Rarity[Pets.List[info.Pet.Kind].Rarity], view.Id == info.Uid, function()
 				select("Pet", info.Uid)
 			end)
-			Icons.Pet(info.Pet.Kind, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -5), Size = UDim2.fromOffset(76, 76), Parent = face })
+			Icons.Pet(info.Pet.Kind, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -5), Size = UDim2.fromOffset(76, 76), Parent = face }, info.Pet.Skin)
 			Theme.Label({ Text = "Lv " .. info.Pet.Level, TextSize = 14, Outline = 2, Position = UDim2.fromOffset(8, 4), Size = UDim2.fromOffset(50, 16), ZIndex = 3, Parent = face })
 			if info.Out then
 				Theme.Label({ Name = "Out", Text = "with you", TextSize = 13, TextColor3 = Theme.Gold, Outline = 2, Center = true, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -9), Size = UDim2.new(1, 0, 0, 16), ZIndex = 3, Parent = face })

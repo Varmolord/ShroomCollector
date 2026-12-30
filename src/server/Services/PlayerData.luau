@@ -43,6 +43,11 @@ local TEMPLATE = {
 	PetsOut = {}, -- uid petů, které má hráč venku
 	PetSerial = 0,
 	Eggs = {}, -- { Kind, Walked }, líhne se první v řadě
+	SecondClass = "", -- druhá class s passem SecondClass
+	Looks = { Trail = "", Aura = "" }, -- nasazený koupený vzhled (viz Premium)
+	Claimed = {}, -- [pass] = true, už vydaní koupení peti
+	Receipts = {}, -- naposledy vydané nákupy za Robux
+	GiftDay = 0, -- kdy naposledy přišel dárek VIP
 	Dust = 0, -- čarovný prach z rozebrané výbavy
 	Shelby = { Window = -1, Offers = {} }, -- co Shelby hráči zrovna nabízí
 	Market = {}, -- nabídky na tržišti: { Key, Id, Count, Value, Price }
@@ -215,6 +220,12 @@ function PlayerData.Close(player)
 	pendingReleases += 1
 	save(profile, true)
 	pendingReleases -= 1
+end
+
+-- Uloží hráče hned. Vrací, jestli se to povedlo.
+function PlayerData.Save(player)
+	local profile = profiles[player]
+	return profile ~= nil and save(profile, false) == true
 end
 
 function PlayerData.SaveAll()

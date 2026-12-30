@@ -110,7 +110,15 @@ function PetModels.Has(id)
 	return MODELS[id] ~= nil
 end
 
-function PetModels.Build(id)
+-- Jiný vzhled peta: barva se počítá ze světlosti původní, oči zůstávají.
+local SKINS = {
+	Golden = function(light) return rgb(150, 92, 10):Lerp(rgb(255, 232, 130), light), M.SmoothPlastic, 0 end,
+	Candy = function(light) return rgb(214, 70, 140):Lerp(rgb(255, 224, 238), light), M.SmoothPlastic, 0 end,
+	Ghost = function(light) return rgb(92, 190, 214):Lerp(rgb(232, 255, 255), light), M.Neon, 0.35 end,
+}
+
+function PetModels.Build(id, skin)
+	local paint = SKINS[skin]
 	local model = Instance.new("Model")
 	model.Name = id
 	for _, info in ipairs(MODELS[id]) do
@@ -119,6 +127,10 @@ function PetModels.Build(id)
 		local turn = info[5] or v(0, 0, 0)
 		item.CFrame = CFrame.new(info[4]) * CFrame.Angles(math.rad(turn.X), math.rad(turn.Y), math.rad(turn.Z))
 		item.Anchored, item.CanCollide, item.CanTouch, item.CanQuery = true, false, false, false
+		if paint and info[6] ~= BLACK and info[6] ~= WHITE then
+			local _, _, bright = info[6]:ToHSV()
+			item.Color, item.Material, item.Transparency = paint(bright ^ 1.6)
+		end
 		if info[2] == BALL and (info[3].X ~= info[3].Y or info[3].X ~= info[3].Z) then
 			-- Kulatý díl umí být jen přesná koule, zploštělou nakreslí tahle síť.
 			item.Shape = BOX

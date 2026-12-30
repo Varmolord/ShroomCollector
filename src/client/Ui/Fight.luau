@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Auras = require(Modules:WaitForChild("Auras"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
+local Looks = require(Modules:WaitForChild("Looks"))
 local Weapons = require(Modules:WaitForChild("Weapons"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
@@ -163,7 +164,7 @@ function Fight.Boom(position, radius, color)
 	end
 end
 
-local function trailOf(hand, color)
+local function trailOf(hand, color, look)
 	local top, low = hand:FindFirstChild("TrailTop"), hand:FindFirstChild("TrailLow")
 	if not top or not low then
 		return nil
@@ -177,7 +178,8 @@ local function trailOf(hand, color)
 		trail.Enabled = false
 		trail.Parent = hand
 	end
-	trail.Attachment0, trail.Attachment1, trail.Color = top, low, ColorSequence.new(color)
+	trail.Attachment0, trail.Attachment1, trail.Color = top, low, look and ColorSequence.new(look[1], look[2]) or ColorSequence.new(color)
+	trail.Lifetime = look and 0.34 or 0.16
 	return trail
 end
 
@@ -218,6 +220,10 @@ function Fight.Shot(info)
 	end
 	local staff = info.Kind == "Staff"
 	local item = bit(staff and { Shape = Enum.PartType.Ball, Size = v(1.3, 1.3, 1.3), Color = rgb(170, 130, 255) } or { Size = v(0.16, 0.16, 2.6), Color = rgb(255, 240, 200), Material = Enum.Material.SmoothPlastic })
+	local look = info.By and Looks.Trails[info.By:GetAttribute("LookTrail") or ""]
+	if look then
+		item.Color, item.Material = look[staff and 2 or 1], Enum.Material.Neon
+	end
 	if staff then
 		local light = Instance.new("PointLight")
 		light.Color, light.Range, light.Brightness, light.Parent = item.Color, 14, 2, item
@@ -534,7 +540,7 @@ function Fight.Start(self)
 				end
 				local weapon = character:FindFirstChild("ShroomWeapon")
 				local hand = character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm")
-				local trail = hand and weapon and not Weapons.Kinds[swing.Kind].Speed and trailOf(hand, TRAILS[weapon:GetAttribute("Rarity") or 1])
+				local trail = hand and weapon and not Weapons.Kinds[swing.Kind].Speed and trailOf(hand, TRAILS[weapon:GetAttribute("Rarity") or 1], Looks.Trails[player:GetAttribute("LookTrail") or ""])
 				if trail then
 					trail.Enabled = u > 0.14 and u < 0.62
 				end

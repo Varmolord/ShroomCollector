@@ -1,10 +1,8 @@
 -- Spouští server hry: data hráčů, výkup a komunikaci s klientem.
-local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
-local Gamepasses = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Gamepasses"))
 local Equipment = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Equipment"))
 local Services = script.Parent:WaitForChild("Services")
 local AuraService = require(Services:WaitForChild("AuraService"))
@@ -33,6 +31,7 @@ local ToolService = require(Services:WaitForChild("ToolService"))
 local MarketService = require(Services:WaitForChild("MarketService"))
 local MushroomSpawner = require(Services:WaitForChild("MushroomSpawner"))
 local PetService = require(Services:WaitForChild("PetService"))
+local PremiumService = require(Services:WaitForChild("PremiumService"))
 local PlayerData = require(Services:WaitForChild("PlayerData"))
 local QuestService = require(Services:WaitForChild("QuestService"))
 local SellStand = require(Services:WaitForChild("SellStand"))
@@ -65,7 +64,7 @@ local function onPlayerAdded(player)
 		end
 	end
 	Economy.MarkDirty(player)
-	Economy.CheckGamepasses(player)
+	PremiumService.Open(player)
 end
 
 Remotes.Action.OnServerInvoke = function(player, action, argument)
@@ -119,6 +118,12 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return ClassService.Roll(player)
 	elseif action == "chooseClass" then
 		return ClassService.Choose(player, argument)
+	elseif action == "swapClass" then
+		return PremiumService.SwapClass(player)
+	elseif action == "look" then
+		return PremiumService.Look(player, argument)
+	elseif action == "testBuy" then
+		return PremiumService.Test(player, argument)
 	elseif action == "callPet" then
 		return PetService.Call(player, argument)
 	elseif action == "petFirst" then
@@ -155,12 +160,7 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 	return false
 end
 
-MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player, passId, purchased)
-	if purchased and passId == Gamepasses.RARITY_BOOST then
-		Economy.SetRarityPass(player, true)
-		Economy.Popup(player, "Thank you! Rare mushrooms now grow more often for you", "good")
-	end
-end)
+PremiumService.Start(Players)
 
 Players.PlayerAdded:Connect(onPlayerAdded)
 for _, player in ipairs(Players:GetPlayers()) do

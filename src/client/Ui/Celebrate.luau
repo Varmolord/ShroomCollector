@@ -88,13 +88,13 @@ function Celebrate.Create(gui, action)
 		local data = Pets.List[pet.Kind]
 		local frame = stage()
 		local card = Theme.Block({ Name = "PetCard", Position = UDim2.fromOffset(130, 74), Size = UDim2.fromOffset(440, 430), Parent = frame }, Theme.Rarity[data.Rarity], 36, 12, 5)
-		Icons.SpinAlways(Icons.Pet(pet.Kind, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.fromOffset(230, 230), Parent = card }))
-		Theme.Label({ Name = "Name", Text = data.Name, TextSize = 33, Outline = 3, Center = true, Position = UDim2.fromOffset(14, 246), Size = UDim2.new(1, -28, 0, 40), Parent = card })
+		Icons.SpinAlways(Icons.Pet(pet.Kind, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.fromOffset(230, 230), Parent = card }, pet.Skin))
+		Theme.Label({ Name = "Name", Text = Pets.Name(pet), TextSize = 33, Outline = 3, Center = true, Position = UDim2.fromOffset(14, 246), Size = UDim2.new(1, -28, 0, 40), Parent = card })
 		Theme.Label({ Text = data.Rarity, TextSize = 20, Outline = 2, Center = true, Position = UDim2.fromOffset(14, 286), Size = UDim2.new(1, -28, 0, 24), Parent = card })
 		local plate = New("Frame", { Position = UDim2.fromOffset(34, 320), Size = UDim2.new(1, -68, 0, 74), BackgroundColor3 = Theme.Ink, BackgroundTransparency = 0.15, BorderSizePixel = 0, Parent = card }, { Theme.Corner(18) })
 		Theme.Text({ Text = data.Text .. ".", TextSize = 18, TextColor3 = Theme.White, Center = true, Position = UDim2.fromOffset(14, 4), Size = UDim2.new(1, -28, 1, -8), Parent = plate })
 		local ribbon = Theme.Block({ Position = UDim2.fromOffset(100, 14), Size = UDim2.fromOffset(500, 74), ZIndex = 2, Parent = frame }, Theme.Sets.Red, 32, 9, 5)
-		Theme.Label({ Text = "Your egg hatched!", TextSize = 38, Outline = 3.5, Center = true, Size = UDim2.new(1, 0, 1, -8), Parent = ribbon })
+		Theme.Label({ Text = pet.Skin and "Say hello!" or "Your egg hatched!", TextSize = 38, Outline = 3.5, Center = true, Size = UDim2.new(1, 0, 1, -8), Parent = ribbon })
 		Theme.Button({ Name = "Nice", LayoutOrder = 1, Size = UDim2.fromOffset(200, 68), Parent = row(frame, 530, 70) }, Theme.Sets.Green, { Text = "Hello!", TextSize = 28, Radius = 20 }, dismiss)
 		return frame, FOUND_SECONDS
 	end

@@ -49,7 +49,14 @@ function ClassService.Roll(player, random)
 	return result
 end
 
--- Hráč si vybral. take = vzít novou, jinak si nechá starou a za roll dostane bod mistrovství.
+-- Po výměně classy se na schopnost chvíli čeká.
+function ClassService.Rest(player)
+	local class = Classes.Get(PlayerData.Get(player).Class)
+	ready[player] = os.clock() + class.Ability.Wait * EARLY
+	player:SetAttribute("AbilityReady", workspace:GetServerTimeNow() + class.Ability.Wait)
+end
+
+-- Hráč si vybral. take = "second" uloží novou do druhého slotu (pass SecondClass). take = vzít novou, jinak si nechá starou a za roll dostane bod mistrovství.
 function ClassService.Choose(player, take)
 	local data = PlayerData.Get(player)
 	if not data or data.Offer == "" then
@@ -57,10 +64,17 @@ function ClassService.Choose(player, take)
 	end
 	local offer = data.Offer
 	data.Offer = ""
-	if take == true then
+	if take == "second" and Economy.HasPass(player, "SecondClass") then
+		data.SecondClass = offer
+		data.Classes[offer] = data.Classes[offer] or 0
+		Economy.Popup(player, Classes.Get(offer).Name .. " is your second class now", "good")
+	elseif take == true then
 		data.Class = offer
 		data.Classes[offer] = data.Classes[offer] or 0
-		ready[player] = nil
+		if data.SecondClass == offer then
+			data.SecondClass = ""
+		end
+		ClassService.Rest(player)
 		Economy.Popup(player, "You are a " .. Classes.Get(offer).Name .. " now!", "good")
 	else
 		local gain = master(player, data, data.Class)

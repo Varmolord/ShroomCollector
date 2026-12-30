@@ -3,6 +3,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Premium = require(Modules:WaitForChild("Premium"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Interiors = require(Modules:WaitForChild("Interiors"))
 local Items = require(Modules:WaitForChild("Items"))
@@ -27,12 +28,17 @@ local function countOf(data)
 end
 
 -- Dá hráči kus výbavy. První kus svého druhu si rovnou oblékne. Vrací jeho uid, nebo nil, když už nemá místo.
+-- Kolik kusů výbavy hráč uveze.
+function EquipmentService.Room(player)
+	return Equipment.Max + (Economy.HasPass(player, "BigChest") and Premium.ExtraGear or 0)
+end
+
 function EquipmentService.Give(player, item, quiet)
 	local data = PlayerData.Get(player)
 	if not data or not Equipment.Valid(item) then
 		return nil
 	end
-	if countOf(data) >= Equipment.Max then
+	if countOf(data) >= EquipmentService.Room(player) then
 		Economy.Popup(player, "You carry too much gear. Break some down at Bram's", "warn")
 		return nil
 	end
@@ -129,7 +135,7 @@ function EquipmentService.TakeParts(player, base)
 		Economy.Popup(player, "Bram: I still need more of this: " .. missing, "warn")
 		return false
 	end
-	if countOf(data) >= Equipment.Max then
+	if countOf(data) >= EquipmentService.Room(player) then
 		Economy.Popup(player, "You carry too much gear. Break some down first", "warn")
 		return false
 	end

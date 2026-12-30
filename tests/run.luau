@@ -2558,6 +2558,135 @@ do
 	end
 end
 
+---------------------------------------------------------------- obchod za Robux
+do
+	local w = newWorld()
+	local M = "src/shared/Modules/"
+	local Premium, Ids, Looks, Map, Pets, PetLooks = w.load(M .. "Premium.luau"), w.load(M .. "Gamepasses.luau"), w.load(M .. "Looks.luau"), w.load(M .. "WorldMap.luau"), w.load(M .. "Pets.luau"), w.load(M .. "PetModels.luau")
+	local V = roblox.Vector3.new
+	for _, item in Premium.List do
+		check("zboží má číslo v seznamu: " .. item.Id, Ids[item.Id] ~= nil and (item.Price or item.Id == "RARITY_BOOST") and not item.Coins)
+		check("zboží má vzhled: " .. item.Id, (item.Tab ~= "Trail" or Looks.Trails[item.Id]) and (item.Tab ~= "Aura" or Looks.Auras[item.Id]) and (item.Tab ~= "Pet" or #PetLooks.Build(item.Pet, item.Skin):GetChildren() > 9))
+	end
+	for _, tab in Premium.Tabs do check("záložka se vejde: " .. tab.Id, #Premium.In(tab.Id) >= 2 and #Premium.In(tab.Id) <= 5) end
+	for _, zone in Map.Zones do
+		local kinds, sizes = Premium.HunterOdds(zone.Mushrooms, 3)
+		for _, rows in { kinds, sizes } do
+			local without, with = 0, 0
+			for _, row in rows do without += row[2] with += row[3] end
+			check("šance Rare Hunter dají 100 %: " .. zone.Id, math.abs(without - 100) < 1e-6 and math.abs(with - 100) < 1e-6 and rows[#rows][3] >= rows[#rows][2])
+		end
+	end
+	for id, aura in Looks.Auras do
+		local fine = true
+		for t = 0, 60 do for index = 1, aura.Count do fine = fine and aura.Path(index, aura.Count, t * 0.31).Position.Magnitude < 5.5 end end
+		check("aura zůstane u hráče: " .. id, fine)
+	end
+
+	w.env.task.delay = function() end
+	w.studio = true
+	w.services.PolicyService = { GetPolicyInfoForPlayerAsync = function() return w.policy end }
+	w.services.MarketplaceService.PromptGamePassPurchaseFinished = signal()
+	local PD, E, Shop, Class, Gear = w.load(S .. "PlayerData.luau"), w.load(S .. "Economy.luau"), w.load(S .. "PremiumService.luau"), w.load(S .. "ClassService.luau"), w.load(S .. "EquipmentService.luau")
+	local p = w.join(1)
+	PD.Open(p)
+	local data = PD.Get(p)
+	check("bez odpovědi o pravidlech se rolly neprodávají", not Shop.CheckPolicy(p) and p:GetAttribute("PaidRolls") == nil)
+	w.policy = { ArePaidRandomItemsRestricted = true }
+	check("kde nesmí, tam ne", not Shop.CheckPolicy(p))
+	w.policy = { ArePaidRandomItemsRestricted = false }
+	check("kde smí, tam ano", Shop.CheckPolicy(p) and p:GetAttribute("PaidRolls") == true)
+
+	Ids.Roll5 = 555
+	local receipt = { ProductId = 555, PurchaseId = "a1", PlayerId = 1 }
+	w.failStore = true
+	check("neuložený nákup se nepotvrdí", not Shop.Receipt(p, receipt) and data.Rolls == 8)
+	w.failStore = false
+	check("a podruhé se nevydá znovu", Shop.Receipt(p, receipt) and Shop.Receipt(p, receipt) and data.Rolls == 8)
+	check("neznámý nákup ani hráč nic", not Shop.Receipt(p, { ProductId = 1, PurchaseId = "b" }) and not Shop.Receipt(nil, receipt))
+	check("založené zboží nejde vzít zkušebně", not Shop.Test(p, "Roll5") and data.Rolls == 8)
+	check("nezaložené jde ve Studiu", Shop.Test(p, "Roll1") and data.Rolls == 9)
+	w.studio = false
+	check("ve hře zkusit nejde", not Shop.Test(p, "Vip") and not E.HasPass(p, "Vip"))
+	w.studio = true
+
+	w.clock += 3 * 86400
+	local dust = data.Dust
+	Shop.Test(p, "Vip")
+	Shop.Apply(p)
+	Shop.Apply(p)
+	check("VIP dárek jednou denně", p:GetAttribute("Vip") and data.Dust == dust + Premium.Gift.Dust and data.Slime >= Premium.Gift.Slime)
+	Shop.Test(p, "PetGolden")
+	Shop.Apply(p)
+	Shop.Apply(p)
+	local found = 0
+	for _, pet in data.Pets do found += pet.Skin == "Golden" and Pets.Valid(pet) and 1 or 0 end
+	check("koupený pet přijde jednou", found == 1 and #data.PetsOut == 1)
+	local PetS = w.load(S .. "PetService.luau")
+	local uid = data.PetsOut[1]
+	PetS.Publish(p)
+	PetS.Call(p, uid)
+	check("koupeného peta nejde omylem pustit", p:GetAttribute("Pets") == uid .. ":Squirrel:1:Golden" and not PetS.Release(p, uid))
+	check("nekoupený vzhled nejde nasadit", not Shop.Look(p, "TrailEmber") and not Shop.Look(p, "Vip") and not Shop.Look(p, 3))
+	Shop.Test(p, "TrailEmber")
+	Shop.Apply(p)
+	local on = p:GetAttribute("LookTrail")
+	Shop.Look(p, "TrailEmber")
+	Shop.Apply(p)
+	check("vzhled se nasadí a sundá", on == "TrailEmber" and p:GetAttribute("LookTrail") == nil)
+	local before = Gear.Room(p)
+	Shop.Test(p, "BigChest")
+	check("větší truhla", Gear.Room(p) == before + Premium.ExtraGear)
+
+	data.Class, data.Offer = "Guard", "Lancer"
+	Class.Choose(p, "second")
+	check("bez passu druhá class není", data.SecondClass == "" and data.Class == "Guard")
+	Shop.Test(p, "SecondClass")
+	data.Offer = "Scout"
+	Class.Choose(p, "second")
+	local root = { Position = V(500, 5, 0) }
+	p.Character = { FindFirstChild = function() return root end }
+	check("přepnout jde jen ve vesnici", data.SecondClass == "Scout" and not Shop.SwapClass(p))
+	root.Position = V(5, 5, 0)
+	check("ve vesnici se prohodí", Shop.SwapClass(p) and data.Class == "Scout" and data.SecondClass == "Guard" and p:GetAttribute("AbilityReady") > w.clock)
+	local snapshot = E.Snapshot(p)
+	check("klient ví, co hráč má", snapshot.Passes.Vip and snapshot.Passes.TrailEmber and snapshot.SecondClass == "Guard" and snapshot.Looks.Trail == "")
+
+	-- Okno.
+	local w2 = newWorld()
+	local hero, gui, asked, prompted = w2.join(1), roblox.Instance.new("ScreenGui"), {}, nil
+	hero.Character = nil
+	w2.services.Players.LocalPlayer = hero
+	w2.services.MarketplaceService.GetProductInfo = function() return { PriceInRobux = 210 } end
+	w2.services.MarketplaceService.PromptProductPurchase = function(_, _, number) prompted = number end
+	w2.env.task.spawn = function(fn, ...) fn(...) end
+	w2.load(M .. "Gamepasses.luau").Roll5 = 555
+	local Window = w2.load("src/client/Ui/PremiumShop.luau")
+	local shop = Window.Create(gui, function(name, value) asked[name] = value end, function() end)
+	local state = { Level = 5, Upgrades = { Luck = 2 }, Passes = { TrailFrost = true }, Looks = { Trail = "", Aura = "" }, Rolls = 0 }
+	shop.Update(state)
+	shop.Open()
+	local shopBody = gui.PremiumShop.Body
+	check("u Rare Hunter jsou čísla", shopBody.Detail:FindFirstChild("Odds") ~= nil and #shopBody.Detail.Odds:GetChildren() > 15)
+	shop.Open("Rolls")
+	check("kde se rolly neprodávají, tam není tlačítko", shopBody.Detail:FindFirstChild("Buy") == nil and shopBody.Detail:FindFirstChild("Odds") ~= nil)
+	hero:SetAttribute("PaidRolls", true)
+	activated[shopBody.List.Roll5].Fire()
+	check("cena je z Robloxu", shopBody.List.Roll5:FindFirstChild("Price", true).Text == "210 Robux")
+	activated[shopBody.Detail.Buy].Fire()
+	check("nákup otevře okno Robloxu", prompted == 555)
+	shop.Open("Trail")
+	shop.Tick()
+	activated[shopBody.List.TrailFrost].Fire()
+	activated[shopBody.Detail.Buy].Fire()
+	check("koupená stopa se nasadí", asked.look == "TrailFrost")
+	shop.Open("Aura")
+	shop.Tick()
+	check("nezaložené zboží je Coming soon", Window.Offer(Premium.Get("AuraPetals"), state, true, false) == "Coming soon" and select(3, Window.Offer(Premium.Get("AuraPetals"), state, true, false)) == nil)
+	shop.Open("Pet")
+	check("procenta nevypadají jako nula", Window.Percent(0.3) == "0.30%" and Window.Percent(0.012) == "0.012%" and Window.Percent(26) == "26.0%")
+end
+
 ---------------------------------------------------------------- ztracený batoh
 do
 	local w = newWorld()
@@ -2645,6 +2774,7 @@ do
 	check("truhla dá aspoň vzácnou věc", Chest.Reward(p, 3) and (function() local _, item = next(data.Gears); return item.Rarity >= 3 end)() and data.Coins > 1000 and data.Slime >= 2)
 	check("poklad v jeskyni", Cave.OpenChest(p, "WebCave") and not Cave.OpenChest(p, "WebCave") and not Cave.OpenChest(p, "Hack"))
 	check("kokon s provazem", Cave.OpenCocoon(p, "WebCave", 1, function() return 0.9 end) and data.Supplies.Rope >= 2 and not Cave.OpenCocoon(p, "WebCave", 1) and not Cave.OpenCocoon(p, "WebCave", 99))
+	data.Gears, data.Worn = {}, {} -- z truhly mohl náhodou vypadnout krumpáč
 	check("bez krumpáče žíla nejde", not Cave.Mine(p, function() return 0.1 end))
 	data.Gears.pick, data.Worn.Pickaxe = w.load(M .. "Equipment.luau").Roll({ Base = "WoodPickaxe", Rarity = 1, Level = 1 }), "pick"
 	check("žíla s drahokamem", Cave.Mine(p, function() return 0.1 end) and data.Supplies.Gem >= 1)

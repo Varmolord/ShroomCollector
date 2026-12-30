@@ -101,6 +101,12 @@ function Pets.Out(data)
 	return result
 end
 
+-- Koupení peti se jmenují podle svého vzhledu.
+local SKIN_NAMES = { Golden = "Golden squirrel", Candy = "Candy cub", Ghost = "Ghost dragonling" }
+function Pets.Name(pet)
+	return SKIN_NAMES[pet.Skin] or Pets.List[pet.Kind].Name
+end
+
 function Pets.Has(data, trait)
 	for _, pet in ipairs(Pets.Out(data)) do
 		if Pets.List[pet.Kind][trait] then

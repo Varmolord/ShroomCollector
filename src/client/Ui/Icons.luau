@@ -218,7 +218,7 @@ local function slant(name, model)
 end
 
 function Icons.Model(name, properties)
-	if name == "IconPaw" then
+	if name == "IconPaw" or name == "Gem" then
 		return Icons.Supply(name, properties)
 	end
 	if Materials.Has(name) or Items.Goods[name] and Items.Goods[name].Meal then
@@ -319,9 +319,9 @@ function Icons.Supply(id, properties)
 	return show(id, Icons.BuildSupply(id), properties)
 end
 
-function Icons.Pet(kind, properties)
-	local frame = show("Pet", PetModels.Build(kind), properties)
-	frame:SetAttribute("Pet", kind)
+function Icons.Pet(kind, properties, skin)
+	local frame = show("Pet", PetModels.Build(kind, skin), properties)
+	frame:SetAttribute("Pet", kind .. (skin or ""))
 	return frame
 end
 

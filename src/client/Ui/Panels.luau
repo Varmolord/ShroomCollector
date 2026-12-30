@@ -1,10 +1,8 @@
 -- Okna: batoh, vylepšení, ShroomDex a mapa. Otevřené je vždy nejvýš jedno.
-local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
-local Gamepasses = require(Modules:WaitForChild("Gamepasses"))
 local Hotbar = require(Modules:WaitForChild("Hotbar"))
 local Items = require(Modules:WaitForChild("Items"))
 local Landmarks = require(Modules:WaitForChild("Landmarks"))
@@ -298,13 +296,9 @@ function render.Shop(body, side, state, action, view)
 	Theme.Label({ Text = "Game pass", TextSize = 18, TextColor3 = Theme.Coin, Center = true, Position = UDim2.fromOffset(0, 108), Size = UDim2.new(1, 0, 0, 26), Parent = pass })
 	local area = buttonArea("Pass")
 	area.Parent = pass
-	if state.RarityPass then
-		Theme.Button(area, Theme.Sets.Grey, { Text = "Owned", TextSize = 25 })
-	else
-		Theme.Button(area, Theme.Sets.Gold, { Text = "Get pass", TextSize = 25 }, function()
-			MarketplaceService:PromptGamePassPurchase(Players.LocalPlayer, Gamepasses.RARITY_BOOST)
-		end)
-	end
+	Theme.Button(area, state.RarityPass and Theme.Sets.Grey or Theme.Sets.Gold, { Text = state.RarityPass and "Owned" or "Look at it", TextSize = 25 }, function()
+		action("openPremium", "Perks") -- přesné šance a cena jsou v obchodě
+	end)
 end
 
 function render.Dex(body, side, state, _, view)

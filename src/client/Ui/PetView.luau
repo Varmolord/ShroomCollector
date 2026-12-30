@@ -25,9 +25,9 @@ local params = RaycastParams.new()
 -- Atribut na hráči "uid:druh:level,…" rozebere na seznam.
 function PetView.Parse(text)
 	local list = {}
-	for uid, kind, level in string.gmatch(text or "", "([^:,]+):([^:,]+):(%d+)") do
+	for uid, kind, level, skin in string.gmatch(text or "", "([^:,]+):([^:,]+):(%d+):?([^:,]*)") do
 		if Pets.List[kind] then
-			table.insert(list, { Uid = uid, Kind = kind, Level = tonumber(level) })
+			table.insert(list, { Uid = uid, Kind = kind, Level = tonumber(level), Skin = skin ~= "" and skin or nil })
 		end
 	end
 	return list
@@ -40,7 +40,7 @@ function PetView.Spot(root, index, flies)
 end
 
 local function create(player, info, index)
-	local model = PetModels.Build(info.Kind)
+	local model = PetModels.Build(info.Kind, info.Skin)
 	local pet = { Player = player, Kind = info.Kind, Index = index, Model = model, Parts = {}, Stride = 0, Pace = 0, ActAt = -10, Seed = math.random() * 9 }
 	-- S levelem kousek povyroste.
 	pet.Scale = SCALE * (1 + 0.25 * (info.Level - 1) / (Pets.MaxLevel - 1))
@@ -58,7 +58,7 @@ local function create(player, info, index)
 	if player ~= Players.LocalPlayer then
 		local gui, column = Plates.Create(pet.Parts[1].Part, 160, 30, 34)
 		gui.StudsOffsetWorldSpace = v(0, 2.8, 0)
-		Plates.Title(column, data.Name, 16)
+		Plates.Title(column, Pets.Name(info), 16)
 		gui.Parent = pet.Parts[1].Part
 	end
 	model.Parent = folder

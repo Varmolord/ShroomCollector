@@ -25,6 +25,8 @@ local Chests = require(Ui:WaitForChild("Chests"))
 local Coins = require(Ui:WaitForChild("Coins"))
 local Creatures = require(Ui:WaitForChild("Creatures"))
 local ClassFx = require(Ui:WaitForChild("ClassFx"))
+local LookFx = require(Ui:WaitForChild("LookFx"))
+local PremiumShop = require(Ui:WaitForChild("PremiumShop"))
 local PetPanel = require(Ui:WaitForChild("PetPanel"))
 local PetView = require(Ui:WaitForChild("PetView"))
 local ClassPanel = require(Ui:WaitForChild("ClassPanel"))
@@ -63,7 +65,7 @@ gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-local fishing, tools, handcraft, classPanel, petPanel
+local fishing, tools, handcraft, classPanel, petPanel, premium
 local function action(name, argument)
 	if name == "rod" then
 		fishing.Use()
@@ -74,6 +76,9 @@ local function action(name, argument)
 	end
 	if name == "openClass" then
 		classPanel.Open()
+		return
+	elseif name == "openPremium" then
+		premium.Open(argument)
 		return
 	elseif name == "openPets" then
 		petPanel.Toggle()
@@ -145,8 +150,12 @@ local equipPanel = EquipPanel.Create(gui, action, onToggle("Character"))
 closers.Character = equipPanel.Close
 classPanel = ClassPanel.Create(gui, function(name, argument)
 	return Remotes.Action:InvokeServer(name, argument)
-end, onToggle("Class"))
+end, onToggle("Class"), function()
+	premium.Open("Rolls")
+end)
 closers.Class = classPanel.Close
+premium = PremiumShop.Create(gui, action, onToggle("Premium"))
+closers.Premium = premium.Close
 petPanel = PetPanel.Create(gui, action, onToggle("Pets"))
 closers.Pets = petPanel.Close
 local jobPanel = JobPanel.Create(gui, onToggle("Jobs"))
@@ -161,6 +170,9 @@ hud = Hud.Create(gui, function(name)
 	end
 	if name == "Character" then
 		equipPanel.Toggle()
+		return
+	elseif name == "Premium" then
+		premium.Open()
 		return
 	elseif name == "Jobs" then
 		jobPanel.Toggle()
@@ -216,7 +228,7 @@ Coins.Arrived = function(player, kind, position)
 end
 
 -- Na malých displejích se UI zmenší, na velkých mírně zvětší. Okna se navíc musí vejít na výšku celá.
-local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true, Market = true, Forge = true, Enchant = true, Character = true, Jobs = true, Class = true, Pets = true, Kitchen = true }
+local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true, Market = true, Forge = true, Enchant = true, Character = true, Jobs = true, Class = true, Pets = true, PremiumShop = true, Kitchen = true }
 local function rescale()
 	local size = workspace.CurrentCamera.ViewportSize
 	local hudScale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.65, 1.3)
@@ -249,6 +261,7 @@ local function onState(state)
 	jobPanel.Update(state)
 	classPanel.Update(state)
 	petPanel.Update(state)
+	premium.Update(state)
 	ability.Update(state)
 	gather.Update(state)
 	fight.Update(state)
@@ -311,6 +324,7 @@ Fight.Start(fight)
 Gather.Start(gather)
 ClassFx.Start(ability)
 PetView.Start()
+LookFx.Start()
 Danger.Start()
 Trader.Start()
 Ambience.Start()

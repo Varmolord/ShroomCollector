@@ -1,0 +1,117 @@
+-- Zboží za Robux. Prodává se vzhled, pohodlí a rolly, nikdy mince: jinak by pod pravidla placené náhody spadla i výroba u Brama.
+-- Price je cena, na kterou se má pass v Creator Hubu nastavit. Obchod ukazuje skutečnou cenu z Robloxu, tahle je záložní.
+local Gamepasses = require(script.Parent:WaitForChild("Gamepasses"))
+local MushroomData = require(script.Parent:WaitForChild("MushroomData"))
+local Progression = require(script.Parent:WaitForChild("Progression"))
+local Variants = require(script.Parent:WaitForChild("Variants"))
+
+local Premium = {}
+
+Premium.ExtraGear = 60 -- kolik kusů výbavy navíc uveze Big chest
+Premium.Gift = { Dust = 15, Slime = 3 } -- denní dárek VIP, vždycky stejný
+
+Premium.Tabs = {
+	{ Id = "Perks", Name = "Perks", Set = "Gold" },
+	{ Id = "Rolls", Name = "Class rolls", Set = "Crimson" },
+	{ Id = "Trail", Name = "Weapon trails", Set = "Blue" },
+	{ Id = "Aura", Name = "Auras", Set = "Purple" },
+	{ Id = "Pet", Name = "Special pets", Set = "Green" },
+}
+
+Premium.List = {
+	{ Id = "RARITY_BOOST", Tab = "Perks", Name = "Rare Hunter", Icon = "IconStar", Text = "Rare mushrooms grow more often around you, forever. The exact numbers are below" },
+	{ Id = "SecondClass", Tab = "Perks", Name = "Second class", Price = 399, Icon = "MoonSword", Text = "Keep two classes and switch between them in the village" },
+	{ Id = "SecondPet", Tab = "Perks", Name = "Second pet", Price = 349, Icon = "IconPaw", Text = "Two pets can walk with you at the same time" },
+	{ Id = "Vip", Tab = "Perks", Name = "VIP", Price = 299, Icon = "IconStar", Text = "A golden name plate and a gift every day: 15 magic dust and 3 jars of snail slime" },
+	{ Id = "BigChest", Tab = "Perks", Name = "Big chest", Price = 199, Icon = "IconPack", Text = "Room for 60 more pieces of gear" },
+
+	{ Id = "Roll1", Tab = "Rolls", Product = true, Rolls = 1, Name = "1 class roll", Price = 49, Icon = "MoonSword", Text = "One more roll for your class" },
+	{ Id = "Roll5", Tab = "Rolls", Product = true, Rolls = 5, Name = "5 class rolls", Price = 199, Icon = "MoonSword", Text = "Five more rolls for your class" },
+
+	{ Id = "TrailEmber", Tab = "Trail", Name = "Ember trail", Price = 99, Icon = "FireLily", Text = "Your weapon leaves a trail of fire" },
+	{ Id = "TrailFrost", Tab = "Trail", Name = "Frost trail", Price = 149, Icon = "FrostMint", Text = "Your weapon leaves a trail of ice" },
+	{ Id = "TrailStar", Tab = "Trail", Name = "Star trail", Price = 249, Icon = "Stardrop", Text = "Your weapon leaves a trail of stars" },
+
+	{ Id = "AuraFireflies", Tab = "Aura", Name = "Fireflies", Price = 79, Icon = "GearFirefly", Text = "Fireflies fly around you" },
+	{ Id = "AuraPetals", Tab = "Aura", Name = "Falling petals", Price = 129, Icon = "SilkPeony", Text = "Pink petals fall around you" },
+	{ Id = "AuraStardust", Tab = "Aura", Name = "Stardust", Price = 199, Icon = "Gem", Text = "Rings of stars circle around you" },
+
+	{ Id = "PetGolden", Tab = "Pet", Name = "Golden squirrel", Price = 199, Pet = "Squirrel", Skin = "Golden", Stats = { { "Luck", 0.6 }, { "Value", 0.6 } }, Text = "A squirrel made of gold. It picks things up like any other squirrel" },
+	{ Id = "PetCandy", Tab = "Pet", Name = "Candy cub", Price = 299, Pet = "FrostCub", Skin = "Candy", Stats = { { "Health", 0.6 }, { "Energy", 0.6 } }, Text = "A sweet pink cub. It keeps you warm like a frost cub" },
+	{ Id = "PetGhost", Tab = "Pet", Name = "Ghost dragonling", Price = 399, Pet = "Dragonling", Skin = "Ghost", Stats = { { "Damage", 0.6 }, { "Energy", 0.6 } }, Text = "A friendly little ghost. It spits fire like a shroom dragonling" },
+}
+local byId = {}
+for _, item in ipairs(Premium.List) do
+	byId[item.Id] = item
+end
+
+function Premium.Get(id)
+	return byId[id]
+end
+
+function Premium.In(tab)
+	local list = {}
+	for _, item in ipairs(Premium.List) do
+		if item.Tab == tab then
+			table.insert(list, item)
+		end
+	end
+	return list
+end
+
+-- Číslo passu nebo produktu, nil když ještě není založený.
+function Premium.Number(id)
+	local number = Gamepasses[id]
+	return number and number > 0 and number or nil
+end
+
+-- Zboží podle čísla z Robloxu.
+function Premium.Find(number, product)
+	for _, item in ipairs(Premium.List) do
+		if Premium.Number(item.Id) == number and (item.Product == true) == product then
+			return item
+		end
+	end
+	return nil
+end
+
+-- Přesné šance s passem Rare Hunter a bez něj. entries = houby biomu. Vrací řádky { název, bez passu, s passem } v procentech.
+function Premium.HunterOdds(entries, luck)
+	local rows, order = {}, {}
+	local upgrades = { Luck = luck or 0 }
+	for column, pass in ipairs({ false, true }) do
+		local total, sums = 0, {}
+		for _, entry in ipairs(entries) do
+			local data = MushroomData[entry.id]
+			local weight = entry.chance * Progression.RarityWeight(data.RarityLevel, upgrades, pass)
+			total += weight
+			sums[data.Rarity] = (sums[data.Rarity] or 0) + weight
+			if not rows[data.Rarity] then
+				rows[data.Rarity] = { data.Rarity, 0, 0, Level = data.RarityLevel }
+				table.insert(order, rows[data.Rarity])
+			end
+		end
+		for rarity, weight in pairs(sums) do
+			rows[rarity][column + 1] = weight / total * 100
+		end
+	end
+	table.sort(order, function(a, b)
+		return a.Level < b.Level
+	end)
+	local sizes = {}
+	for index, tier in ipairs(Variants.Tiers) do
+		sizes[index] = { tier.Label, 0, 0 }
+	end
+	for column, pass in ipairs({ false, true }) do
+		local total = 0
+		for _, tier in ipairs(Variants.Tiers) do
+			total += tier.Chance * Progression.RarityWeight(tier.Rarity, upgrades, pass)
+		end
+		for index, tier in ipairs(Variants.Tiers) do
+			sizes[index][column + 1] = tier.Chance * Progression.RarityWeight(tier.Rarity, upgrades, pass) / total * 100
+		end
+	end
+	return order, sizes
+end
+
+return Premium

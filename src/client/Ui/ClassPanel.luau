@@ -28,7 +28,7 @@ function ClassPanel.Strip(id, random)
 	return strip
 end
 
-function ClassPanel.Create(gui, ask, onToggle)
+function ClassPanel.Create(gui, ask, onToggle, onMore)
 	local state, spinning, result = nil, false, nil
 	local window, body, side
 	local function close()
@@ -138,6 +138,13 @@ function ClassPanel.Create(gui, ask, onToggle)
 				task.spawn(ask, "chooseClass", info[5])
 			end)
 		end
+		if (state.Passes or {}).SecondClass then
+			Theme.Button({ Name = "Second", Position = UDim2.fromOffset(148, 450), Size = UDim2.fromOffset(360, 34), Parent = body }, Theme.Sets.Blue, { Text = "Take it as your second class", TextSize = 17, Radius = 13, Lip = 4 }, function()
+				result = nil
+				task.spawn(ask, "chooseClass", "second")
+			end)
+			return
+		end
 		Theme.Label({ Text = "If you keep your class, it gains one point of mastery", TextSize = 15, TextColor3 = Theme.Muted, Center = true, Position = UDim2.fromOffset(0, 450), Size = UDim2.new(1, -300, 0, 20), Parent = body })
 	end
 
@@ -155,6 +162,15 @@ function ClassPanel.Create(gui, ask, onToggle)
 		Theme.Label({ Text = string.format("+%.1f%% damage from mastery", mastery * Classes.MasteryStep * 100), TextSize = 16, TextColor3 = Theme.Teal, Center = true, Position = UDim2.fromOffset(0, 394), Size = UDim2.fromOffset(340, 22), Parent = body })
 		local text = result and result.Mastery and "You rolled " .. Classes.Get(result.Id).Name .. " again. Mastery " .. result.Mastery .. "!" or result and result.Dust and "Mastery is full. You got " .. result.Dust .. " magic dust!" or "Not happy with your class? Roll again. You can always keep the one you have."
 		Theme.Text({ Name = "Note", Text = text, TextSize = 19, Center = true, Position = UDim2.fromOffset(362, 130), Size = UDim2.fromOffset(280, 130), Parent = body })
+		if (state.SecondClass or "") ~= "" and (state.Passes or {}).SecondClass then
+			Theme.Button({ Name = "Swap", Position = UDim2.fromOffset(362, 20), Size = UDim2.fromOffset(280, 48), Parent = body }, Theme.Sets.Blue, { Text = "Switch to " .. Classes.Get(state.SecondClass).Name, TextSize = 18, Radius = 16, Lip = 5 }, function()
+				task.spawn(ask, "swapClass")
+			end)
+			Theme.Label({ Text = "Only in the village", TextSize = 14, TextColor3 = Theme.Muted, Center = true, Position = UDim2.fromOffset(362, 72), Size = UDim2.fromOffset(280, 18), Parent = body })
+		end
+		Theme.Button({ Name = "More", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0, 502, 1, -112), Size = UDim2.fromOffset(180, 38), Parent = body }, Theme.Sets.Purple, { Text = "Get more rolls", TextSize = 16, Radius = 14, Lip = 5 }, function()
+			onMore()
+		end)
 		rollButton(UDim2.new(0, 502, 1, -20))
 	end
 

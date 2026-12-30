@@ -146,7 +146,7 @@ end
 -- Vypustí peta do volné přírody. Nechá za sebou trochu prachu.
 function PetService.Release(player, uid)
 	local data = PlayerData.Get(player)
-	if not data or type(uid) ~= "string" or not data.Pets[uid] or table.find(data.PetsOut, uid) then
+	if not data or type(uid) ~= "string" or not data.Pets[uid] or data.Pets[uid].Skin or table.find(data.PetsOut, uid) then
 		return false
 	end
 	local pet = data.Pets[uid]
@@ -165,7 +165,7 @@ function PetService.Publish(player)
 	for index, uid in ipairs(data and data.PetsOut or {}) do
 		local pet = index <= PetService.Slots(player) and data.Pets[uid]
 		if Pets.Valid(pet) then
-			table.insert(parts, uid .. ":" .. pet.Kind .. ":" .. pet.Level)
+			table.insert(parts, uid .. ":" .. pet.Kind .. ":" .. pet.Level .. (pet.Skin and ":" .. pet.Skin or ""))
 		end
 	end
 	local text = table.concat(parts, ",")
@@ -225,7 +225,7 @@ function PetService.Grow(player, amount)
 	local data = PlayerData.Get(player)
 	for _, pet in ipairs(Pets.Out(data)) do
 		if Pets.Grow(pet, amount) > 0 then
-			Economy.Popup(player, Pets.List[pet.Kind].Name .. " is level " .. pet.Level .. " now!", "good")
+			Economy.Popup(player, Pets.Name(pet) .. " is level " .. pet.Level .. " now!", "good")
 			Economy.MarkDirty(player)
 		end
 	end

@@ -1,5 +1,4 @@
 -- Všechno, co mění mince, XP, batoh a vylepšení. Běží jen na serveru.
-local MarketplaceService = game:GetService("MarketplaceService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
@@ -9,7 +8,6 @@ local Equipment = require(Modules:WaitForChild("Equipment"))
 local Fishing = require(Modules:WaitForChild("Fishing"))
 local Supplies = require(Modules:WaitForChild("Supplies"))
 local Settings = require(Modules:WaitForChild("Settings"))
-local Gamepasses = require(Modules:WaitForChild("Gamepasses"))
 local Gear = require(Modules:WaitForChild("Gear"))
 local Hotbar = require(Modules:WaitForChild("Hotbar"))
 local Items = require(Modules:WaitForChild("Items"))
@@ -30,7 +28,7 @@ local POPUP_COOLDOWN = 1.5
 
 local dirty = {}
 local listeners = {}
-local rarityPass = {}
+local passes = {}
 local lastPopup = {}
 local flushed = {}
 
@@ -71,22 +69,23 @@ function Economy.BackpackCount(data)
 	return count
 end
 
-function Economy.HasRarityPass(player)
-	return rarityPass[player] == true
+-- Passy koupené za Robux, id viz Premium.
+function Economy.HasPass(player, id)
+	return passes[player] ~= nil and passes[player][id] == true
 end
 
-function Economy.SetRarityPass(player, owned)
-	rarityPass[player] = owned
+function Economy.SetPass(player, id, owned)
+	passes[player] = passes[player] or {}
+	passes[player][id] = owned or nil
 	dirty[player] = true
 end
 
-function Economy.CheckGamepasses(player)
-	local ok, owned = pcall(function()
-		return MarketplaceService:UserOwnsGamePassAsync(player.UserId, Gamepasses.RARITY_BOOST)
-	end)
-	if ok and owned and PlayerData.Get(player) then
-		Economy.SetRarityPass(player, true)
-	end
+function Economy.HasRarityPass(player)
+	return Economy.HasPass(player, "RARITY_BOOST")
+end
+
+function Economy.SetRarityPass(player, owned)
+	Economy.SetPass(player, "RARITY_BOOST", owned)
 end
 
 function Economy.Snapshot(player)
@@ -111,6 +110,9 @@ function Economy.Snapshot(player)
 		Capacity = Progression.BackpackSize(data.Upgrades, data),
 		SellMultiplier = Progression.SellMultiplier(data.Upgrades, data.Level, data),
 		RarityPass = Economy.HasRarityPass(player),
+		Passes = passes[player] or {},
+		Looks = data.Looks,
+		SecondClass = data.SecondClass,
 		Quest = data.Quests.Active,
 		Owned = data.Owned,
 		Slime = data.Slime,
@@ -194,7 +196,7 @@ end
 
 function Economy.Forget(player)
 	dirty[player] = nil
-	rarityPass[player] = nil
+	passes[player] = nil
 	lastPopup[player] = nil
 end
 
