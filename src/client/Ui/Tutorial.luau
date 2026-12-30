@@ -108,7 +108,7 @@ Tutorial.Steps = {
 	},
 	{
 		Id = "Map", Icon = "ArrowSign", Title = "Look at the map",
-		Text = "New places open as you level up. The map shows them all and leads you there. Click Map or press M.", Touch = "New places open as you level up. The map shows them all and leads you there. Tap Map.",
+		Text = "People and places you find are added to your map. Scroll to zoom, pick one and press Travel. Click Map or press M.", Touch = "People and places you find are added to your map. Pinch to zoom, pick one and press Travel. Tap Map.",
 		Button = "Map",
 		Progress = function(context) return context.Open == "PanelMap" and 1 or 0, 1 end,
 	},

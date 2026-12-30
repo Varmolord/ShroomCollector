@@ -114,6 +114,7 @@ function Economy.Snapshot(player)
 		Fish = data.Fish,
 		Settings = data.Settings,
 		Slots = data.Slots,
+		Seen = data.Seen,
 		NewPlayer = data.Tutorial == "start" or data.Tutorial == "" and data.Stats.Collected == 0,
 	}
 end

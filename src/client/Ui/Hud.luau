@@ -174,6 +174,7 @@ function Hud.Create(gui, onButton, action)
 	local coins = Theme.Label({ Name = "Coins", Text = "0", TextSize = 23, TextColor3 = Theme.Coin, Position = UDim2.fromOffset(38, 0), Size = UDim2.new(1, -44, 1, 0), ZIndex = 3, Parent = purse })
 
 	local news, newsText = nil, nil
+	local showPack = nil -- vymění batoh na tlačítku
 	for index, info in ipairs(BUTTONS) do
 		local place = UDim2.fromOffset((index - 1) * (BUTTON + 10), 54)
 		if not touch then
@@ -183,7 +184,18 @@ function Hud.Create(gui, onButton, action)
 		local button, face = Theme.Button({ Name = info[1], Position = place, Size = UDim2.fromOffset(BUTTON, BUTTON), Parent = column }, Theme.Sets[info[2]], { Radius = 13, Lip = 5 }, function()
 			onButton(info[1])
 		end)
-		Icons.SpinOnHover(button, Icons.Model(info[3], { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(40, 40), ZIndex = 2, Parent = face }))
+		local picture = nil
+		local function draw(model)
+			if picture then
+				picture:Destroy()
+			end
+			picture = Icons.Model(model, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(40, 40), ZIndex = 2, Parent = face })
+			Icons.SpinOnHover(button, picture)
+		end
+		draw(info[3])
+		if info[1] == "Bag" then
+			showPack = draw
+		end
 		if not touch then
 			Theme.Label({ Name = "Key", Text = info[4], TextSize = 15, Outline = 2.5, Center = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -9), Size = UDim2.fromOffset(30, 18), ZIndex = 3, Parent = face })
 		end
@@ -355,6 +367,7 @@ function Hud.Create(gui, onButton, action)
 			pack = wearing
 			bagIcon:Destroy()
 			bagIcon = packIcon(pack)
+			showPack(pack)
 		end
 
 		local full = state.Count >= state.Capacity

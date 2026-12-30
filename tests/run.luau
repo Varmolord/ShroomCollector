@@ -19,6 +19,7 @@ local function signal()
 	return {
 		Connect = function(_, fn)
 			table.insert(handlers, fn)
+			return { Disconnect = function() end }
 		end,
 		Fire = function(...)
 			for _, fn in handlers do
@@ -151,7 +152,7 @@ local function newWorld()
 		SoundService = { GetAttribute = function() end },
 		ContentProvider = {},
 		Lighting = roblox.Instance.new("Lighting"),
-		UserInputService = { TouchEnabled = false, InputBegan = signal() },
+		UserInputService = { TouchEnabled = false, InputBegan = signal(), InputChanged = signal(), InputEnded = signal() },
 		ProximityPromptService = {},
 		StarterGui = { SetCoreGuiEnabled = function() end },
 		ReplicatedFirst = { RemoveDefaultLoadingScreen = function() end },
@@ -553,17 +554,74 @@ do
 	toggle("Dex")
 	activated[window("Dex"):FindFirstChild("Void", true)].Fire()
 	check("neobjevená houba se neprozradí", window("Dex").Body.Detail:FindFirstChildWhichIsA("TextLabel").Text == "Undiscovered")
+	-- Mapa: neobjevené se neukazuje, přiblížení, výběr postavy a cesta k ní.
+	state.Seen = { Forest = true, Nettie = true, Shelby = true }
+	update(state)
 	toggle("Map")
-	check("les není v cestování dvakrát", window("Map"):FindFirstChild("Forest", true) == nil)
-	activated[window("Map"):FindFirstChild("Volcano", true)].Fire()
-	check("do zamčené zóny se cestovat nedá", window("Map"):FindFirstChild("Travel", true) == nil and window("Map"):FindFirstChild("Locked", true) ~= nil)
-	activated[window("Map"):FindFirstChild("Village", true)].Fire()
+	local map = window("Map").Body.Map
+	local pins, land = map.Window.Pins, map.Clip.Ground
+	check("les není v cestování dvakrát", pins:FindFirstChild("Forest") == nil)
+	check("na mapě jsou jen objevené postavy", pins:FindFirstChild("Nettie") and pins:FindFirstChild("Shelby") and not pins:FindFirstChild("Finn") and not pins:FindFirstChild("TraderFrost"))
+	check("neobjevený kraj je pod mlhou a bez jména", land:FindFirstChild("FogVolcano") and not land:FindFirstChild("FogForest") and pins.Frost:FindFirstChild("Caption", true).Text == "? ? ?")
+	activated[pins.Volcano].Fire()
+	check("do neznámého kraje se cestovat nedá", window("Map"):FindFirstChild("Travel", true) == nil and window("Map").Body.Detail.Title.Text == "Undiscovered place")
+	check("výběr mapu nepřestaví", window("Map").Body.Map == map)
+	state = table.clone(state)
+	state.Seen = { Forest = true, Nettie = true, Shelby = true, Volcano = true, Frost = true }
+	state.Level = 5
+	update(state)
+	check("po objevení mlha zmizí", not land:FindFirstChild("FogVolcano") and pins.Frost:FindFirstChild("Caption", true).Text == "Frost Ridge")
+	check("zamčený kraj ukazuje level", window("Map"):FindFirstChild("Locked", true) ~= nil)
+	local UIS, V3 = w.services.UserInputService, roblox.Vector3.new
+	local Beat = w.services.RunService.Heartbeat
+	local buttons = map.Buttons
+	check("zdálky nejsou postavy vidět, jen Shelby", not pins.Nettie.Visible and pins.Shelby.Visible and pins.Village.Visible)
+	for _ = 1, 8 do activated[buttons.In].Fire() end
+	for _ = 1, 60 do Beat.Fire(0.05) end
+	check("přiblížení ukáže detaily", land.Size.X.Scale > 15 and pins.Nettie.Visible and not pins.Village.Visible and #land.Fine:GetChildren() > 0)
+	for _ = 1, 12 do activated[buttons.Out].Fire() end
+	for _ = 1, 80 do Beat.Fire(0.05) end
+	check("oddálení skončí na celé mapě", math.abs(land.Size.X.Scale - 1) < 0.01 and math.abs(land.Position.X.Scale) < 0.01)
+	activated[pins.Village].Fire()
+	activated[window("Map").Body.Detail.People.Nettie].Fire()
+	for _ = 1, 60 do Beat.Fire(0.05) end
+	check("klepnutí na známou postavu k ní přiblíží", window("Map").Body.Detail.Title.Text == "Nettie" and land.Size.X.Scale > 9)
+	activated[window("Map"):FindFirstChild("Travel", true)].Fire()
+	check("cestování k postavě", bought == "Nettie")
+	toggle("Map")
+	activated[pins.Village].Fire()
 	activated[window("Map"):FindFirstChild("Travel", true)].Fire()
 	check("cestování do vesnice", bought == "Village")
 	check("po cestě se mapa zavře", not Motion.IsOpen(window("Map")))
+	state.Seen = nil
 	state.Inventory, state.RarityPass = {}, true
 	update(state)
 	toggle("Bag")
+	-- Kolečko a tažení: místo pod myší zůstane na místě a pohled neujede za okraj.
+	do
+		local lone = w.load("src/client/Ui/MapView.luau").Create({ Size = roblox.UDim2.fromOffset(500, 500), Parent = gui })
+		lone.Bounds = function() return roblox.Vector2.new(100, 50), roblox.Vector2.new(500, 500) end
+		local Input = roblox.Enum.UserInputType
+		local function under(px, py) return lone.X + (px - 0.5) / lone.Zoom, lone.Y + (py - 0.5) / lone.Zoom end
+		local x, y = under(0.7, 0.4)
+		for _ = 1, 5 do UIS.InputChanged.Fire({ UserInputType = Input.MouseWheel, Position = V3(450, 250, 1) }) end
+		local x2, y2 = under(0.7, 0.4)
+		check("kolečko přibližuje k myši", lone.Zoom > 3 and math.abs(x - x2) < 1e-6 and math.abs(y - y2) < 1e-6)
+		UIS.InputChanged.Fire({ UserInputType = Input.MouseWheel, Position = V3(20, 250, 1) })
+		check("mimo mapu kolečko nic nedělá", math.abs(lone.Zoom - 1.28 ^ 5) < 1e-6)
+		guiSignals[lone.Frame.Window.Surface].InputBegan.Fire({ UserInputType = Input.MouseButton1, Position = V3(300, 300, 0) })
+		UIS.InputChanged.Fire({ UserInputType = Input.MouseMovement, Position = V3(300, 300, 0) })
+		local before = lone.X
+		UIS.InputChanged.Fire({ UserInputType = Input.MouseMovement, Position = V3(250, 300, 0) })
+		check("tažení posouvá mapu", math.abs(lone.X - before - 0.1 / lone.Zoom) < 1e-6)
+		for step = 1, 60 do UIS.InputChanged.Fire({ UserInputType = Input.MouseMovement, Position = V3(250 - step * 50, 300, 0) }) end
+		check("za okraj to nejde", lone.X <= 1 - 0.5 / lone.Zoom + 1e-9)
+		UIS.InputEnded.Fire({ UserInputType = Input.MouseButton1 })
+		local stay = lone.X
+		UIS.InputChanged.Fire({ UserInputType = Input.MouseMovement, Position = V3(900, 300, 0) })
+		check("po puštění se nehýbe", lone.X == stay)
+		lone.Frame:Destroy()
+	end
 	-- Prodej: peněženka čeká na mince a nakonec ukazuje přesně to, co server.
 	local Payout = w.load("src/shared/Modules/Payout.luau")
 	hud.StartSale(Payout.Plan(900), 900)
@@ -852,6 +910,42 @@ do
 	check("dokončení se odmění jednou", E.SetTutorial(p, "done") and data.Coins == 100 and not E.SetTutorial(p, "done") and not E.SetTutorial(p, "start") and data.Coins == 100 and E.Snapshot(p).NewPlayer == false)
 	data.Tutorial = ""
 	check("kdo už sbíral, nabídku nedostane", E.Snapshot(p).NewPlayer == false)
+
+	-- Objevování: les hned, postavy až zblízka, kraj až s levelem.
+	local Landmarks, D = w.load(M .. "Landmarks.luau"), w.load(S .. "DiscoveryService.luau")
+	local zones, ids = {}, {}
+	for _, zone in WorldMap.Zones do zones[zone.Id] = true end
+	for _, info in Landmarks.Order do
+		check("místo je na souši a má jiné id než kraj: " .. info.Id, not zones[info.Id] and not ids[info.Id] and (info.Moving or info.X == info.X and math.abs(info.X) < 3000) and Landmarks.Get(info.Id) == info)
+		ids[info.Id] = true
+		if not info.Moving then
+			local points = Route.Create(0, 20, info.Id)
+			local stop = points[#points]
+			check("cesta dovede k: " .. info.Id, math.sqrt((stop.X - info.X) ^ 2 + (stop.Z - info.Z) ^ 2) < 9)
+		end
+	end
+	check("na mapě mají místo všichni", #Landmarks.Order >= 24 and ids.TraderFrost and ids.GiverStarfall and ids.Mabel)
+	data.Seen, data.Level = {}, 1
+	local V9 = roblox.Vector3.new
+	D.Look(p, V9(0, 5, 0), {})
+	check("na začátku jen les", data.Seen.Forest and not data.Seen.Finn and not data.Seen.Shelby)
+	D.Look(p, V9(WorldMap.Finn.X, 5, WorldMap.Finn.Z + 20), { Shelby = V9(300, 0, 300) })
+	check("Finn se objeví zblízka", data.Seen.Finn and not data.Seen.Shelby and not data.Seen.Nettie)
+	D.Look(p, V9(290, 5, 300), { Shelby = V9(300, 0, 300) })
+	check("Shelby tam, kde právě je", data.Seen.Shelby == true)
+	local frost = WorldMap.Zones[2]
+	for _, zone in WorldMap.Zones do if zone.Id == "Frost" then frost = zone end end
+	local fx, fz = WorldMap.Entrance(frost, 60)
+	data.Level = 1
+	D.Look(p, V9(fx, 5, fz), {})
+	check("kraj bez levelu se neobjeví", not data.Seen.Frost)
+	data.Level = 50
+	D.Look(p, V9(fx, 1500, fz), {})
+	check("uvnitř domu se neobjevuje", not data.Seen.Frost)
+	D.Look(p, V9(fx, 5, fz), {})
+	check("s levelem ano", data.Seen.Frost and E.Snapshot(p).Seen.Frost == true)
+	local far = Route.Create(0, 20, "Shelby", { X = 60, Z = 40 })
+	check("k Shelbymu vede cesta tam, kde je", math.abs(far[#far].X - 60) < 8 and math.abs(far[#far].Z - 40) < 8)
 
 	-- Cesta k Barkleymu.
 	local points = Route.Create(5, 5, "Barkley")
@@ -1527,7 +1621,7 @@ do
 	for _ in data.Dex do dexBefore += 1 end
 	data.Inventory = {}
 	check("borůvky jdou do batohu", E.Collect(p, "Blueberry", 12) and data.Inventory.Blueberry.Count == 1)
-	check("borůvky jsou v Dexu v kategorii ovoce", data.Dex.Blueberry == true and Items.Category("Blueberry") == "Fruit" and Items.Category("King") == "Bosses" and Items.Category("LostKey") == "Lost")
+	check("borůvky jsou v Dexu v kategorii ovoce", data.Dex.Blueberry == true and Items.Category("Blueberry") == "Fruit" and Items.Category("King") == "Bosses" and Items.Category("LostKey") == "Items")
 	E.Collect(p, "Red", 10)
 	check("Porcini kupuje jen houby", E.SellAll(p, "Mushrooms") >= 10 and data.Inventory.Red == nil and data.Inventory.Blueberry.Count == 1)
 	check("Porcini borůvky nechce", E.SellAll(p, "Mushrooms") == 0 and data.Inventory.Blueberry.Count == 1)

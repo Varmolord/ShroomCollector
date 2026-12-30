@@ -7,6 +7,7 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Gamepasses = require(Modules:WaitForChild("Gamepasses"))
 local Hotbar = require(Modules:WaitForChild("Hotbar"))
 local Items = require(Modules:WaitForChild("Items"))
+local Landmarks = require(Modules:WaitForChild("Landmarks"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
 local Upgrades = require(Modules:WaitForChild("Upgrades"))
 local Backpacks = require(Modules:WaitForChild("Backpacks"))
@@ -61,9 +62,9 @@ end
 local CATEGORIES = {
 	{ Id = "Mushrooms", Name = "Mushrooms", Icon = "ShroomA", Set = "Red", Items = {} },
 	{ Id = "Bosses", Name = "Bosses", Icon = "IconGlove", Set = "Crimson", Items = {} },
-	{ Id = "Fruit", Name = "Fruit & nuts", Icon = "IconBerries", Set = "Green", Items = {} },
+	{ Id = "Fruit", Name = "Fruit", Icon = "IconBerries", Set = "Green", Items = {} },
 	{ Id = "Fish", Name = "Fish", Icon = "SwimTrout", Set = "Blue", Items = {} },
-	{ Id = "Lost", Name = "Lost things", Icon = "Trader", Set = "Teal", Items = {} },
+	{ Id = "Items", Name = "Items", Thing = "LostWatch", Set = "Teal", Items = {} },
 }
 for _, id in ipairs(bagOrder) do
 	for _, category in ipairs(CATEGORIES) do
@@ -293,6 +294,8 @@ end
 
 function render.Dex(body, side, state, _, view)
 	view.Category = view.Category or "Mushrooms"
+	-- Kategorie se vejdou vedle detailu. Kdyby jich přibylo, jde řádek posouvat.
+	local tabs = New("ScrollingFrame", { Name = "Tabs", BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(-6, -6), Size = UDim2.fromOffset(606, 74), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.X, ScrollingDirection = Enum.ScrollingDirection.X, ScrollBarThickness = 0, Parent = body }, { Theme.List("Horizontal", 9), Theme.Padding(6, 6) })
 	local current, total, all = CATEGORIES[1], 0, 0
 	for index, category in ipairs(CATEGORIES) do
 		local found = 0
@@ -305,13 +308,14 @@ function render.Dex(body, side, state, _, view)
 		if chosen then
 			current = category
 		end
-		local tab, face = Theme.Tile({ Name = "Tab" .. category.Id, Position = UDim2.fromOffset((index - 1) * 149, 0), Size = UDim2.fromOffset(139, 58), Parent = body }, chosen and Theme.Sets[category.Set] or Theme.Sets.Card, chosen, function()
+		local tab, face = Theme.Tile({ Name = "Tab" .. category.Id, LayoutOrder = index, Size = UDim2.fromOffset(110, 58), Parent = tabs }, chosen and Theme.Sets[category.Set] or Theme.Sets.Card, chosen, function()
 			view.Dex = nil
 			view.Select("Category", category.Id)
 		end)
-		Icons.SpinOnHover(tab, Icons.Model(category.Icon, { Position = UDim2.fromOffset(4, 6), Size = UDim2.fromOffset(38, 38), Parent = face }))
-		Theme.Label({ Text = category.Name, TextSize = 15, Outline = 2, Position = UDim2.fromOffset(44, 7), Size = UDim2.new(1, -46, 0, 20), Parent = face })
-		Theme.Label({ Text = found .. " / " .. #category.Items, TextSize = 15, Outline = 2, TextColor3 = Theme.Coin, Position = UDim2.fromOffset(44, 26), Size = UDim2.new(1, -46, 0, 20), Parent = face })
+		local place = { Position = UDim2.fromOffset(2, 9), Size = UDim2.fromOffset(34, 34), Parent = face }
+		Icons.SpinOnHover(tab, category.Thing and Icons.Item(category.Thing, place) or Icons.Model(category.Icon, place))
+		Theme.Label({ Text = category.Name, TextSize = 13, Outline = 2, Position = UDim2.fromOffset(37, 8), Size = UDim2.new(1, -38, 0, 18), Parent = face })
+		Theme.Label({ Text = found .. " / " .. #category.Items, TextSize = 15, Outline = 2, TextColor3 = Theme.Coin, Position = UDim2.fromOffset(37, 26), Size = UDim2.new(1, -38, 0, 20), Parent = face })
 	end
 	Theme.Pill({ Name = "Found", Parent = side }, { Text = total .. " / " .. all .. " found", TextSize = 24, Height = 46 })
 
@@ -361,59 +365,95 @@ function render.Dex(body, side, state, _, view)
 	end
 end
 
+-- Postava vybraná na mapě: kdo to je, k čemu je dobrá a cesta k ní.
+local function landmarkDetail(panel, info, action, view)
+	local set = Theme.Sets[info.Set] or Theme.Sets.Teal
+	local picture = Theme.Block({ Name = "Picture", Size = UDim2.new(1, 0, 0, 190), Parent = panel }, set, 20, 8)
+	Icons.SpinAlways(Icons.Model(info.Icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -4), Size = UDim2.fromOffset(180, 180), Parent = picture }))
+	Theme.Label({ Name = "Title", Text = info.Name, TextSize = 31, Center = true, Position = UDim2.fromOffset(0, 200), Size = UDim2.new(1, 0, 0, 36), Parent = panel })
+	local middle = New("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 240), Size = UDim2.new(1, 0, 0, 34), Parent = panel }, { Theme.List("Horizontal", 0, "Center", "Center") })
+	Theme.Pill({ Parent = middle }, { Text = info.Role, TextSize = 18, Height = 32, Back = set.Main, Outline = 2 })
+	Theme.Text({ Text = info.Text, TextSize = 16, Center = true, TextColor3 = Theme.White, Position = UDim2.fromOffset(0, 286), Size = UDim2.new(1, 0, 0, 66), Parent = panel })
+	Theme.Button({ Name = "Travel", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 68), Parent = panel }, Theme.Sets.Green, { Text = "Travel", TextSize = 30, Radius = 20 }, function()
+		action("travel", info.Id)
+		view.Close()
+	end)
+end
+
 function render.Map(body, _, state, action, view)
 	view.Map = view.Map or "Village"
+	local seen = state.Seen or {}
+	local landmark = Landmarks.Get(view.Map)
 	local place = places[1]
 	for _, info in ipairs(places) do
 		if info.Id == view.Map then
 			place = info
 		end
 	end
-	local map = MapView.Create({ Size = UDim2.new(0, 506, 1, 0), Parent = body })
-	for _, info in ipairs(places) do
-		local open = state.Level >= info.Level
-		local color = open and info.Color or Color3.fromRGB(77, 95, 89)
-		local pin, face = Theme.Tile({
-			Name = info.Id,
-			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = MapView.Pin(info.Id),
-			Size = UDim2.fromOffset(136, 40),
-			ZIndex = 5,
-			Parent = map,
-		}, { Main = color, Dark = color:Lerp(Theme.Ink, 0.35), Light = color:Lerp(Theme.White, 0.35) }, info.Id == view.Map, function()
-			view.Select("Map", info.Id)
-		end)
-		pin.ZIndex = info.Id == view.Map and 7 or 5
-		local row = New("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -6), Parent = face }, { Theme.List("Horizontal", 3, "Center", "Center") })
-		if not open then
-			Icons.Model("IconLock", { LayoutOrder = 1, Size = UDim2.fromOffset(26, 26), Parent = row })
-		else
-			-- Hlava obchodníka, který v zóně vykupuje.
-			Icons.Model(Traders.List[info.Id] and "Trader" .. info.Id or "Merchant", { LayoutOrder = 1, Size = UDim2.fromOffset(28, 28), Parent = row })
-		end
-		Theme.Label({ LayoutOrder = 2, Text = open and info.Name:gsub("^Mushroom ", "") or ("Level " .. info.Level), TextSize = 15, Outline = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Parent = row })
+	local map = view.MapObject
+	if not map then
+		map = MapView.Create({ Size = UDim2.new(0, 506, 1, 0), Parent = body })
+		map.Frame:SetAttribute("Keep", true) -- překreslení okna mapu nechá být
+		map.Open = view.MapOpen
+		view.MapObject = map
 	end
-	MapView.Follow(map)
+	if view.Opening then
+		map.Reset()
+	end
+	local function pick(id)
+		view.Select("Map", id)
+	end
+	map.Show(places, state, view.Map, pick)
 
 	local panel = New("Frame", { Name = "Detail", Position = UDim2.fromOffset(526, 0), Size = UDim2.new(1, -526, 1, 0), BackgroundColor3 = Theme.PanelDark, BorderSizePixel = 0, Parent = body }, { Theme.Corner(24), Theme.Padding(24, 22) })
-	local open = state.Level >= place.Level
-	Theme.Label({ Text = place.Name, TextSize = 31, Size = UDim2.new(1, 0, 0, 38), Parent = panel })
-	local rows = New("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 50), Size = UDim2.new(1, 0, 0, 108), Parent = panel }, { Theme.List("Vertical", 8) })
-	line(rows, 1, "IconStar", place.Id == "Village" and "Sell, upgrade and rest" or ("Level " .. place.Level))
-	if place.ValueMultiplier > 1 then
-		line(rows, 2, "Coin", "Mushrooms worth " .. place.ValueMultiplier .. "x")
+	if landmark and seen[landmark.Id] then
+		landmarkDetail(panel, landmark, action, view)
+		return
 	end
-	local trader = Traders.List[place.Id]
-	line(rows, 3, trader and "Trader" .. place.Id or "Merchant", trader and (trader.Name .. " buys them at full price") or "Mr. Porcini buys every mushroom")
-	Theme.Label({ Text = "Grows here", TextSize = 18, TextColor3 = Theme.Muted, Position = UDim2.fromOffset(0, 166), Size = UDim2.new(1, 0, 0, 24), Parent = panel })
-	local growing = New("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 196), Size = UDim2.new(1, 0, 0, 160), Parent = panel }, {
-		New("UIGridLayout", { CellSize = UDim2.fromOffset(58, 58), CellPadding = UDim2.fromOffset(9, 9), SortOrder = Enum.SortOrder.LayoutOrder }),
+	local open = state.Level >= place.Level
+	local known = place.Id == "Village" or seen[place.Id] == true
+	Theme.Label({ Name = "Title", Text = known and place.Name or "Undiscovered place", TextSize = 31, Size = UDim2.new(1, 0, 0, 38), Parent = panel })
+	local area = { Name = "Travel", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 68), Parent = panel }
+	if not known then
+		local rows = New("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 50), Size = UDim2.new(1, 0, 0, 40), Parent = panel })
+		line(rows, 1, "IconStar", open and "You can go there now" or "Opens at level " .. place.Level)
+		Theme.Text({ Text = "Nobody has drawn this part of your map yet. Follow the road signs around the village and walk there. Places and people you meet are added to the map.", TextSize = 17, TextColor3 = Theme.White, Position = UDim2.fromOffset(0, 100), Size = UDim2.new(1, 0, 0, 130), Parent = panel })
+		return
+	end
+	local rows = New("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 46), Size = UDim2.new(1, 0, 0, 30), Parent = panel })
+	line(rows, 1, place.ValueMultiplier > 1 and "Coin" or "IconStar", place.ValueMultiplier > 1 and "Level " .. place.Level .. ", mushrooms worth " .. place.ValueMultiplier .. "x" or "Sell, upgrade and rest")
+
+	-- Koho tu hráč už zná. Klepnutím se mapa přiblíží k postavě.
+	Theme.Label({ Text = "Who you met here", TextSize = 18, TextColor3 = Theme.Muted, Position = UDim2.fromOffset(0, 88), Size = UDim2.new(1, 0, 0, 24), Parent = panel })
+	local friends = New("Frame", { Name = "People", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 116), Size = UDim2.new(1, 0, 0, 58), Parent = panel }, { Theme.List("Horizontal", 7) })
+	local home, met, hidden = place.Id == "Village" and "Forest" or place.Id, 0, 0
+	for index, info in ipairs(Landmarks.Order) do
+		if info.Zone == home then
+			if seen[info.Id] then
+				met += 1
+				local tile, face = Theme.Button({ Name = info.Id, LayoutOrder = index, Size = UDim2.fromOffset(52, 54), Parent = friends }, Theme.Sets[info.Set] or Theme.Sets.Teal, { Radius = 15, Lip = 5 }, function()
+					map.Focus(info.X, info.Z, info.Zone == "Forest" and 11 or 6)
+					pick(info.Id)
+				end)
+				Icons.SpinOnHover(tile, Icons.Model(info.Icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(46, 46), Parent = face }))
+			else
+				hidden += 1
+			end
+		end
+	end
+	if hidden > 0 then
+		local more = New("Frame", { Name = "Hidden", LayoutOrder = 1000, Size = UDim2.fromOffset(52, 50), BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Parent = friends }, { Theme.Corner(15) })
+		Theme.Label({ Text = "?" .. (hidden > 1 and " " .. hidden or ""), TextSize = 21, TextColor3 = Theme.Muted, Center = true, Size = UDim2.fromScale(1, 1), Parent = more })
+	end
+
+	Theme.Label({ Text = "Grows here", TextSize = 18, TextColor3 = Theme.Muted, Position = UDim2.fromOffset(0, 186), Size = UDim2.new(1, 0, 0, 24), Parent = panel })
+	local growing = New("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 214), Size = UDim2.new(1, 0, 0, 150), Parent = panel }, {
+		New("UIGridLayout", { CellSize = UDim2.fromOffset(52, 52), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	for index, entry in ipairs(place.Mushrooms) do
-		local slot = New("Frame", { LayoutOrder = index, BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Parent = growing }, { Theme.Corner(16) })
-		Icons.Mushroom(entry.id, { Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(52, 52), Parent = slot }, not state.Dex[entry.id])
+		local slot = New("Frame", { LayoutOrder = index, BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Parent = growing }, { Theme.Corner(15) })
+		Icons.Mushroom(entry.id, { Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(46, 46), Parent = slot }, not state.Dex[entry.id])
 	end
-	local area = { Name = "Travel", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 68), Parent = panel }
 	if open then
 		Theme.Button(area, Theme.Sets.Green, { Text = "Travel", TextSize = 30, Radius = 20 }, function()
 			action("travel", place.Id)
@@ -452,7 +492,7 @@ function Panels.Create(gui, action, onToggle)
 		local window = windows[current]
 		for _, holder in ipairs({ window.Body, window.Side }) do
 			for _, child in ipairs(holder:GetChildren()) do
-				if child:IsA("GuiObject") or child:IsA("UIGridLayout") then
+				if (child:IsA("GuiObject") or child:IsA("UIGridLayout")) and not child:GetAttribute("Keep") then
 					child:Destroy()
 				end
 			end
@@ -480,6 +520,9 @@ function Panels.Create(gui, action, onToggle)
 		view.Picked = true
 		refresh()
 	end
+	view.MapOpen = function()
+		return current == "Map"
+	end
 	view.Close = function()
 		if current then
 			toggle(current)
@@ -490,8 +533,18 @@ function Panels.Create(gui, action, onToggle)
 		windows[name] = Theme.Window(gui, { Name = "Panel" .. name, Title = info.Title, Icon = info.Icon, Set = info.Set, Width = info.Width, Height = info.Height }, view.Close)
 	end
 
+	-- V záhlaví batohu je ten, který má hráč na zádech.
+	local wearing = nil
 	return toggle, function(newState)
 		state = newState
+		local pack = Backpacks.For(state.Upgrades or {}).Model
+		if pack ~= wearing then
+			wearing = pack
+			local old = windows.Bag.Emblem
+			local emblem = Icons.Model(pack, { Name = "Emblem", Position = old.Position, Size = old.Size, ZIndex = old.ZIndex, Parent = windows.Bag })
+			Icons.SpinOnHover(emblem, emblem)
+			old:Destroy()
+		end
 		refresh()
 	end, view.Close
 end

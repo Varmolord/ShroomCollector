@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Landmarks = require(Modules:WaitForChild("Landmarks"))
 local Route = require(Modules:WaitForChild("Route"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -28,6 +29,7 @@ local New = Theme.New
 local folder, beacon, arrows = nil, nil, {}
 local pill, label = nil, nil
 local index = 1
+local nextLook = 0
 
 local function part(size, color, transparency)
 	local item = Instance.new("Part")
@@ -47,8 +49,9 @@ local function placeInfo(id)
 			return zone.Name, zone.Color
 		end
 	end
-	if id == "Barkley" then
-		return "Barkley", Theme.Teal
+	local landmark = Landmarks.Get(id)
+	if landmark then
+		return landmark.Name, Theme.Sets[landmark.Set].Light
 	end
 	return "Village", Theme.Gold
 end
@@ -73,6 +76,13 @@ function Guide.Stop()
 	arrows, beacon = {}, nil
 end
 
+-- Kde právě je postava, která chodí po světě. Nil u všeho ostatního.
+local function movingTarget(id)
+	local landmark = Landmarks.Get(id)
+	local body = landmark and landmark.Moving and CollectionService:GetTagged("Trader")[1]
+	return body and { X = body.Position.X, Z = body.Position.Z } or nil
+end
+
 local function playerPosition()
 	local character = Players.LocalPlayer.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -81,7 +91,7 @@ end
 
 function Guide.Go(id)
 	local position = playerPosition()
-	local points = position and Route.Create(position.X, position.Z, id)
+	local points = position and Route.Create(position.X, position.Z, id, movingTarget(id))
 	if not points then
 		return false
 	end
@@ -118,9 +128,21 @@ local function update()
 		return
 	elseif away > Route.Lost then
 		-- Sešel z cesty, najde se nová odsud.
-		Guide.Points = Route.Create(position.X, position.Z, Guide.Target)
+		Guide.Points = Route.Create(position.X, position.Z, Guide.Target, movingTarget(Guide.Target))
 		index = 1
 		return
+	end
+	-- Shelby mezitím popošel: trasa se přepočítá a sloup se posune za ním.
+	local target = os.clock() > nextLook and movingTarget(Guide.Target)
+	if target then
+		nextLook = os.clock() + 1.5
+		local last = Guide.Points[#Guide.Points]
+		if (last.X - target.X) ^ 2 + (last.Z - target.Z) ^ 2 > 24 ^ 2 then
+			Guide.Points = Route.Create(position.X, position.Z, Guide.Target, target)
+			index = 1
+			beacon.Position = ground(target.X, target.Z) + v(0, BEACON_HEIGHT / 2, 0)
+			return
+		end
 	end
 	label.Text = placeInfo(Guide.Target) .. "  " .. math.max(1, math.floor(left / 10 + 0.5) * 10) .. " m"
 	beacon.Transparency = left < 40 and 0.9 or 0.55 + math.sin(os.clock() * 2) * 0.08

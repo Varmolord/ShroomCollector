@@ -1,0 +1,78 @@
+-- Místa a postavy na mapě: kde stojí, čím se zabývají a jak blízko se k nim musí přijít, aby se na mapě objevily.
+local QuestGivers = require(script.Parent:WaitForChild("QuestGivers"))
+local Traders = require(script.Parent:WaitForChild("Traders"))
+local WorldMap = require(script.Parent:WaitForChild("WorldMap"))
+
+local Landmarks = {}
+
+Landmarks.SeeDistance = 42
+Landmarks.Order = {}
+local byId = {}
+
+local function add(info)
+	byId[info.Id] = info
+	table.insert(Landmarks.Order, info)
+end
+
+local function door(model)
+	for _, building in ipairs(WorldMap.Buildings) do
+		if building.Model == model then
+			local yaw = math.rad(building.Yaw)
+			return building.X + math.sin(yaw) * 9, building.Z + math.cos(yaw) * 9
+		end
+	end
+end
+
+local stand = WorldMap.Stands[1]
+add({ Id = "Porcini", Name = "Mr. Porcini", Role = "Mushroom merchant", Text = "Buys every mushroom, pays full price for the ones from the forest.", Icon = "Merchant", Set = "Gold", Zone = "Forest", X = stand.X, Z = stand.Z })
+-- Moving = jeho polohu hlásí značka "Trader" ve světě, X a Z platí jen do té doby.
+add({ Id = "Shelby", Name = "Shelby", Role = "Fruit and nut trader", Text = "Buys fruit, berries and nuts. He wanders from place to place, so the map always shows where he is now.", Icon = "Trader", Set = "Teal", Moving = true, X = 0, Z = 30 })
+add({ Id = "Nettie", Name = "Nettie", Role = "Leatherworker", Text = "Sells clothes and gear against cold, heat, fog and bees.", Icon = "FolkNettie", Set = "Red", Zone = "Forest", X = WorldMap.Nettie.X, Z = WorldMap.Nettie.Z })
+add({ Id = "Finn", Name = "Finn", Role = "Fisherman", Text = "Sells fishing rods and buys every fish you catch.", Icon = "FolkFinn", Set = "Blue", Zone = "Forest", X = WorldMap.Finn.X, Z = WorldMap.Finn.Z })
+do
+	local x, z = door("Store")
+	add({ Id = "Mabel", Name = "Mabel", Role = "Upgrades and luck", Text = "Sells upgrades: a bigger bag, stronger clicks, speed and luck. You find her inside.", Icon = "FolkMabel", Set = "Purple", Zone = "Forest", X = x, Z = z })
+	x, z = door("Smithy")
+	add({ Id = "Bram", Name = "Bram", Role = "Blacksmith", Text = "Works at his anvil inside the smithy.", Icon = "FolkBram", Set = "Crimson", Zone = "Forest", X = x, Z = z })
+end
+add({ Id = "Barkley", Name = "Barkley", Role = "Quests", Text = "The old stump always has work for you. His quests pay well.", Icon = "QuestMaster", Set = "Blue", Zone = "Forest", X = WorldMap.QuestCamp.X, Z = WorldMap.QuestCamp.Z })
+for index = 2, #WorldMap.Stands do
+	local spot = WorldMap.Stands[index]
+	local info = Traders.List[spot.Zone]
+	add({ Id = "Trader" .. spot.Zone, Name = info.Name, Role = "Mushroom trader", Text = "Pays full price for mushrooms from " .. Traders.ZoneName(spot.Zone) .. ".", Icon = "Trader" .. spot.Zone, Set = info.Set, Zone = spot.Zone, X = spot.X, Z = spot.Z })
+end
+for _, zone in ipairs(WorldMap.Zones) do
+	local spot = WorldMap.Givers[zone.Id]
+	if spot and zone.Id ~= "Forest" then
+		local info = QuestGivers.Get(zone.Id)
+		add({ Id = "Giver" .. zone.Id, Name = info.Name, Role = "Quests", Text = "Has quests for everyone who visits " .. zone.Name .. ".", Icon = info.Model, Set = info.Set, Zone = zone.Id, X = spot.X, Z = spot.Z })
+	end
+end
+
+function Landmarks.Get(id)
+	return byId[id]
+end
+
+-- Co hráč z daného místa vidí poprvé. seen = už objevené, moving = [id] = poloha pohyblivých postav.
+function Landmarks.Discover(seen, x, z, level, moving)
+	local found = {}
+	local zone = WorldMap.ZoneAt(x, z)
+	if not seen[zone.Id] and level >= zone.Level then
+		table.insert(found, zone.Id)
+	end
+	for _, info in ipairs(Landmarks.Order) do
+		if not seen[info.Id] then
+			local px, pz = info.X, info.Z
+			if info.Moving then
+				local body = moving and moving[info.Id]
+				px, pz = body and body.X or math.huge, body and body.Z or math.huge
+			end
+			if (px - x) ^ 2 + (pz - z) ^ 2 < (info.See or Landmarks.SeeDistance) ^ 2 then
+				table.insert(found, info.Id)
+			end
+		end
+	end
+	return found
+end
+
+return Landmarks

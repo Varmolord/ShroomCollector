@@ -24,6 +24,7 @@ local TEMPLATE = {
 	Fish = {}, -- [id ryby] = největší chycená v cm
 	Settings = {}, -- [id nastavení] = hodnota, chybějící mají výchozí (viz Settings)
 	Tutorial = "", -- "" = nenabídnutý, start = rozehraný, done nebo skip
+	Seen = {}, -- [id biomu nebo postavy] = true, co už má hráč na mapě (viz Landmarks)
 	Slots = {}, -- ["1" až "9"] = co si hráč dal do rychlé lišty
 	Slime = 0, -- skleničky šnečího slizu
 	Quests = { Story = 1, Zones = {} }, -- Active = právě přijatý úkol, Zones = [biom] = kolik úkolů má hráč hotových

@@ -1,10 +1,13 @@
 -- Trasa po cestách z místa, kde hráč stojí, do vesnice nebo ke vstupu do zóny.
+local Landmarks = require(script.Parent:WaitForChild("Landmarks"))
 local WorldMap = require(script.Parent:WaitForChild("WorldMap"))
 
 local Route = {}
 
 local STEP = 7
 local PLAZA = 24 -- jak blízko ke studni trasa do vesnice končí
+local NEAR = 95 -- na tuhle vzdálenost se k postavě jde rovně
+local BESIDE = 7 -- jak daleko před postavou trasa končí
 local INSIDE = 16 -- jak hluboko za vstupem do zóny trasa končí
 Route.Lost = 38 -- když se hráč vzdálí víc, hledá se nová trasa
 
@@ -12,26 +15,23 @@ local function distance(ax, az, bx, bz)
 	return math.sqrt((ax - bx) ^ 2 + (az - bz) ^ 2)
 end
 
--- id = biom, "Village" nebo "Barkley". Vrací body { X, Z } po zhruba sedmi studech, nebo nil, když takové místo není.
-function Route.Create(x, z, id)
-	local goal = nil
+-- id = biom, "Village", nebo místo z mapy (viz Landmarks). target = kde právě je postava, která se hýbe.
+-- Vrací body { X, Z } po zhruba sedmi studech, nebo nil, když takové místo není.
+function Route.Create(x, z, id, target)
+	local goal, spot = nil, target or Landmarks.Get(id)
 	for _, zone in ipairs(WorldMap.Zones) do
 		if zone.Id == id and zone.Distance > 0 then
 			goal = zone
 		end
 	end
-	local camp = id == "Barkley" and WorldMap.QuestCamp or nil
-	if not goal and not camp and id ~= "Village" then
+	if not goal and not spot and id ~= "Village" then
 		return nil
 	end
 	local goalX, goalZ = 0, 0
 	if goal then
 		goalX, goalZ = WorldMap.Entrance(goal, INSIDE)
-	elseif camp then
-		-- K Barkleymu vede vlastní cesta, poslední ve WorldMap.Paths.
-		local path = WorldMap.Paths[#WorldMap.Paths]
-		goalX, goalZ = WorldMap.PathPoint(path, path.Stop)
-		goal = camp
+	elseif spot then
+		goalX, goalZ = spot.X, spot.Z
 	end
 
 	local points = { { X = x, Z = z } }
@@ -43,22 +43,26 @@ function Route.Create(x, z, id)
 			table.insert(points, { X = last.X + (px - last.X) * piece / pieces, Z = last.Z + (pz - last.Z) * piece / pieces })
 		end
 	end
-	for _, node in ipairs(WorldMap.FindRoute(x, z, goalX, goalZ)) do
+	local direct = distance(x, z, goalX, goalZ)
+	-- Postava kousek od hráče: rovně, po cestách by to byla zacházka.
+	for _, node in ipairs(spot and direct < NEAR and {} or WorldMap.FindRoute(x, z, goalX, goalZ)) do
 		if goal and distance(node.X, node.Z, goalX, goalZ) < 14 then
 			break
-		elseif not goal and distance(node.X, node.Z, 0, 0) < PLAZA then
+		elseif spot and distance(node.X, node.Z, goalX, goalZ) < 20 then
+			break
+		elseif not goal and not spot and distance(node.X, node.Z, 0, 0) < PLAZA then
 			break
 		end
 		add(node.X, node.Z)
 	end
-	if camp then
-		-- Cesta končí kousek před táborem, zbytek je rovně přes mýtinu.
+	if goal then
 		add(goalX, goalZ)
-		local away = distance(goalX, goalZ, camp.X, camp.Z)
-		local share = math.max(0, 1 - INSIDE / away)
-		add(goalX + (camp.X - goalX) * share, goalZ + (camp.Z - goalZ) * share)
-	elseif goal then
-		add(goalX, goalZ)
+	elseif spot then
+		-- Zbytek cesty rovně, zastaví se kousek před postavou.
+		local last = points[#points]
+		local away = distance(last.X, last.Z, goalX, goalZ)
+		local share = math.max(0, 1 - BESIDE / math.max(away, 0.01))
+		add(last.X + (goalX - last.X) * share, last.Z + (goalZ - last.Z) * share)
 	else
 		local last = points[#points]
 		local size = math.max(1, distance(last.X, last.Z, 0, 0))

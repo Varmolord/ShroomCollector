@@ -240,7 +240,7 @@ function Items.Category(id)
 		return mushroom.MinHP and "Bosses" or "Mushrooms"
 	end
 	local item = Items.Goods[id]
-	return item.Lost and "Lost" or item.Fish and "Fish" or "Fruit"
+	return (item.Lost or item.Stolen) and "Items" or item.Fish and "Fish" or "Fruit"
 end
 
 function Items.IsMushroom(id)
