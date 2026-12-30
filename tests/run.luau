@@ -755,6 +755,14 @@ do
 		other:Interrupt()
 		for _ = 1, 200 do other:Update(1 / 60, true) end
 		for _ = 1, 60 * 60 do other:Update(1 / 60, false); other:Joints({ R = V0(2, 4, 2), L = V0(-2, 4, 2) }) end
+		-- Kontroluje se mezi pracemi, jinak může mít houbu zrovna v ruce.
+		local guard = 0
+		while other.Busy and guard < 6000 do
+			guard += 1
+			other:Update(1 / 60, false)
+			other:Joints({ R = V0(2, 4, 2), L = V0(-2, 4, 2) })
+		end
+		check("po vyrušení se nezasekne", not other.Busy)
 		for slot, index in other.Order do
 			check("po vyrušení práci dokončí", (other.Items["Good" .. index].Position - Porcini.SLOTS[slot]).Magnitude < 0.01)
 		end
