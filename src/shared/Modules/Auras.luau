@@ -22,6 +22,10 @@ Auras.Status = {
 	Focus = { Name = "Clear mind", Text = "+50% XP from picking", XP = 1.5 },
 	Starlight = { Name = "Starlight", Text = "+100% XP from picking", XP = 2 },
 	Bright = { Name = "Glowing", Text = "You light up the dark", Light = rgb(255, 184, 77) },
+	Cozy = { Name = "Cozy", Text = "The cold can't touch you", Resist = "Cold" },
+	Cool = { Name = "Cool breeze", Text = "The heat can't touch you", Resist = "Heat" },
+	Guided = { Name = "Guided", Text = "You see through the fog", Resist = "Fog" },
+	Rich = { Name = "Treasure hunter", Text = "Mushrooms worth +50%", Value = 1.5 },
 	Chilly = { Name = "Chilly", Text = "15% slower", Speed = -0.15 },
 	Muddy = { Name = "Stuck in mud", Text = "25% slower", Speed = -0.25 },
 	Pulled = { Name = "Pulled by the void", Text = "20% slower", Speed = -0.2 },
@@ -78,6 +82,63 @@ Auras.List = {
 	Yeti = { Item = "MiniFlake", Count = 12, Motion = "Fall", Size = 0.7, Status = "Chilly" },
 	King = { Item = "Ball", Count = 9, Motion = "Orbit", Size = 0.35, Colors = { rgb(255, 198, 46) }, Glow = true },
 	Witch = { Item = "Ball", Count = 9, Motion = "Rise", Size = 0.35, Colors = { rgb(170, 240, 40), rgb(167, 88, 224) }, Glow = true, Status = "Poisoned" },
+	Puffball = { Item = "Ball", Count = 4, Motion = "Rise", Size = 0.22, Colors = { rgb(205, 185, 142), rgb(243, 234, 214) } },
+	Trumpet = { Item = "Ball", Count = 5, Motion = "Rise", Size = 0.18, Colors = { rgb(122, 100, 116) } },
+	Bracket = { Item = "MiniLeaf", Count = 5, Motion = "Fall", Size = 0.45, Colors = { rgb(217, 138, 62) } },
+	Acorncap = { Item = "MiniLeaf", Count = 6, Motion = "Swarm", Size = 0.45, Colors = { rgb(201, 138, 74) }, Status = "Sugar" },
+	Snowman = { Item = "MiniFlake", Count = 5, Motion = "Fall", Size = 0.42 },
+	Snowflake = { Item = "MiniFlake", Count = 6, Motion = "Orbit", Size = 0.5 },
+	Frozen = { Item = "MiniFlake", Count = 6, Motion = "Fall", Size = 0.4, Status = "Chilly" },
+	Pinecap = { Item = "MiniStar", Count = 5, Motion = "Orbit", Size = 0.3, Status = "Cozy" },
+	Aurora = { Item = "Ball", Count = 8, Motion = "Rise", Size = 0.2, Colors = { rgb(90, 255, 192), rgb(111, 208, 255), rgb(197, 138, 255) }, Glow = true, Status = "Focus" },
+	Wheel = { Item = "Ball", Count = 5, Motion = "Rise", Size = 0.17, Colors = { rgb(237, 200, 136) } },
+	Skullcap = { Item = "Ball", Count = 6, Motion = "Orbit", Size = 0.2, Colors = { rgb(243, 232, 207) } },
+	Mesa = { Item = "Ball", Count = 5, Motion = "Orbit", Size = 0.17, Colors = { rgb(224, 138, 78) } },
+	Tumble = { Item = "Ball", Count = 4, Motion = "Swarm", Size = 0.15, Colors = { rgb(214, 171, 102) } },
+	Sombrero = { Item = "MiniButterfly", Count = 6, Motion = "Swarm", Size = 0.6, Colors = { rgb(255, 210, 31) }, Status = "Cool" },
+	Rattler = { Item = "Ball", Count = 8, Motion = "Sink", Size = 0.2, Colors = { rgb(201, 152, 74) }, Glow = true, Status = "Poisoned" },
+	Starfish = { Item = "Ball", Count = 5, Motion = "Rise", Size = 0.2, Colors = { rgb(200, 240, 255) } },
+	Urchin = { Item = "Ball", Count = 6, Motion = "Rise", Size = 0.2, Colors = { rgb(160, 111, 216) } },
+	Anemone = { Item = "Ball", Count = 6, Motion = "Rise", Size = 0.22, Colors = { rgb(255, 154, 200), rgb(255, 240, 106) }, Status = "Love" },
+	Crabcap = { Item = "Ball", Count = 5, Motion = "Swarm", Size = 0.15, Colors = { rgb(255, 176, 138) } },
+	Parasol = { Item = "MiniButterfly", Count = 4, Motion = "Swarm", Size = 0.6, Status = "Tingly" },
+	Prism = { Item = "Ball", Count = 6, Motion = "Orbit", Size = 0.2, Colors = { rgb(238, 66, 86), rgb(255, 210, 31), rgb(61, 149, 220) }, Status = "Focus" },
+	Pinwheel = { Item = "MiniPetal", Count = 5, Motion = "Orbit", Size = 0.4, Colors = { rgb(255, 111, 168), rgb(255, 210, 31), rgb(111, 176, 255) }, Status = "Sugar" },
+	Bubbles = { Item = "Ball", Count = 4, Motion = "Rise", Size = 0.3, Colors = { rgb(159, 216, 255), rgb(255, 184, 230) } },
+	Unicorn = { Item = "MiniStar", Count = 8, Motion = "Swarm", Size = 0.35, Status = "Starlight" },
+	Cloud = { Item = "Ball", Count = 6, Motion = "Fall", Size = 0.2, Colors = { rgb(122, 208, 255) }, Status = "Flutter" },
+	Lollipop = { Item = "Ball", Count = 5, Motion = "Orbit", Size = 0.25, Colors = { rgb(255, 79, 138), rgb(138, 92, 255) }, Status = "Sugar" },
+	Flytrap = { Item = "MiniButterfly", Count = 6, Motion = "Swarm", Size = 0.5, Colors = { rgb(168, 200, 74) } },
+	Cauldron = { Item = "Ball", Count = 8, Motion = "Rise", Size = 0.28, Colors = { rgb(138, 240, 58) }, Glow = true, Status = "Lucky" },
+	Tentacle = { Item = "Ball", Count = 6, Motion = "Rise", Size = 0.22, Colors = { rgb(106, 74, 138) }, Status = "Muddy" },
+	Lilypad = { Item = "MiniButterfly", Count = 5, Motion = "Swarm", Size = 0.6 },
+	Ribs = { Item = "Ball", Count = 6, Motion = "Rise", Size = 0.22, Colors = { rgb(168, 240, 80) } },
+	Wisp = { Item = "Ball", Count = 8, Motion = "Swarm", Size = 0.2, Colors = { rgb(122, 255, 216) }, Glow = true, Status = "Guided" },
+	Tulip = { Item = "MiniPetal", Count = 5, Motion = "Fall", Size = 0.4, Colors = { rgb(255, 122, 148) } },
+	Sakura = { Item = "MiniPetal", Count = 8, Motion = "Fall", Size = 0.45, Colors = { rgb(255, 179, 207) }, Status = "Reborn" },
+	Teapot = { Item = "Ball", Count = 6, Motion = "Rise", Size = 0.22, Colors = { rgb(255, 255, 255) }, Status = "Sugar" },
+	Fan = { Item = "MiniPetal", Count = 5, Motion = "Swarm", Size = 0.4 },
+	Rose = { Item = "MiniPetal", Count = 6, Motion = "Fall", Size = 0.4, Colors = { rgb(232, 80, 110) }, Status = "Love" },
+	Lotus = { Item = "Ball", Count = 8, Motion = "Rise", Size = 0.15, Colors = { rgb(255, 226, 122) }, Glow = true, Status = "Focus" },
+	Daisy = { Item = "MiniPetal", Count = 4, Motion = "Fall", Size = 0.35, Colors = { rgb(255, 255, 255) } },
+	Crown = { Item = "Ball", Count = 8, Motion = "Orbit", Size = 0.2, Colors = { rgb(255, 198, 46) }, Glow = true, Status = "Lucky" },
+	Chalice = { Item = "Ball", Count = 6, Motion = "Rise", Size = 0.2, Colors = { rgb(192, 42, 122) }, Status = "Reborn" },
+	Shield = { Item = "Ball", Count = 6, Motion = "Orbit", Size = 0.17, Colors = { rgb(195, 202, 214) } },
+	Jester = { Item = "MiniStar", Count = 5, Motion = "Swarm", Size = 0.3, Colors = { rgb(210, 53, 74), rgb(63, 111, 216), rgb(240, 181, 46) }, Status = "Sugar" },
+	Chest = { Item = "Ball", Count = 8, Motion = "Orbit", Size = 0.2, Colors = { rgb(255, 215, 94) }, Glow = true, Status = "Rich" },
+	Scepter = { Item = "Ball", Count = 5, Motion = "Orbit", Size = 0.22, Colors = { rgb(192, 74, 240) }, Status = "Focus" },
+	Geyser = { Item = "Ball", Count = 5, Motion = "Rise", Size = 0.3, Colors = { rgb(200, 244, 251) }, Status = "Cool" },
+	Ember = { Item = "Ball", Count = 4, Motion = "Rise", Size = 0.17, Colors = { rgb(255, 154, 30) }, Status = "Burning" },
+	Dragon = { Item = "Ball", Count = 8, Motion = "Rise", Size = 0.22, Colors = { rgb(255, 138, 46) }, Glow = true, Status = "Burning" },
+	Furnace = { Item = "Ball", Count = 6, Motion = "Rise", Size = 0.25, Colors = { rgb(138, 128, 136) } },
+	Torch = { Item = "Ball", Count = 5, Motion = "Rise", Size = 0.2, Colors = { rgb(255, 198, 46) }, Status = "Bright" },
+	Basalt = { Item = "Ball", Count = 6, Motion = "Rise", Size = 0.17, Colors = { rgb(255, 122, 46) } },
+	Comet = { Item = "MiniStar", Count = 5, Motion = "Swarm", Size = 0.35, Status = "Moonwalk" },
+	Rocket = { Item = "Ball", Count = 6, Motion = "Fall", Size = 0.3, Colors = { rgb(216, 212, 240) }, Status = "Orbit" },
+	Ufo = { Item = "Ball", Count = 8, Motion = "Rise", Size = 0.22, Colors = { rgb(138, 255, 192) }, Glow = true, Status = "Orbit" },
+	Dish = { Item = "Ball", Count = 5, Motion = "Sink", Size = 0.2, Colors = { rgb(138, 154, 255) } },
+	Galaxy = { Item = "MiniStar", Count = 9, Motion = "Orbit", Size = 0.35, Status = "Starlight" },
+	Alien = { Item = "Ball", Count = 6, Motion = "Swarm", Size = 0.18, Colors = { rgb(122, 216, 90) }, Status = "Creepy" },
 }
 
 function Auras.StatusOf(mushroomId)
@@ -139,6 +200,16 @@ function Auras.Active(player)
 		sum.Speed = math.clamp(sum.Speed, -0.45, 0.45)
 	end
 	return sum
+end
+
+-- Chrání právě nějaký efekt hráče před zimou, horkem nebo mlhou?
+function Auras.Resists(player, kind)
+	for _, effect in ipairs(Auras.Effects(player)) do
+		if effect.Status.Resist == kind then
+			return true
+		end
+	end
+	return false
 end
 
 -- Kde je drobnost číslo index v čase t. radius a height popisují houbu (nebo hráče). Vrací posun, natočení a velikost 0 až 1.

@@ -16,8 +16,8 @@ export const lathe = (pts, seg, c, j = .06, o, ts = 0, tl = Math.PI * 2) => mesh
 export const ico = (r, c, j = .1, d = 1, o) => mesh(jit(new T.IcosahedronGeometry(r, d), j * r), c, o);
 export const box = (x, y, z, c, j = .03, o) => mesh(jit(new T.BoxGeometry(x, y, z), j), c, o);
 export const cyl = (r1, r2, l, seg, c, j = .04, o) => mesh(jit(new T.CylinderGeometry(r1, r2, l, seg), j), c, o);
-export function limb(a, b, r1, r2, c, seg = 6, j = .05) { const A = new T.Vector3(...a), B = new T.Vector3(...b), d = B.clone().sub(A);
-  const m = cyl(r2, r1, d.length(), seg, c, j); m.position.copy(A).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()); return m; }
+export function limb(a, b, r1, r2, c, seg = 6, j = .05, o) { const A = new T.Vector3(...a), B = new T.Vector3(...b), d = B.clone().sub(A);
+  const m = cyl(r2, r1, d.length(), seg, c, j, o); m.position.copy(A).addScaledVector(d, .5); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()); return m; }
 
 export function shroom(k, cap, stem = '#efe3cb', lean = .1, spots = true) {
   const g = G(lathe([[0, 0], [.62, 0], [.42, .5], [.34, 2.2], [.4, 3.1], [0, 3.1]], 7, stem, .04));

@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Auras = require(Modules:WaitForChild("Auras"))
 local Climate = require(Modules:WaitForChild("Climate"))
 local DayCycle = require(Modules:WaitForChild("DayCycle"))
 local Gear = require(Modules:WaitForChild("Gear"))
@@ -105,7 +106,7 @@ local function update(player)
 	end
 	local info = Climate.At(zone.Id, DayCycle.Night(DayCycle.Clock(workspace:GetServerTimeNow())))
 	local item = info and Gear.Best(data.Owned, info.Kind)
-	local relief = info ~= nil and GearService.HasRelief(position.X, position.Y - 3, position.Z, info.Kind)
+	local relief = info ~= nil and (Auras.Resists(player, info.Kind) or GearService.HasRelief(position.X, position.Y - 3, position.Z, info.Kind))
 	state.Comfort = Climate.Step(state.Comfort, info, item and item.Factor or 1, relief, TICK)
 	if info then
 		state.Kind = info.Kind

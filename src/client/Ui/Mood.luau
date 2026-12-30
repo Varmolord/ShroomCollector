@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local DayCycle = require(Modules:WaitForChild("DayCycle"))
+local Auras = require(Modules:WaitForChild("Auras"))
 local Gear = require(Modules:WaitForChild("Gear"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 
@@ -61,7 +62,7 @@ function Mood.Start()
 		local character = Players.LocalPlayer.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local zone = root and WorldMap.ZoneAt(root.Position.X, root.Position.Z)
-		local goal = Mood.Mix(zone and zone.Id or "Forest", DayCycle.Night(clock), Mood.Owned)
+		local goal = Mood.Mix(zone and zone.Id or "Forest", DayCycle.Night(clock), Auras.Resists(Players.LocalPlayer, "Fog") and { GearFirefly = true } or Mood.Owned)
 		if not now then
 			now = goal
 		end

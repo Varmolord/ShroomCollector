@@ -119,9 +119,9 @@ end
 -- Co se v zóně dá nasbírat na zakázku: její houby kromě bossů a nejvzácnějších a plody jejích keřů.
 local function jobTargets(zone, playerLevel)
 	local options = {}
-	for index, entry in ipairs(zone.Mushrooms) do
+	for _, entry in ipairs(zone.Mushrooms) do
 		local mushroom = MushroomData[entry.id]
-		if index <= 4 and mushroom.RarityLevel <= 4 and not mushroom.MinHP and mushroom.Level <= playerLevel then
+		if mushroom.RarityLevel <= 4 and not mushroom.MinHP and mushroom.Level <= playerLevel then
 			table.insert(options, entry.id)
 		end
 	end
