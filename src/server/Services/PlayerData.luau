@@ -4,19 +4,17 @@ local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-
-local Equipment = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Equipment"))
-
 local PlayerData = {}
 
 local STORE_NAME = "PlayerData_v1"
+local ERA = 2 -- zvýšení čísla smaže postup všech hráčů (naposledy při předělávce na RPG)
 local AUTOSAVE_SECONDS = 60
 local LOCK_EXPIRES_SECONDS = 180 -- po pádu serveru se zámek sám uvolní
 local LOAD_ATTEMPTS = 8
 local LOAD_RETRY_SECONDS = 5
 
 local TEMPLATE = {
+	Era = ERA,
 	Coins = 0,
 	XP = 0,
 	Level = 1,
@@ -71,22 +69,6 @@ local function reconcile(data, template)
 	return data
 end
 
--- Pruty a batoh ze starší verze hry se změní na výbavu se staty.
-local function migrate(data)
-	local kept = { "WillowRod", "BambooRod", "ReefRod", "ClockworkRod", "RoyalRod", "StarfallRod", "TrailPack" }
-	for _, base in ipairs(kept) do
-		if data.Owned[base] then
-			data.Owned[base] = nil
-			data.GearSerial += 1
-			local uid = "g" .. data.GearSerial
-			local item = Equipment.Roll({ Base = base, Rarity = 2, Level = data.Level })
-			data.Gears[uid] = item
-			data.Worn[Equipment.Bases[base].Kind] = uid -- nejlepší prut je v seznamu poslední
-		end
-	end
-	return data
-end
-
 local function keyFor(userId)
 	return "player_" .. userId
 end
@@ -104,11 +86,15 @@ local function tryLoad(userId, session)
 		getStore():UpdateAsync(keyFor(userId), function(old)
 			loaded = nil
 			old = old or {}
+			-- Data z dřívější éry hry se zahodí a hráč začíná znovu od levelu 1.
+			if old.Data and old.Data.Era ~= ERA then
+				old.Data = nil
+			end
 			local lock = old.Lock
 			if lock and os.time() - lock.Time < LOCK_EXPIRES_SECONDS then
 				return nil -- data má otevřená jiná relace
 			end
-			loaded = migrate(reconcile(old.Data or {}, TEMPLATE))
+			loaded = reconcile(old.Data or {}, TEMPLATE)
 			return { Data = loaded, Lock = { Id = session, Time = os.time() } }
 		end)
 	end)

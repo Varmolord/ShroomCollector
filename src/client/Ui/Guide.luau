@@ -46,6 +46,8 @@ end
 local function placeInfo(id)
 	if id == "Treasure" then
 		return "Treasure", Theme.Gold
+	elseif id == "LostPack" then
+		return "Your backpack", Theme.Gold
 	end
 	for _, zone in ipairs(WorldMap.Zones) do
 		if zone.Id == id then
@@ -83,7 +85,7 @@ local treasure = nil -- truhla z mapy k pokladu
 
 -- Kde právě je postava, která chodí po světě. Nil u všeho ostatního.
 local function movingTarget(id)
-	if id == "Treasure" then
+	if id == "Treasure" or id == "LostPack" then
 		return treasure
 	end
 	local landmark = Landmarks.Get(id)
@@ -123,9 +125,10 @@ function Guide.Go(id)
 	return true
 end
 
-function Guide.Treasure(spot)
+-- spot = { X, Z }, id = "Treasure" nebo "LostPack" (co po hráči zůstalo ležet).
+function Guide.Treasure(spot, id)
 	treasure = spot
-	return Guide.Go("Treasure")
+	return Guide.Go(id or "Treasure")
 end
 
 local function update()

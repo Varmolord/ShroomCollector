@@ -261,6 +261,8 @@ function Effects.Play(kind, info)
 		Chests.Burst(info.Position, { Color3.fromRGB(166, 132, 255), Color3.fromRGB(110, 106, 116) }, 14, 10)
 	elseif kind == "TreasureMap" then
 		Guide.Treasure(info)
+	elseif kind == "LostPack" then
+		Guide.Treasure(info, "LostPack")
 	elseif kind == "NewPack" then
 		Sounds.Play("PackNew")
 	elseif kind == "BossDown" then

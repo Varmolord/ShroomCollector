@@ -287,10 +287,19 @@ do
 	check("zamčená data zůstanou nedotčená", w2.storage.player_9.Data.Coins == 77 and w2.storage.player_9.Lock.Id == "jiny")
 
 	-- Starý zámek po pádu serveru vyprší a chybějící položky se doplní.
-	w2.storage.player_8 = { Data = { Coins = 5 }, Lock = { Id = "mrtvy", Time = w2.clock - 500 } }
+	w2.storage.player_8 = { Data = { Era = 2, Coins = 5 }, Lock = { Id = "mrtvy", Time = w2.clock - 500 } }
 	local d = w2.join(8)
 	local data = PD2.Open(d)
 	check("starý zámek vyprší", data ~= nil and data.Coins == 5 and data.Level == 1 and data.Stats.Bosses == 0)
+
+	-- Postup z doby před RPG se smaže.
+	w2.storage.player_7 = { Data = { Coins = 5000, Level = 40, Gears = { g1 = {} }, Market = { {} } } }
+	local g = w2.join(7)
+	local fresh = PD2.Open(g)
+	check("stará éra začíná od nuly", fresh.Coins == 0 and fresh.Level == 1 and next(fresh.Gears) == nil and #fresh.Market == 0)
+	w2.leave(g)
+	PD2.Close(g)
+	check("a stará data jsou přepsaná", w2.storage.player_7.Data.Level == 1 and w2.storage.player_7.Data.Era == 2)
 
 	-- Výpadek úložiště.
 	local w3 = newWorld()
@@ -1836,6 +1845,38 @@ do
 	enchant.Open()
 	activated[gui.Enchant.Body.Detail:FindFirstChild("Improve", true)].Fire()
 	check("okno vylepšení", sent.enchant.Uid == "g9" and sent.enchant.Stat == 1)
+end
+
+---------------------------------------------------------------- ztracený batoh
+do
+	local w = newWorld()
+	local PD, Death = w.load(S .. "PlayerData.luau"), w.load(S .. "DeathService.luau")
+	check("čím vyšší level, tím větší ztráta", Death.Limit(1, 100) == 10 and Death.Limit(17, 100) == 35 and Death.Limit(33, 100) == 60 and Death.Limit(99, 100) == 60 and Death.Limit(1, 3) == 0)
+	local bag = { Red = { Count = 40, Value = 400 }, Apple = { Count = 60, Value = 600 } }
+	for level = 1, 40 do
+		local lost, count = Death.Choose(bag, level)
+		local sum = 0
+		for id, pieces in lost do sum += pieces; check("neztratí se víc, než hráč má", pieces <= bag[id].Count) end
+		check("ztráta je v mezích", sum == count and count <= Death.Limit(level, 100) and count >= math.floor(Death.Limit(level, 100) / 2))
+	end
+	check("prázdný batoh", select(2, Death.Choose({}, 30)) == 0)
+	local p, finder = w.join(1), w.join(2)
+	PD.Open(p); PD.Open(finder)
+	w.env.workspace = {}
+	local data = PD.Get(p)
+	data.Level, data.Inventory = 33, { Red = { Count = 40, Value = 400 }, Apple = { Count = 60, Value = 600 } }
+	w.env.task.delay = function() end
+	local model, left, count = Death.Lose(p, roblox.Vector3.new(5, 0, 5))
+	local kept = (data.Inventory.Red and data.Inventory.Red.Count or 0) + (data.Inventory.Apple and data.Inventory.Apple.Count or 0)
+	check("co se ztratí, zmizí z batohu", count >= 30 and kept == 100 - count and model.Name == "LostPack")
+	local taken, rest = Death.Empty(finder, left)
+	check("nálezce vezme, co unese", taken == 20 and rest == count - 20 and PD.Get(finder).Inventory ~= nil)
+	PD.Get(finder).Upgrades.Backpack = 20
+	taken, rest = Death.Empty(finder, left)
+	check("a vrátí se pro zbytek", rest == 0 and taken == count - 20 and next(left) == nil)
+	local value = 0
+	for _, entry in PD.Get(finder).Inventory do value += entry.Value end
+	check("cena se neztratí", math.abs(value - count * 10) <= 2)
 end
 
 ---------------------------------------------------------------- jeskyně a truhly
