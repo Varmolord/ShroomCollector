@@ -41,7 +41,7 @@ function FishingGame.Create(gui)
 	local state, phase, spot, reel, rod, since = nil, "Idle", nil, nil, nil, 0
 	local holding, hinted, busy = false, nil, false
 
-	local root = New("Frame", { Name = "Fishing", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -124), Size = UDim2.fromOffset(560, 170), BackgroundTransparency = 1, Parent = gui }, { New("UIScale", { Name = "Scale" }) })
+	local root = New("Frame", { Name = "Fishing", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -166), Size = UDim2.fromOffset(560, 170), BackgroundTransparency = 1, Parent = gui }, { New("UIScale", { Name = "Scale" }) })
 
 	-- Velké tlačítko: nahodit, zaseknout, držet.
 	local button = Theme.Button({ Name = "Cast", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(250, 58), Visible = false, Parent = root }, Theme.Sets.Blue, { Text = "Cast" .. key, TextSize = 23, Radius = 20, Lip = 6 }, function()
@@ -117,6 +117,21 @@ function FishingGame.Create(gui)
 				end
 			end)
 		end
+	end
+
+	-- Prut vybraný v rychlé liště.
+	function self.Use()
+		if phase == "Idle" and not spot then
+			say("Stand by the water and face it to cast", 2.5)
+			show()
+			return
+		end
+		self.Press()
+	end
+
+	-- Má hráč prut v ruce, nebo může hned nahodit?
+	function self.Ready()
+		return phase ~= "Idle" or spot ~= nil and rod ~= nil
 	end
 
 	function self.Phase(info)

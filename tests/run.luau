@@ -534,6 +534,11 @@ do
 	check("úkol jde schovat", not gui.Quest.Visible and gui.QuestTab.Visible)
 	activated[gui.QuestTab].Fire()
 	check("úkol jde zase ukázat", gui.Quest.Visible and not gui.QuestTab.Visible)
+	hud.UpdateHealth(100, 100)
+	hud.UpdateHealth(42, 100)
+	check("životy jsou vidět", gui.Status.Health.Value.Text == "42 / 100" and gui.Status.Pack.Value.Text == "Bag full")
+	check("okna mají tlačítka, obchod ne", gui.Hud:FindFirstChild("Bag") and gui.Hud:FindFirstChild("Map") and gui.Hud:FindFirstChild("Settings") and not gui.Hud:FindFirstChild("Shop"))
+	check("plody jsou samy v lište", gui.Status.Slot1.Face.Count.Text == "1" and gui.Status.Slot2.Face.Count.Text == "1" and gui.Status.Slot3.Face.Count.Text == "")
 	update(state)
 	local Motion = w.load("src/client/Ui/Motion.luau")
 	local function window(name) return gui:FindFirstChild("Panel" .. name) end
@@ -795,6 +800,142 @@ do
 	check("kanec je větší a silnější než veverka", Enemies.Boar.Scale > 1.4 and Enemies.Boar.HP > Enemies.Squirrel.HP * 2 and Enemies.Boar.BiteDamage > Enemies.Squirrel.BiteDamage and Enemies.Boar.ChaseSpeed < 25)
 end
 
+---------------------------------------------------------------- rychlá lišta, jídlo a tutorial
+do
+	local w = newWorld()
+	local M = "src/shared/Modules/"
+	local Hotbar, Auras, WorldMap, Route = w.load(M .. "Hotbar.luau"), w.load(M .. "Auras.luau"), w.load(M .. "WorldMap.luau"), w.load(M .. "Route.luau")
+	check("jíst jde jen dobré věci", Hotbar.Food("Apple").Heal == 18 and Hotbar.Food("Golden").Status ~= nil and not Hotbar.Food("Toxic") and not Hotbar.Food("Red") and not Hotbar.Food("LostWatch") and not Hotbar.Food("Rod") and not Hotbar.Food(nil) and not Hotbar.Food("Hack"))
+	local bag = { Owned = { WillowRod = true }, Slime = 2, Inventory = { Apple = { Count = 3 }, Golden = { Count = 1 }, Blueberry = { Count = 5 } }, Slots = {} }
+	local memory = {}
+	local slots = Hotbar.Layout(bag, memory)
+	check("lišta se plní sama", slots[1].Id == "Rod" and slots[2].Id == "Slime" and slots[3].Id == "Blueberry" and slots[4].Id == "Apple" and slots[5] == nil)
+	bag.Inventory.Blueberry = nil
+	slots = Hotbar.Layout(bag, memory)
+	check("věci neskáčou z místa", slots[3] == nil and slots[4].Id == "Apple")
+	check("houbu tam dá hráč", Hotbar.Assign(bag.Slots, 4, "Golden"))
+	slots = Hotbar.Layout(bag, memory)
+	check("ruční má přednost", slots[4].Id == "Golden" and slots[3].Id == "Apple")
+	check("prohození", Hotbar.Assign(bag.Slots, 7, "Rod") and Hotbar.Assign(bag.Slots, 4, "Rod") and bag.Slots["4"] == "Rod" and bag.Slots["7"] == "Golden")
+	check("uvolnění", Hotbar.Assign(bag.Slots, 7, "Golden") and bag.Slots["7"] == nil)
+	for _, bad in { { 0, "Apple" }, { 10, "Apple" }, { 1.5, "Apple" }, { "1", "Apple" }, { 1, "Toxic" }, { 1, nil }, { 0 / 0, "Apple" } } do
+		check("špatný slot se odmítne", not Hotbar.Assign(bag.Slots, bad[1], bad[2]))
+	end
+
+	-- Jedení na serveru.
+	local PD, E, F = w.load(S .. "PlayerData.luau"), w.load(S .. "Economy.luau"), w.load(S .. "FoodService.luau")
+	local p = w.join(1)
+	PD.Open(p)
+	local data = PD.Get(p)
+	local humanoid = { Health = 90, MaxHealth = 100 }
+	p.Character = { FindFirstChildOfClass = function() return humanoid end, FindFirstChild = function() end }
+	data.Inventory = { Apple = { Count = 2, Value = 50 }, Golden = { Count = 1, Value = 90 }, Toxic = { Count = 1, Value = 9 } }
+	w.clock += 10
+	check("jablko vyléčí", F.Eat(p, "Apple") and humanoid.Health == 100 and data.Inventory.Apple.Count == 1 and data.Inventory.Apple.Value == 25)
+	check("hned další sousto ne", not F.Eat(p, "Golden"))
+	w.clock += 3
+	check("při plném zdraví se ovoce neplýtvá", not F.Eat(p, "Apple") and data.Inventory.Apple.Count == 1)
+	check("houba dá efekt", F.Eat(p, "Golden") and data.Inventory.Golden == nil and (p:GetAttribute("Effects") or ""):find("Golden") ~= nil)
+	w.clock += 3
+	check("jed a cizí věci se nejedí", not F.Eat(p, "Toxic") and not F.Eat(p, "Pear") and not F.Eat(p, nil) and not F.Eat(p, {}))
+	check("slot se uloží", E.SetSlot(p, { Slot = 3, Id = "Apple" }) and E.Snapshot(p).Slots["3"] == "Apple" and not E.SetSlot(p, "x") and not E.SetSlot(p, {}))
+
+	-- Tutorial na serveru: odměna jednou a jen po opravdovém sběru.
+	data.Stats.Collected, data.Tutorial, data.Coins = 0, "", 0
+	check("nový hráč se pozná", E.Snapshot(p).NewPlayer == true)
+	check("odměna není zadarmo", not E.SetTutorial(p, "done") and E.SetTutorial(p, "start") and not E.SetTutorial(p, "done") and data.Coins == 0)
+	data.Stats.Collected = 3
+	check("rozehraný tutorial se nabídne znovu", E.Snapshot(p).NewPlayer == true)
+	check("dokončení se odmění jednou", E.SetTutorial(p, "done") and data.Coins == 100 and not E.SetTutorial(p, "done") and not E.SetTutorial(p, "start") and data.Coins == 100 and E.Snapshot(p).NewPlayer == false)
+	data.Tutorial = ""
+	check("kdo už sbíral, nabídku nedostane", E.Snapshot(p).NewPlayer == false)
+
+	-- Cesta k Barkleymu.
+	local points = Route.Create(5, 5, "Barkley")
+	local last = points and points[#points]
+	check("k Barkleymu vede cesta", last ~= nil and #points > 10 and math.sqrt((last.X - WorldMap.QuestCamp.X) ^ 2 + (last.Z - WorldMap.QuestCamp.Z) ^ 2) < 20)
+
+	-- Průchod tutorialem u hráče.
+	local V = roblox.Vector3.new
+	local waiting = {}
+	w.env.task.delay = function(_, fn) table.insert(waiting, fn) end
+	w.env.task.spawn = function() end
+	local function settle()
+		local list = waiting
+		waiting = {}
+		for _, fn in list do fn() end
+	end
+	w.services.CollectionService.GetTagged = function() return {} end
+	w.env.workspace = roblox.Instance.new("Folder")
+	local Tutorial, Motion, Guide = w.load("src/client/Ui/Tutorial.luau"), w.load("src/client/Ui/Motion.luau"), w.load("src/client/Ui/Guide.luau")
+	local led, ended = nil, nil
+	Guide.Go = function(id) led = id Guide.Target = id end
+	Guide.Stop = function() Guide.Target = nil end
+	check("kompas ukazuje správně", math.abs(Tutorial.Bearing(V(0, 0, -1), V(5, 0, 0)) - 90) < 0.01 and math.abs(Tutorial.Bearing(V(0, 0, -1), V(0, 0, -5))) < 0.01 and math.abs(Tutorial.Bearing(V(0, 0, -1), V(-5, 0, 0)) + 90) < 0.01)
+	local gui = roblox.Instance.new("ScreenGui")
+	local open = nil
+	Motion.IsOpen = function(window) return window.Name == open end
+	for _, name in { "PanelBag", "PanelShop", "PanelMap" } do local f = roblox.Instance.new("Frame") f.Name = name f.Parent = gui end
+	local tutorial = Tutorial.Create(gui, function(how) ended = how end)
+	local state = { Level = 1, Coins = 0, Count = 0, Inventory = {} }
+	tutorial.Update(state)
+	tutorial.Start()
+	local card, look = gui.Tutorial, V(0, 0, -1)
+	local at = V(0, 5, 0)
+	local function tick() tutorial.Tick(at, look) end
+	local function finished(title)
+		tick()
+		check("krok hotový: " .. title, card.Title.Text == "Well done!")
+		settle()
+	end
+	tick()
+	check("začíná chůzí", card.Visible and card.Title.Text == "Take a walk")
+	at = V(500, 5, 0)
+	tick()
+	check("teleport není chůze", card.Title.Text == "Take a walk")
+	for _ = 1, 5 do at += V(9, 0, 0) tick() end
+	settle()
+	check("po chůzi houby", card.Title.Text == "Pick 3 mushrooms")
+	tick()
+	check("značka ukazuje cíl", w.env.workspace:FindFirstChild("TutorialMarker") ~= nil and card.Compass.Visible)
+	state.Inventory, state.Count = { Red = { Count = 3, Value = 30 } }, 3
+	tutorial.Update(state)
+	finished("houby")
+	open = "PanelBag"
+	finished("batoh")
+	open = nil
+	state = table.clone(state)
+	state.Coins = 20 -- odměna za objev není prodej
+	tutorial.Update(state)
+	tick()
+	check("objev se nepočítá jako prodej", card.Title.Text == "Sell your mushrooms")
+	state = table.clone(state)
+	state.Coins, state.Count, state.Inventory = 60, 0, {}
+	tutorial.Update(state)
+	finished("prodej")
+	open = "PanelShop"
+	at = V(0, 3000, 0)
+	finished("obchod")
+	open = nil
+	tick()
+	check("uvnitř domu se neukazuje cesta ven", led == nil and not card.Compass.Visible)
+	at = V(10, 5, 10)
+	tick()
+	check("k Barkleymu vedou šipky", led == "Barkley" and card.Title.Text == "Get your first quest")
+	state = table.clone(state)
+	state.Quest = { Kind = "Collect", Target = "Button", Goal = 10, Progress = 0 }
+	tutorial.Update(state)
+	finished("úkol")
+	open = "PanelMap"
+	finished("mapa")
+	check("tutorial skončí", ended == "done" and card.Title.Text == "You are ready!")
+	settle()
+	check("karta zmizí", not card.Visible and not tutorial.Running)
+	tutorial.Start()
+	activated[card.Skip].Fire()
+	check("jde přeskočit", ended == "skip" and not card.Visible)
+end
+
 ---------------------------------------------------------------- úvodní obrazovka a nastavení
 do
 	local w = newWorld()
@@ -819,22 +960,15 @@ do
 	w.env.game.CreatorId = 0
 	local Menu, Options = w.load("src/client/Ui/Menu.luau"), w.load("src/client/Ui/Options.luau")
 	local hud, toggles, started = roblox.Instance.new("ScreenGui"), {}, false
-	local menu = Menu.Create(hud, function(name) table.insert(toggles, name or "closed") end, function() started = true end)
+	local menu = Menu.Create(hud, function(name) table.insert(toggles, name or "closed") end, function(choice) started = choice == nil and "plain" or choice end)
 	local gui = playerGui.ShroomMenu
 	menu.Start()
-	check("nastavení má ozubené kolečko i bez importu", gui.SettingsWindow.Emblem:FindFirstChildOfClass("Model") ~= nil and #gui.SettingsWindow.Emblem:FindFirstChildOfClass("Model"):GetChildren() == 11 and gui.Title.Settings:FindFirstChildWhichIsA("ViewportFrame", true) ~= nil)
+	check("nastavení má ozubené kolečko i bez importu", gui.SettingsWindow.Emblem:FindFirstChildOfClass("Model") ~= nil and #gui.SettingsWindow.Emblem:FindFirstChildOfClass("Model"):GetChildren() == 11)
 	check("v menu je HUD schovaný a kamera ukazuje vesnici", not hud.Enabled and bound.ShroomMenuCamera ~= nil and w.services.ProximityPromptService.Enabled == false)
-	menu.Update({ Level = 1, Coins = 0, Dex = {} })
-	check("nováček nevidí prázdný postup", not gui.Title.Progress.Visible)
-	menu.Update({ Level = 12, Coins = 4300, Dex = { Red = true, Iced = true, Blueberry = true } })
-	check("postup počítá jen houby", gui.Title.Progress.Visible and gui.Title.Progress.Caption.Text:find("2 / ") ~= nil and Menu.Species >= 100)
-	for _, name in { "Settings", "Help", "Credits" } do
-		activated[gui.Title[name]].Fire()
-		check("okno se otevře: " .. name, gui[name .. "Window"].Visible and not gui.Title.Visible)
-		activated[gui[name .. "Window"].Close].Fire()
-		check("po zavření je zpátky menu: " .. name, gui.Title.Visible)
-	end
-	check("okna v menu nehlásí nic hře", #toggles == 0)
+	local buttons = {}
+	for _, item in gui.Title:GetDescendants() do if item:IsA("TextButton") then table.insert(buttons, item.Name) end end
+	check("v menu je jen Play", table.concat(buttons, " ") == "Play" and not gui:FindFirstChild("CreditsWindow") and not gui:FindFirstChild("HelpWindow"))
+	menu.Update({ NewPlayer = true })
 	Options.Load({ Shake = false, Music = 3 })
 	local rows = gui.SettingsWindow.Body
 	check("uložené nastavení je vidět", rows.Shake:FindFirstChild("Caption", true).Text == "Off" and rows.Music.Level.Value.Text == "30%")
@@ -855,7 +989,10 @@ do
 	end
 	w.env.task.delay = function(_, fn) fn() end
 	activated[gui.Title.Play].Fire()
-	check("Play spustí hru", started and hud.Enabled and not gui.Title.Visible and not gui.Shade.Visible and bound.ShroomMenuCamera == nil and w.services.ProximityPromptService.Enabled == true)
+	check("nováček dostane nabídku tutorialu", gui.Ask.Visible and not gui.Title.Visible and not started and not hud.Enabled)
+	activated[gui.Ask.Yes].Fire()
+	check("ano spustí hru s tutorialem", started == true and not gui.Ask.Visible)
+	check("Play spustí hru", hud.Enabled and not gui.Title.Visible and not gui.Shade.Visible and bound.ShroomMenuCamera == nil and w.services.ProximityPromptService.Enabled == true)
 	menu.OpenSettings()
 	check("nastavení jde otevřít i ze hry", gui.SettingsWindow.Visible and not gui.Title.Visible and toggles[1] == "Settings")
 	menu.CloseSettings()

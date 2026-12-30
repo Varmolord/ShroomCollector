@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Gamepasses = require(Modules:WaitForChild("Gamepasses"))
+local Hotbar = require(Modules:WaitForChild("Hotbar"))
 local Items = require(Modules:WaitForChild("Items"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
 local Upgrades = require(Modules:WaitForChild("Upgrades"))
@@ -118,9 +119,24 @@ local function line(parent, order_, icon, text)
 	Theme.Label({ Text = text, TextSize = 18, Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -40, 1, 0), Parent = row })
 end
 
+-- Mřížka 1 až 9 místo obrázku: do kterého slotu rychlé lišty věc patří.
+local function slotPicker(picture, id, state, action, view)
+	local holder = New("Frame", { Name = "Slots", BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 8), Size = UDim2.new(1, -20, 1, -24), Parent = picture }, {
+		New("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 1 / 3, -5), CellPadding = UDim2.fromOffset(8, 7), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	for slot = 1, Hotbar.Size do
+		local saved = (state.Slots or {})[tostring(slot)]
+		Theme.Button({ Name = "Slot" .. slot, LayoutOrder = slot, Parent = holder }, saved == id and Theme.Sets.Gold or saved and Theme.Sets.Wood or Theme.Sets.Slot, { Text = tostring(slot), TextSize = 21, Radius = 10, Lip = 4 }, function()
+			action("slot", { Slot = slot, Id = id })
+			view.Assign = nil
+			view.Select("Bag", id)
+		end)
+	end
+end
+
 local render = {}
 
-function render.Bag(body, side, state, _, view)
+function render.Bag(body, side, state, action, view)
 	Theme.Pill({ Name = "Count", Parent = side }, { Text = state.Count .. " / " .. state.Capacity, TextSize = 24, Height = 46, Color = state.Count >= state.Capacity and Theme.Sets.Red.Light or Theme.White })
 	local top = New("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -78), Parent = body })
 	local tiles = grid(top, 586, 5, 106)
@@ -135,6 +151,7 @@ function render.Bag(body, side, state, _, view)
 			shown += 1
 			view.Bag = view.Bag or id
 			local tile, face = Theme.Tile({ Name = id, LayoutOrder = index, Parent = tiles }, Theme.Rarity[Items.Get(id).Rarity], id == view.Bag, function()
+				view.Assign = nil
 				view.Select("Bag", id)
 			end)
 			view.Enter(face, id == view.Bag)
@@ -162,7 +179,16 @@ function render.Bag(body, side, state, _, view)
 		local data, entry = Items.Get(selected), state.Inventory[selected]
 		local set = Theme.Rarity[data.Rarity]
 		local frame, picture = detail(top, set)
-		Icons.SpinAlways(Icons.Item(selected, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(144, 144), Parent = picture }))
+		local food = Hotbar.Food(selected)
+		if food then
+			picture.Size = UDim2.new(1, 0, 0, 132)
+		end
+		if food and view.Assign then
+			slotPicker(picture, selected, state, action, view)
+		else
+			local size = food and 118 or 144
+			Icons.SpinAlways(Icons.Item(selected, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(size, size), Parent = picture }))
+		end
 		Theme.Label({ LayoutOrder = 2, Text = data.Name, TextSize = 26, Center = true, Size = UDim2.new(1, 0, 0, 30), Parent = frame })
 		chip(frame, 3, data.Rarity, set)
 		if data.Lost then
@@ -170,6 +196,18 @@ function render.Bag(body, side, state, _, view)
 			return
 		end
 		Theme.Pill({ LayoutOrder = 4, Parent = frame }, { Icon = "Coin", Text = Theme.Number(math.floor(entry.Value * state.SellMultiplier + 0.5)), TextSize = 30, Height = 48, Color = Theme.Coin, Back = Theme.PanelDark })
+		if food then
+			line(frame, 5, food.Heal and "MiniHeart" or "IconStar", food.Heal and "Heals " .. food.Heal .. " health" or food.Status.Text)
+			local row = New("Frame", { Name = "Use", LayoutOrder = 6, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 46), Parent = frame })
+			Theme.Button({ Name = "Eat", Size = UDim2.new(0.5, -5, 1, 0), Parent = row }, Theme.Sets.Green, { Text = "Eat", TextSize = 20, Radius = 14, Lip = 5 }, function()
+				action("eat", selected)
+			end)
+			Theme.Button({ Name = "Slot", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.5, -5, 1, 0), Parent = row }, view.Assign and Theme.Sets.Grey or Theme.Sets.Gold, { Text = view.Assign and "Back" or "Quick slot", TextSize = 17, Radius = 14, Lip = 5 }, function()
+				view.Assign = not view.Assign
+				view.Select("Bag", selected)
+			end)
+			return
+		end
 		Theme.Label({ LayoutOrder = 5, Text = entry.Count == 1 and "for one" or ("for all " .. entry.Count), TextSize = 17, TextColor3 = Theme.Muted, Center = true, Size = UDim2.new(1, 0, 0, 20), Parent = frame })
 		-- Kdo dá nejvíc, případně že je věc slíbená Barkleymu.
 		if state.Quest and state.Quest.Target == selected and state.Quest.Kind == "Collect" then
@@ -429,7 +467,7 @@ function Panels.Create(gui, action, onToggle)
 		end
 		current = current ~= name and name or nil
 		if current then
-			view.Levels = nil
+			view.Levels, view.Assign = nil, nil
 			Motion.Open(windows[current])
 			refresh(true)
 		end

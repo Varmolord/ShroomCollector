@@ -1,5 +1,5 @@
--- Úvodní obrazovka: logo, Play, nastavení, ovládání a credits. V pozadí je vidět vesnice.
--- Okno s nastavením jde otevřít i ze hry (tlačítko pod HUD).
+-- Úvodní obrazovka: logo a Play. Nováčkovi se po kliknutí nabídne tutorial. V pozadí je vidět vesnice.
+-- Okno s nastavením se otevírá ze hry.
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,8 +9,6 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
-local Items = require(Modules:WaitForChild("Items"))
-local MushroomData = require(Modules:WaitForChild("MushroomData"))
 local Settings = require(Modules:WaitForChild("Settings"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -28,37 +26,6 @@ local VIEW_ANGLE, VIEW_SWING, VIEW_SPEED = 2.36, 0.3, 0.09
 local VIEW_RADIUS, VIEW_HEIGHT = 34, 15
 local FADE_SECONDS = 0.35
 local CREAM = Color3.fromRGB(255, 246, 226)
-
--- Kdo hru dělá. První řádek doplní hra podle toho, komu na Robloxu patří.
-Menu.Credits = {
-	{ "Created by", "Varmolord" },
-	{ "Ideas and design", "Varmolord" },
-	{ "Code, 3D models and sounds", "Made with Claude" },
-	{ "Font", "Fredoka One" },
-	{ "Special thanks", "You, for playing!" },
-}
-
-local KEYS = {
-	{ "W A S D", "Walk around" },
-	{ "Shift", "Run" },
-	{ "Click", "Pick mushrooms, hit bosses" },
-	{ "E", "Talk, trade, open doors" },
-	{ "F", "Cast your rod by the water" },
-	{ "G", "Use snail slime" },
-}
-local TOUCH_KEYS = {
-	{ "Left thumb", "Walk around" },
-	{ "Run", "Run faster" },
-	{ "Tap", "Pick mushrooms, hit bosses" },
-	{ "Bubble", "Tap it to talk, trade or open doors" },
-	{ "Cast", "Fish by the water" },
-}
-local TIPS = {
-	{ "Pick", "ShroomA" },
-	{ "Sell", "Coin" },
-	{ "Upgrade", "IconPack" },
-	{ "Explore", "ArrowSign" },
-}
 
 -- Kde je kamera v čase t. ground(x, z) = výška terénu.
 function Menu.CameraAt(t, ground)
@@ -140,58 +107,20 @@ local function buildSettings(gui, onToggle)
 	return window, close
 end
 
-local function buildHelp(gui, onToggle)
-	local window, body
-	local function close()
-		if Motion.IsOpen(window) then
-			Motion.Close(window)
-			onToggle(nil)
-		end
-	end
-	window, body = Theme.Window(gui, { Name = "HelpWindow", Title = "How to play", Icon = "IconBook", Set = Theme.Sets.Gold, Width = 760, Height = 444 }, close)
-	-- Koloběh hry ve čtyřech obrázcích.
-	for index, tip in ipairs(TIPS) do
-		local card = New("Frame", { Name = tip[1], Position = UDim2.new((index - 1) * 0.25, index > 1 and 6 or 0, 0, 0), Size = UDim2.new(0.25, -10, 0, 118), BackgroundColor3 = Theme.PanelDark, BorderSizePixel = 0, Parent = body }, { Theme.Corner(20) })
-		Icons.SpinOnHover(card, Icons.Model(tip[2], { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 4), Size = UDim2.fromOffset(80, 80), Parent = card }))
-		Theme.Label({ Text = index .. ". " .. tip[1], TextSize = 20, Center = true, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -8), Size = UDim2.new(1, 0, 0, 24), Parent = card })
-	end
-	local keys = UserInputService.TouchEnabled and TOUCH_KEYS or KEYS
-	for index, key in ipairs(keys) do
-		local y = 132 + (index - 1) * 41
-		local cap = Theme.Block({ Name = "Key", Position = UDim2.fromOffset(0, y), Size = UDim2.fromOffset(136, 34), Parent = body }, { Main = CREAM, Dark = Color3.fromRGB(200, 186, 156), Light = Theme.White }, 11, 5, 2)
-		Theme.Label({ Text = key[1], TextSize = 18, TextColor3 = Theme.Ink, Center = true, Size = UDim2.new(1, 0, 1, -4), Parent = cap })
-		Theme.Label({ Text = key[2], TextSize = 20, Position = UDim2.fromOffset(154, y), Size = UDim2.new(1, -154, 0, 32), Parent = body })
-	end
-	return window, close
-end
-
-local function buildCredits(gui, onToggle)
-	local window, body
-	local function close()
-		if Motion.IsOpen(window) then
-			Motion.Close(window)
-			onToggle(nil)
-		end
-	end
-	window, body = Theme.Window(gui, { Name = "CreditsWindow", Title = "Credits", Icon = "IconStar", Set = Theme.Sets.Purple, Width = 620, Height = 412 }, close)
-	local creator = nil
-	for index, line in ipairs(Menu.Credits) do
-		local y = (index - 1) * 68
-		Theme.Label({ Text = line[1], TextSize = 17, TextColor3 = Theme.Teal, Center = true, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, 22), Parent = body })
-		local name = Theme.Label({ Name = "Name" .. index, Text = line[2], TextSize = 27, Outline = 2, Center = true, Position = UDim2.fromOffset(0, y + 22), Size = UDim2.new(1, 0, 0, 32), Parent = body })
-		creator = creator or name
-	end
-	-- Jméno autora podle vlastníka hry na Robloxu.
-	task.spawn(function()
-		pcall(function()
-			if game.CreatorType == Enum.CreatorType.Group then
-				creator.Text = game:GetService("GroupService"):GetGroupInfoAsync(game.CreatorId).Name
-			elseif game.CreatorId > 0 then
-				creator.Text = Players:GetNameFromUserIdAsync(game.CreatorId)
-			end
-		end)
+-- Nováčkovi se před první hrou nabídne tutorial. answer(true) = chce ho.
+local function buildAsk(gui, answer)
+	local window = Theme.Block({ Name = "Ask", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(620, 316), Visible = false, ZIndex = 12, Parent = gui }, Theme.Sets.Panel, 34, 9, 4)
+	New("UIScale", { Name = "Scale", Parent = window })
+	Icons.Model("QuestMaster", { Name = "Barkley", Position = UDim2.fromOffset(14, 14), Size = UDim2.fromOffset(190, 190), Parent = window })
+	Theme.Label({ Name = "Title", Text = "New here?", TextSize = 40, Outline = 3.5, Position = UDim2.fromOffset(214, 34), Size = UDim2.new(1, -230, 0, 46), Parent = window })
+	Theme.Text({ Text = "Do you want a short tutorial? I will show you how to pick mushrooms, sell them, find the shop and get your first quest.", TextSize = 18, TextColor3 = Theme.White, Position = UDim2.fromOffset(214, 90), Size = UDim2.new(1, -240, 0, 100), Parent = window })
+	Theme.Button({ Name = "Yes", Position = UDim2.fromOffset(24, 214), Size = UDim2.fromOffset(330, 76), Parent = window }, Theme.Sets.Green, { Text = "Yes, show me!", TextSize = 28, Radius = 24, Lip = 8 }, function()
+		answer(true)
 	end)
-	return window, close
+	Theme.Button({ Name = "No", Position = UDim2.fromOffset(370, 214), Size = UDim2.fromOffset(226, 76), Parent = window }, Theme.Sets.Grey, { Text = "No, thanks", TextSize = 24, Radius = 24, Lip = 8 }, function()
+		answer(false)
+	end)
+	return window
 end
 
 ---------------------------------------------------------------- úvodní obrazovka
@@ -207,7 +136,7 @@ function Menu.Create(hudGui, onToggle, onPlay)
 	local self = { Gui = gui, Shown = true }
 	-- Celoplošné tlačítko: klikání v menu nesmí sbírat houby za ním. Modal uvolní myš.
 	local shade = New("TextButton", { Name = "Shade", Text = "", AutoButtonColor = false, Modal = true, BackgroundColor3 = Color3.fromRGB(12, 28, 26), BackgroundTransparency = 0.72, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Parent = gui })
-	local title = New("Frame", { Name = "Title", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(760, 530), BackgroundTransparency = 1, ZIndex = 2, Parent = gui }, { New("UIScale", { Name = "Scale" }) })
+	local title = New("Frame", { Name = "Title", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(760, 420), BackgroundTransparency = 1, ZIndex = 2, Parent = gui }, { New("UIScale", { Name = "Scale" }) })
 
 	-- Logo: nápis se stínem a houby po stranách.
 	local logo = New("Frame", { Name = "Logo", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(700, 220), BackgroundTransparency = 1, Parent = title })
@@ -242,8 +171,6 @@ function Menu.Create(hudGui, onToggle, onPlay)
 		end
 	end
 	windows.Settings, closers.Settings = buildSettings(gui, toggled("Settings"))
-	windows.Help, closers.Help = buildHelp(gui, toggled("Help"))
-	windows.Credits, closers.Credits = buildCredits(gui, toggled("Credits"))
 
 	local function open(name)
 		if Motion.IsOpen(windows[name]) then
@@ -258,36 +185,21 @@ function Menu.Create(hudGui, onToggle, onPlay)
 	end
 	self.CloseSettings = closers.Settings
 
-	local play, playFace = Theme.Button({ Name = "Play", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 262), Size = UDim2.fromOffset(360, 112), Parent = title }, Theme.Sets.Green, { Text = "Play", TextSize = 58, Icon = "IconPack", IconSize = 78, Radius = 34, Lip = 12 }, function()
+	local play, playFace = Theme.Button({ Name = "Play", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 280), Size = UDim2.fromOffset(420, 132), Parent = title }, Theme.Sets.Green, { Text = "Play", TextSize = 68, Icon = "IconPack", IconSize = 92, Radius = 34, Lip = 12 }, function()
 		self.Play()
 	end)
-	local progress = Theme.Pill({ Name = "Progress", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 392), Visible = false, Parent = title }, { Icon = "IconStar", Text = "", TextSize = 20, Height = 42, Border = true })
-	for index, info in ipairs({ { "Settings", "Settings", "Blue", "IconGear" }, { "Help", "How to play", "Gold" }, { "Credits", "Credits", "Purple" } }) do
-		Theme.Button({ Name = info[1], AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, (index - 2) * 222, 0, 456), Size = UDim2.fromOffset(206, 70), Parent = title }, Theme.Sets[info[3]], { Text = info[2], Icon = info[4], IconSize = 42, TextSize = 26, Radius = 22, Lip = 8 }, function()
-			open(info[1])
-		end)
-	end
-
 	-- Přechod do hry přes krátké zatmění.
 	local curtain = New("Frame", { Name = "Curtain", BackgroundColor3 = Theme.Ink, BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 60, Visible = false, Parent = gui })
 
+	local new = false -- hráč, který ještě nehrál
+	local ask = nil
 	function self.Update(state)
-		if not self.Shown then
-			return
-		end
-		local found = 0
-		for id in pairs(state.Dex or {}) do
-			if Items.IsMushroom(id) then
-				found += 1
-			end
-		end
-		local new = state.Level <= 1 and found == 0
-		progress.Visible = not new
-		progress.Caption.Text = "Level " .. state.Level .. "  |  " .. Theme.Number(state.Coins) .. " coins  |  " .. found .. " / " .. Menu.Species .. " shrooms"
+		new = state.NewPlayer == true
 	end
 
 	function self.Rescale(titleScale, windowScale)
 		Motion.SetScale(title, titleScale)
+		Motion.SetScale(ask, titleScale)
 		for _, window in pairs(windows) do
 			Motion.SetScale(window, windowScale)
 		end
@@ -299,6 +211,9 @@ function Menu.Create(hudGui, onToggle, onPlay)
 		ProximityPromptService.Enabled = on
 		pcall(function()
 			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.All, on)
+			-- Životy a sloty 1 až 9 má hra vlastní.
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
+			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
 		end)
 		local walk = controls()
 		if walk then
@@ -310,9 +225,16 @@ function Menu.Create(hudGui, onToggle, onPlay)
 		end
 	end
 
+	-- choice = odpověď na nabídku tutorialu, nil = nikdo se neptal.
 	local leaving = false
-	function self.Play()
+	function self.Play(choice)
 		if leaving or not self.Shown then
+			return
+		end
+		if new and choice == nil then
+			title.Visible, ask.Visible = false, true
+			Sounds.Play("UiOpen")
+			Motion.PopIn(ask)
 			return
 		end
 		leaving = true
@@ -326,10 +248,10 @@ function Menu.Create(hudGui, onToggle, onPlay)
 			local character = Players.LocalPlayer.Character
 			camera.CameraType = Enum.CameraType.Custom
 			camera.CameraSubject = character and character:FindFirstChildOfClass("Humanoid") or camera.CameraSubject
-			title.Visible, shade.Visible, shade.Modal = false, false, false
+			title.Visible, ask.Visible, shade.Visible, shade.Modal = false, false, false, false
 			setGame(true)
 			if onPlay then
-				onPlay()
+				onPlay(choice)
 			end
 			TweenService:Create(curtain, TweenInfo.new(FADE_SECONDS * 1.6), { BackgroundTransparency = 1 }):Play()
 			task.delay(FADE_SECONDS * 1.6, function()
@@ -337,6 +259,10 @@ function Menu.Create(hudGui, onToggle, onPlay)
 			end)
 		end)
 	end
+
+	ask = buildAsk(gui, function(choice)
+		self.Play(choice)
+	end)
 
 	function self.Start()
 		setGame(false)
@@ -360,11 +286,6 @@ function Menu.Create(hudGui, onToggle, onPlay)
 
 	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	return self
-end
-
-Menu.Species = 0
-for _ in pairs(MushroomData) do
-	Menu.Species += 1
 end
 
 return Menu

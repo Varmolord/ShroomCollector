@@ -47,6 +47,9 @@ local function placeInfo(id)
 			return zone.Name, zone.Color
 		end
 	end
+	if id == "Barkley" then
+		return "Barkley", Theme.Teal
+	end
 	return "Village", Theme.Gold
 end
 

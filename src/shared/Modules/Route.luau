@@ -12,7 +12,7 @@ local function distance(ax, az, bx, bz)
 	return math.sqrt((ax - bx) ^ 2 + (az - bz) ^ 2)
 end
 
--- Vrací body { X, Z } po zhruba sedmi studech, nebo nil, když takové místo není.
+-- id = biom, "Village" nebo "Barkley". Vrací body { X, Z } po zhruba sedmi studech, nebo nil, když takové místo není.
 function Route.Create(x, z, id)
 	local goal = nil
 	for _, zone in ipairs(WorldMap.Zones) do
@@ -20,12 +20,18 @@ function Route.Create(x, z, id)
 			goal = zone
 		end
 	end
-	if not goal and id ~= "Village" then
+	local camp = id == "Barkley" and WorldMap.QuestCamp or nil
+	if not goal and not camp and id ~= "Village" then
 		return nil
 	end
 	local goalX, goalZ = 0, 0
 	if goal then
 		goalX, goalZ = WorldMap.Entrance(goal, INSIDE)
+	elseif camp then
+		-- K Barkleymu vede vlastní cesta, poslední ve WorldMap.Paths.
+		local path = WorldMap.Paths[#WorldMap.Paths]
+		goalX, goalZ = WorldMap.PathPoint(path, path.Stop)
+		goal = camp
 	end
 
 	local points = { { X = x, Z = z } }
@@ -45,7 +51,13 @@ function Route.Create(x, z, id)
 		end
 		add(node.X, node.Z)
 	end
-	if goal then
+	if camp then
+		-- Cesta končí kousek před táborem, zbytek je rovně přes mýtinu.
+		add(goalX, goalZ)
+		local away = distance(goalX, goalZ, camp.X, camp.Z)
+		local share = math.max(0, 1 - INSIDE / away)
+		add(goalX + (camp.X - goalX) * share, goalZ + (camp.Z - goalZ) * share)
+	elseif goal then
 		add(goalX, goalZ)
 	else
 		local last = points[#points]

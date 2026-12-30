@@ -11,6 +11,7 @@ local BackpackService = require(Services:WaitForChild("BackpackService"))
 local Economy = require(Services:WaitForChild("Economy"))
 local BeeService = require(Services:WaitForChild("BeeService"))
 local BubbleTrap = require(Services:WaitForChild("BubbleTrap"))
+local FoodService = require(Services:WaitForChild("FoodService"))
 local FishingService = require(Services:WaitForChild("FishingService"))
 local EnemyService = require(Services:WaitForChild("EnemyService"))
 local ForageService = require(Services:WaitForChild("ForageService"))
@@ -80,6 +81,12 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return FishingService.BuyRod(player, argument)
 	elseif action == "sellFish" then
 		return FishingService.Sell(player)
+	elseif action == "eat" then
+		return FoodService.Eat(player, argument)
+	elseif action == "slot" then
+		return Economy.SetSlot(player, argument)
+	elseif action == "tutorial" then
+		return Economy.SetTutorial(player, argument)
 	elseif action == "setting" then
 		return Economy.SetSetting(player, argument)
 	elseif action == "popBubble" then

@@ -9,6 +9,7 @@ local Fishing = require(Modules:WaitForChild("Fishing"))
 local Settings = require(Modules:WaitForChild("Settings"))
 local Gamepasses = require(Modules:WaitForChild("Gamepasses"))
 local Gear = require(Modules:WaitForChild("Gear"))
+local Hotbar = require(Modules:WaitForChild("Hotbar"))
 local Items = require(Modules:WaitForChild("Items"))
 local Progression = require(Modules:WaitForChild("Progression"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
@@ -112,6 +113,8 @@ function Economy.Snapshot(player)
 		Slime = data.Slime,
 		Fish = data.Fish,
 		Settings = data.Settings,
+		Slots = data.Slots,
+		NewPlayer = data.Tutorial == "start" or data.Tutorial == "" and data.Stats.Collected == 0,
 	}
 end
 
@@ -269,6 +272,27 @@ local function take(data, id, count)
 	entry.Count -= count
 end
 
+-- Odebere jeden kus (hráč ho snědl).
+function Economy.TakeOne(player, id)
+	local data = PlayerData.Get(player)
+	if not data or not data.Inventory[id] then
+		return false
+	end
+	take(data, id, 1)
+	dirty[player] = true
+	return true
+end
+
+-- Dá věc do slotu rychlé lišty, nebo ji z něj uvolní.
+function Economy.SetSlot(player, info)
+	local data = PlayerData.Get(player)
+	if not data or type(info) ~= "table" or not Hotbar.Assign(data.Slots, info.Slot, info.Id) then
+		return false
+	end
+	dirty[player] = true
+	return true
+end
+
 -- Barkley si vezme, co k úkolu ještě chybí. Vrací počet kusů.
 function Economy.Deliver(player)
 	local data = PlayerData.Get(player)
@@ -397,6 +421,25 @@ function Economy.SetSetting(player, info)
 		return false
 	end
 	data.Settings[info.Id] = value
+	return true
+end
+
+-- Tutorial: hráč ho začal, dokončil (jednou dostane odměnu), nebo odmítl.
+local TUTORIAL_COINS = 100
+function Economy.SetTutorial(player, step)
+	local data = PlayerData.Get(player)
+	if not data or data.Tutorial == "done" or step ~= "start" and step ~= "done" and step ~= "skip" then
+		return false
+	end
+	if step == "done" then
+		if data.Tutorial ~= "start" or data.Stats.Collected == 0 then
+			return false
+		end
+		Economy.AddCoins(player, TUTORIAL_COINS)
+		Economy.Popup(player, "Tutorial finished! Here are " .. TUTORIAL_COINS .. " coins to get you started", "good")
+	end
+	data.Tutorial = step
+	dirty[player] = true
 	return true
 end
 

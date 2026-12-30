@@ -30,6 +30,9 @@ Theme.Sets = {
 	Purple = { Main = rgb(167, 88, 224), Dark = rgb(122, 54, 173), Light = rgb(207, 151, 247) },
 	Grey = { Main = rgb(111, 133, 125), Dark = rgb(83, 103, 95), Light = rgb(143, 166, 157) },
 	Crimson = { Main = rgb(212, 42, 63), Dark = rgb(156, 26, 44), Light = rgb(255, 115, 130) },
+	Wood = { Main = rgb(138, 98, 68), Dark = rgb(101, 69, 46), Light = rgb(176, 131, 96) },
+	Slot = { Main = rgb(58, 42, 32), Dark = rgb(40, 28, 21), Light = rgb(44, 31, 23) },
+	Chosen = { Main = rgb(255, 241, 201), Dark = rgb(255, 198, 46), Light = rgb(255, 255, 255) },
 	Panel = { Main = Theme.Panel, Dark = Theme.PanelDark, Light = rgb(58, 100, 90) },
 	Card = { Main = Theme.Card, Dark = rgb(40, 72, 63), Light = rgb(72, 114, 102) },
 }

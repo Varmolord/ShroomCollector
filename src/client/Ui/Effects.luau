@@ -33,7 +33,7 @@ function Effects.CreatePopups(gui)
 	local stack = Theme.New("Frame", {
 		Name = "Popups",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -180),
+		Position = UDim2.new(0.5, 0, 1, -196),
 		Size = UDim2.fromOffset(520, 200),
 		BackgroundTransparency = 1,
 		ZIndex = 20,

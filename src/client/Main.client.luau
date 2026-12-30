@@ -38,6 +38,7 @@ local Sounds = require(Ui:WaitForChild("Sounds"))
 local Theme = require(Ui:WaitForChild("Theme"))
 local Trader = require(Ui:WaitForChild("Trader"))
 local TraderShop = require(Ui:WaitForChild("TraderShop"))
+local Tutorial = require(Ui:WaitForChild("Tutorial"))
 local Trees = require(Ui:WaitForChild("Trees"))
 local ZoneBanner = require(Ui:WaitForChild("ZoneBanner"))
 local ZoneTraders = require(Ui:WaitForChild("ZoneTraders"))
@@ -48,7 +49,12 @@ gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
+local fishing
 local function action(name, argument)
+	if name == "rod" then
+		fishing.Use()
+		return
+	end
 	if name == "travel" then
 		Guide.Go(argument) -- cestu ukáže, dojít tam musí hráč sám
 		return
@@ -86,12 +92,22 @@ local function onToggle(source)
 			open = nil
 		end
 		Motion.Dim(dim, open ~= nil and open ~= "Quest")
-		gui.Status.Visible = open ~= "Quest"
+		gui.Status.Visible, gui.Hud.Visible = open ~= "Quest", open ~= "Quest"
 	end
 end
 
 local hud
-local menu = Menu.Create(gui, onToggle("Settings"))
+local tutorial = Tutorial.Create(gui, function(how)
+	action("tutorial", how)
+end)
+local menu = Menu.Create(gui, onToggle("Settings"), function(choice)
+	if choice ~= nil then
+		action("tutorial", choice and "start" or "skip")
+	end
+	if choice then
+		tutorial.Start()
+	end
+end)
 closers.Settings = menu.CloseSettings
 menu.Start()
 local togglePanel, updatePanel
@@ -112,7 +128,7 @@ local gearShop = GearShop.Create(gui, action, onToggle("Gear"))
 closers.Gear = gearShop.Close
 local fishShop = FishShop.Create(gui, action, onToggle("Fish"))
 closers.Fish = fishShop.Close
-local fishing = FishingGame.Create(gui)
+fishing = FishingGame.Create(gui)
 local openQuest, closeQuest = QuestDialog.Create(gui, action, onToggle("Quest"))
 closers.Quest = closeQuest
 Guide.Create(gui)
@@ -146,6 +162,7 @@ rescale()
 local function onState(state)
 	Options.Load(state.Settings)
 	menu.Update(state)
+	tutorial.Update(state)
 	-- Teď už je co ukázat, načítací obrazovka (ReplicatedFirst) může zmizet.
 	Players.LocalPlayer:SetAttribute("MenuReady", true)
 	hud.Update(state)
@@ -208,6 +225,11 @@ task.spawn(function()
 	local player = Players.LocalPlayer
 	while true do
 		hud.UpdateEffects(Auras.Effects(player))
+		hud.UpdateRod(fishing.Ready())
+		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+		if humanoid then
+			hud.UpdateHealth(humanoid.Health, humanoid.MaxHealth)
+		end
 		hud.UpdateComfort(player:GetAttribute("Climate"), player:GetAttribute("Comfort") or 100)
 		task.wait(0.2)
 	end

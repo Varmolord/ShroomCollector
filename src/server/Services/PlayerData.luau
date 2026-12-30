@@ -23,6 +23,8 @@ local TEMPLATE = {
 	Owned = {}, -- [id zboží od Shelbyho] = true
 	Fish = {}, -- [id ryby] = největší chycená v cm
 	Settings = {}, -- [id nastavení] = hodnota, chybějící mají výchozí (viz Settings)
+	Tutorial = "", -- "" = nenabídnutý, start = rozehraný, done nebo skip
+	Slots = {}, -- ["1" až "9"] = co si hráč dal do rychlé lišty
 	Slime = 0, -- skleničky šnečího slizu
 	Quests = { Story = 1, Zones = {} }, -- Active = právě přijatý úkol, Zones = [biom] = kolik úkolů má hráč hotových
 	Stats = { Collected = 0, CoinsEarned = 0, Bosses = 0 },
