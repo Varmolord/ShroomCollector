@@ -34,7 +34,7 @@ function TraderShop.Create(gui, action, onToggle)
 	local function renderSell()
 		local panel = New("Frame", { Name = "Sell", Size = UDim2.new(0, 280, 1, 0), BackgroundColor3 = Theme.PanelDark, BorderSizePixel = 0, Parent = body }, { Theme.Corner(24), Theme.Padding(18, 16) })
 		Theme.Label({ Text = "Sell to Shelby", TextSize = 24, Center = true, Size = UDim2.new(1, 0, 0, 30), Parent = panel })
-		local slots = New("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 160), Parent = panel }, {
+		local slots = New("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, ScrollBarImageColor3 = Theme.Muted, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Position = UDim2.fromOffset(-6, 42), Size = UDim2.new(1, 12, 0, 160), Parent = panel }, {
 			New("UIGridLayout", { CellSize = UDim2.fromOffset(74, 74), CellPadding = UDim2.fromOffset(10, 10), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		local lost = nil
@@ -52,6 +52,7 @@ function TraderShop.Create(gui, action, onToggle)
 		end
 		if lost then
 			-- Hráč má u sebe něco, co Shelbymu vypadlo. Je na něm, jestli to vrátí.
+			slots.Size = UDim2.new(1, 12, 0, 112)
 			slots.UIGridLayout.CellSize = UDim2.fromOffset(54, 54)
 			slots.UIGridLayout.CellPadding = UDim2.fromOffset(8, 8)
 			local card = Theme.Block({ Name = "Lost", Position = UDim2.fromOffset(-6, 160), Size = UDim2.new(1, 12, 0, 138), Parent = panel }, Theme.Sets.Teal, 20, 6)

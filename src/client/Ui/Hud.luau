@@ -6,6 +6,7 @@ local UserInputService = game:GetService("UserInputService")
 local Items = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Items"))
 local Backpacks = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Backpacks"))
 local Auras = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Auras"))
+local QuestGivers = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("QuestGivers"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
@@ -107,7 +108,7 @@ function Hud.Create(gui, onButton, action)
 		Theme.Corner(22),
 		New("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -8) }, { Theme.Corner(18), Theme.Stroke(Theme.Track, 2.5, true) }),
 	})
-	Icons.Model("QuestMaster", { Position = UDim2.fromOffset(-32, -34), Size = UDim2.fromOffset(94, 94), ZIndex = 3, Parent = quest })
+	local questFace, questTabIcon, questGiver = nil, nil, nil
 	local questTitle = Theme.Label({ Text = "Barkley's quest", TextSize = 18, TextColor3 = Theme.Teal, Position = UDim2.fromOffset(72, 12), Size = UDim2.new(1, -80, 0, 24), ZIndex = 3, Parent = quest })
 	local questIcon = New("Frame", { Name = "Target", BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 48), Size = UDim2.fromOffset(52, 52), ZIndex = 3, Parent = quest })
 	local questName = Theme.Label({ Name = "Task", Text = "", TextSize = 18, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(72, 44), Size = UDim2.new(1, -86, 0, 24), ZIndex = 3, Parent = quest })
@@ -154,7 +155,21 @@ function Hud.Create(gui, onButton, action)
 		onQuestToggle(false)
 	end)
 	New("UIScale", { Name = "Scale", Parent = questTab })
-	Icons.SpinOnHover(questTab, Icons.Model("QuestMaster", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -12), Size = UDim2.fromOffset(76, 76), Parent = questTabFace }))
+	-- Obličej toho, od koho úkol je.
+	local function setGiver(id)
+		if id == questGiver then
+			return
+		end
+		questGiver = id
+		if questFace then
+			questFace:Destroy()
+			questTabIcon:Destroy()
+		end
+		local model = QuestGivers.Get(id).Model
+		questFace = Icons.Model(model, { Position = UDim2.fromOffset(-32, -34), Size = UDim2.fromOffset(94, 94), ZIndex = 3, Parent = quest })
+		questTabIcon = Icons.Model(model, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -12), Size = UDim2.fromOffset(76, 76), Parent = questTabFace })
+	end
+	setGiver("Forest")
 	local questMini = Theme.Label({ Name = "Count", Text = "", TextSize = 18, Outline = 2.5, Center = true, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -9), Size = UDim2.new(1, 0, 0, 22), ZIndex = 3, Parent = questTabFace })
 	local function countDex(state)
 		local count = 0
@@ -239,8 +254,10 @@ function Hud.Create(gui, onButton, action)
 		showQuest()
 		if info then
 			local done = info.Progress >= info.Goal
-			questTitle.Text = done and "Quest complete!" or "Barkley's quest"
-			questName.Text = done and "Return to Barkley" or Hud.QuestName(info)
+			local giver = QuestGivers.Get(info.Giver or "Forest")
+			setGiver(info.Giver or "Forest")
+			questTitle.Text = done and "Quest complete!" or giver.Name .. "'s quest"
+			questName.Text = done and "Return to " .. giver.Name or Hud.QuestName(info)
 			questCount.Text = Theme.Number(info.Progress) .. " / " .. Theme.Number(info.Goal)
 			Theme.Fill(questFill, info.Progress / info.Goal)
 			questMini.Text = done and "Done!" or questCount.Text
@@ -260,25 +277,72 @@ function Hud.Create(gui, onButton, action)
 		end
 	end
 
-	-- Efekt houby: pilulka nad batohem s názvem a tím, co dělá.
-	local auraPill = nil
-	function hud.ShowAura(id)
-		if auraPill then
-			auraPill:Destroy()
-			auraPill = nil
-		end
-		local status = Auras.StatusOf(id)
-		if not status then
+	-- Výdrž v zimě a v horku, nad batohem. Ukáže se, jen když není plná.
+	local comfort = New("Frame", { Name = "Comfort", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -14), Size = UDim2.fromOffset(300, 34), BackgroundTransparency = 1, Visible = false, Parent = bottom })
+	local comfortBar, comfortFill, comfortText = Theme.Bar({ Size = UDim2.fromScale(1, 1), Parent = comfort }, Theme.Sets.Blue.Main, Theme.Sets.Blue.Light, 17)
+	local comfortIcons = {
+		Cold = Icons.Model("MiniFlake", { Position = UDim2.fromOffset(-30, -11), Size = UDim2.fromOffset(56, 56), ZIndex = 4, Parent = comfortBar }),
+		Heat = Icons.Model("MiniFlame", { Position = UDim2.fromOffset(-30, -13), Size = UDim2.fromOffset(56, 56), ZIndex = 4, Parent = comfortBar }),
+	}
+	local comfortWarned = false
+	function hud.UpdateComfort(kind, value)
+		comfort.Visible = kind ~= nil and value < 100
+		if not comfort.Visible then
+			comfortWarned = false
 			return
 		end
-		local bad = status.Damage ~= nil or (status.Speed or 0) < 0
-		auraPill = New("Frame", { Name = "Aura", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -16), Size = UDim2.fromOffset(420, 50), Parent = bottom }, { Theme.List("Horizontal", 0, "Center", "Center") })
-		local pill = Theme.Pill({ Parent = auraPill }, { Text = status.Name, TextSize = 20, Height = 44, Back = bad and Theme.Sets.Crimson.Main or Theme.Sets.Teal.Main, Outline = 2.5, Border = true })
-		pill.UIPadding.PaddingLeft = UDim.new(0, 8)
-		Icons.Mushroom(id, { LayoutOrder = 1, Size = UDim2.fromOffset(38, 38), Parent = pill })
-		Theme.Label({ LayoutOrder = 3, Text = status.Text, TextSize = 16, Outline = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Parent = pill })
-		Motion.PopIn(auraPill)
+		local cold = kind == "Cold"
+		comfortIcons.Cold.Visible, comfortIcons.Heat.Visible = cold, not cold
+		local low = value <= 25
+		comfortFill.BackgroundColor3 = low and Theme.Sets.Crimson.Main or cold and Theme.Sets.Blue.Main or Theme.Sets.Gold.Main
+		comfortText.Text = value <= 0 and (cold and "Freezing!" or "Overheating!") or low and (cold and "Very cold" or "Very hot") or (cold and "Warmth" or "Coolness")
+		Theme.Fill(comfortFill, value / 100)
+		if low and not comfortWarned then
+			comfortWarned = true
+			Motion.Shake(comfort)
+			Sounds.Play("AuraBad")
+		end
+	end
+
+	-- Efekty hub vpravo dole: obrázek houby, co dělá a ubíhající čas.
+	local effects = New("Frame", { Name = "Effects", AnchorPoint = Vector2.new(1, 1), Position = touch and UDim2.new(1, -190, 1, -16) or UDim2.new(1, -20, 1, -112), Size = UDim2.fromOffset(264, 300), BackgroundTransparency = 1, Parent = gui }, {
+		New("UIScale", { Name = "Scale" }),
+		New("UIListLayout", { Padding = UDim.new(0, 8), VerticalAlignment = Enum.VerticalAlignment.Bottom, HorizontalAlignment = Enum.HorizontalAlignment.Right, SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
+	local chips = {} -- [id houby] = { Frame, Fill, Clock }
+
+	local function createChip(effect)
+		local bad = Auras.IsBad(effect.Status)
+		local set = bad and Theme.Sets.Crimson or Theme.Sets.Teal
+		local frame = New("Frame", { Name = effect.Id, Size = UDim2.fromOffset(256, 62), BackgroundColor3 = Theme.Ink, BorderSizePixel = 0, Parent = effects }, { Theme.Corner(20), Theme.Stroke(set.Main, 3, true) })
+		Icons.Mushroom(effect.Id, { Position = UDim2.fromOffset(4, 3), Size = UDim2.fromOffset(54, 54), Parent = frame })
+		Theme.Label({ Text = effect.Status.Name, TextSize = 18, TextColor3 = set.Light, Position = UDim2.fromOffset(62, 5), Size = UDim2.new(1, -112, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd, Parent = frame })
+		Theme.Label({ Text = effect.Status.Text, TextSize = 14, Position = UDim2.fromOffset(62, 25), Size = UDim2.new(1, -72, 0, 16), TextTruncate = Enum.TextTruncate.AtEnd, Parent = frame })
+		local clock = Theme.Label({ Name = "Left", Text = "", TextSize = 20, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(1, -62, 0, 4), Size = UDim2.fromOffset(50, 22), Parent = frame })
+		local track = New("Frame", { Name = "Track", Position = UDim2.new(0, 62, 1, -16), Size = UDim2.new(1, -74, 0, 8), BackgroundColor3 = Theme.Track, BorderSizePixel = 0, Parent = frame }, { Theme.Corner(4) })
+		local fill = New("Frame", { Name = "Fill", Size = UDim2.fromScale(1, 1), BackgroundColor3 = set.Main, BorderSizePixel = 0, Parent = track }, { Theme.Corner(4) })
+		Motion.PopIn(frame)
 		Sounds.Play(bad and "AuraBad" or "AuraGood")
+		return { Frame = frame, Fill = fill, Clock = clock }
+	end
+
+	-- list = Auras.Effects(player), volá se několikrát za sekundu.
+	function hud.UpdateEffects(list)
+		local keep = {}
+		for index, effect in ipairs(list) do
+			keep[effect.Id] = true
+			local chip = chips[effect.Id] or createChip(effect)
+			chips[effect.Id] = chip
+			chip.Frame.LayoutOrder = index
+			chip.Fill.Size = UDim2.fromScale(math.clamp(effect.Left / effect.Total, 0, 1), 1)
+			chip.Clock.Text = math.ceil(effect.Left) .. "s"
+		end
+		for id, chip in pairs(chips) do
+			if not keep[id] then
+				chip.Frame:Destroy()
+				chips[id] = nil
+			end
+		end
 	end
 
 	-- Začal prodej: peněženka počká, až mince od obchodníka doletí.

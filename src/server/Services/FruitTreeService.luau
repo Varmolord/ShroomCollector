@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Items = require(Modules:WaitForChild("Items"))
+local Spawning = require(Modules:WaitForChild("Spawning"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
 local ForageService = require(script.Parent:WaitForChild("ForageService"))
@@ -20,7 +21,6 @@ local DECAY_AFTER = 0.9 -- když hráč přestane klikat, strom se po chvíli uk
 local DECAY_PER_SECOND = 0.45
 local DROP_CHANCE = 0.8
 local DROP_COUNT = { 1, 5 }
-local REGROW_SECONDS = 60
 local RETRY_SECONDS = 2
 local GRAVITY = 70
 local TICK = 0.1
@@ -82,7 +82,7 @@ local function finish(tree, player)
 		return
 	end
 
-	tree.ReadyAt = os.clock() + REGROW_SECONDS
+	tree.ReadyAt = os.clock() + Spawning.TreeRegrow
 	tree.Prompt.Enabled = false
 	for index = 1, count do
 		local fruit = tree.Fruits[index]
@@ -94,7 +94,7 @@ local function finish(tree, player)
 			setVisible(fruit, false)
 		end
 	end)
-	task.delay(REGROW_SECONDS, function()
+	task.delay(Spawning.TreeRegrow, function()
 		for _, fruit in ipairs(tree.Fruits) do
 			setVisible(fruit, true)
 		end

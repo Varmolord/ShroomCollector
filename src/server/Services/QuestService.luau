@@ -3,6 +3,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Items = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Items"))
+local QuestGivers = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("QuestGivers"))
 local Quests = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Quests"))
 local WorldMap = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -25,17 +26,20 @@ local function countDex(data)
 	return count
 end
 
-local function isNearCamp(player)
+local function isNear(player, giverId)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	if not root then
 		return false
 	end
-	local camp = WorldMap.QuestCamp
+	local camp = WorldMap.Givers[giverId]
 	return Vector3.new(root.Position.X - camp.X, 0, root.Position.Z - camp.Z).Magnitude <= TALK_DISTANCE
 end
 
-local function send(player, mode, quest, ready)
+-- talking = s kým hráč mluví, úkol může mít od někoho jiného.
+local function send(player, mode, quest, ready, talking)
 	Remotes.Quest:FireClient(player, {
+		Giver = quest.Giver or "Forest",
+		Talking = talking or quest.Giver or "Forest",
 		Mode = mode,
 		Text = quest.Text,
 		Task = Quests.Describe(quest),
@@ -49,7 +53,8 @@ local function send(player, mode, quest, ready)
 	})
 end
 
-function QuestService.Talk(player)
+function QuestService.Talk(player, giverId)
+	giverId = giverId or "Forest"
 	local data = PlayerData.Get(player)
 	if not data then
 		return
@@ -57,27 +62,55 @@ function QuestService.Talk(player)
 	local active = data.Quests.Active
 	if active then
 		active.Progress = Quests.Progress(active, data.Inventory)
+		if (active.Giver or "Forest") ~= giverId then
+			send(player, "busy", active, 0, giverId)
+			return
+		end
 		send(player, active.Progress >= active.Goal and "claim" or "progress", active, Quests.Reserved(active, data.Inventory))
 		return
 	end
 	-- Nabídka zůstává stejná, dokud ji hráč nepřijme, aby si nešlo úkol vybírat opakovaným mluvením.
-	local offer = offers[player]
+	offers[player] = offers[player] or {}
+	local offer = offers[player][giverId]
 	if not offer or not offer.Story then
-		local nextQuest = Quests.Next(data.Quests.Story, data.Level, math.random)
+		local nextQuest
+		if giverId == "Forest" then
+			nextQuest = Quests.Next(data.Quests.Story, data.Level, math.random)
+		else
+			nextQuest = Quests.NextAt(giverId, data.Quests.Zones[giverId] or 0, data.Level, math.random)
+		end
 		if not offer or nextQuest.Story then
 			offer = nextQuest
 		end
 	end
-	offers[player] = offer
+	offers[player][giverId] = offer
 	send(player, "offer", offer)
 end
 
--- Hráč potvrdil dialog: přijme nabídku, nebo si vyzvedne odměnu.
-function QuestService.Respond(player)
+-- Hráč se vzdá rozdělaného úkolu, aby mohl vzít jiný. Co už odevzdal, propadne.
+function QuestService.Drop(player)
 	local data = PlayerData.Get(player)
-	if not data or not isNearCamp(player) then
+	local active = data and data.Quests.Active
+	if not active then
 		return false
 	end
+	data.Quests.Active = nil
+	Economy.MarkDirty(player)
+	Economy.Popup(player, Quests.GiverOf(active).Name .. "'s quest dropped. You can take it again later", "info")
+	return true
+end
+
+-- Hráč potvrdil dialog: přijme nabídku, nebo si vyzvedne odměnu.
+function QuestService.Respond(player, giverId)
+	giverId = type(giverId) == "string" and WorldMap.Givers[giverId] and giverId or "Forest"
+	local data = PlayerData.Get(player)
+	if not data or not isNear(player, giverId) then
+		return false
+	end
+	if data.Quests.Active and (data.Quests.Active.Giver or "Forest") ~= giverId then
+		return false
+	end
+	local name = QuestGivers.Get(giverId).Name
 	local active = data.Quests.Active
 	if active then
 		-- Věci k úkolu si Barkley opravdu vezme. Když jich je málo, počká na zbytek.
@@ -85,25 +118,29 @@ function QuestService.Respond(player)
 		local delivered = Economy.Deliver(player)
 		if active.Progress < active.Goal then
 			if delivered > 0 then
-				Economy.Popup(player, "Barkley took " .. delivered .. ". " .. (active.Goal - active.Progress) .. " more to go", "good")
+				Economy.Popup(player, name .. " took " .. delivered .. ". " .. (active.Goal - active.Progress) .. " more to go", "good")
 			end
 			return delivered > 0
 		end
 		data.Quests.Active = nil
 		if active.Story then
-			data.Quests.Story = active.Story + 1
+			if giverId == "Forest" then
+				data.Quests.Story = active.Story + 1
+			else
+				data.Quests.Zones[giverId] = active.Story
+			end
 		end
 		Economy.AddCoins(player, active.Coins)
 		Economy.AddXP(player, active.XP)
 		Economy.Popup(player, "Quest reward: " .. active.Coins .. " coins and " .. active.XP .. " XP", "good")
-		QuestService.Talk(player)
+		QuestService.Talk(player, giverId)
 		return true
 	end
-	local offer = offers[player]
+	local offer = offers[player] and offers[player][giverId]
 	if not offer then
 		return false
 	end
-	offers[player] = nil
+	offers[player][giverId] = nil
 	if offer.Kind == "Discover" then
 		offer.Progress = math.min(offer.Goal, countDex(data))
 	end
@@ -129,14 +166,16 @@ function QuestService.OnEvent(player, kind, target, amount)
 	-- Hláška přijde jen jednou, i když hráč sbírá dál.
 	if quest.Progress >= quest.Goal and not quest.Announced then
 		quest.Announced = true
-		Economy.Popup(player, "Quest complete! Return to Barkley for your reward", "good")
+		Economy.Popup(player, "Quest complete! Return to " .. Quests.GiverOf(quest).Name .. " for your reward", "good")
 	end
 end
 
 function QuestService.Start()
 	Economy.OnEvent(QuestService.OnEvent)
 	for _, prompt in ipairs(CollectionService:GetTagged("QuestPrompt")) do
-		prompt.Triggered:Connect(QuestService.Talk)
+		prompt.Triggered:Connect(function(player)
+			QuestService.Talk(player, prompt:GetAttribute("Giver"))
+		end)
 	end
 end
 

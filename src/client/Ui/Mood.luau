@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local DayCycle = require(Modules:WaitForChild("DayCycle"))
+local Gear = require(Modules:WaitForChild("Gear"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 
 local Mood = {}
@@ -28,15 +29,24 @@ Mood.Zones = {
 }
 local NIGHT_AIR, NIGHT_FAR, NIGHT_SHADE = rgb(40, 92, 104), rgb(14, 40, 58), rgb(58, 88, 100)
 
+-- Bažina je zahalená hustou mlhou. S brýlemi od Nettie hráč vidí dál: 0 = bez výbavy, 1 = brýle, 2 = světlušky.
+Mood.Fog = { [0] = { Density = 0.8, Haze = 8 }, [1] = { Density = 0.56, Haze = 4 }, [2] = { Density = 0.36, Haze = 1.8 } }
+Mood.Owned = nil
+
 -- Hodnoty osvětlení pro zónu a míru noci (0 až 1).
-function Mood.Mix(zoneId, night)
+function Mood.Mix(zoneId, night, owned)
 	local zone = Mood.Zones[zoneId] or Mood.Zones.Forest
+	local density, haze = zone.Density, zone.Haze
+	if zoneId == "Swamp" then
+		local item = Gear.Best(owned, "Fog")
+		density, haze = Mood.Fog[item and item.Factor or 0].Density, Mood.Fog[item and item.Factor or 0].Haze
+	end
 	return {
 		Air = zone.Air:Lerp(NIGHT_AIR, night * 0.8),
 		Far = zone.Far:Lerp(NIGHT_FAR, night * 0.85),
 		Shade = zone.Shade:Lerp(NIGHT_SHADE, night * 0.75),
-		Density = zone.Density + night * 0.04,
-		Haze = zone.Haze * (1 - night * 0.35),
+		Density = density + night * 0.04,
+		Haze = haze * (1 - night * 0.35),
 	}
 end
 
@@ -51,7 +61,7 @@ function Mood.Start()
 		local character = Players.LocalPlayer.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local zone = root and WorldMap.ZoneAt(root.Position.X, root.Position.Z)
-		local goal = Mood.Mix(zone and zone.Id or "Forest", DayCycle.Night(clock))
+		local goal = Mood.Mix(zone and zone.Id or "Forest", DayCycle.Night(clock), Mood.Owned)
 		if not now then
 			now = goal
 		end

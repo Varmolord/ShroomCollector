@@ -690,6 +690,15 @@ function WorldMap.IsFrozen(x, z)
 end
 
 ---------------------------------------------------------------- výšky
+-- Kde stojí zadavatelé úkolů: Barkley v prvním lese a po jednom v každém biomu. Space = srovnaný plácek kolem.
+local camp = WorldMap.QuestCamp
+WorldMap.Givers = { Forest = { Id = "Forest", X = camp.X, Z = camp.Z, Height = camp.Height, Space = 20, Yaw = math.deg(math.atan2(-camp.X, -camp.Z)) } }
+-- Domy ve vesnici, na jejichž místě nic neroste.
+WorldMap.Buildings = {
+	{ Model = "Tannery", X = -60, Z = 10, Yaw = 90, Radius = 20 },
+	{ Model = "Fountain", X = -18, Z = -12, Yaw = 0, Radius = 9 },
+}
+WorldMap.Nettie = { X = -47, Z = 13, Yaw = 90 }
 WorldMap.Stands = { { Zone = "Forest", X = 26, Z = -6, Height = 0, Yaw = 90 } }
 
 function WorldMap.Height(x, z)
@@ -708,41 +717,60 @@ function WorldMap.Height(x, z)
 			height = lerp(height, stand.Height, smooth(1 - (distance - 17) / 14))
 		end
 	end
-	local camp = WorldMap.QuestCamp
-	height = lerp(height, camp.Height, smooth(1 - (length(x - camp.X, z - camp.Z) - 20) / 18))
+	for _, giver in pairs(WorldMap.Givers) do
+		local distance = length(x - giver.X, z - giver.Z)
+		if distance < giver.Space + 18 then
+			height = lerp(height, giver.Height, smooth(1 - (distance - giver.Space) / 18))
+		end
+	end
 	height = lerp(height, 0, smooth(1 - (radius - WorldMap.HubRadius) / 40))
 	return lerp(height, WorldMap.WaterLevel - 8, WorldMap.RiverInfluence(x, z))
 end
 
--- Stánky stojí kousek za vstupem do zóny vedle cesty, čelem k ní. Vybere se nejrovnější suché místo.
-for _, zone in ipairs(WorldMap.Zones) do
-	if zone.Distance > 0 and not zone.NoTrader then
-		local best, bestScore = nil, math.huge
-		for along = 26, 170, 12 do
-			local x, z = WorldMap.Entrance(zone, along)
-			local dx, dz = direction(zone.Path, zone.Distance + along)
-			local _, level = WorldMap.Path(x, z)
-			for _, side in ipairs({ 24, -24 }) do
-				local sx, sz = x - dz * side, z + dx * side
-				local score = along * 0.03
-				for _, offset in ipairs({ { 0, 0 }, { 14, 0 }, { -14, 0 }, { 0, 14 }, { 0, -14 } }) do
-					local px, pz = sx + offset[1], sz + offset[2]
-					local height = WorldMap.Height(px, pz)
-					score += math.abs(height - level) + (height < WorldMap.WaterLevel + 1.5 and 40 or 0)
-					score += WorldMap.RiverDistance(px, pz) < 30 and 60 or 0
-				end
-				if WorldMap.Path(sx, sz) < 19 or not WorldMap.IsInside(sx, sz, zone, 20) then
-					score += 200
-				end
-				if score < bestScore then
-					bestScore = score
-					best = { Zone = zone.Id, X = sx, Z = sz, Height = level }
-					-- Čelem k cestě: osa -Z stánku míří od cesty.
-					best.Yaw = math.deg(math.atan2(-(sx - x), -(sz - z))) + 180
-				end
+-- Nejrovnější suché místo u cesty za vstupem do zóny, čelem k cestě. avoid = místa, od kterých se drží dál.
+local function besideRoad(zone, from, to, side, space, avoid)
+	local best, bestScore = nil, math.huge
+	for along = from, to, 12 do
+		local x, z = WorldMap.Entrance(zone, along)
+		local dx, dz = direction(zone.Path, zone.Distance + along)
+		local _, level = WorldMap.Path(x, z)
+		for _, away in ipairs({ side, -side }) do
+			local sx, sz = x - dz * away, z + dx * away
+			local score = along * 0.03
+			for _, offset in ipairs({ { 0, 0 }, { 14, 0 }, { -14, 0 }, { 0, 14 }, { 0, -14 } }) do
+				local px, pz = sx + offset[1], sz + offset[2]
+				local height = WorldMap.Height(px, pz)
+				score += math.abs(height - level) + (height < WorldMap.WaterLevel + 1.5 and 40 or 0)
+				score += WorldMap.RiverDistance(px, pz) < 30 and 60 or 0
+			end
+			if WorldMap.Path(sx, sz) < side - 5 or not WorldMap.IsInside(sx, sz, zone, 20) then
+				score += 200
+			end
+			for _, other in ipairs(avoid) do
+				score += length(sx - other.X, sz - other.Z) < 50 and 400 or 0
+			end
+			if score < bestScore then
+				bestScore = score
+				best = { X = sx, Z = sz, Height = level, Space = space, Yaw = math.deg(math.atan2(x - sx, z - sz)) }
 			end
 		end
-		table.insert(WorldMap.Stands, best)
+	end
+	return best
+end
+
+-- Obchodník stojí kousek za vstupem, zadavatel úkolů o kus dál.
+for _, zone in ipairs(WorldMap.Zones) do
+	if zone.Distance > 0 then
+		local taken = {}
+		if not zone.NoTrader then
+			local stand = besideRoad(zone, 26, 170, 24, 17, taken)
+			stand.Zone, stand.Yaw = zone.Id, stand.Yaw - 180
+			table.insert(WorldMap.Stands, stand)
+			table.insert(taken, stand)
+		end
+		local giver = besideRoad(zone, 50, 230, 17, 9, taken)
+		giver.Id = zone.Id
+		WorldMap.Givers[zone.Id] = giver
 	end
 end
 
@@ -771,7 +799,17 @@ function WorldMap.IsClear(x, z, space)
 			end
 		end
 	end
-	return length(x - WorldMap.QuestCamp.X, z - WorldMap.QuestCamp.Z) >= 20 + space
+	for _, giver in pairs(WorldMap.Givers) do
+		if length(x - giver.X, z - giver.Z) < giver.Space + space then
+			return false
+		end
+	end
+	for _, building in ipairs(WorldMap.Buildings) do
+		if length(x - building.X, z - building.Z) < building.Radius + space then
+			return false
+		end
+	end
+	return true
 end
 
 return WorldMap

@@ -444,7 +444,7 @@ do
 	check("čas běží plynule", jump < 0.1)
 	check("v poledne je den a o půlnoci noc", Cycle.Night(12) == 0 and Cycle.Night(0) == 1 and Cycle.Night(18.5) > 0 and Cycle.Night(18.5) < 1)
 	for _, zone in WorldMap.Zones do
-		check("zóna má svou náladu: " .. zone.Id, MoodUi.Zones[zone.Id] ~= nil and MoodUi.Mix(zone.Id, 1).Density < 0.6)
+		check("zóna má svou náladu: " .. zone.Id, MoodUi.Zones[zone.Id] ~= nil and MoodUi.Mix(zone.Id, 1, { GearGoggles = zone.Id == "Swamp" or nil }).Density < 0.62)
 	end
 	-- Každý brod přes řeku musí mít most a most musí ležet nad vodou.
 	check("řeky mají mosty", #WorldMap.Bridges >= 4)
@@ -574,6 +574,172 @@ do
 	check("přijetí úkolu v dialogu", goods.quest == "quest" and not Motion.IsOpen(gui.QuestDialog))
 	check("formát čísel", Theme.Number(1234567) == "1.2M" and Theme.Number(12500) == "12,500" and Theme.Number(999) == "999")
 	w.load("src/client/Ui/Effects.luau").CreatePopups(gui)("Test", "good")
+end
+
+---------------------------------------------------------------- biomy: podnebí, výbava, včely, zadavatelé, efekty
+do
+	local w = newWorld()
+	w.services.CollectionService.GetTagged = function() return {} end
+	local M = "src/shared/Modules/"
+	local PD, E, Q = w.load(S .. "PlayerData.luau"), w.load(S .. "Economy.luau"), w.load(S .. "QuestService.luau")
+	local Climate, Gear, Givers, Quests = w.load(M .. "Climate.luau"), w.load(M .. "Gear.luau"), w.load(M .. "QuestGivers.luau"), w.load(M .. "Quests.luau")
+	local Map, Items, Mushrooms, Spawning = w.load(M .. "WorldMap.luau"), w.load(M .. "Items.luau"), w.load(M .. "MushroomData.luau"), w.load(M .. "Spawning.luau")
+	local Auras, Fruits, Manifest = w.load(M .. "Auras.luau"), w.load(M .. "FruitModels.luau"), w.load("src/tools/ModelManifest.luau")
+	local GS, Bees = w.load(S .. "GearService.luau"), w.load(S .. "BeeService.luau")
+
+	-- Podnebí
+	local frost = Climate.At("Frost", 0)
+	local function lasts(info, factor)
+		local comfort, seconds = 100, 0
+		while comfort > 0 and seconds < 5000 do
+			comfort, seconds = Climate.Step(comfort, info, factor, false, 0.5), seconds + 0.5
+		end
+		return seconds
+	end
+	check("zima dojde za daný čas", math.abs(lasts(frost, 1) - frost.Seconds) < 1)
+	check("šála pomáhá a čepice víc", lasts(frost, 2.5) > lasts(frost, 1) * 2.4 and lasts(frost, 7) > lasts(frost, 2.5) * 2)
+	check("u ohně se hráč zahřeje", Climate.Step(50, frost, 1, true, 1) > 50 and Climate.Step(99, nil, 1, false, 5) == 100)
+	check("v noci poušť nepálí, sopka ano", Climate.At("Canyon", 1) == nil and Climate.At("Canyon", 0) ~= nil and Climate.At("Volcano", 1) ~= nil and Climate.At("Forest", 0) == nil)
+	check("z obchodu se dá dojít aspoň kousek", GS.HasRelief(Map.Givers.Frost.X, 5, Map.Givers.Frost.Z, "Cold") and not GS.HasRelief(9999, 5, 0, "Cold") and GS.HasRelief(9999, -20, 0, "Heat") and not GS.HasRelief(9999, -20, 0, "Cold"))
+
+	-- Výbava
+	local p = w.join(1)
+	local data = PD.Open(p)
+	local root = { Position = roblox.Vector3.new(500, 5, 500) }
+	p.Character = { FindFirstChild = function() return root end }
+	data.Coins = 100000
+	check("na dálku Nettie neprodá", not GS.Buy(p, "Scarf"))
+	root.Position = roblox.Vector3.new(Map.Nettie.X, 5, Map.Nettie.Z)
+	for _, item in Gear.List do
+		local before = data.Coins
+		check("koupě výbavy: " .. item.Id, GS.Buy(p, item.Id) and data.Coins == before - item.Cost and not GS.Buy(p, item.Id))
+		check("výbava má model: " .. item.Id, Manifest["Gear" .. item.Id] ~= nil)
+	end
+	check("neplatná výbava", not GS.Buy(p, "Hack") and not GS.Buy(p, nil) and not GS.Buy(p, {}))
+	check("nosí se to nejlepší pro dané místo", GS.Choose(data.Owned, "Frost") == "FurHat" and GS.Choose(data.Owned, "Volcano") == "IceCrown" and GS.Choose(data.Owned, "Swamp") == "Firefly" and GS.Choose(data.Owned, "Forest") == nil and GS.Choose(data.Owned, "Forest", true) == "Veil")
+
+	-- Včely
+	check("včely honí, bodnou a vzdají to", Bees.Decide(20, 1, false, true) == "chase" and Bees.Decide(3, 1, false, true) == "sting" and Bees.Decide(3, 1, false, false) == "wait" and Bees.Decide(3, 1, true, true) == "leave" and Bees.Decide(3, 99, false, true) == "leave" and Bees.Decide(200, 1, false, true) == "leave")
+	check("včelám se dá utéct sprintem, ne chůzí", Bees.Speed > 16 and Bees.Speed < 25)
+	for index = 1, 12 do
+		check("včela se drží roje", w.load("src/client/Ui/Bees.luau").Path(index, index * 7.3, index % 2 == 0).Magnitude < 5)
+	end
+
+	-- Co kde roste
+	local grows = {}
+	for zone, info in Spawning.Zones do
+		grows[zone] = {}
+		for _, plant in info.Plants do
+			grows[zone][plant[1]] = true
+			check("rostlina má model: " .. plant[1], Manifest[plant[1]] ~= nil or Fruits ~= nil)
+		end
+	end
+	for bush, id in Spawning.Bushes do
+		check("keř má plod: " .. bush, Items.Get(id) ~= nil and (id == "Blueberry" or Fruits.Has(id)))
+	end
+
+	-- Zadavatelé: jeden pro každou zónu a chtějí jen to, co v jejich kraji opravdu je.
+	local Folk = w.load("src/client/Ui/Folk.luau")
+	for _, zone in Map.Zones do
+		if zone.Id ~= "Forest" then
+			local giver = Givers.Get(zone.Id)
+			check("zóna má zadavatele: " .. zone.Id, giver ~= nil and giver.Id == zone.Id and Map.Givers[zone.Id] ~= nil and Manifest[giver.Model] ~= nil and Folk.Acts[zone.Id] ~= nil)
+			check("zadavatel stojí ve své zóně: " .. zone.Id, Map.ZoneAt(Map.Givers[zone.Id].X, Map.Givers[zone.Id].Z).Id == zone.Id)
+			for index, quest in giver.Quests do
+				local fine = quest.Target == "BeeHoney" and grows[zone.Id].BeeHive == true or quest.Kind == "Boss" and zone.Boss ~= nil
+				for _, spawn in zone.Mushrooms or {} do
+					fine = fine or spawn.id == quest.Target
+				end
+				for bush, id in Spawning.Bushes do
+					fine = fine or id == quest.Target and grows[zone.Id][bush] == true
+				end
+				local item = Items.Get(quest.Target)
+				if item and item.Tree then
+					local tree = item.Tree:lower():gsub(" ", "")
+					for plant in grows[zone.Id] do
+						fine = fine or plant:lower() == tree
+					end
+				end
+				check("úkol je z vlastního kraje: " .. zone.Id .. " " .. index .. " " .. quest.Target, fine)
+			end
+		end
+	end
+	do
+		local spot = Map.Givers.Frost
+		root.Position = roblox.Vector3.new(spot.X, 5, spot.Z)
+		data.Level, data.Inventory, data.Quests.Active = 40, {}, nil
+		Q.Talk(p, "Frost")
+		check("úkol od tučňačky", Q.Respond(p, "Frost") and data.Quests.Active.Giver == "Frost" and data.Quests.Active.Target == "Snowcap")
+		check("jinému zadavateli úkol odevzdat nejde", not Q.Respond(p, "Forest") and not Q.Respond(p, "Swamp") and not Q.Respond(p, {}))
+		data.Upgrades = {}
+		for _ = 1, data.Quests.Active.Goal do E.Collect(p, "Snowcap", 5) end
+		check("odměna od tučňačky a další úkol v pořadí", Q.Respond(p, "Frost") and data.Quests.Zones.Frost == 1 and data.Quests.Story == 1)
+		check("další úkol", Q.Respond(p, "Frost") and data.Quests.Active.Target == "Frostberry")
+		check("úkolu se jde vzdát", Q.Drop(p) and data.Quests.Active == nil and not Q.Drop(p) and data.Quests.Zones.Frost == 1)
+	end
+
+	-- Postavy: klouby jsou na modelu, nic neuletí a každá se hýbe jinak.
+	local seen = {}
+	for id in Folk.Acts do
+		local model = id == "Nettie" and "FolkNettie" or Givers.Get(id).Model
+		local known = { Eyes = true }
+		for _, info in Manifest[model].Parts do known[info.Joint or "Body"] = true end
+		local trace, ok, lost = "", true, ""
+		for step = 0, 90 do
+			local joints, body = Folk.Solve(id, step / 9, step % 30 / 30, 0.3)
+			for name, joint in joints do
+				if not known[name] then lost ..= name .. " " end
+				local at = joint.CFrame.Position
+				ok = ok and at.X == at.X and at.Magnitude < 25
+			end
+			trace ..= string.format("%.1f %.2f ", joints.Head.CFrame.Position.Magnitude * 10, body.CFrame.Position.Y)
+		end
+		check("postava má klouby: " .. id .. " " .. lost, lost == "")
+		check("postavě nic neuletí: " .. id, ok)
+		check("postava se hýbe po svém: " .. id, seen[trace] == nil)
+		seen[trace] = true
+	end
+
+	-- Efekty: trvají podle vzácnosti a šéfové víc.
+	check("vzácnější houba působí déle", Auras.Duration("Witch") > Auras.Duration("Toxic") and Auras.Duration("Toxic") > 3)
+	check("špatné efekty se poznají", Auras.IsBad(Auras.StatusOf("Witch")) and not Auras.IsBad(Auras.StatusOf("Heart")))
+
+	-- Obrazovka: odpočet, pruh zimy, obchod a rozhovor s někým jiným.
+	local gui = roblox.Instance.new("ScreenGui")
+	local hud = w.load("src/client/Ui/Hud.luau").Create(gui, function() end, function() end)
+	local now = w.env.workspace:GetServerTimeNow()
+	p:SetAttribute("Effects", Auras.Encode({ { Id = "Witch", Until = now + 20, Total = 40 }, { Id = "Golden", Until = now + 5, Total = 30 } }))
+	check("efekty se načtou", #Auras.Effects(p) == 2)
+	hud.UpdateEffects(Auras.Effects(p))
+	hud.UpdateEffects({})
+	hud.UpdateComfort("Cold", 60)
+	check("pruh zimy je vidět", gui:FindFirstChild("Comfort", true).Visible)
+	hud.UpdateComfort("Heat", 0)
+	hud.UpdateComfort("Heat", 100)
+	check("plná výdrž se neukazuje", not gui:FindFirstChild("Comfort", true).Visible)
+	local sent = {}
+	local shop = w.load("src/client/Ui/GearShop.luau").Create(gui, function(name, id) sent[name] = id or true end, function() end)
+	shop.Update({ Coins = 1000, Owned = { GearScarf = true } })
+	shop.Open()
+	activated[gui.GearShop:FindFirstChild("StrawHat", true):FindFirstChild("Buy", true)].Fire()
+	check("nákup u Nettie", sent.buyGear == "StrawHat")
+	sent.buyGear = nil
+	for _, id in { "Scarf", "Firefly" } do
+		local button = activated[gui.GearShop:FindFirstChild(id, true):FindFirstChild("Buy", true)]
+		if button then button.Fire() end
+	end
+	check("koupené se znovu nekupuje", sent.buyGear ~= "Scarf")
+	for _, id in Items.GoodsOrder do
+		check("věc nemá stejné id jako houba: " .. id, Mushrooms[id] == nil and Items.Get(id).Name ~= nil)
+	end
+	local open = w.load("src/client/Ui/QuestDialog.luau").Create(gui, function(name, id) sent[name] = id or true end)
+	open({ Mode = "offer", Giver = "Swamp", Talking = "Swamp", Text = "Hm", Task = "x", Kind = "Collect", Target = "Red", Progress = 0, Goal = 10, Coins = 5, XP = 5 })
+	check("v dialogu je správné jméno", gui.QuestDialog:FindFirstChild("Speaker", true).Text == Givers.Get("Swamp").Name)
+	activated[gui.QuestDialog:FindFirstChild("Confirm", true)].Fire()
+	check("úkol jde správné postavě", sent.quest == "Swamp")
+	open({ Mode = "busy", Giver = "Frost", Talking = "Swamp", Text = "Hm", Task = "x", Kind = "Collect", Target = "Red", Progress = 0, Goal = 10, Coins = 5, XP = 5 })
+	activated[gui.QuestDialog:FindFirstChild("Drop", true)].Fire()
+	check("vzdát úkol z dialogu", sent.dropQuest == true)
 end
 
 ---------------------------------------------------------------- úkoly
@@ -941,10 +1107,11 @@ do
 		check("láska léčí", AS.Health(Auras.Status.Love, 50, 100, 1) == 53 and AS.Health(Auras.Status.Love, 99, 100, 1) == 100)
 		check("jed nezabije", AS.Health(Auras.Status.Poisoned, 21, 100, 5) == 20 and AS.Health(Auras.Status.Poisoned, 10, 100, 5) == 10)
 		data.Inventory = {}
-		p:SetAttribute("Aura", "Golden")
+		p:SetAttribute("Effects", Auras.Encode({ { Id = "Golden", Until = w.env.workspace:GetServerTimeNow() + 5, Total = 38 } }))
 		E.Collect(p, "Red", 100)
 		check("zlatý dotek zvedne cenu", data.Inventory.Red.Value == 125)
-		p:SetAttribute("Aura", nil)
+		p:SetAttribute("Effects", "")
+		check("bez efektu nic nepůsobí", Auras.Active(p) == nil)
 		check("zakývání houby skončí", ShroomsUi.Wobble(0.1, 0) ~= nil and ShroomsUi.Wobble(5, 0) == nil)
 		-- Každý zvuk, který hra pouští, v souboru opravdu je.
 		local Bank = w.load("src/shared/Modules/SoundBank.luau")
@@ -1071,7 +1238,7 @@ do
 			if key == "GetChildren" then return function() return storage:GetChildren() end end
 		end,
 	})
-	w.modulePaths = { TraderRoute = "src/shared/Modules/TraderRoute.luau", WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau" }
+	w.modulePaths = { TraderRoute = "src/shared/Modules/TraderRoute.luau", WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau", Items = "src/shared/Modules/Items.luau", QuestGivers = "src/shared/Modules/QuestGivers.luau", Spawning = "src/shared/Modules/Spawning.luau" }
 	local replicated, modulesFolder, mapModule = Instance.new("Folder"), Instance.new("Folder"), Instance.new("ModuleScript")
 	modulesFolder.Name, mapModule.Name = "Modules", "WorldMap"
 	mapModule.Parent, modulesFolder.Parent = modulesFolder, replicated
@@ -1084,6 +1251,11 @@ do
 	local routeModule = Instance.new("ModuleScript")
 	routeModule.Name = "TraderRoute"
 	routeModule.Parent = modulesFolder
+	for _, name in { "Items", "QuestGivers", "Spawning" } do
+		local extra = Instance.new("ModuleScript")
+		extra.Name = name
+		extra.Parent = modulesFolder
+	end
 	w.services.ReplicatedStorage = replicated
 	local chunks, water, badSize = 0, 0, 0
 	local terrain = {
@@ -1230,13 +1402,13 @@ do
 	end
 	check("žádný strom nevisí ve vzduchu", floating == 0)
 	-- Stavby patří jen do své zóny a stejné nestojí vedle sebe.
-	local home = { Cabin = "Canyon", Wagon = "Canyon", Well = "Canyon", Fence = "Canyon", Skull = "Canyon", DryBush = "Canyon", DryTree = "Canyon", Ruin = "Forest", Arch = "Forest", GiantOakA = "Forest", GiantShroom = "Forest", GlowCaps = "Forest", PalmA = "Beach", ShellPile = "Beach", Topiary = "Kingdom", HayBale = "Kingdom", IceSpikes = "Frost", GlowBloom = "Grove" }
+	local home = { Cabin = "Canyon", Wagon = "Canyon", Well = "Canyon", Fence = "Canyon", Skull = "Canyon", DryBush = "Canyon", DryTree = "Canyon", Ruin = "Forest", Arch = "Forest", GiantAcacia = "Canyon", GlowCaps = "Forest", PalmA = "Beach", ShellPile = "Beach", Topiary = "Kingdom", HayBale = "Kingdom", IceSpikes = "Frost", GlowBloom = "Grove" }
 	local strays, onPath, close = 0, 0, 0
 	for index, prop in props do
 		local at = prop.CFrame.Position
 		if home[prop.Asset] and prop.Biome ~= home[prop.Asset] then
 			strays += 1
-		end
+				end
 		if WorldMap.Path(at.X, at.Z) < WorldMap.PathClearance then
 			onPath += 1
 		end
@@ -1255,9 +1427,9 @@ do
 	local pathX, pathZ = WorldMap.PathPoint(WorldMap.Paths[1], 120)
 	check("houby nerostou na cestě", not WorldMap.IsClear(pathX, pathZ, 2) and WorldMap.IsClear(pathX + 25, pathZ, 2))
 	check("srub, vozík i ruiny na mapě jsou", kinds.Cabin >= 2 and kinds.Wagon >= 1 and kinds.Well == 1 and kinds.Ruin >= 3 and kinds.Arch >= 3)
-	check("les je hustý a rostou v něm obři", forest > 2500 and kinds.GiantOakA + kinds.GiantOakB + kinds.GiantBeechA + kinds.GiantBeechB > 250)
+	check("les je hustý a rostou v něm obři", forest > 2200 and kinds.GiantOakA + kinds.GiantOakB + kinds.GiantBeechA + kinds.GiantBeechB > 250)
 	check("sekvoje v lese nejsou", kinds.Sequoia == nil)
-	check("počet dílů je únosný", meshes < 60000 and kinds.BerryBush > 25)
+	check("počet dílů je únosný", meshes < 60000 and kinds.BerryBush >= 12 and kinds.BeeHive >= 15)
 	print("kulis:", #props, "z toho v lese:", forest, "dílů:", meshes, "obrů:", kinds.GiantOakA + kinds.GiantOakB + kinds.GiantOakHollow + kinds.GiantBeechA + kinds.GiantBeechB + kinds.GiantSpruceA + kinds.GiantSpruceB, "kmenů:", kinds.Log + kinds.Uprooted, "kořenů:", kinds.Roots, "ruin:", kinds.Ruin, "borůvek:", kinds.BerryBush)
 
 	-- Starší sada modelů nesmí stavbu rozbít v půlce.

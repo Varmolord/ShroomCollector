@@ -9,9 +9,11 @@ local Services = script.Parent:WaitForChild("Services")
 local AuraService = require(Services:WaitForChild("AuraService"))
 local BackpackService = require(Services:WaitForChild("BackpackService"))
 local Economy = require(Services:WaitForChild("Economy"))
+local BeeService = require(Services:WaitForChild("BeeService"))
 local EnemyService = require(Services:WaitForChild("EnemyService"))
 local ForageService = require(Services:WaitForChild("ForageService"))
 local FruitTreeService = require(Services:WaitForChild("FruitTreeService"))
+local GearService = require(Services:WaitForChild("GearService"))
 local MushroomSpawner = require(Services:WaitForChild("MushroomSpawner"))
 local PlayerData = require(Services:WaitForChild("PlayerData"))
 local QuestService = require(Services:WaitForChild("QuestService"))
@@ -54,7 +56,11 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 	if action == "buy" then
 		return Economy.Buy(player, argument)
 	elseif action == "quest" then
-		return QuestService.Respond(player)
+		return QuestService.Respond(player, argument)
+	elseif action == "dropQuest" then
+		return QuestService.Drop(player)
+	elseif action == "buyGear" then
+		return GearService.Buy(player, argument)
 	elseif action == "sellGoods" then
 		return TraderService.Sell(player) > 0
 	elseif action == "buyGood" then
@@ -96,6 +102,8 @@ task.spawn(EnemyService.Run)
 task.spawn(FruitTreeService.Run)
 task.spawn(TraderService.Run)
 task.spawn(AuraService.Run)
+task.spawn(GearService.Run)
+task.spawn(BeeService.Run)
 
 while true do
 	task.wait(0.1)

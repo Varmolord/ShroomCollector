@@ -7,6 +7,7 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local Traders = require(ReplicatedStorage.Modules:WaitForChild("Traders"))
+local QuestGivers = require(ReplicatedStorage.Modules:WaitForChild("QuestGivers"))
 
 local Plates = {}
 
@@ -16,6 +17,7 @@ local BOSS_DISTANCE = 75
 local PERSON_DISTANCE = 90
 local PEOPLE = {
 	Merchant = { Name = "Mr. Porcini", Role = "Mushroom merchant", Icon = "Coin", Set = "Gold", Height = 13.4 },
+	FolkNettie = { Name = "Nettie", Role = "Leatherworker", Icon = "IconTag", Set = "Red", Height = 8.4 },
 	QuestMaster = { Name = "Barkley", Role = "Quests", Icon = "IconBook", Set = "Blue", Height = 8.8 },
 }
 
@@ -114,13 +116,18 @@ function Plates.Start()
 		if trader then
 			info = { Name = trader.Name, Role = "Buys " .. Traders.ZoneName(zone) .. " mushrooms", Icon = "Coin", Set = trader.Set, Height = trader.Height }
 		end
+		local giver = model:GetAttribute("Giver")
+		if giver and not info then
+			local who = QuestGivers.Get(giver)
+			info = { Name = who.Name, Role = "Quests", Icon = "IconBook", Set = who.Set, Height = who.Height }
+		end
 		if not info or not origin or people[model] then
 			return
 		end
 		people[model] = pin(origin * Vector3.new(0, info.Height * (model:GetAttribute("Scale") or 1), 0))
 		Plates.Person(people[model], info)
 	end
-	for _, tag in ipairs({ "Npc", "ZoneTrader" }) do
+	for _, tag in ipairs({ "Npc", "ZoneTrader", "Folk" }) do
 		CollectionService:GetInstanceAddedSignal(tag):Connect(addPerson)
 		CollectionService:GetInstanceRemovedSignal(tag):Connect(function(model)
 			if people[model] then

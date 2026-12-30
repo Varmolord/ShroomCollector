@@ -1,7 +1,8 @@
--- Rozhovor s Barkleym: nabídka úkolu, průběh a vyzvednutí odměny.
+-- Rozhovor se zadavatelem úkolů: nabídka úkolu, průběh a vyzvednutí odměny.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local QuestGivers = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("QuestGivers"))
 local WorldMap = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("WorldMap"))
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
@@ -16,10 +17,10 @@ local TEXTS = {
 	claim = "You did it! I knew I could count on you. Here, you've earned this.",
 	progress = "Not finished yet? No hurry. I'm not going anywhere.",
 }
-local BUTTONS = { offer = "Accept", claim = "Take reward", progress = "Okay" }
+local BUTTONS = { offer = "Accept", claim = "Take reward", progress = "Okay", busy = "Keep it" }
 
 function QuestDialog.Create(gui, action, onToggle)
-	local mode, speech = nil, 0
+	local mode, speech, talking = nil, 0, "Forest"
 
 	local window = New("Frame", {
 		Name = "QuestDialog",
@@ -34,7 +35,7 @@ function QuestDialog.Create(gui, action, onToggle)
 	}, { New("UIScale", { Name = "Scale" }) })
 	local base = Theme.Block({ Name = "Base", Position = UDim2.fromOffset(0, 28), Size = UDim2.new(1, 0, 0, 208), Parent = window }, Theme.Sets.Panel, 32, 8, 4)
 	local tag = Theme.Block({ Name = "Tag", Position = UDim2.fromOffset(34, 0), Size = UDim2.fromOffset(156, 54), ZIndex = 3, Parent = window }, Theme.Sets.Teal, 20, 6, 4)
-	Theme.Label({ Text = "Barkley", TextSize = 30, Outline = 3, Center = true, Size = UDim2.new(1, 0, 1, -6), Parent = tag })
+	local nameLabel = Theme.Label({ Name = "Speaker", Text = "Barkley", TextSize = 30, Outline = 3, Center = true, Size = UDim2.new(1, 0, 1, -6), Parent = tag })
 	local text = Theme.Text({ Name = "Text", Text = "", TextSize = 20, TextColor3 = Theme.White, Position = UDim2.fromOffset(34, 38), Size = UDim2.new(1, -68, 0, 64), Parent = base })
 	local slot = Theme.Block({ Name = "Target", Position = UDim2.fromOffset(32, 112), Size = UDim2.fromOffset(62, 62), Parent = base }, Theme.Sets.Blue, 18, 6)
 	local task_ = Theme.Label({ Name = "Task", Text = "", TextSize = 21, TextWrapped = true, Position = UDim2.fromOffset(108, 110), Size = UDim2.fromOffset(230, 64), Parent = base })
@@ -59,7 +60,7 @@ function QuestDialog.Create(gui, action, onToggle)
 			local character = Players.LocalPlayer.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			if window.Visible and root then
-				local camp = WorldMap.QuestCamp
+				local camp = WorldMap.Givers[talking]
 				if Vector3.new(root.Position.X - camp.X, 0, root.Position.Z - camp.Z).Magnitude > CLOSE_DISTANCE then
 					close()
 				end
@@ -77,8 +78,13 @@ function QuestDialog.Create(gui, action, onToggle)
 
 	return function(info)
 		mode = info.Mode
+		talking = info.Talking or "Forest"
+		local speaker, owner = QuestGivers.Get(talking), QuestGivers.Get(info.Giver or "Forest")
+		nameLabel.Text = speaker.Name
+		tag.Size = UDim2.fromOffset(math.max(156, #speaker.Name * 17 + 44), 54)
+		Theme.Paint(tag, Theme.Sets[speaker.Set])
 		-- Text se vypisuje postupně, jako když mluví.
-		text.Text = TEXTS[mode] or info.Text
+		text.Text = mode == "busy" and ("You're still helping " .. owner.Name .. ". One thing at a time! Finish that first, or drop it and come talk to me.") or TEXTS[mode] or info.Text
 		text.MaxVisibleGraphemes = 0
 		speech += 1
 		local id = speech
@@ -89,7 +95,7 @@ function QuestDialog.Create(gui, action, onToggle)
 				end
 				text.MaxVisibleGraphemes = count
 				if count % 6 == 1 then
-					Sounds.Play("TalkBarkley", Sounds.Vary(0.12))
+					Sounds.Play("TalkBarkley", speaker.Pitch * Sounds.Vary(0.12))
 				end
 				task.wait(0.025)
 			end
@@ -108,13 +114,18 @@ function QuestDialog.Create(gui, action, onToggle)
 		if handing then
 			text.Text = "Oh, you have some with you! I can take those now, so your backpack gets lighter."
 		end
-		if mode ~= "progress" or handing then
+		if mode == "busy" then
+			Theme.Button({ Name = "Drop", LayoutOrder = 1, Size = UDim2.fromOffset(190, 66), Parent = buttons }, Theme.Sets.Crimson, { Text = "Drop quest", TextSize = 24, Radius = 20 }, function()
+				action("dropQuest")
+				close()
+			end)
+		elseif mode ~= "progress" or handing then
 			Theme.Button({ Name = "Later", LayoutOrder = 1, Size = UDim2.fromOffset(150, 66), Parent = buttons }, Theme.Sets.Grey, { Text = "Later", TextSize = 26, Radius = 20 }, close)
 		end
 		Theme.Button({ Name = "Confirm", LayoutOrder = 2, Size = UDim2.fromOffset(220, 66), Parent = buttons }, Theme.Sets.Green, { Text = handing and ("Hand over " .. info.Ready) or BUTTONS[mode], TextSize = handing and 24 or 28, Radius = 20 }, function()
 			if mode == "offer" or mode == "claim" or handing then
 				Sounds.Play(mode == "claim" and "QuestDone" or "QuestAccept")
-				action("quest")
+				action("quest", talking)
 			end
 			close()
 		end)

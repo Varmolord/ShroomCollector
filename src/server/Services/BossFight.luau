@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BossAttacks = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("BossAttacks"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local AuraService = require(script.Parent:WaitForChild("AuraService"))
 
 local BossFight = {}
 
@@ -52,7 +53,7 @@ function BossFight.Points(attack, center, targets, ground, random)
 	return points
 end
 
-local function strike(players, attack, points, damage)
+local function strike(players, attack, points, damage, mushroomId)
 	for player in pairs(players) do
 		local target = getTarget(player)
 		if target then
@@ -60,6 +61,7 @@ local function strike(players, attack, points, damage)
 				if BossAttacks.Hits(attack, point, target.Root.Position) then
 					target.Humanoid:TakeDamage(damage) -- respektuje ochranu po oživení
 					Remotes.Effect:FireClient(player, "Hurt", { Position = target.Root.Position, Damage = damage })
+					AuraService.Give(player, mushroomId)
 					break
 				end
 			end
@@ -105,7 +107,7 @@ function BossFight.Setup(model, mushroomId, ground)
 			if not alive() then
 				break -- poražený boss už nikomu neublíží
 			end
-			strike(provoked, attack, points, attack.Damage)
+			strike(provoked, attack, points, attack.Damage, mushroomId)
 			if attack.Puddle then
 				task.spawn(function()
 					for _ = 1, attack.Puddle / PUDDLE_TICK do
@@ -113,7 +115,7 @@ function BossFight.Setup(model, mushroomId, ground)
 						if not alive() then
 							return
 						end
-						strike(provoked, attack, points, PUDDLE_DAMAGE)
+						strike(provoked, attack, points, PUDDLE_DAMAGE, mushroomId)
 					end
 				end)
 			end

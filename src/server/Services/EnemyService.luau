@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local EnemyData = require(Modules:WaitForChild("EnemyData"))
 local Progression = require(Modules:WaitForChild("Progression"))
+local Spawning = require(Modules:WaitForChild("Spawning"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
@@ -17,8 +18,7 @@ local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 local EnemyService = {}
 
 local TICK = 1 / 12
-local SPAWN_INTERVAL = 6
-local PER_PLAYER = 2
+local CHECK_INTERVAL = 2
 local MAX_TOTAL = 16
 local SPAWN_DISTANCE = { 45, 75 }
 local DESPAWN_DISTANCE = 150
@@ -29,6 +29,7 @@ local MIN_CLICK_INTERVAL = 0.07
 
 local enemies = {}
 local folder = nil
+local nextFor = setmetatable({}, { __mode = "k" }) -- [hráč] = kdy smí přijít další nepřítel
 
 local function flat(vector)
 	return Vector3.new(vector.X, 0, vector.Z)
@@ -257,13 +258,18 @@ end
 local function trySpawn(targets)
 	for _, target in ipairs(targets) do
 		local origin = target.Root.Position
+		local now = os.clock()
+		local plan = Spawning.Zones[WorldMap.ZoneAt(origin.X, origin.Z).Id].Enemies
+		if not plan or now < (nextFor[target.Player] or 0) then
+			continue
+		end
 		local nearby = 0
 		for _, enemy in ipairs(enemies) do
 			if (enemy.Position - origin).Magnitude < DESPAWN_DISTANCE then
 				nearby += 1
 			end
 		end
-		if nearby < PER_PLAYER and #enemies < MAX_TOTAL then
+		if nearby < plan.PerPlayer and #enemies < MAX_TOTAL then
 			for _ = 1, 8 do
 				local angle = math.random() * math.pi * 2
 				local distance = math.random(SPAWN_DISTANCE[1], SPAWN_DISTANCE[2])
@@ -272,6 +278,7 @@ local function trySpawn(targets)
 				local ground, normal = MushroomSpawner.GroundAt(x, z)
 				if zone and EnemyData.Squirrel.Zones[zone.Id] and ground and normal.Y > 0.8 and not EnemyService.IsSafe(x, z) then
 					spawn("Squirrel", ground)
+					nextFor[target.Player] = now + plan.Every * (0.7 + math.random() * 0.6)
 					break
 				end
 			end
@@ -288,7 +295,7 @@ function EnemyService.Run()
 		task.wait(TICK)
 		local targets = getTargets()
 		if os.clock() >= nextSpawn then
-			nextSpawn = os.clock() + SPAWN_INTERVAL
+			nextSpawn = os.clock() + CHECK_INTERVAL
 			trySpawn(targets)
 		end
 		for index = #enemies, 1, -1 do

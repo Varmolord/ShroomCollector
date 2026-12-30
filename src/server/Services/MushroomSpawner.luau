@@ -7,6 +7,7 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
 local Progression = require(Modules:WaitForChild("Progression"))
+local Spawning = require(Modules:WaitForChild("Spawning"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local BossHandler = require(script.Parent:WaitForChild("BossHandler"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
@@ -19,10 +20,8 @@ local CLICK_DISTANCE = 32
 local PLACEMENT_ATTEMPTS = 12
 local MIN_DISTANCE, MAX_DISTANCE = 14, 80 -- jak daleko od hráče houby rostou
 local NEARBY_RADIUS = 100
-local NEARBY_TARGET = 22 -- kolik hub má mít hráč kolem sebe
-local COOLDOWN = 2
-local FAST_COOLDOWN = 0.4 -- když je kolem hráče prázdno, třeba po příchodu do zóny
-local FAST_BELOW = 8
+local FAST_COOLDOWN = 0.6 -- když je kolem hráče prázdno, třeba po příchodu do zóny
+local FAST_BELOW = 5
 local ZONE_LIMIT = 170
 local CLEANUP_DISTANCE = 170
 local MIN_FLATNESS = 0.75 -- na strmých svazích houby nerostou
@@ -365,14 +364,14 @@ local function spawnFor(info, zone, container)
 			nearby += 1
 		end
 	end
-	if nearby < (zone.NearbyTarget or NEARBY_TARGET) and total < (zone.Limit or ZONE_LIMIT) then
+	if nearby < Spawning.Zones[zone.Id].Mushrooms.Nearby and total < ZONE_LIMIT then
 		local hasPass = Economy.HasRarityPass(info.Player)
 		local id = MushroomSpawner.Choose(zone.Mushrooms, counts, info.Data.Upgrades, hasPass, math.random())
 		if id then
 			grow(info.Position, zone, container, id)
 		end
 	end
-	return nearby < FAST_BELOW and FAST_COOLDOWN or COOLDOWN
+	return nearby < FAST_BELOW and FAST_COOLDOWN or Spawning.Zones[zone.Id].Mushrooms.Every
 end
 
 function MushroomSpawner.Run()

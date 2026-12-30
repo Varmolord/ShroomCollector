@@ -1,7 +1,10 @@
--- Úkoly od Barkleyho. Příběhové jdou po sobě, mezi nimi (a po nich) nabízí opakovatelné zakázky.
+-- Úkoly od Barkleyho a zadavatelů v biomech (QuestGivers). Příběhové jdou po sobě, mezi nimi (a po nich) nabízí opakovatelné zakázky.
 local Items = require(script.Parent:WaitForChild("Items"))
 local MushroomData = require(script.Parent:WaitForChild("MushroomData"))
 local Progression = require(script.Parent:WaitForChild("Progression"))
+local QuestGivers = require(script.Parent:WaitForChild("QuestGivers"))
+local Spawning = require(script.Parent:WaitForChild("Spawning"))
+local WorldMap = require(script.Parent:WaitForChild("WorldMap"))
 
 local Quests = {}
 
@@ -106,6 +109,56 @@ function Quests.Next(storyIndex, playerLevel, random)
 		Level = playerLevel,
 		Text = REPEATABLE_TEXT[random(#REPEATABLE_TEXT)],
 	}, nil, 0.5)
+end
+
+local zones = {}
+for _, zone in ipairs(WorldMap.Zones) do
+	zones[zone.Id] = zone
+end
+
+-- Co se v zóně dá nasbírat na zakázku: její houby kromě bossů a nejvzácnějších a plody jejích keřů.
+local function jobTargets(zone, playerLevel)
+	local options = {}
+	for index, entry in ipairs(zone.Mushrooms) do
+		local mushroom = MushroomData[entry.id]
+		if index <= 4 and mushroom.RarityLevel <= 4 and not mushroom.MinHP and mushroom.Level <= playerLevel then
+			table.insert(options, entry.id)
+		end
+	end
+	for _, plant in ipairs(Spawning.Zones[zone.Id].Plants) do
+		local id = Spawning.Bushes[plant[1]]
+		if id and Items.Get(id).Level <= playerLevel then
+			table.insert(options, id)
+		end
+	end
+	return options
+end
+
+-- Další úkol zadavatele v biomu. progress = kolik jeho úkolů už hráč splnil.
+function Quests.NextAt(giverId, progress, playerLevel, random)
+	local giver, zone = QuestGivers.Get(giverId), zones[giverId]
+	local story = giver.Quests[progress + 1]
+	local quest
+	if story and playerLevel >= zone.Level + story.Level then
+		quest = create({ Kind = story.Kind, Target = story.Target, Goal = story.Goal, Text = story.Text, Level = zone.Level + story.Level }, progress + 1, 1)
+	else
+		local options = jobTargets(zone, playerLevel)
+		local id = options[random(#options)]
+		local bush = not Items.IsMushroom(id)
+		quest = create({
+			Kind = "Collect",
+			Target = id,
+			Goal = bush and 4 + 2 * random(4) or 8 + 4 * random(4),
+			Level = math.min(playerLevel, zone.Level + 6),
+			Text = giver.Jobs[random(#giver.Jobs)],
+		}, nil, 0.5)
+	end
+	quest.Giver = giverId
+	return quest
+end
+
+function Quests.GiverOf(quest)
+	return QuestGivers.Get(quest.Giver or "Forest")
 end
 
 return Quests

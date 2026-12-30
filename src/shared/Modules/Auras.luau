@@ -1,30 +1,32 @@
 -- Co kolem hub létá a jaký efekt dají hráči, který k nim přijde.
+local MushroomData = require(script.Parent:WaitForChild("MushroomData"))
+
 local Auras = {}
 
 local rgb = Color3.fromRGB
 local RAINBOW = { rgb(238, 66, 86), rgb(255, 138, 46), rgb(255, 210, 31), rgb(95, 194, 74), rgb(61, 149, 220), rgb(167, 88, 224) }
 
--- Efekty na hráči. Linger = kolik sekund vydrží po odchodu.
+-- Efekty na hráči. Jak dlouho působí, počítá Auras.Duration.
 -- Heal a Damage jsou životy za sekundu, Speed a Jump přídavek (0.2 = o 20 %), Value a XP násobí odměnu za sběr.
 Auras.Status = {
-	Love = { Name = "In love", Text = "Healing", Heal = 3, Linger = 6 },
-	Reborn = { Name = "Phoenix warmth", Text = "Fast healing", Heal = 6, Linger = 5 },
-	Sugar = { Name = "Sugar rush", Text = "+20% speed", Speed = 0.2, Linger = 8 },
-	Flutter = { Name = "Butterflies", Text = "Higher jumps", Jump = 0.5, Linger = 7 },
-	Moonwalk = { Name = "Moonwalk", Text = "Much higher jumps", Jump = 1.2, Linger = 7 },
-	Orbit = { Name = "In orbit", Text = "Faster, higher jumps", Speed = 0.12, Jump = 0.8, Linger = 8 },
-	Colorful = { Name = "Colourful", Text = "+12% speed", Speed = 0.12, Linger = 8 },
-	Tingly = { Name = "Tingly", Text = "Higher jumps", Jump = 0.35, Linger = 5 },
-	Creepy = { Name = "Being watched", Text = "You want to run", Speed = 0.15, Linger = 4 },
-	Lucky = { Name = "Golden touch", Text = "Mushrooms worth +25%", Value = 1.25, Linger = 15 },
-	Focus = { Name = "Clear mind", Text = "+50% XP from picking", XP = 1.5, Linger = 12 },
-	Starlight = { Name = "Starlight", Text = "+100% XP from picking", XP = 2, Linger = 12 },
-	Bright = { Name = "Glowing", Text = "You light up the dark", Light = rgb(255, 184, 77), Linger = 20 },
-	Chilly = { Name = "Chilly", Text = "15% slower", Speed = -0.15, Linger = 2 },
-	Muddy = { Name = "Stuck in mud", Text = "25% slower", Speed = -0.25, Linger = 1.5 },
-	Pulled = { Name = "Pulled by the void", Text = "20% slower", Speed = -0.2, Linger = 1.5 },
-	Poisoned = { Name = "Poisoned", Text = "Losing health", Damage = 3, Linger = 2 },
-	Burning = { Name = "Too hot", Text = "Losing health", Damage = 4, Linger = 1.5 },
+	Love = { Name = "In love", Text = "Healing", Heal = 3 },
+	Reborn = { Name = "Phoenix warmth", Text = "Fast healing", Heal = 6 },
+	Sugar = { Name = "Sugar rush", Text = "+20% speed", Speed = 0.2 },
+	Flutter = { Name = "Butterflies", Text = "Higher jumps", Jump = 0.5 },
+	Moonwalk = { Name = "Moonwalk", Text = "Much higher jumps", Jump = 1.2 },
+	Orbit = { Name = "In orbit", Text = "Faster, higher jumps", Speed = 0.12, Jump = 0.8 },
+	Colorful = { Name = "Colourful", Text = "+12% speed", Speed = 0.12 },
+	Tingly = { Name = "Tingly", Text = "Higher jumps", Jump = 0.35 },
+	Creepy = { Name = "Being watched", Text = "You want to run", Speed = 0.15 },
+	Lucky = { Name = "Golden touch", Text = "Mushrooms worth +25%", Value = 1.25 },
+	Focus = { Name = "Clear mind", Text = "+50% XP from picking", XP = 1.5 },
+	Starlight = { Name = "Starlight", Text = "+100% XP from picking", XP = 2 },
+	Bright = { Name = "Glowing", Text = "You light up the dark", Light = rgb(255, 184, 77) },
+	Chilly = { Name = "Chilly", Text = "15% slower", Speed = -0.15 },
+	Muddy = { Name = "Stuck in mud", Text = "25% slower", Speed = -0.25 },
+	Pulled = { Name = "Pulled by the void", Text = "20% slower", Speed = -0.2 },
+	Poisoned = { Name = "Poisoned", Text = "Losing health", Damage = 3 },
+	Burning = { Name = "Too hot", Text = "Losing health", Damage = 4 },
 }
 Auras.Radius = 9 -- od kraje houby
 Auras.SafeHealth = 20 -- pod tolik životů houby hráče nedostanou
@@ -73,9 +75,9 @@ Auras.List = {
 	Tower = { Item = "MiniPetal", Count = 5, Motion = "Fall", Size = 0.35, Colors = { rgb(255, 198, 46), rgb(167, 88, 224) } },
 	Jewel = { Item = "Ball", Count = 8, Motion = "Swarm", Size = 0.2, Colors = { rgb(255, 179, 214), rgb(255, 198, 46) }, Glow = true, Status = "Focus" },
 	Click = { Item = "Ball", Count = 6, Motion = "Rise", Size = 0.3, Colors = { rgb(216, 240, 184) } },
-	Yeti = { Item = "MiniFlake", Count = 12, Motion = "Fall", Size = 0.7 },
+	Yeti = { Item = "MiniFlake", Count = 12, Motion = "Fall", Size = 0.7, Status = "Chilly" },
 	King = { Item = "Ball", Count = 9, Motion = "Orbit", Size = 0.35, Colors = { rgb(255, 198, 46) }, Glow = true },
-	Witch = { Item = "Ball", Count = 9, Motion = "Rise", Size = 0.35, Colors = { rgb(170, 240, 40), rgb(167, 88, 224) }, Glow = true },
+	Witch = { Item = "Ball", Count = 9, Motion = "Rise", Size = 0.35, Colors = { rgb(170, 240, 40), rgb(167, 88, 224) }, Glow = true, Status = "Poisoned" },
 }
 
 function Auras.StatusOf(mushroomId)
@@ -83,9 +85,60 @@ function Auras.StatusOf(mushroomId)
 	return aura and aura.Status and Auras.Status[aura.Status]
 end
 
--- Efekt, který hráč právě má. Vrací popis, nebo nil.
+-- Škodí efekt hráči?
+function Auras.IsBad(status)
+	return status.Damage ~= nil or (status.Speed or 0) < 0
+end
+
+-- Jak dlouho efekt působí po tom, co hráč od houby odejde. Čím vzácnější (a u bossů těžší) houba, tím déle.
+function Auras.Duration(mushroomId)
+	local status, data = Auras.StatusOf(mushroomId), MushroomData[mushroomId]
+	local seconds = Auras.IsBad(status) and 3 + 2 * data.RarityLevel or 8 + 5 * data.RarityLevel
+	return math.floor(seconds * (data.MinHP and 1.5 or 1) + 0.5)
+end
+
+-- Efekty se hráči posílají jako text "id,konec,délka;id,konec,délka", konec je serverový čas.
+function Auras.Encode(effects)
+	local parts = {}
+	for _, effect in ipairs(effects) do
+		table.insert(parts, string.format("%s,%.1f,%d", effect.Id, effect.Until, effect.Total))
+	end
+	return table.concat(parts, ";")
+end
+
+-- Právě působící efekty: { Id, Status, Left, Total, Until }.
+function Auras.Effects(player)
+	local result = {}
+	local now = workspace:GetServerTimeNow()
+	for id, ending, total in (player:GetAttribute("Effects") or ""):gmatch("(%w+),([%d%.]+),(%d+)") do
+		local left = tonumber(ending) - now
+		if left > 0 and Auras.StatusOf(id) then
+			table.insert(result, { Id = id, Status = Auras.StatusOf(id), Left = left, Total = tonumber(total), Until = tonumber(ending) })
+		end
+	end
+	return result
+end
+
+-- Všechny efekty dohromady: rychlosti, skoky, léčení a zranění se sčítají, násobiče berou ten vyšší. Bez efektu nil.
 function Auras.Active(player)
-	return Auras.StatusOf(player:GetAttribute("Aura"))
+	local effects = Auras.Effects(player)
+	if #effects == 0 then
+		return nil
+	end
+	local sum = {}
+	for _, effect in ipairs(effects) do
+		for name, value in pairs(effect.Status) do
+			if name == "Speed" or name == "Jump" or name == "Heal" or name == "Damage" then
+				sum[name] = (sum[name] or 0) + value
+			elseif name == "Value" or name == "XP" then
+				sum[name] = math.max(sum[name] or 1, value)
+			end
+		end
+	end
+	if sum.Speed then
+		sum.Speed = math.clamp(sum.Speed, -0.45, 0.45)
+	end
+	return sum
 end
 
 -- Kde je drobnost číslo index v čase t. radius a height popisují houbu (nebo hráče). Vrací posun, natočení a velikost 0 až 1.

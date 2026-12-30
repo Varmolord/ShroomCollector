@@ -22,7 +22,7 @@ local function update()
 	humanoid.JumpPower, humanoid.JumpHeight = jumpPower * math.sqrt(jump), jumpHeight * jump
 	local slide = 1 + (player:GetAttribute("SlimeBoost") or 0) -- šnečí sliz
 	local shouldRun = held and humanoid.MoveDirection.Magnitude > 0
-	humanoid.WalkSpeed = ((shouldRun and Configuration.RunSpeed or Configuration.WalkSpeed) + bonus) * slide * (1 + (status and status.Speed or 0))
+	humanoid.WalkSpeed = ((shouldRun and Configuration.RunSpeed or Configuration.WalkSpeed) + bonus) * slide * (1 + (status and status.Speed or 0)) * (1 - (player:GetAttribute("ClimateSlow") or 0))
 	if shouldRun ~= running then
 		running = shouldRun
 		TweenService:Create(
@@ -43,5 +43,7 @@ ContextActionService:SetTitle(ACTION, "Run")
 humanoid:GetPropertyChangedSignal("MoveDirection"):Connect(update)
 player:GetAttributeChangedSignal("SpeedBonus"):Connect(update)
 player:GetAttributeChangedSignal("SlimeBoost"):Connect(update)
+player:GetAttributeChangedSignal("Effects"):Connect(update)
+player:GetAttributeChangedSignal("ClimateSlow"):Connect(update)
 player:GetAttributeChangedSignal("Aura"):Connect(update)
 update()

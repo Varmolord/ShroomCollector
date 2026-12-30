@@ -6,6 +6,7 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Auras = require(Modules:WaitForChild("Auras"))
 local Gamepasses = require(Modules:WaitForChild("Gamepasses"))
+local Gear = require(Modules:WaitForChild("Gear"))
 local Items = require(Modules:WaitForChild("Items"))
 local Progression = require(Modules:WaitForChild("Progression"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
@@ -257,7 +258,7 @@ end
 -- Proč kupec nic nekoupil.
 local function refusal(data, kind, zoneId, sale)
 	if sale.Kept > 0 then
-		return "Those are for Barkley's quest"
+		return "Those are for " .. Quests.GiverOf(data.Quests.Active).Name .. "'s quest"
 	elseif not next(data.Inventory) then
 		return "Your backpack is empty. Go pick something in the forest"
 	elseif kind == "Goods" then
@@ -294,7 +295,7 @@ function Economy.SellAll(player, kind, zoneId)
 		Economy.Popup(player, "Traders in the zones would have paid " .. missed .. " more", "info")
 	end
 	if sale.Kept > 0 then
-		Economy.Popup(player, "Kept " .. sale.Kept .. " for Barkley's quest", "info")
+		Economy.Popup(player, "Kept " .. sale.Kept .. " for " .. Quests.GiverOf(data.Quests.Active).Name .. "'s quest", "info")
 	end
 	return coins
 end
@@ -337,6 +338,24 @@ function Economy.BuyGood(player, id)
 		data.Owned[id] = true
 	end
 	dirty[player] = true
+	return true
+end
+
+-- Nákup výbavy u Nettie. Vzdálenost hlídá GearService.
+function Economy.BuyGear(player, id)
+	local data = PlayerData.Get(player)
+	local item = type(id) == "string" and Gear.Get(id)
+	if not data or not item or data.Owned[Gear.Key(id)] then
+		return false
+	end
+	if data.Coins < item.Cost then
+		warnPopup(player, "You need " .. (item.Cost - data.Coins) .. " more coins")
+		return false
+	end
+	data.Coins -= item.Cost
+	data.Owned[Gear.Key(id)] = true
+	dirty[player] = true
+	Economy.Popup(player, "Nettie: Fits you perfectly! You'll wear the " .. item.Name:lower() .. " whenever you need it", "good")
 	return true
 end
 

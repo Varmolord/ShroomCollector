@@ -13,6 +13,7 @@ local Sale = require(Modules:WaitForChild("Sale"))
 local Traders = require(Modules:WaitForChild("Traders"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
+local QuestGivers = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("QuestGivers"))
 local MapView = require(script.Parent:WaitForChild("MapView"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -169,7 +170,8 @@ function render.Bag(body, side, state, _, view)
 		Theme.Label({ LayoutOrder = 5, Text = entry.Count == 1 and "for one" or ("for all " .. entry.Count), TextSize = 17, TextColor3 = Theme.Muted, Center = true, Size = UDim2.new(1, 0, 0, 20), Parent = frame })
 		-- Kdo dá nejvíc, případně že je věc slíbená Barkleymu.
 		if state.Quest and state.Quest.Target == selected and state.Quest.Kind == "Collect" then
-			line(frame, 6, "QuestMaster", "Barkley is waiting")
+			local giver = QuestGivers.Get(state.Quest.Giver or "Forest")
+			line(frame, 6, giver.Model, giver.Name .. " is waiting")
 		elseif Items.IsMushroom(selected) then
 			local buyer = Traders.Best(selected)[1] or Traders.Village
 			line(frame, 6, buyer == Traders.Village and "Merchant" or "Trader" .. buyer, "Sell to " .. Traders.List[buyer].Name)

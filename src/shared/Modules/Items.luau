@@ -160,6 +160,55 @@ Items.Goods = {
 	},
 }
 
+-- Další plody: { jméno, odkud je, strom, level, cena od-do, zkušenosti od-do, barva }.
+local MORE = {
+	{ "Raspberry", "Raspberries", "Raspberry bushes", false, 1, 10, 22, 4, 7, Color3.fromRGB(224, 50, 90) },
+	{ "Strawberry", "Strawberries", "Strawberry patches", false, 1, 14, 28, 5, 8, Color3.fromRGB(232, 38, 60) },
+	{ "Elderberry", "Elderberries", "Elderberry shrubs", false, 2, 18, 34, 6, 9, Color3.fromRGB(44, 30, 70) },
+	{ "Frostberry", "Frostberries", "Frostberry bushes", false, 3, 30, 60, 10, 16, Color3.fromRGB(127, 216, 255) },
+	{ "PricklyPear", "Prickly pears", "Prickly pear cacti", false, 6, 55, 110, 20, 30, Color3.fromRGB(224, 64, 110) },
+	{ "SeaGrape", "Sea grapes", "Sea grape bushes", false, 8, 80, 150, 26, 38, Color3.fromRGB(138, 95, 192) },
+	{ "Glowberry", "Glowberries", "Glowberry bushes", false, 10, 110, 220, 34, 50, Color3.fromRGB(255, 138, 240) },
+	{ "Blackberry", "Blackberries", "Blackberry bushes", false, 15, 140, 280, 48, 70, Color3.fromRGB(58, 37, 80) },
+	{ "Cranberry", "Cranberries", "Cranberry bogs", false, 15, 160, 310, 52, 76, Color3.fromRGB(200, 33, 60) },
+	{ "Rosehip", "Rosehips", "Wild rose bushes", false, 20, 260, 480, 86, 126, Color3.fromRGB(240, 86, 46) },
+	{ "Grapes", "Grapes", "Royal vineyards", false, 24, 340, 640, 110, 160, Color3.fromRGB(122, 63, 168) },
+	{ "Emberberry", "Emberberries", "Ember bushes", false, 28, 420, 800, 140, 200, Color3.fromRGB(255, 138, 42) },
+	{ "Starberry", "Starberries", "Starberry bushes", false, 33, 700, 1300, 230, 320, Color3.fromRGB(255, 232, 138) },
+	{ "BeeHoney", "Honey", "Bee hives", false, 1, 60, 120, 14, 22, Color3.fromRGB(255, 181, 46) },
+	{ "Chestnut", "Chestnut", "Chestnut trees", "Chestnut tree", 1, 20, 38, 5, 9, Color3.fromRGB(122, 66, 36) },
+	{ "SnowPear", "Snow pear", "Snow pear trees", "Snow pear tree", 3, 36, 70, 11, 18, Color3.fromRGB(214, 236, 246) },
+	{ "Fig", "Fig", "Fig trees", "Fig tree", 6, 70, 140, 22, 34, Color3.fromRGB(108, 60, 110) },
+	{ "Lemon", "Lemon", "Lemon trees", "Lemon tree", 6, 60, 120, 20, 32, Color3.fromRGB(250, 214, 50) },
+	{ "PalmNut", "Coconut", "Coconut palms", "Coconut palm", 8, 95, 180, 28, 42, Color3.fromRGB(122, 79, 48) },
+	{ "Mango", "Mango", "Mango trees", "Mango tree", 8, 100, 190, 30, 44, Color3.fromRGB(255, 160, 60) },
+	{ "Orange", "Orange", "Orange trees", "Orange tree", 10, 130, 250, 38, 56, Color3.fromRGB(255, 140, 30) },
+	{ "Pawpaw", "Pawpaw", "Pawpaw trees", "Pawpaw tree", 15, 180, 340, 56, 82, Color3.fromRGB(168, 190, 70) },
+	{ "Peach", "Peach", "Peach trees", "Peach tree", 20, 300, 560, 94, 136, Color3.fromRGB(255, 176, 130) },
+	{ "Pomegranate", "Pomegranate", "Pomegranate trees", "Pomegranate tree", 24, 380, 720, 118, 170, Color3.fromRGB(204, 46, 66) },
+	{ "Dragonfruit", "Dragonfruit", "Dragonfruit trees", "Dragonfruit tree", 28, 500, 950, 150, 215, Color3.fromRGB(236, 50, 130) },
+	{ "Starfruit", "Starfruit", "Starfruit trees", "Starfruit tree", 33, 850, 1600, 250, 345, Color3.fromRGB(250, 220, 90) },
+}
+for _, info in ipairs(MORE) do
+	local id, tree, color = info[1], info[4], info[10]
+	Items.Goods[id] = {
+		Name = info[2],
+		Source = info[3],
+		Tree = tree or nil,
+		Level = info[5],
+		Rarity = tree and "Tree fruit" or "Forest fruit",
+		RarityColor = color:Lerp(Color3.new(0, 0, 0), 0.25),
+		RarityLevel = math.clamp(1 + math.floor(info[5] / 10), 1, 4),
+		MinValue = info[6],
+		MaxValue = info[7],
+		RewardData = { XP = { Min = info[8], Max = info[9] } },
+		Round = true,
+		CapColor = color,
+		StemColor = Color3.fromRGB(98, 160, 70),
+	}
+	table.insert(Items.GoodsOrder, #Items.GoodsOrder - #Items.LostOrder + 1, id)
+end
+
 -- Kategorie v Dexu. Bossové jsou houby s životy.
 function Items.Category(id)
 	local mushroom = MushroomData[id]

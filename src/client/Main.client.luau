@@ -5,6 +5,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Ui = script.Parent:WaitForChild("Ui")
 local Ambience = require(Ui:WaitForChild("Ambience"))
+local Auras = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Auras"))
+local Bees = require(Ui:WaitForChild("Bees"))
+local Folk = require(Ui:WaitForChild("Folk"))
+local GearShop = require(Ui:WaitForChild("GearShop"))
 local Mood = require(Ui:WaitForChild("Mood"))
 local AuraFx = require(Ui:WaitForChild("AuraFx"))
 local Barriers = require(Ui:WaitForChild("Barriers"))
@@ -90,6 +94,8 @@ hud = Hud.Create(gui, function(name)
 end, action)
 local shop = TraderShop.Create(gui, action, onToggle("Trader"))
 closers.Trader = shop.Close
+local gearShop = GearShop.Create(gui, action, onToggle("Gear"))
+closers.Gear = gearShop.Close
 local openQuest, closeQuest = QuestDialog.Create(gui, action, onToggle("Quest"))
 closers.Quest = closeQuest
 Guide.Create(gui)
@@ -104,7 +110,7 @@ Coins.Arrived = function(player, kind, position)
 end
 
 -- Na malých displejích se UI zmenší, na velkých mírně zvětší. Okna se navíc musí vejít na výšku celá.
-local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true }
+local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true }
 local function rescale()
 	local size = workspace.CurrentCamera.ViewportSize
 	local hudScale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.65, 1.3)
@@ -121,6 +127,8 @@ local function onState(state)
 	hud.Update(state)
 	updatePanel(state)
 	shop.Update(state)
+	gearShop.Update(state)
+	Mood.Owned = state.Owned
 	updateBanner(state)
 	celebrate.Update(state)
 	Prompts.Update(state)
@@ -133,18 +141,24 @@ Remotes.NotifyNewMushroom.OnClientEvent:Connect(celebrate.Found)
 Remotes.Effect.OnClientEvent:Connect(function(kind, info)
 	if kind == "OpenTrader" then
 		shop.Open()
+	elseif kind == "OpenGear" then
+		gearShop.Open()
 	else
 		Effects.Play(kind, info)
 	end
 end)
 Remotes.Quest.OnClientEvent:Connect(function(info)
-	Npcs.PlayQuest(info.Mode)
+	if (info.Talking or "Forest") == "Forest" and info.Mode ~= "busy" then
+		Npcs.PlayQuest(info.Mode)
+	end
 	openQuest(info)
 end)
 Sounds.Start()
 Guide.Start()
 Effects.StartRainbow()
 Npcs.Start()
+Folk.Start()
+Bees.Start()
 ZoneTraders.Start()
 Creatures.Start()
 Trader.Start()
@@ -154,7 +168,16 @@ Trees.Start()
 Plates.Start()
 Shrooms.Start()
 BossFx.Start()
-AuraFx.Start(hud.ShowAura)
+AuraFx.Start()
+-- Efekty hub a výdrž v zimě a horku se na obrazovce obnovují průběžně.
+task.spawn(function()
+	local player = Players.LocalPlayer
+	while true do
+		hud.UpdateEffects(Auras.Effects(player))
+		hud.UpdateComfort(player:GetAttribute("Climate"), player:GetAttribute("Comfort") or 100)
+		task.wait(0.2)
+	end
+end)
 Prompts.Start()
 Slime.Start(hud.UpdateSlime)
 

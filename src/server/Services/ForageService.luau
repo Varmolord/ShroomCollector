@@ -1,4 +1,4 @@
--- Borůvkové keře a věci ležící na zemi (třeba žaludy po veverkách).
+-- Keře s plody a věci ležící na zemi (třeba žaludy po veverkách).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6,12 +6,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local FruitModels = require(Modules:WaitForChild("FruitModels"))
 local Items = require(Modules:WaitForChild("Items"))
+local Spawning = require(Modules:WaitForChild("Spawning"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
 
 local ForageService = {}
 
-local REGROW_SECONDS = 75
 local HANDFULS = 2 -- kolik hrstí borůvek dá jeden keř
 local DROP_SECONDS = 45
 local MAX_DROPS = 120
@@ -30,7 +30,8 @@ end
 local function setupBush(bush)
 	local prompt = bush:FindFirstChildWhichIsA("ProximityPrompt", true)
 	local berries = bush:FindFirstChild("Berries")
-	if not prompt or not berries then
+	local id = bush:GetAttribute("Item") or "Blueberry"
+	if not prompt or not berries or not Items.Get(id) then
 		return
 	end
 	prompt.Triggered:Connect(function(player)
@@ -39,18 +40,18 @@ local function setupBush(bush)
 		end
 		local picked = 0
 		for _ = 1, HANDFULS do
-			local value = roll("Blueberry")
-			if Economy.Collect(player, "Blueberry", value) then
+			local value = roll(id)
+			if Economy.Collect(player, id, value) then
 				picked += value
 			end
 		end
 		if picked == 0 then
 			return -- plný batoh, keř zůstává
 		end
-		showCollect(player, berries.Position, "Blueberry", picked)
+		showCollect(player, berries.Position, id, picked)
 		prompt.Enabled = false
 		berries.Transparency = 1
-		task.delay(REGROW_SECONDS, function()
+		task.delay(Spawning.BushRegrow, function()
 			berries.Transparency = 0
 			prompt.Enabled = true
 		end)

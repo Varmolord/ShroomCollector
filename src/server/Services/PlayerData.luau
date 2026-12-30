@@ -21,7 +21,7 @@ local TEMPLATE = {
 	Upgrades = {}, -- [id vylepšení] = úroveň
 	Owned = {}, -- [id zboží od Shelbyho] = true
 	Slime = 0, -- skleničky šnečího slizu
-	Quests = { Story = 1 }, -- Active = právě přijatý úkol
+	Quests = { Story = 1, Zones = {} }, -- Active = právě přijatý úkol, Zones = [biom] = kolik úkolů má hráč hotových
 	Stats = { Collected = 0, CoinsEarned = 0, Bosses = 0 },
 }
 

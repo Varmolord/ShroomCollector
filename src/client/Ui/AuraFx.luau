@@ -136,8 +136,7 @@ local function refresh()
 	end
 end
 
--- onStatus dostane id houby, jejíž efekt místní hráč právě má, nebo nil.
-function AuraFx.Start(onStatus)
+function AuraFx.Start()
 	folder = Instance.new("Folder")
 	folder.Name = "Auras"
 	folder.Parent = workspace
@@ -158,10 +157,6 @@ function AuraFx.Start(onStatus)
 				update(swarm, swarm.Base, swarm.Radius, swarm.Height, now)
 			end
 		end
-	end)
-	local player = Players.LocalPlayer
-	player:GetAttributeChangedSignal("Aura"):Connect(function()
-		onStatus(player:GetAttribute("Aura"))
 	end)
 end
 
