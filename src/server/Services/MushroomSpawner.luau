@@ -411,7 +411,7 @@ local function cleanup(containers, players)
 			local position = model:GetPivot().Position
 			local near = false
 			for _, info in ipairs(players) do
-				if flatDistance(info.Position, position) < CLEANUP_DISTANCE then
+				if flatDistance(info.Position, position) < CLEANUP_DISTANCE or flatDistance(MushroomSpawner.Origin(info.Position), position) < CLEANUP_DISTANCE then
 					near = true
 					break
 				end
