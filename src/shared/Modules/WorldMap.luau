@@ -724,9 +724,12 @@ WorldMap.Buildings = {
 	{ Model = "Store", X = 20, Z = -58, Yaw = -19, Radius = 17 },
 	{ Model = "Fishery", X = 14, Z = -84, Yaw = 180, Radius = 17 },
 	{ Model = "Shrine", X = -44, Z = -27, Yaw = 58, Radius = 11 },
+	{ Model = "Kitchen", X = 42, Z = -30, Yaw = -54, Radius = 9 },
 	{ Model = "Market", X = -32, Z = 34, Yaw = 137, Radius = 13 },
 	{ Model = "Fountain", X = -18, Z = -12, Yaw = 0, Radius = 9 },
 }
+-- Kotlík na vaření pod přístřeškem.
+WorldMap.Kitchen = { X = 42, Z = -30, Yaw = -54 }
 -- Velvet vylepšuje výbavu v kruhu z kamenů.
 WorldMap.Velvet = { X = -44, Z = -27, Yaw = 58 }
 WorldMap.Nettie = { X = -47, Z = 13, Yaw = 90 }

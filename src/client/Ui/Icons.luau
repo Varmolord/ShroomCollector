@@ -6,6 +6,7 @@ local Equipment = require(Modules:WaitForChild("Equipment"))
 local FruitModels = require(Modules:WaitForChild("FruitModels"))
 local Items = require(Modules:WaitForChild("Items"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
+local MealModels = require(Modules:WaitForChild("MealModels"))
 local Variants = require(Modules:WaitForChild("Variants"))
 local WeaponModels = require(Modules:WaitForChild("WeaponModels"))
 
@@ -34,6 +35,7 @@ local SPOTS = {
 local GOODS = { Blueberry = "IconBerries", Acorn = "Acorn" }
 -- Odkud se model fotí: natočení do strany, náklon a kolik místa zabere.
 local VIEWS = {
+	Meal = { 0.3, 0.42, 1 },
 	Merchant = { 0.3, 0.08, 1 }, QuestMaster = { 0.3, 0.08, 1 }, Trader = { 0.6, 0.12, 1 }, ArrowSign = { 0.35, 0.1, 1 }, Stall = { 0.5, 0.2, 1 },
 	PackSatchel = { 0.5, 0.2, 1 }, PackLeaf = { 0.5, 0.2, 1 }, PackCap = { 0.5, 0.2, 1 }, PackBasket = { 0.5, 0.35, 1 }, PackExplorer = { 0.5, 0.2, 1 }, PackRoyal = { 0.5, 0.2, 1 },
 	IconTag = { 0.45, 0.18, 1 }, IconGear = { 0.35, 0.14, 1 }, Coin = { 0.35, 0.12, 1 }, CoinSack = { 0.3, 0.25, 1 }, CoinPouch = { 0.3, 0.25, 1 },
@@ -299,6 +301,16 @@ function Icons.Supply(id, properties)
 	return show(id, Icons.BuildSupply(id), properties)
 end
 
+-- Samotný model věci bez rámečku (pro Ui/CraftScene).
+function Icons.TakeModel(frame)
+	local model = frame:FindFirstChildOfClass("Model")
+	if model then
+		model.Parent = nil
+	end
+	frame:Destroy()
+	return model
+end
+
 -- Kus výbavy, nebo jen jméno jeho základu.
 function Icons.Gear(item, properties)
 	-- Zbraně se fotí čelem, štíty svou lícovou stranou.
@@ -358,9 +370,9 @@ function Icons.Item(id, properties, hidden)
 	if Items.IsMushroom(id) then
 		return Icons.Mushroom(id, properties, hidden)
 	end
-	local name = GOODS[id] or Items.Get(id).Icon
+	local name = GOODS[id] or Items.Get(id).Icon or Items.Get(id).Meal and "Meal"
 	local source = name and template(name)
-	local model = name and (source and source:Clone()) or not name and FruitModels.Create(id) or nil
+	local model = name == "Meal" and MealModels.Build(id) or name and (source and source:Clone()) or not name and FruitModels.Create(id) or nil
 	dye(model, Items.Get(id).Tint)
 	for _, part in ipairs(hidden and model and model:GetDescendants() or {}) do
 		if part:IsA("BasePart") then
@@ -368,7 +380,7 @@ function Icons.Item(id, properties, hidden)
 		end
 	end
 	local frame = show(name or "Fruit", model, properties)
-	if not name then
+	if not name or name == "Meal" then
 		frame:SetAttribute("Fruit", id)
 	end
 	if hidden then

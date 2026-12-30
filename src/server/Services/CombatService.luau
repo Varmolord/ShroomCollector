@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Auras = require(Modules:WaitForChild("Auras"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Progression = require(Modules:WaitForChild("Progression"))
 local WeaponModels = require(Modules:WaitForChild("WeaponModels"))
@@ -40,7 +41,8 @@ end
 function CombatService.EnergyOf(player)
 	local state, data, now = stateOf(player), PlayerData.Get(player), os.clock()
 	local most = Progression.MaxEnergy(data)
-	state.Energy = math.min(most, state.Energy + (now - state.At) * Weapons.Energy.Regen)
+	local boost = Auras.Active(player)
+	state.Energy = math.min(most, state.Energy + (now - state.At) * Weapons.Energy.Regen * (boost and boost.Energy or 1))
 	state.At = now
 	return state.Energy, most
 end
@@ -81,7 +83,8 @@ local function strike(player, target, kind, factor, direction)
 	if not data or not targets[target] then
 		return
 	end
-	local damage, crit = CombatService.Damage(data, kind, factor, target.Level)
+	local boost = Auras.Active(player)
+	local damage, crit = CombatService.Damage(data, kind, factor * (boost and boost.Power or 1), target.Level)
 	local dealt = target.Hit(player, damage, crit, { Push = kind.Push, Direction = direction })
 	local _, humanoid = bodyOf(player)
 	local leech = Equipment.Stat(data, "Leech")
@@ -245,7 +248,8 @@ function CombatService.Hurt(player, humanoid, damage)
 			CombatService.Block(player, false) -- na další ránu už nezbyly síly
 		end
 	end
-	damage = math.max(1, math.floor(damage + 0.5))
+	local boost = Auras.Active(player)
+	damage = math.max(1, math.floor(damage * (1 - (boost and boost.Guard or 0)) + 0.5))
 	state.HurtAt = now
 	humanoid:TakeDamage(damage) -- respektuje ochranu po oživení
 	return damage

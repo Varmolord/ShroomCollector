@@ -57,6 +57,7 @@ end
 add({ Id = "Cottage", Name = "Lonely cottage", Role = "Locked door", Text = "A pretty little house with a golden snail on the roof. Nobody answers and the keyhole is tiny.", Icon = "Trader", Set = "Teal", Zone = "Forest", X = WorldMap.Cottage.X, Z = WorldMap.Cottage.Z, See = 48 })
 
 add({ Id = "Velvet", Name = "Velvet", Role = "Enchanter", Text = "A moth who loves shiny things. She improves the stats of your gear for coins and magic dust.", Icon = "FolkVelvet", Set = "Purple", Zone = "Forest", X = WorldMap.Velvet.X, Z = WorldMap.Velvet.Z })
+add({ Id = "Kitchen", Name = "Village cauldron", Role = "Cooking", Text = "Cook soups and potions here. They heal you and make you stronger in a fight.", Icon = "MushCauldron", Set = "Gold", Zone = "Forest", X = WorldMap.Kitchen.X, Z = WorldMap.Kitchen.Z })
 for _, id in ipairs(Caves.Order) do
 	local cave, spot = Caves.List[id], WorldMap.Caves[id]
 	add({ Id = id, Name = cave.Name, Role = "Cave, level " .. cave.Level, Text = cave.Text, Icon = cave.Icon, Set = cave.Set, Zone = cave.Zone, X = spot.X, Z = spot.Z, See = 52 })

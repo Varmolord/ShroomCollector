@@ -16,6 +16,7 @@ local FoodService = require(Services:WaitForChild("FoodService"))
 local CaveService = require(Services:WaitForChild("CaveService"))
 local ChestService = require(Services:WaitForChild("ChestService"))
 local CombatService = require(Services:WaitForChild("CombatService"))
+local CraftService = require(Services:WaitForChild("CraftService"))
 local DeathService = require(Services:WaitForChild("DeathService"))
 local EquipmentService = require(Services:WaitForChild("EquipmentService"))
 local FishingService = require(Services:WaitForChild("FishingService"))
@@ -108,8 +109,12 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return EquipmentService.Wear(player, argument)
 	elseif action == "outfit" then
 		return GearService.SetOutfit(player, argument)
-	elseif action == "craft" then
-		return EquipmentService.Craft(player, argument)
+	elseif action == "craftBegin" then
+		return CraftService.Begin(player, argument)
+	elseif action == "craftFinish" then
+		return CraftService.Finish(player, argument)
+	elseif action == "craftCancel" then
+		return CraftService.Cancel(player)
 	elseif action == "fuse" then
 		return EquipmentService.Fuse(player, argument)
 	elseif action == "breakDown" then
@@ -163,6 +168,7 @@ EquipmentService.Start()
 CaveService.Start()
 DeathService.Start()
 CombatService.Start()
+CraftService.Start()
 task.spawn(ChestService.Run)
 task.spawn(MushroomSpawner.Run)
 task.spawn(ZoneGuard.Run)

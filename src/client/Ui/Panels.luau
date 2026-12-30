@@ -64,6 +64,7 @@ local CATEGORIES = {
 	{ Id = "Bosses", Name = "Elites", Icon = "IconGlove", Set = "Crimson", Items = {} },
 	{ Id = "Fruit", Name = "Fruit", Icon = "IconBerries", Set = "Green", Items = {} },
 	{ Id = "Fish", Name = "Fish", Icon = "SwimTrout", Set = "Blue", Items = {} },
+	{ Id = "Meals", Name = "Meals", Thing = "MushroomSoup", Set = "Gold", Items = {} },
 	{ Id = "Items", Name = "Items", Thing = "LostWatch", Set = "Teal", Items = {} },
 }
 for _, id in ipairs(bagOrder) do

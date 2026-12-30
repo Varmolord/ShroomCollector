@@ -1793,8 +1793,30 @@ do
 	local root = { Position = w.load(M .. "Interiors.luau").Origin("Smithy") }
 	p.Character = { FindFirstChild = function(_, name) return name == "HumanoidRootPart" and root or nil end, FindFirstChildOfClass = function() return nil end }
 	data.Coins, data.Inventory, data.Slime, data.Supplies = 1000, { Moss = { Count = 5, Value = 50 }, Acorn = { Count = 4, Value = 40 } }, 3, {}
-	check("výroba", ES.Craft(p, "GardenGloves") and data.Coins == 850 and data.Inventory.Moss == nil and data.Inventory.Acorn.Count == 1 and data.Slime == 2)
-	check("bez surovin to nejde", not ES.Craft(p, "GardenGloves") and not ES.Craft(p, "Hack") and data.Coins == 850)
+	local Craft, Rules = w.load(S .. "CraftService.luau"), w.load(M .. "Crafting.luau")
+	local plan = Rules.Plan("Forge", "GardenGloves")
+	local perfect = {}
+	for index = 1, #plan do perfect[index] = 1 end
+	local before = 0
+	for _ in data.Gears do before += 1 end
+	check("výroba vezme suroviny hned", Craft.Begin(p, { Place = "Forge", Id = "GardenGloves" }) and data.Coins == 850 and data.Inventory.Moss == nil and data.Inventory.Acorn.Count == 1 and data.Slime == 2)
+	check("bez surovin to nejde", not Craft.Begin(p, { Place = "Forge", Id = "GardenGloves" }) and not Craft.Begin(p, { Place = "Forge", Id = "Hack" }) and not Craft.Begin(p, "x") and not Craft.Begin(p, { Place = "Cook", Id = "MushroomSoup" }) and data.Coins == 850)
+	check("nesmyslné známky neprojdou", not Craft.Finish(p, "x") and not Craft.Finish(p, {}) and not Craft.Finish(p, { 0 / 0 }))
+	w.clock += 60
+	local done = Craft.Finish(p, perfect)
+	local after, best = 0, 0
+	for _, item in data.Gears do after += 1 if item.Base == "GardenGloves" then best = item.Rarity end end
+	check("dokonalá práce dá aspoň vzácnou věc", done and done.Tier == 4 and after == before + 1 and best >= 3 and not Craft.Finish(p, perfect))
+	-- Kotlík.
+	root.Position = roblox.Vector3.new(Map.Kitchen.X, 5, Map.Kitchen.Z)
+	data.Inventory = { Button = { Count = 9, Value = 90 }, Acorn = { Count = 5, Value = 50 } }
+	check("vaření", Craft.Begin(p, { Place = "Cook", Id = "MushroomSoup" }) and data.Inventory.Button.Count == 5 and data.Inventory.Acorn.Count == 3)
+	check("podvodně rychlé vaření se nepovede", (function() local r = Craft.Finish(p, { 1, 1, 1, 1, 1, 1 }) return r and r.Tier == 1 and data.Inventory.MushroomSoup.Count == 1 end)())
+	Craft.Begin(p, { Place = "Cook", Id = "MushroomSoup" })
+	w.clock += 60
+	check("skvělá polévka", (function() local r = Craft.Finish(p, { 1, 1, 1, 1, 1, 1 }) return r.Tier == 4 and r.Count == 3 and data.Inventory.FineMushroomSoup.Count == 3 end)())
+	check("jídlo jde sníst a vydrží déle", w.load(M .. "Hotbar.luau").Food("FineMushroomSoup").Status.Heal == 4 and w.load(M .. "Auras.luau").Duration("FineMushroomSoup") == 40)
+	root.Position = w.load(M .. "Interiors.luau").Origin("Smithy")
 	data.Gears, data.Worn = {}, {}
 	local three = {}
 	for index = 1, 3 do three[index] = ES.Give(p, Gear.Roll({ Kind = "Boots", Rarity = 2, Level = 10 })) end
@@ -1838,7 +1860,7 @@ do
 	forge.Update(state); enchant.Update(state)
 	forge.Open()
 	activated[gui.Forge.Body.Detail.Craft].Fire()
-	check("okno výroby", sent.craft == "GardenGloves" or sent.craft == Recipes.List[1].Base)
+	check("okno výroby", sent.handcraft.Place == "Forge" and sent.handcraft.Id == Recipes.List[1].Base)
 	forge.Tab("Fuse")
 	for _, id in { "g1", "g2", "g3" } do activated[gui.Forge.Body.Shelf:FindFirstChild(id)].Fire() end
 	check("lepí se jen stejná rarita", gui.Forge.Body.Shelf:FindFirstChild("g5") == nil)
@@ -2045,6 +2067,125 @@ do
 	activated[gui.Character.Body.Parts.Choices.HatScarf].Fire()
 	activated[gui.Character.Body.Parts.Detail.Wear].Fire()
 	check("oblečení jde vybrat", sent.outfit == "Scarf")
+end
+
+---------------------------------------------------------------- ruční výroba
+do
+	local w = newWorld()
+	local M, V, V2 = "src/shared/Modules/", roblox.Vector3.new, roblox.Vector2.new
+	local Crafting, Cooking, Recipes, Items, Props = w.load(M .. "Crafting.luau"), w.load(M .. "Cooking.luau"), w.load(M .. "Recipes.luau"), w.load(M .. "Items.luau"), w.load(M .. "CraftProps.luau")
+	local all = {}
+	for _, meal in Cooking.List do
+		table.insert(all, { "Cook", meal.Id })
+		local needed, added = {}, {}
+		for _, need in meal.Items do check("surovina jídla existuje a je dostupná: " .. need[1], Items.Get(need[1]) ~= nil and Items.Get(need[1]).Level <= meal.Level + 1) needed[need[1]] = true end
+		for _, step in meal.Steps do if step[1] == "Add" then added[step[2]] = true end end
+		for id in needed do check("každá surovina se použije: " .. meal.Id, added[id]) end
+		for id in added do check("nehází se nic navíc: " .. meal.Id, needed[id]) end
+		check("jídlo má efekt a jméno", #meal.Status.Text > 4 and Items.Get(meal.Id).Meal and Items.Get("Fine" .. meal.Id).Meal and Items.Category(meal.Id) == "Meals")
+	end
+	for _, recipe in Recipes.List do table.insert(all, { "Forge", recipe.Base }) end
+	for _, one in all do
+		local plan = Crafting.Plan(one[1], one[2])
+		check("postup existuje: " .. one[2], #plan >= 6 and #plan <= 12)
+		check("neděje se to samo", Crafting.LeastSeconds(plan) > 4 and Crafting.LeastSeconds(plan) < 60)
+	end
+	check("neznámý recept nemá postup", Crafting.Plan("Cook", "FineMushroomSoup") == nil and Crafting.Plan("Hack", "x") == nil and Crafting.Plan("Forge", {}) == nil)
+	check("známky", Crafting.Tier(0) == 1 and Crafting.Tier(0.6) == 2 and Crafting.Tier(0.8) == 3 and Crafting.Tier(1) == 4)
+	for id in Props.List do check("vybavení se postaví: " .. id, #Props.Build(id, roblox.CFrame.new()):GetChildren() == #Props.List[id]) end
+
+	-- Celá výroba rukama falešného hráče: šikovný dostane skvělou známku, nešika špatnou.
+	w.services.GuiService = { GetGuiInset = function() return V2(0, 0) end }
+	local Scene = w.load("src/client/Ui/CraftScene.luau")
+	local size = V2(1280, 720)
+	local camera = roblox.CFrame.lookAt(V(0, 10, 13), V(0, 2, 0))
+	local point = V(3, 4.4, 1)
+	local screen = Scene.Project(camera, size, point)
+	check("obrazovka a scéna si odpovídají", (Scene.Reach(camera, size, screen, 4.4) - point).Magnitude < 0.01)
+	local function craft(place, id, skill)
+		local w3 = newWorld()
+		local stageHolder = roblox.Instance.new("Workspace")
+		local cam = roblox.Instance.new("Camera")
+		w3.env.workspace = stageHolder
+		cam.Parent = stageHolder
+		stageHolder.CurrentCamera = cam
+		cam.ViewportSize = size
+		w3.services.Players.LocalPlayer = { Character = nil }
+		w3.env.task.spawn = function(fn) fn() end
+		w3.services.GuiService = { GetGuiInset = function() return V2(0, 0) end }
+		local gui = roblox.Instance.new("ScreenGui")
+		gui.Parent = roblox.Instance.new("Folder")
+		local got = {}
+		local Scene3 = w3.load("src/client/Ui/CraftScene.luau")
+		local scene = Scene3.Create(gui, function(name, value) got[name] = value or true if name == "craftBegin" then return true end return { Tier = 2, Score = 0.7, Id = place == "Cook" and id or nil, Count = 2 } end, function(name) got.Toggle = name or "none" end)
+		scene.Open(place, id)
+		local origin = V(0, 4200, 0)
+		local function to(what, spot) scene.Pointer(what, Scene3.Project(scene.Run.Camera, size, spot)) end
+		local time, angle = 0, 0
+		while scene.Run and not scene.Run.Ended and time < 240 do
+			local run = scene.Run
+			local step = run.Plan[run.Index]
+			if run.Clock > (run.Rest or 0) then
+				if step.Kind == "Add" or step.Kind == "Grind" and not step.Loaded then
+					if #run.Flights == 0 then
+						local target = step.Kind == "Grind" and run.Places.Mortar or run.Places[step.To]
+						local wrong = skill < 0.5 and step.Mistakes < 2
+						for _, piece in run.Pieces do
+							if piece.Home and (piece.Id == step.Item) ~= wrong then
+								to("Move", piece.Prop.At.Position)
+								local low = piece.Prop.At.Position
+								scene.Pointer("Down", Scene3.Project(run.Camera, size, V(low.X, origin.Y + 0.9, low.Z)))
+								to("Move", origin + V(target.X, 4.4, target.Z))
+								to("Up", origin + V(target.X, 4.4, target.Z))
+								break
+							end
+						end
+					end
+				elseif step.Kind == "Grind" then
+					to("Down", origin + run.Places.Mortar) to("Up", origin + run.Places.Mortar)
+				elseif step.Kind == "Heat" then
+					local want = skill >= 0.5 and step.State.Heat + (step.State.Speed or 0) * 0.16 < (step.Low + step.High) / 2 or skill < 0.5 and math.floor(time / 1.5) % 2 == 0
+					if want ~= run.Down then to(want and "Down" or "Up", origin + run.Places.Bellows) end
+				elseif step.Kind == "Stir" then
+					angle += (skill >= 0.5 and 6 or 15) * step.Way / 30
+					local spot = origin + run.Places.Pot + V(math.cos(angle) * 1.5, 0, math.sin(angle) * 1.5)
+					to("Move", spot)
+					if not run.Down then to("Down", spot) end
+				elseif step.Kind == "Strike" or step.Kind == "Stitch" then
+					local offset = run.Clock - step.Begin - Crafting.HitTime(step, step.Next)
+					if skill >= 0.5 and offset >= -0.02 or skill < 0.5 and offset >= 0.17 and step.Next % 2 == 0 then to("Down", origin) to("Up", origin) end
+				elseif step.Kind == "Fill" then
+					local stop = skill >= 0.5 and step.State.Level >= 0.74 or step.State.Level >= 0.42 and skill < 0.5
+					if run.Down == stop then to(stop and "Up" or "Down", origin) end
+				elseif step.Kind == "Fit" then
+					for _, piece in run.Fits do
+						if not piece.Placed then
+							scene.Pointer("Down", Scene3.Project(run.Camera, size, V(piece.Position.X, origin.Y + 3.5, piece.Position.Z)))
+							to("Move", V(piece.Goal.X, origin.Y + 4.4, piece.Goal.Z))
+							to("Up", V(piece.Goal.X, origin.Y + 4.4, piece.Goal.Z))
+							break
+						end
+					end
+				end
+			end
+			if scene.Run then scene.Step(1 / 30) end
+			time += 1 / 30
+		end
+		return got, scene, time, gui
+	end
+	for _, one in { { "Cook", "MushroomSoup" }, { "Cook", "LemonCooler" }, { "Cook", "StarElixir" }, { "Forge", "WoodSword" }, { "Forge", "OakShield" }, { "Forge", "TwigBow" }, { "Forge", "TrailPack" }, { "Forge", "MoonSword" } } do
+		local plan = Crafting.Plan(one[1], one[2])
+		local got, scene, time, gui = craft(one[1], one[2], 1)
+		local good = got.craftFinish and Crafting.Score(plan, got.craftFinish) or 0
+		check("šikovný hráč výrobu zvládne: " .. one[2] .. string.format(" %.2f za %.0f s", good, time), got.craftBegin ~= nil and got.craftFinish ~= nil and #got.craftFinish == #plan and good > 0.92 and time > Crafting.LeastSeconds(plan) and time < 110)
+		local screenGui = gui.Parent.Craft
+		check("ukáže se výsledek", screenGui:FindFirstChild("Result") ~= nil and got.Toggle == "Craft")
+		activated[screenGui.Result.Ok].Fire()
+		check("scéna se po sobě uklidí", scene.Run == nil and not screenGui.Enabled and got.Toggle == "none" and got.craftCancel == nil)
+		local bad = craft(one[1], one[2], 0)
+		local poor = bad.craftFinish and Crafting.Score(plan, bad.craftFinish) or 1
+		check("nešika dostane horší známku: " .. one[2] .. string.format(" %.2f", poor), poor < 0.72)
+	end
 end
 
 ---------------------------------------------------------------- ztracený batoh
@@ -2735,7 +2876,7 @@ do
 			if key == "GetChildren" then return function() return storage:GetChildren() end end
 		end,
 	})
-	w.modulePaths = { TraderRoute = "src/shared/Modules/TraderRoute.luau", WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau", Items = "src/shared/Modules/Items.luau", QuestGivers = "src/shared/Modules/QuestGivers.luau", Spawning = "src/shared/Modules/Spawning.luau", Caves = "src/shared/Modules/Caves.luau", Interiors = "src/shared/Modules/Interiors.luau" }
+	w.modulePaths = { TraderRoute = "src/shared/Modules/TraderRoute.luau", WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau", Items = "src/shared/Modules/Items.luau", QuestGivers = "src/shared/Modules/QuestGivers.luau", Spawning = "src/shared/Modules/Spawning.luau", Caves = "src/shared/Modules/Caves.luau", CraftProps = "src/shared/Modules/CraftProps.luau", Cooking = "src/shared/Modules/Cooking.luau", Interiors = "src/shared/Modules/Interiors.luau" }
 	local replicated, modulesFolder, mapModule = Instance.new("Folder"), Instance.new("Folder"), Instance.new("ModuleScript")
 	modulesFolder.Name, mapModule.Name = "Modules", "WorldMap"
 	mapModule.Parent, modulesFolder.Parent = modulesFolder, replicated
@@ -2748,7 +2889,7 @@ do
 	local routeModule = Instance.new("ModuleScript")
 	routeModule.Name = "TraderRoute"
 	routeModule.Parent = modulesFolder
-	for _, name in { "Items", "QuestGivers", "Spawning", "Interiors", "Caves" } do
+	for _, name in { "Items", "QuestGivers", "Spawning", "Interiors", "Caves", "CraftProps", "Cooking" } do
 		local extra = Instance.new("ModuleScript")
 		extra.Name = name
 		extra.Parent = modulesFolder

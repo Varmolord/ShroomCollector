@@ -15,6 +15,7 @@ local Items = require(Modules.Items)
 local Traders = require(Modules.Traders)
 local TraderRoute = require(Modules.TraderRoute)
 local Caves = require(Modules.Caves)
+local CraftProps = require(Modules.CraftProps)
 local Interiors = require(Modules.Interiors)
 local QuestGivers = require(Modules.QuestGivers)
 local Spawning = require(Modules.Spawning)
@@ -1087,7 +1088,7 @@ local function buildMushrooms(models)
 end
 
 -- Modely, které UI ukazuje jako 3D ikony (Ui/Icons).
-local ICONS = { "ShroomA", "ShroomB", "Coin", "CoinPouch", "CoinSack", "Acorn", "Squirrel", "Merchant", "QuestMaster", "Trader", "Stall", "ArrowSign", "TraderFrost", "TraderCanyon", "TraderGrove", "TraderSwamp", "TraderBlossom", "TraderVolcano", "TraderStarfall", "TraderBeach", "TraderKingdom", "CaveSpider", "IceTroll" }
+local ICONS = { "ShroomA", "ShroomB", "Coin", "CoinPouch", "CoinSack", "Acorn", "Squirrel", "Merchant", "QuestMaster", "Trader", "Stall", "ArrowSign", "TraderFrost", "TraderCanyon", "TraderGrove", "TraderSwamp", "TraderBlossom", "TraderVolcano", "TraderStarfall", "TraderBeach", "TraderKingdom", "CaveSpider", "IceTroll", "MushCauldron" }
 local function buildIcons(models)
 	local old = ReplicatedStorage:FindFirstChild("Icons")
 	if old then
@@ -2000,6 +2001,53 @@ local function buildShrine(models, parent, at)
 	buildKeeper(models, parent, "Velvet", at * CFrame.new(0, 0.5, -1), "EnchantPrompt", "Enchant")
 end
 
+-- Kotlík pod stříškou, kde se vaří jídla a lektvary. Celý je z obyčejných dílů.
+local function buildKitchen(parent, at)
+	local model = Instance.new("Model")
+	model.Name = "Kitchen"
+	local wood, dark, straw = rgb(146, 98, 60), rgb(98, 62, 40), rgb(222, 178, 96)
+	local floor = part(model, { Name = "Floor", Size = Vector3.new(0.6, 17, 17), CFrame = at * CFrame.new(0, 0.1, 0) * CFrame.Angles(0, 0, math.pi / 2), Color = rgb(150, 142, 134), Material = M.Cobblestone })
+	floor.Shape = Enum.PartType.Cylinder
+	local base = at * CFrame.new(0, 0.4, 0)
+	for _, x in ipairs({ -6, 6 }) do
+		for _, z in ipairs({ -5, 5 }) do
+			part(model, { Name = "Post", Size = Vector3.new(0.8, 11, 0.8), CFrame = base * CFrame.new(x, 5.5, z), Color = dark, Material = M.Wood })
+			part(model, { Name = "Brace", Size = Vector3.new(0.45, 3, 0.45), CFrame = base * CFrame.new(x * 0.84, 9.6, z) * CFrame.Angles(0, 0, math.rad(x > 0 and 45 or -45)), Color = wood, Material = M.Wood })
+		end
+		part(model, { Name = "Beam", Size = Vector3.new(0.7, 0.7, 12.4), CFrame = base * CFrame.new(x, 11, 0), Color = wood, Material = M.Wood })
+	end
+	-- Slaměná střecha ve třech pásech, uprostřed zůstává díra na kouř.
+	for _, side in ipairs({ -1, 1 }) do
+		for step = 0, 2 do
+			part(model, { Name = "Thatch", Size = Vector3.new(3.4, 0.7, 14.6 - step * 0.5), CFrame = base * CFrame.new(side * (6.7 - step * 2.35), 11.4 + step * 1.45, 0) * CFrame.Angles(0, 0, math.rad(side * -32)), Color = step % 2 == 0 and straw or rgb(204, 158, 80), Material = M.Fabric })
+		end
+	end
+	part(model, { Name = "Ridge", Size = Vector3.new(1, 0.6, 14.4), CFrame = base * CFrame.new(-1.1, 15.4, 0), Color = dark, Material = M.Wood })
+	part(model, { Name = "Ridge", Size = Vector3.new(1, 0.6, 14.4), CFrame = base * CFrame.new(1.1, 15.4, 0), Color = dark, Material = M.Wood })
+	CraftProps.Build("Hearth", base, model, 1.15)
+	CraftProps.Build("Pot", base * CFrame.new(0, 0.2, 0), model, 1.15)
+	CraftProps.Build("Ladle", base * CFrame.new(0.9, 3.2, 0.4) * CFrame.Angles(math.rad(10), 0, math.rad(-22)), model, 1.05)
+	CraftProps.Build("Bellows", base * CFrame.new(4.4, 0, 2.6) * CFrame.Angles(0, math.rad(52), 0), model)
+	-- Stolek s hmoždířem a mísou.
+	local bench = base * CFrame.new(-4.7, 0, -1.4) * CFrame.Angles(0, math.rad(90), 0)
+	CraftProps.Build("Bench", bench, model, 0.8)
+	CraftProps.Build("Mortar", bench * CFrame.new(-1.6, 2.28, 0), model, 0.8)
+	CraftProps.Build("Pestle", bench * CFrame.new(-1.5, 2.9, 0) * CFrame.Angles(0, 0, math.rad(24)), model, 0.7)
+	CraftProps.Build("Bowl", bench * CFrame.new(1.1, 2.28, 0.2), model, 0.75)
+	for _, item in ipairs(model:GetDescendants()) do
+		if item:IsA("BasePart") and (item.Parent.Name == "Pot" or item.Parent.Name == "Bench" or item.Parent.Name == "Hearth") then
+			item.CanCollide = item.Name ~= "Liquid"
+		end
+	end
+	local fire = part(model, { Name = "Flame", Size = Vector3.new(3, 0.6, 3), CFrame = base * CFrame.new(0, 0.9, 0), Color = rgb(255, 130, 40), Material = M.Neon, CanCollide = false, CastShadow = false })
+	local flame = Instance.new("Fire")
+	flame.Size, flame.Heat, flame.Parent = 6, 8, fire
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness, light.Parent = rgb(255, 160, 80), 22, 1.4, fire
+	model.Parent = parent
+	prompt(model, base * CFrame.new(0, 4.4, 3.2), Vector3.new(6, 2, 2), "CookPrompt", "Cook", "Cauldron")
+end
+
 ---------------------------------------------------------------- jeskyně
 local function buildCave(models, parent, id)
 	local cave, spot = Caves.List[id], WorldMap.Caves[id]
@@ -2181,6 +2229,9 @@ local function buildVillage(models, parent, random)
 			continue
 		elseif building.Model == "Shrine" then
 			buildShrine(models, parent, at)
+			continue
+		elseif building.Model == "Kitchen" then
+			buildKitchen(parent, at)
 			continue
 		end
 		local model = create(models, building.Model, at, { Parent = parent })

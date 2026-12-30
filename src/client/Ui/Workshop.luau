@@ -3,6 +3,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Cooking = require(Modules:WaitForChild("Cooking"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Interiors = require(Modules:WaitForChild("Interiors"))
 local Items = require(Modules:WaitForChild("Items"))
@@ -19,6 +20,7 @@ local Workshop = {}
 local New = Theme.New
 local LAYOUT = {
 	Forge = { Name = "Forge", Title = "Bram", Icon = "FolkBram", Set = Theme.Sets.Wood, Width = 1000, Height = 540 },
+	Kitchen = { Name = "Kitchen", Title = "Cauldron", Icon = "MushCauldron", Set = Theme.Sets.Gold, Width = 1000, Height = 540 },
 	Enchant = { Name = "Enchant", Title = "Velvet", Icon = "FolkVelvet", Set = Theme.Sets.Purple, Width = 1000, Height = 540 },
 }
 local TABS = { { "Craft", "Craft" }, { "Fuse", "Glue together" }, { "Break", "Break down" } }
@@ -48,6 +50,30 @@ local function bigButton(parent, name, good, content, press)
 	return Theme.Button({ Name = name, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.new(1, -36, 0, 60), Parent = parent }, good and Theme.Sets.Green or Theme.Sets.Grey, content, press)
 end
 
+-- Řádky "tohle potřebuješ". Vrací funkci na přidání řádku a funkci, která řekne, jestli hráč má všechno.
+local function needs(detail, top)
+	local ready, row = true, 0
+	return function(name, have, wanted, draw)
+		local enough = have >= wanted
+		ready = ready and enough
+		local frame = New("Frame", { Name = name, Position = UDim2.fromOffset(16, top + row * 54), Size = UDim2.new(1, -32, 0, 48), BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Parent = detail }, { Theme.Corner(15) })
+		draw({ Position = UDim2.fromOffset(6, 3), Size = UDim2.fromOffset(42, 42), Parent = frame })
+		Theme.Label({ Text = name, TextSize = 16, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(56, 0), Size = UDim2.new(1, -128, 1, 0), Parent = frame })
+		Theme.Label({ Name = "Have", Text = have .. " / " .. wanted, TextSize = 17, TextColor3 = enough and Theme.Sets.Green.Light or Theme.Sets.Red.Light, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.new(0, 70, 1, 0), Parent = frame })
+		row += 1
+	end, function()
+		return ready
+	end
+end
+
+local function itemNeeds(need, state, items)
+	for _, info in ipairs(items) do
+		need(Items.Get(info[1]).Name, state.Inventory[info[1]] and state.Inventory[info[1]].Count or 0, info[2], function(place)
+			Icons.Item(info[1], place)
+		end)
+	end
+end
+
 local render = {}
 
 function render.Craft(body, state, view, action, refresh)
@@ -68,30 +94,44 @@ function render.Craft(body, state, view, action, refresh)
 	local base = Equipment.Bases[recipe.Base]
 	local detail = panel(body)
 	Theme.Label({ Name = "Name", Text = base.Name:sub(1, 1):upper() .. base.Name:sub(2), TextSize = 24, Center = true, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 30), Parent = detail })
-	Theme.Text({ Text = Equipment.KindNames[base.Kind] .. ". Rarity and stats are a surprise, with better luck than usual.", TextSize = 14, Center = true, Position = UDim2.fromOffset(16, 48), Size = UDim2.new(1, -32, 0, 38), Parent = detail })
-	local ready, row = true, 0
-	local function need(name, have, wanted, draw)
-		local enough = have >= wanted
-		ready = ready and enough
-		local frame = New("Frame", { Name = name, Position = UDim2.fromOffset(16, 96 + row * 54), Size = UDim2.new(1, -32, 0, 48), BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Parent = detail }, { Theme.Corner(15) })
-		draw({ Position = UDim2.fromOffset(6, 3), Size = UDim2.fromOffset(42, 42), Parent = frame })
-		Theme.Label({ Text = name, TextSize = 16, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(56, 0), Size = UDim2.new(1, -128, 1, 0), Parent = frame })
-		Theme.Label({ Name = "Have", Text = have .. " / " .. wanted, TextSize = 17, TextColor3 = enough and Theme.Sets.Green.Light or Theme.Sets.Red.Light, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.new(0, 70, 1, 0), Parent = frame })
-		row += 1
-	end
-	for _, info in ipairs(recipe.Items) do
-		need(Items.Get(info[1]).Name, state.Inventory[info[1]] and state.Inventory[info[1]].Count or 0, info[2], function(place)
-			Icons.Item(info[1], place)
-		end)
-	end
+	Theme.Text({ Text = Equipment.KindNames[base.Kind] .. ". You make it with your own hands. The better you do it, the rarer it gets.", TextSize = 14, Center = true, Position = UDim2.fromOffset(16, 48), Size = UDim2.new(1, -32, 0, 38), Parent = detail })
+	local need, ready = needs(detail, 96)
+	itemNeeds(need, state, recipe.Items)
 	for _, info in ipairs(recipe.Supplies) do
 		need(Supplies.List[info[1]].Name, Supplies.Count(state, info[1]), info[2], function(place)
 			Icons.Supply(info[1], place)
 		end)
 	end
 	local open = state.Level >= base.Level
-	bigButton(detail, "Craft", ready and open and state.Coins >= recipe.Coins, { Text = open and "Craft " .. Theme.Number(recipe.Coins) or "Level " .. base.Level, Icon = open and "Coin" or nil, TextSize = 23 }, open and function()
-		action("craft", recipe.Base)
+	bigButton(detail, "Craft", ready() and open and state.Coins >= recipe.Coins, { Text = open and "Craft " .. Theme.Number(recipe.Coins) or "Level " .. base.Level, Icon = open and "Coin" or nil, TextSize = 23 }, open and function()
+		action("handcraft", { Place = "Forge", Id = recipe.Base })
+	end or nil)
+end
+
+-- Kuchařka u kotlíku.
+function render.Cook(body, state, view, action, refresh)
+	view.Meal = view.Meal or Cooking.List[1].Id
+	local grid = shelf(body, 0)
+	for index, meal in ipairs(Cooking.List) do
+		local open = state.Level >= meal.Level
+		local tile, face = Theme.Tile({ Name = meal.Id, LayoutOrder = index, Parent = grid }, open and Theme.Rarity.Meal or Theme.Sets.Card, view.Meal == meal.Id, function()
+			view.Meal = meal.Id
+			refresh()
+		end)
+		Icons.SpinOnHover(tile, Icons.Item(meal.Id, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -4), Size = UDim2.fromOffset(76, 76), Parent = face }))
+		if not open then
+			Theme.Pill({ Name = "Level", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), ZIndex = 3, Parent = face }, { Text = "Level " .. meal.Level, TextSize = 13, Height = 20, Back = Theme.Ink })
+		end
+	end
+	local meal = Cooking.Get(view.Meal)
+	local detail = panel(body)
+	Theme.Label({ Name = "Name", Text = meal.Name, TextSize = 25, Center = true, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 30), Parent = detail })
+	Theme.Text({ Name = "Effect", Text = meal.Status.Text .. ". Lasts " .. meal.Seconds .. " seconds, longer when you cook it really well.", TextSize = 15, Center = true, Position = UDim2.fromOffset(16, 48), Size = UDim2.new(1, -32, 0, 58), Parent = detail })
+	local need, ready = needs(detail, 116)
+	itemNeeds(need, state, meal.Items)
+	local open = state.Level >= meal.Level
+	bigButton(detail, "Cook", ready() and open, { Text = open and "Cook" or "Level " .. meal.Level, TextSize = 25 }, open and function()
+		action("handcraft", { Place = "Cook", Id = meal.Id })
 	end or nil)
 end
 
@@ -231,9 +271,9 @@ function render.Enchant(body, state, view, action, refresh)
 	end
 end
 
--- place = "Forge" nebo "Enchant".
+-- place = "Forge", "Enchant" nebo "Kitchen".
 function Workshop.Create(gui, place, action, onToggle)
-	local state, view = nil, { Tab = place == "Forge" and "Craft" or "Enchant" }
+	local state, view = nil, { Tab = ({ Forge = "Craft", Enchant = "Enchant", Kitchen = "Cook" })[place] }
 	local window, body, side
 	local function close()
 		if Motion.IsOpen(window) then
@@ -254,7 +294,9 @@ function Workshop.Create(gui, place, action, onToggle)
 				end
 			end
 		end
-		GearView.Supply(side, "Dust", tostring(state.Dust or 0), 46, 1)
+		if place ~= "Kitchen" then
+			GearView.Supply(side, "Dust", tostring(state.Dust or 0), 46, 1)
+		end
 		Theme.Pill({ LayoutOrder = 2, Parent = side }, { Icon = "Coin", Text = Theme.Number(state.Coins), TextSize = 25, Height = 46, Color = Theme.Coin })
 		if place == "Forge" then
 			for index, info in ipairs(TABS) do
@@ -277,7 +319,8 @@ function Workshop.Create(gui, place, action, onToggle)
 				if place == "Forge" then
 					away = math.abs(root.Position.Y - Interiors.Origin("Smithy").Y) > 30
 				else
-					away = Vector3.new(root.Position.X - WorldMap.Velvet.X, 0, root.Position.Z - WorldMap.Velvet.Z).Magnitude > 34
+					local spot = place == "Kitchen" and WorldMap.Kitchen or WorldMap.Velvet
+					away = Vector3.new(root.Position.X - spot.X, 0, root.Position.Z - spot.Z).Magnitude > 34
 				end
 				if away then
 					close()

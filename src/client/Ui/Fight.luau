@@ -7,6 +7,7 @@ local CollectionService = game:GetService("CollectionService")
 local UserInputService = game:GetService("UserInputService")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Auras = require(Modules:WaitForChild("Auras"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Weapons = require(Modules:WaitForChild("Weapons"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -356,7 +357,8 @@ function Fight.Create(gui, isBusy)
 		if not at then
 			return most, most
 		end
-		return math.min(most, (player:GetAttribute("Energy") or most) + (workspace:GetServerTimeNow() - at) * Weapons.Energy.Regen), most
+		local boost = Auras.Active(player)
+		return math.min(most, (player:GetAttribute("Energy") or most) + (workspace:GetServerTimeNow() - at) * Weapons.Energy.Regen * (boost and boost.Energy or 1)), most
 	end
 
 	function self.Dodge()

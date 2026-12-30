@@ -1,11 +1,13 @@
 -- Výroba u kováře Brama. Items = co se bere z batohu, Supplies = zásoby (sliz všechno drží pohromadě).
--- Rarita a staty hotového kusu se losují, výroba má ale o něco větší štěstí než náhodný nález.
+-- Rarita a staty hotového kusu se losují, o štěstí rozhoduje ruční práce (viz Crafting).
 local Equipment = require(script.Parent:WaitForChild("Equipment"))
 local Weapons = require(script.Parent:WaitForChild("Weapons"))
 
 local Recipes = {}
 
-Recipes.Luck = 2
+-- Podle toho, jak se výroba povedla (Crafting.Tiers): štěstí při losování a nejnižší rarita.
+Recipes.Luck = { 0, 2, 4, 7 }
+Recipes.Least = { 1, 1, 2, 3 }
 Recipes.FuseCount = 3 -- kolik kusů stejné rarity se slepí v jeden vzácnější
 Recipes.FuseSlime = 2
 

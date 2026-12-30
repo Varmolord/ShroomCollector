@@ -1,4 +1,5 @@
 -- Co kolem hub létá a jaký efekt dají hráči, který k nim přijde.
+local Cooking = require(script.Parent:WaitForChild("Cooking"))
 local MushroomData = require(script.Parent:WaitForChild("MushroomData"))
 
 local Auras = {}
@@ -7,6 +8,7 @@ local rgb = Color3.fromRGB
 local RAINBOW = { rgb(238, 66, 86), rgb(255, 138, 46), rgb(255, 210, 31), rgb(95, 194, 74), rgb(61, 149, 220), rgb(167, 88, 224) }
 
 -- Efekty na hráči. Jak dlouho působí, počítá Auras.Duration.
+-- Power násobí hráčovy rány, Guard ubírá z těch, které dostane, Energy násobí obnovu energie.
 -- Heal a Damage jsou životy za sekundu, Speed a Jump přídavek (0.2 = o 20 %), Value a XP násobí odměnu za sběr.
 Auras.Status = {
 	Love = { Name = "In love", Text = "Healing", Heal = 3 },
@@ -142,6 +144,14 @@ Auras.List = {
 	Alien = { Item = "Ball", Count = 6, Motion = "Swarm", Size = 0.18, Colors = { rgb(122, 216, 90) }, Status = "Creepy" },
 }
 
+-- Jídla z kotlíku mají vlastní efekty, kolem hráče stoupá pára v barvě vývaru.
+for _, meal in ipairs(Cooking.List) do
+	Auras.Status[meal.Id] = meal.Status
+	for _, id in ipairs({ meal.Id, "Fine" .. meal.Id }) do
+		Auras.List[id] = { Item = "Ball", Count = 6, Motion = "Rise", Size = 0.2, Colors = { meal.Color }, Glow = meal.Glass, Status = meal.Id }
+	end
+end
+
 function Auras.StatusOf(mushroomId)
 	local aura = Auras.List[mushroomId]
 	return aura and aura.Status and Auras.Status[aura.Status]
@@ -154,6 +164,10 @@ end
 
 -- Jak dlouho efekt působí po tom, co hráč od houby odejde. Čím vzácnější (a u bossů těžší) houba, tím déle.
 function Auras.Duration(mushroomId)
+	local _, _, long = Cooking.Of(mushroomId)
+	if long then
+		return long
+	end
 	local status, data = Auras.StatusOf(mushroomId), MushroomData[mushroomId]
 	local seconds = Auras.IsBad(status) and 3 + 2 * data.RarityLevel or 8 + 5 * data.RarityLevel
 	return math.floor(seconds * (data.MinHP and 1.5 or 1) + 0.5)
@@ -192,8 +206,10 @@ function Auras.Active(player)
 		for name, value in pairs(effect.Status) do
 			if name == "Speed" or name == "Jump" or name == "Heal" or name == "Damage" then
 				sum[name] = (sum[name] or 0) + value
-			elseif name == "Value" or name == "XP" then
+			elseif name == "Value" or name == "XP" or name == "Power" or name == "Energy" then
 				sum[name] = math.max(sum[name] or 1, value)
+			elseif name == "Guard" then
+				sum.Guard = math.max(sum.Guard or 0, value)
 			end
 		end
 	end

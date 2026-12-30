@@ -1,4 +1,5 @@
 -- Všechno, co se dá dát do batohu a prodat: houby a k nim lesní plody a žaludy.
+local Cooking = require(script.Parent:WaitForChild("Cooking"))
 local Fishing = require(script.Parent:WaitForChild("Fishing"))
 local MushroomData = require(script.Parent:WaitForChild("MushroomData"))
 
@@ -239,6 +240,30 @@ for _, id in ipairs(Fishing.Order) do
 	table.insert(Items.GoodsOrder, id)
 end
 
+-- Jídla a lektvary z kotlíku, každé obyčejné a skvěle vyvedené.
+Items.MealOrder = {}
+for _, meal in ipairs(Cooking.List) do
+	for _, fine in ipairs({ false, true }) do
+		local id = (fine and "Fine" or "") .. meal.Id
+		Items.Goods[id] = {
+			Name = (fine and "Fine " .. meal.Name:lower() or meal.Name),
+			Meal = true,
+			Source = "Cooked in the village cauldron",
+			Level = meal.Level,
+			Rarity = fine and "Fine meal" or "Meal",
+			RarityColor = fine and Color3.fromRGB(214, 160, 40) or Color3.fromRGB(176, 104, 60),
+			RarityLevel = fine and 3 or 2,
+			MinValue = meal.Value * (fine and 2 or 1),
+			MaxValue = meal.Value * (fine and 2 or 1),
+			RewardData = { XP = { Min = 0, Max = 0 } },
+			CapColor = meal.Color,
+			StemColor = meal.Color,
+		}
+		table.insert(Items.MealOrder, id)
+		table.insert(Items.GoodsOrder, id)
+	end
+end
+
 -- Předměty jsou až na konci.
 for _, list in ipairs({ Items.LostOrder, Items.StolenOrder }) do
 	for _, id in ipairs(list) do
@@ -253,7 +278,7 @@ function Items.Category(id)
 		return mushroom.MinHP and "Bosses" or "Mushrooms"
 	end
 	local item = Items.Goods[id]
-	return (item.Lost or item.Stolen) and "Items" or item.Fish and "Fish" or "Fruit"
+	return item.Meal and "Meals" or (item.Lost or item.Stolen) and "Items" or item.Fish and "Fish" or "Fruit"
 end
 
 function Items.IsMushroom(id)

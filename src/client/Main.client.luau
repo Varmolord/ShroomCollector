@@ -22,6 +22,7 @@ local Celebrate = require(Ui:WaitForChild("Celebrate"))
 local Chests = require(Ui:WaitForChild("Chests"))
 local Coins = require(Ui:WaitForChild("Coins"))
 local Creatures = require(Ui:WaitForChild("Creatures"))
+local CraftScene = require(Ui:WaitForChild("CraftScene"))
 local Danger = require(Ui:WaitForChild("Danger"))
 local EquipPanel = require(Ui:WaitForChild("EquipPanel"))
 local Fight = require(Ui:WaitForChild("Fight"))
@@ -56,13 +57,17 @@ gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-local fishing, tools
+local fishing, tools, handcraft
 local function action(name, argument)
 	if name == "rod" then
 		fishing.Use()
 		return
 	elseif name == "useTool" then
 		tools.Use(argument)
+		return
+	end
+	if name == "handcraft" then
+		handcraft.Open(argument.Place, argument.Id)
 		return
 	end
 	if name == "travel" then
@@ -101,8 +106,10 @@ local function onToggle(source)
 		elseif open == source then
 			open = nil
 		end
-		Motion.Dim(dim, open ~= nil and open ~= "Quest")
-		gui.Status.Visible, gui.Hud.Visible = open ~= "Quest", open ~= "Quest"
+		-- Rozhovor a ruční výroba potřebují čistou obrazovku.
+		local bare = open == "Quest" or open == "Craft"
+		Motion.Dim(dim, open ~= nil and not bare)
+		gui.Status.Visible, gui.Hud.Visible = not bare, not bare
 	end
 end
 
@@ -150,6 +157,13 @@ local forge = Workshop.Create(gui, "Forge", action, onToggle("Forge"))
 closers.Forge = forge.Close
 local enchant = Workshop.Create(gui, "Enchant", action, onToggle("Enchant"))
 closers.Enchant = enchant.Close
+local kitchen = Workshop.Create(gui, "Kitchen", action, onToggle("Kitchen"))
+closers.Kitchen = kitchen.Close
+-- Ruční výroba čeká na odpověď serveru, proto jde mimo obyčejné akce.
+handcraft = CraftScene.Create(gui, function(name, argument)
+	return Remotes.Action:InvokeServer(name, argument)
+end, onToggle("Craft"))
+closers.Craft = handcraft.Close
 fishing = FishingGame.Create(gui)
 local openQuest, closeQuest = QuestDialog.Create(gui, action, onToggle("Quest"))
 closers.Quest = closeQuest
@@ -173,7 +187,7 @@ Coins.Arrived = function(player, kind, position)
 end
 
 -- Na malých displejích se UI zmenší, na velkých mírně zvětší. Okna se navíc musí vejít na výšku celá.
-local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true, Market = true, Forge = true, Enchant = true, Character = true }
+local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true, Market = true, Forge = true, Enchant = true, Character = true, Kitchen = true }
 local function rescale()
 	local size = workspace.CurrentCamera.ViewportSize
 	local hudScale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.65, 1.3)
@@ -201,6 +215,7 @@ local function onState(state)
 	market.Update(state)
 	forge.Update(state)
 	enchant.Update(state)
+	kitchen.Update(state)
 	equipPanel.Update(state)
 	fight.Update(state)
 	fishing.Update(state)
@@ -228,6 +243,8 @@ Remotes.Effect.OnClientEvent:Connect(function(kind, info)
 		market.Listings(info)
 	elseif kind == "OpenForge" then
 		forge.Open()
+	elseif kind == "OpenKitchen" then
+		kitchen.Open()
 	elseif kind == "OpenEnchant" then
 		enchant.Open()
 	elseif kind == "NewGear" then

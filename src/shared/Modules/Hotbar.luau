@@ -17,7 +17,7 @@ function Hotbar.Food(id)
 	elseif Hotbar.Heal[id] then
 		return { Heal = Hotbar.Heal[id] }
 	end
-	local status = Items.IsMushroom(id) and Auras.StatusOf(id)
+	local status = (Items.IsMushroom(id) or Items.Goods[id] and Items.Goods[id].Meal) and Auras.StatusOf(id)
 	return status and not Auras.IsBad(status) and { Status = status } or nil
 end
 
@@ -57,7 +57,7 @@ for _, id in ipairs(Items.LostOrder) do
 	end
 end
 for _, id in ipairs(Items.GoodsOrder) do
-	if Hotbar.Heal[id] then
+	if Hotbar.Heal[id] or Items.Goods[id].Meal then
 		table.insert(AUTO, id)
 	end
 end

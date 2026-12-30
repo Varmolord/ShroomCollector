@@ -113,7 +113,8 @@ function EquipmentService.Missing(data, recipe)
 	return nil
 end
 
-function EquipmentService.Craft(player, base, random)
+-- Vezme suroviny a mince na výrobu (viz CraftService). False = něco chybí.
+function EquipmentService.TakeParts(player, base)
 	local data, recipe = PlayerData.Get(player), Recipes.Get(base)
 	if not data or not recipe or not nearBram(player) then
 		return false
@@ -141,8 +142,13 @@ function EquipmentService.Craft(player, base, random)
 	for _, need in ipairs(recipe.Supplies) do
 		Economy.AddSupply(player, need[1], -need[2])
 	end
-	EquipmentService.Give(player, Equipment.Roll({ Base = base, Level = data.Level, Luck = Recipes.Luck }, random))
 	return true
+end
+
+-- Hotový kus. tier = jak se ruční práce povedla (viz Crafting.Tiers), čím líp, tím vzácnější věci padají.
+function EquipmentService.Make(player, base, tier, random)
+	local data = PlayerData.Get(player)
+	return EquipmentService.Give(player, Equipment.Roll({ Base = base, Level = data.Level, Luck = Recipes.Luck[tier], Least = Recipes.Least[tier] }, random))
 end
 
 -- Slepí tři kusy stejné rarity v jeden o stupeň vzácnější.
