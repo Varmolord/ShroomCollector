@@ -73,8 +73,8 @@ local function build(origin)
 	stroke.Parent = label
 
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Sell all"
-	prompt.ObjectText = "Mushroom stand"
+	prompt.ActionText = "Sell mushrooms"
+	prompt.ObjectText = "Mr. Porcini"
 	prompt.HoldDuration = 0.3
 	prompt.MaxActivationDistance = 14
 	prompt.RequiresLineOfSight = false
@@ -92,7 +92,7 @@ function SellStand.Start()
 			local stand = prompt:FindFirstAncestor("SellStand")
 			local npc = stand and stand:FindFirstChild("Merchant")
 			prompt.Triggered:Connect(function(player)
-				local coins = Economy.SellAll(player)
+				local coins = Economy.SellAll(player, "Mushrooms")
 				if coins > 0 and npc then
 					Remotes.Effect:FireAllClients("Sold", { Npc = npc, Coins = coins, By = player })
 				end
@@ -108,7 +108,9 @@ function SellStand.Start()
 		local hit = workspace:Raycast(Vector3.new(stand.X, 300, stand.Z), Vector3.new(0, -500, 0), params)
 		local height = hit and hit.Position.Y or stand.Height
 		local model = build(CFrame.new(stand.X, height, stand.Z) * CFrame.Angles(0, math.rad(stand.Yaw), 0))
-		model:FindFirstChildWhichIsA("ProximityPrompt", true).Triggered:Connect(Economy.SellAll)
+		model:FindFirstChildWhichIsA("ProximityPrompt", true).Triggered:Connect(function(player)
+			Economy.SellAll(player, "Mushrooms")
+		end)
 	end
 end
 

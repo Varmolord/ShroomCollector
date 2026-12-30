@@ -56,12 +56,16 @@ end
 local render = {}
 
 function render.Bag(body, state)
-	local total = 0
+	local total, goods = 0, 0
 	for index, id in ipairs(bagOrder) do
 		local entry = state.Inventory[id]
 		if entry then
 			local data = Items.Get(id)
-			total += entry.Value
+			if Items.IsMushroom(id) then
+				total += entry.Value
+			else
+				goods += entry.Value
+			end
 			local item = card(body, index, 62)
 			placeIcon(item, 44, data)
 			Theme.Label({
@@ -93,10 +97,15 @@ function render.Bag(body, state)
 		end
 	end
 	local message = "Your backpack is empty. Walk into the field and touch a mushroom to pick it."
+	local offers = {}
 	if total > 0 then
-		message = "Sell everything at the mushroom stand for "
-			.. Theme.Number(total * state.SellMultiplier + 0.5)
-			.. " coins."
+		table.insert(offers, "Mr. Porcini pays " .. Theme.Number(math.floor(total * state.SellMultiplier + 0.5)) .. " coins for the mushrooms.")
+	end
+	if goods > 0 then
+		table.insert(offers, "Shelby the snail pays " .. Theme.Number(math.floor(goods * state.SellMultiplier + 0.5)) .. " coins for the fruit and nuts.")
+	end
+	if #offers > 0 then
+		message = table.concat(offers, " ")
 	end
 	Theme.Label({
 		LayoutOrder = 1000,

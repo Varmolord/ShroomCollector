@@ -280,8 +280,8 @@ do
 	check("batoh má limit", data.Inventory.Red.Count == 20)
 	local before = data.Coins
 	local expected = math.floor(200 * (1 + 0.02 * (data.Level - 1)) + 0.5)
-	check("prodej", E.SellAll(p) == expected and data.Coins == before + expected and next(data.Inventory) == nil)
-	check("prázdný batoh nic nevydělá", E.SellAll(p) == 0)
+	check("prodej", E.SellAll(p, "Mushrooms") == expected and data.Coins == before + expected and next(data.Inventory) == nil)
+	check("prázdný batoh nic nevydělá", E.SellAll(p, "Mushrooms") == 0)
 	data.Coins = 60
 	check("nákup", E.Buy(p, "Click") and data.Coins == 0 and data.Upgrades.Click == 1)
 	check("nákup bez peněz", not E.Buy(p, "Click") and data.Upgrades.Click == 1)
@@ -492,7 +492,13 @@ do
 	data.Inventory = {}
 	check("borůvky jdou do batohu", E.Collect(p, "Blueberry", 12) and data.Inventory.Blueberry.Count == 1)
 	check("borůvky nejsou v ShroomDexu", data.Dex.Blueberry == nil)
-	check("borůvky jdou prodat", E.SellAll(p) >= 12)
+	E.Collect(p, "Red", 10)
+	check("Porcini kupuje jen houby", E.SellAll(p, "Mushrooms") >= 10 and data.Inventory.Red == nil and data.Inventory.Blueberry.Count == 1)
+	check("Porcini borůvky nechce", E.SellAll(p, "Mushrooms") == 0 and data.Inventory.Blueberry.Count == 1)
+	E.Collect(p, "Red", 10)
+	check("Shelby kupuje jen plody", E.SellAll(p, "Goods") >= 12 and data.Inventory.Blueberry == nil and data.Inventory.Red.Count == 1)
+	check("neznámý kupec nic nekoupí", E.SellAll(p) == 0 and data.Inventory.Red.Count == 1)
+	E.SellAll(p, "Mushrooms")
 
 	data.Quests.Active = { Kind = "Enemy", Target = "Squirrel", Goal = 1, Progress = 0, Coins = 1, XP = 1 }
 	E.Emit(p, "Enemy", "Squirrel", 1)
@@ -507,7 +513,7 @@ do
 		check("ovoce jde sebrat a má model: " .. id, E.Collect(p, id, 10) and Fruits.Has(id) and Items.Get(id).Tree ~= nil)
 		check("model ovoce se vytvoří: " .. id, Fruits.Create(id).PrimaryPart ~= nil)
 	end
-	E.SellAll(p)
+	E.SellAll(p, "Goods")
 
 	-- Animace postav: ruce dosáhnou na cíl a paže se nenatahují.
 	local Rigs, Npcs = w.load("src/shared/Modules/NpcRigs.luau"), w.load("src/client/Ui/Npcs.luau")
@@ -530,6 +536,65 @@ do
 			end
 		end
 	end
+
+	-- Výplata: čím víc hráč vydělá, tím víc toho na pultu přistane, a nic nepřečnívá.
+	local Payout, Coins = w.load("src/shared/Modules/Payout.luau"), w.load("src/client/Ui/Coins.luau")
+	local V, CF = roblox.Vector3.new, roblox.CFrame.new
+	local weightBefore = 0
+	for _, coins in { 1, 40, 100, 300, 900, 3000, 9000, 40000, 5e6 } do
+		local tier, plan = Payout.Tier(coins), Payout.Plan(coins)
+		local weight = tier.Coins + tier.Pouches * 20 + tier.Sacks * 100
+		check("větší výdělek, větší výplata: " .. coins, weight > weightBefore)
+		weightBefore = weight
+		local fits = #plan.Items == tier.Coins + tier.Pouches + tier.Sacks
+		for _, item in plan.Items do
+			fits = fits and math.abs(item.Offset.X) <= 3.1 and math.abs(item.Offset.Z) <= 1.4 and item.Offset.Y < 1.2 and item.Leave > item.Start + 0.4 and item.Leave < plan.Duration + 0.4
+			fits = fits and Coins.Pose(item, item.Leave + 0.2, CF(), V(0, 1, 0), V(0, 0, 9)) ~= nil and Coins.Pose(item, item.Leave + 1, CF(), V(0, 1, 0), V(0, 0, 9)) == nil
+		end
+		check("výplata se vejde na pult: " .. coins, fits)
+		check("výplata netrvá věčnost: " .. coins, plan.Duration < 8)
+	end
+	check("za jednu houbu jediná mince", #Payout.Plan(8).Items == 1)
+
+	-- Shelby: obejde všechny cesty, nespadne do řeky, u hráče se zastaví a otočí se k němu.
+	local Map, Route, TS = w.load("src/shared/Modules/WorldMap.luau"), w.load("src/shared/Modules/TraderRoute.luau"), w.load(S .. "TraderService.luau")
+	local points = Route.Create()
+	local wet, steep, jump, locked = 0, 0, 0, 0
+	for index, point in points do
+		local other = points[index % #points + 1]
+		local distance = math.sqrt((point.X - other.X) ^ 2 + (point.Z - other.Z) ^ 2)
+		if distance > 9 then jump += 1 end
+		for part = 0, 5 do
+			local x, z = point.X + (other.X - point.X) * part / 6, point.Z + (other.Z - point.Z) * part / 6
+			local here, ahead = Route.Height(x, z), Route.Height(x + (other.X - point.X) / 6, z + (other.Z - point.Z) / 6)
+			if here < Map.WaterLevel + 1 then wet += 1 end
+			if math.abs(ahead - here) > 2 then steep += 1 end
+			local zone = Map.ZoneAt(x, z)
+			if zone and zone.Level > 1 then locked += 1 end
+		end
+	end
+	print("trasa tradera:", #points, "bodů, mokrých", wet, "příkrých", steep, "skoků", jump)
+	check("trader nejde vodou", wet == 0)
+	check("trader neskáče po srázech", steep == 0)
+	check("trasa je souvislá", jump == 0)
+	check("trader zůstává v dosahu nováčků", locked == 0)
+	local state = TS.NewState(points)
+	for _ = 1, 100 do TS.Step(state, points, 0.1, nil) end
+	check("trader chodí", state.Moving and (state.X ~= points[1].X or state.Z ~= points[1].Z))
+	local x = state.X
+	TS.Step(state, points, 0.1, { X = state.X, Z = state.Z + 10, Distance = 10 })
+	check("u hráče zastaví a otočí se", not state.Moving and state.Greeting and state.X == x and state.FaceZ > 0.99)
+	for _ = 1, 310 do TS.Step(state, points, 0.1, { X = state.X, Z = state.Z + 10, Distance = 10 }) end
+	check("nečeká věčně", state.Ignore > 0 and state.Moving)
+	local TraderUi = w.load("src/client/Ui/Trader.luau")
+	for name, info in TraderUi.Actions do
+		local pose = TraderUi.RestPose()
+		info.Play(pose, info.Duration / 2, 1)
+		check("animace tradera: " .. name, TraderUi.Joints(pose).Head ~= nil)
+	end
+	local greet = TraderUi.RestPose()
+	TraderUi.Actions.Greet.Play(greet, 1, 1)
+	check("při uvítání mrkne jedním okem", greet.WinkRight and not greet.Closed)
 
 	local Enemy = w.load(S .. "EnemyService.luau")
 	local sq = EnemyData.Squirrel

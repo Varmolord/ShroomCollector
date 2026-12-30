@@ -14,6 +14,7 @@ local MushroomSpawner = require(Services:WaitForChild("MushroomSpawner"))
 local PlayerData = require(Services:WaitForChild("PlayerData"))
 local QuestService = require(Services:WaitForChild("QuestService"))
 local SellStand = require(Services:WaitForChild("SellStand"))
+local TraderService = require(Services:WaitForChild("TraderService"))
 local ZoneGuard = require(Services:WaitForChild("ZoneGuard"))
 
 local ACTION_INTERVAL = 0.1
@@ -84,6 +85,7 @@ task.spawn(MushroomSpawner.Run)
 task.spawn(ZoneGuard.Run)
 task.spawn(EnemyService.Run)
 task.spawn(FruitTreeService.Run)
+task.spawn(TraderService.Run)
 
 while true do
 	task.wait(0.1)

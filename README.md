@@ -56,6 +56,14 @@ Modely se generují z `assets/source` (`npm install && node build.mjs`), spolu s
 Rozcestníky ve vesnici (`ArrowSign`) a brány zón (`ZoneGate`) staví `WorldBuilder`, text na desky maluje sám podle `WorldMap`.
 Pohyby obchodníka a Barkleyho jsou v `src/client/Ui/Npcs.luau`, klouby v `src/shared/Modules/NpcRigs.luau`. Animace běží jen u hráče, server je neposílá.
 
+### Kdo co vykupuje
+
+- **Mr. Porcini** (stánky) kupuje jen houby.
+- **Shelby** (šnek s batohem, chodí po lesních cestách) kupuje ovoce, bobule a oříšky. Trasu má v `TraderRoute.luau`, chování v `TraderService.luau`, vzhled a animace v `Ui/Trader.luau`.
+- **Barkley** nic nekupuje, zadává jen úkoly.
+
+Kolik mincí, měšců a pytlů se při výplatě objeví, určuje tabulka `Payout.Tiers` v `src/shared/Modules/Payout.luau`.
+
 ## Nepřátelé a lesní plody
 
 Vlastnosti veverky (HP, rychlost, poškození, dohled) jsou v `src/shared/Modules/EnemyData.luau`, chování v

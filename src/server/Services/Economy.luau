@@ -212,25 +212,38 @@ function Economy.Collect(player, mushroomId, value, ignoreCapacity)
 	return true
 end
 
-function Economy.SellAll(player)
+-- Kdo co vykupuje: "Mushrooms" pan Porcini na stánku, "Goods" (ovoce, bobule, žaludy) šnek Shelby.
+local BUYERS = {
+	Mushrooms = { Unit = "mushroom", Nothing = "Mr. Porcini only buys mushrooms. Shelby the snail trades fruit and nuts" },
+	Goods = { Unit = "item", Nothing = "Shelby only buys fruit, berries and nuts. Take mushrooms to Mr. Porcini" },
+}
+
+function Economy.SellAll(player, kind)
 	local data = PlayerData.Get(player)
-	if not data then
+	local buyer = BUYERS[kind]
+	if not data or not buyer then
 		return 0
 	end
 	local count, value = 0, 0
-	for _, entry in pairs(data.Inventory) do
-		count += entry.Count
-		value += entry.Value
+	for id, entry in pairs(data.Inventory) do
+		if Items.IsMushroom(id) == (kind == "Mushrooms") then
+			count += entry.Count
+			value += entry.Value
+		end
 	end
 	if count == 0 then
-		warnPopup(player, "Your backpack is empty. Go pick something in the forest")
+		warnPopup(player, next(data.Inventory) and buyer.Nothing or "Your backpack is empty. Go pick something in the forest")
 		return 0
 	end
 	local coins = math.floor(value * Progression.SellMultiplier(data.Upgrades, data.Level) + 0.5)
-	data.Inventory = {}
+	for id in pairs(table.clone(data.Inventory)) do
+		if Items.IsMushroom(id) == (kind == "Mushrooms") then
+			data.Inventory[id] = nil
+		end
+	end
 	Economy.AddCoins(player, coins)
 	Economy.Emit(player, "Earn", nil, coins)
-	Economy.Popup(player, "Sold " .. count .. (count == 1 and " item" or " items") .. " for " .. coins .. " coins", "good")
+	Economy.Popup(player, "Sold " .. count .. " " .. buyer.Unit .. (count == 1 and "" or "s") .. " for " .. coins .. " coins", "good")
 	return coins
 end
 

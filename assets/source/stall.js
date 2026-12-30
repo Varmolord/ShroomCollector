@@ -63,3 +63,34 @@ export function stall() { seed(5); const g = new T.Group();
   g.add(at(lathe([[0, 0], [1, 0], [1.3, 1.1], [1.05, 2.3], [0, 2.3]], 9, WOOD, .04), -7.5, 0, 3.2)); for (const y of [.55, 1.75]) g.add(at(mesh(new T.TorusGeometry(1.2, .1, 4, 9), '#4b4446'), -7.5, y, 3.2, Math.PI / 2)); g.add(at(shroom(.7, '#e8893a', CREAM, .12), -7.5, 2.1, 3.2));
   g.add(at(lathe([[0, 0], [.9, 0], [1.05, .7], [.45, 1.5], [.65, 1.85]], 8, '#b99566', .08), -5.9, 0, 5.6)); for (let i = 0; i < 6; i++) g.add(at(cyl(.3, .3, .1, 9, '#ffc94a', 0, { metalness: .4, roughness: .35 }), -5.2 + R(-.5, .9), -.42 + i * .02, 6.4 + R(-.5, .5), R(-.3, .3), 0, R(-.3, .3)));
   return g; }
+
+// ---- Shelby: šnek, který nosí krámek na ulitě (čelem k +Z) ----
+export function snail() { seed(401); const g = new T.Group(), SKIN = '#d9b98a', SKIN2 = '#c39c68', SHELL = '#c4663a', SHELL2 = '#8f4326', SWIRL = '#f0c98f';
+  // noha: dlouhé ploché tělo s vlnitým lemem
+  const foot = ico(1, SKIN2, .06, 2); foot.scale.set(1.55, .5, 4.1); g.add(at(foot, 0, .42, -.2)); const back = ico(1, SKIN, .06, 2); back.scale.set(1.2, .75, 3.1); g.add(at(back, 0, .85, 0));
+  // krk a hlava
+  const h = new T.Group(); h.add(limb([0, 1, 2.2], [0, 3, 3.5], 1.05, .8, SKIN, 9, .04), at(ico(1.12, SKIN, .05, 2), 0, 3.45, 3.7));
+  h.add(at(ico(.3, '#c98f63', .06), 0, 3.35, 4.78)); for (const d of [-1, 1]) { const k = mesh(new T.ConeGeometry(.2, .95, 6), '#7a4a2c'); h.add(at(k, d * .45, 3.02, 4.68, 0, 0, d * -1.85)); h.add(at(ico(.22, '#e79a7a', .05, 1), d * .82, 3.25, 4.35)); }
+  for (const d of [-1, 1]) { h.add(limb([d * .5, 4.1, 3.7], [d * .85, 5.35, 3.95], .2, .16, SKIN, 6, .02), at(ico(.46, '#fbf4e2', 0, 2), d * .87, 5.6, 4)); g.add(J(d > 0 ? 'LidR' : 'LidL', at(ico(.62, SKIN2, 0, 2), d * .87, 5.6, 4.08))); }
+  g.add(J('Head', h)); for (const d of [-1, 1]) { g.add(J('Head', at(ico(.23, '#2b2020', 0, 1), d * .85, 5.6, 4.4))); }
+  // slamák s červenou stuhou
+  const hat = G(lathe([[0, .75], [.55, .7], [.68, .1], [1.25, 0], [1.2, -.1], [.5, -.05]], 11, '#eccb74', .04), at(cyl(.7, .71, .2, 11, '#c8442f', 0), 0, .2, 0)); g.add(J('Head', at(hat, 0, 4.42, 3.45, -.12, 0, .06)));
+  { // kulatý batoh ve tvaru ulity: prošitá spirála na bocích, chlopeň s přezkou, kapsy a srolovaná deka
+    const b = new T.Group(), CY = 3.5, CZ = -.9, RED = '#cf5a32', RED2 = '#9c3d22', FLAP = '#e67845', CREAMY = '#f3dfb2', K = .74, RR = 2.75;
+    const ball = ico(RR, RED, .02, 3); ball.scale.x = K; b.add(at(ball, 0, CY, CZ)); const side = r => RR * K * Math.sqrt(Math.max(0, 1 - (r / RR) ** 2));
+    // lem jako hřeben ulity a spirála z tlustého provazu
+    const rim = mesh(new T.TorusGeometry(RR - .02, .24, 6, 26), RED2); b.add(at(rim, 0, CY, CZ, 0, Math.PI / 2));
+    for (const d of [-1, 1]) { let last = null; for (let i = 0; i <= 26; i++) { const a = -.5 + i * .42, r = 2.02 - i * .072, p = [d * (side(r) + .06), CY + Math.sin(a) * r, CZ + Math.cos(a) * r]; if (last) b.add(limb(last, p, .17, .17, CREAMY, 6, 0)); last = p; } b.add(at(ico(.26, CREAMY, 0, 1), ...last)); }
+    // chlopeň přes vršek dozadu, řemínky s přezkami
+    const flap = mesh(new T.SphereGeometry(RR + .2, 12, 5, 0, Math.PI * 2, 0, 1.02), FLAP); flap.scale.x = K + .05; b.add(at(flap, 0, CY, CZ, -.42));
+    for (const x of [-.75, .75]) { let last = null; for (let i = 0; i <= 7; i++) { const a = 1.25 + i * .27, r = RR + .3, k = Math.sqrt(1 - (x / (RR * K)) ** 2), p = [x, CY + Math.sin(a) * r * k, CZ + Math.cos(a) * r * k]; if (last) b.add(limb(last, p, .15, .15, CREAMY, 4, 0)); last = p; } b.add(at(box(.52, .52, .24, '#ffc62e', 0), last[0], last[1], last[2] - .05, .1)); }
+    // zadní kulatá kapsa s knoflíkem a boční kapsičky s borůvkami a jablky
+    const pocket = ico(1.25, RED2, .03, 2); pocket.scale.set(1.05, .85, .55); b.add(at(pocket, 0, CY - 1.15, CZ - 2.45)); const lid = ico(1.25, FLAP, .02, 2); lid.scale.set(1.1, .42, .62); b.add(at(lid, 0, CY - .6, CZ - 2.6), at(ico(.2, '#ffc62e', 0, 1), 0, CY - .85, CZ - 3.38));
+    for (const d of [-1, 1]) { b.add(at(cyl(.72, .5, 1.05, 10, RED2, .02), d * 1.75, CY - 1.75, CZ + 1.35), at(cyl(.8, .78, .26, 10, FLAP, 0), d * 1.75, CY - 1.2, CZ + 1.35)); for (let i = 0; i < 7; i++) { const n = i ? 1 : 0; b.add(at(ico(d > 0 ? .25 : .3, d > 0 ? (i % 2 ? '#4c62d0' : '#3f54bd') : '#d0302c', .02, 1), d * 1.75 + Math.cos(i * 1.05) * .4 * n, CY - 1 + (n ? 0 : .22), CZ + 1.35 + Math.sin(i * 1.05) * .4 * n)); } }
+    // popruhy kolem krku
+    for (const d of [-1, 1]) b.add(limb([d * 1.1, CY + 1.3, CZ + 1.9], [d * 1.15, 2.3, 2.6], .17, .17, CREAMY, 5, 0), limb([d * 1.15, 2.3, 2.6], [d * 1, 1.1, 2.2], .17, .15, CREAMY, 5, 0));
+    // srolovaná deka, hříbek, lucerna a zavěšené žaludy
+    b.add(at(cyl(.58, .58, 3.7, 10, '#2f9c8f', .02), 0, CY + 3.3, CZ - .1, 0, 0, Math.PI / 2)); for (const d of [-1, 1]) b.add(at(cyl(.36, .36, .1, 9, '#fbefd6', 0), d * 1.87, CY + 3.3, CZ - .1, 0, 0, Math.PI / 2), at(cyl(.64, .64, .24, 10, CREAMY, 0), d * .95, CY + 3.3, CZ - .1, 0, 0, Math.PI / 2));
+    b.add(limb([1.2, CY + 2.2, CZ - 1.5], [2, CY + 2.9, CZ - 2.1], .08, .07, '#5f4230', 5, .01), at(box(.5, .65, .5, '#ffd27a', .02), 2, CY + 2.25, CZ - 2.1), at(cyl(.1, .42, .25, 6, '#4b4446', 0), 2, CY + 2.7, CZ - 2.1), at(shroom(.3, '#e0452f', '#f6ead2', .25), -1.1, CY + 2.35, CZ + .95));
+    g.add(J('Shell', b)); return g; }
+}

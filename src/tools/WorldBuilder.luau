@@ -801,7 +801,7 @@ local function buildCreatures(models)
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "Creatures"
-	for _, name in ipairs({ "Squirrel", "Acorn", "Tumbleweed" }) do
+	for _, name in ipairs({ "Squirrel", "Acorn", "Tumbleweed", "Coin", "CoinPouch", "CoinSack", "Trader" }) do
 		local model = create(models, name, CFrame.new(), { Parent = folder })
 		local base = part(model, { Name = "Base", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
 		model.PrimaryPart = base
@@ -882,8 +882,8 @@ local function buildStand(models, parent, stand)
 	create(models, "Stall", at, { Parent = model })
 	part(model, { Name = "Step", Size = Vector3.new(6, 1.2, 4), CFrame = at * CFrame.new(0, 0.6, -0.4), Color = rgb(138, 95, 63) })
 	createNpc(models, "Merchant", at * CFrame.new(0, 1.15, -0.2), 1, model)
-	local anchor = prompt(model, at * CFrame.new(0, 3.5, 4), Vector3.new(8, 2, 2), "SellPrompt", "Sell all", "Mr. Porcini")
-	billboard(anchor, { "Sell Mushrooms" }, Vector2.new(12, 2.2), 11.5, 110)
+	local anchor = prompt(model, at * CFrame.new(0, 3.5, 4), Vector3.new(8, 2, 2), "SellPrompt", "Sell mushrooms", "Mr. Porcini")
+	billboard(anchor, { "Mr. Porcini", "Mushroom merchant" }, Vector2.new(11, 3.2), 11.5, 90)
 	model.Parent = parent
 end
 

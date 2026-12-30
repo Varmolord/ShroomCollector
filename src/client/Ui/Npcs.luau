@@ -1,10 +1,12 @@
--- Animace postav: dýchání, mrkání, hraní s mincí, drbání, mávání a vyplácení mincí na pult.
+-- Animace postav: dýchání, mrkání, hraní s mincí, drbání, mávání a vyplácení (mince a pytle kreslí Coins).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local NpcRigs = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("NpcRigs"))
+local Payout = require(ReplicatedStorage.Modules:WaitForChild("Payout"))
+local Coins = require(script.Parent:WaitForChild("Coins"))
 
 local Npcs = {}
 
@@ -15,8 +17,6 @@ local BLINK_SECONDS = 0.16
 
 local v = Vector3.new
 local npcs = {}
-local coins = {}
-local coinFolder = nil
 
 local function ease(t)
 	t = math.clamp(t, 0, 1)
@@ -259,68 +259,38 @@ local function update(model, npc, now, distanceToPlayer)
 	end
 end
 
----------------------------------------------------------------- mince na pultu
--- Obchodník vysází mince na pult a ty pak přeletí k hráči, který prodával.
+---------------------------------------------------------------- výplata
+-- Pytle zvedá zpod pultu oběma rukama, mince potom vysází jednou.
+function Npcs.Payment(plan)
+	local payOut = Actions.PayOut.Play
+	return {
+		Duration = plan.Duration,
+		Play = function(pose, t, rig, weight)
+			local bagTime = t - Payout.FirstDrop + Payout.BagStep / 2
+			if plan.Bags > 0 and bagTime < plan.Bags * Payout.BagStep then
+				local cycle = math.clamp(bagTime % Payout.BagStep / Payout.BagStep, 0, 1)
+				local lift = bagTime < 0 and 0 or math.sin(cycle * math.pi)
+				local y, z = 2.1 + lift * 1.5, 2 + lift * 1.1
+				pose.R = pose.R:Lerp(v(1.1, y, z), weight)
+				pose.L = pose.L:Lerp(v(-1.1, y, z), weight)
+				pose.HideItem = weight > 0.3
+				pose.Body = CFrame.Angles((0.16 - lift * 0.2) * weight, 0, 0)
+				pose.Hat = CFrame.Angles(-lift * 0.08 * weight, 0, 0)
+				return
+			end
+			payOut(pose, math.max(0, t - plan.CoinsFrom + 0.3), rig, weight)
+		end,
+	}
+end
+
 function Npcs.PayOut(info)
 	local npc = info.Npc and npcs[info.Npc]
 	if not npc then
 		return
 	end
-	play(npc, "PayOut")
-	local count = math.clamp(3 + math.floor(math.log10(math.max(1, info.Coins)) * 3), 4, 16)
-	for index = 1, count do
-		local stack = (index - 1) % 3
-		local layer = math.floor((index - 1) / 3)
-		local part = Instance.new("Part")
-		part.Shape = Enum.PartType.Cylinder
-		part.Size = v(0.16, 1, 1)
-		part.Color = Color3.fromRGB(255, 201, 74)
-		part.Material = Enum.Material.SmoothPlastic
-		part.Reflectance = 0.15
-		part.Anchored = true
-		part.CanCollide = false
-		part.CanQuery = false
-		part.CanTouch = false
-		part.Transparency = 1
-		part.Parent = coinFolder
-		table.insert(coins, {
-			Part = part,
-			Start = os.clock() + 0.45 + index * 0.075,
-			From = npc.Origin * v(1.2, 3, 2.6),
-			-- Na desce pultu, mezi oběma bedýnkami.
-			To = npc.Origin * v(-1.2 + stack * 1.15, 1.72 + layer * 0.17, 3.7 + (index % 2) * 0.06),
-			Leave = os.clock() + 2.1 + index * 0.05,
-			Player = info.By,
-		})
-	end
-end
-
-local function updateCoins(now)
-	for index = #coins, 1, -1 do
-		local coin = coins[index]
-		local position, tilt = coin.To, CFrame.Angles(0, 0, math.rad(90))
-		if now < coin.Start then
-			continue
-		end
-		coin.Part.Transparency = 0
-		local landing = (now - coin.Start) / 0.28
-		if landing < 1 then
-			position = coin.From:Lerp(coin.To, landing) + v(0, 4 * landing * (1 - landing) * 0.9, 0)
-			tilt = CFrame.Angles(landing * 9, 0, math.rad(90))
-		elseif now > coin.Leave then
-			local character = coin.Player and coin.Player.Character
-			local root = character and character:FindFirstChild("HumanoidRootPart")
-			local t = (now - coin.Leave) / 0.4
-			if t >= 1 or not root then
-				coin.Part:Destroy()
-				table.remove(coins, index)
-				continue
-			end
-			position = coin.To:Lerp(root.Position, t * t) + v(0, 4 * t * (1 - t) * 1.6, 0)
-			tilt = CFrame.Angles(t * 12, t * 4, math.rad(90))
-		end
-		coin.Part.CFrame = CFrame.new(position) * tilt
-	end
+	local plan = Payout.Plan(info.Coins)
+	npc.Action, npc.ActionStart = Npcs.Payment(plan), os.clock()
+	Coins.Drop(plan, npc.Origin * CFrame.new(0, 1.62, 3.45), v(0.6, 0.9, -1.6), info.By)
 end
 
 local QUEST_ACTIONS = { offer = "GiveScroll", claim = "Cheer", progress = "Beard" }
@@ -334,9 +304,6 @@ function Npcs.PlayQuest(mode)
 end
 
 function Npcs.Start()
-	coinFolder = Instance.new("Folder")
-	coinFolder.Name = "CoinEffects"
-	coinFolder.Parent = workspace
 	CollectionService:GetInstanceAddedSignal("Npc"):Connect(add)
 	CollectionService:GetInstanceRemovedSignal("Npc"):Connect(function(model)
 		npcs[model] = nil
@@ -356,7 +323,6 @@ function Npcs.Start()
 				update(model, npc, now, root and (root.Position - npc.Origin.Position).Magnitude or math.huge)
 			end
 		end
-		updateCoins(now)
 	end)
 end
 

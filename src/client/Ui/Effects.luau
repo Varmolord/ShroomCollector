@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 local Creatures = require(script.Parent:WaitForChild("Creatures"))
 local Npcs = require(script.Parent:WaitForChild("Npcs"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local Trader = require(script.Parent:WaitForChild("Trader"))
 local Trees = require(script.Parent:WaitForChild("Trees"))
 
 local Effects = {}
@@ -147,7 +148,11 @@ function Effects.Play(kind, info)
 	elseif kind == "Throw" then
 		Creatures.Throw(info)
 	elseif kind == "Sold" then
-		Npcs.PayOut(info)
+		if info.Trader then
+			Trader.PayOut(info)
+		else
+			Npcs.PayOut(info)
+		end
 	elseif kind == "FruitFall" then
 		Trees.Fall(info)
 	elseif kind == "Collect" then

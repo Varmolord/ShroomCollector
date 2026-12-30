@@ -1,6 +1,6 @@
 // Všechny modely světa. Jeden stud = jedna jednotka, spodek modelu je v y = 0.
 import { T, R, seed, mesh, at, G, lathe, ico, box, cyl, limb, jit } from './lib.js';
-import { bolete, stump, stall } from './stall.js';
+import { bolete, stump, stall, snail } from './stall.js';
 const BARK = '#6e4c3b', MOSS = '#6f8f3c', WOOD = '#8a5f3f', LIGHT = '#c99a66', STEM = '#efe3cb', STONE = '#8b8f92', SPOT = '#fff4e0';
 const circle = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * Math.PI * 2 + R(0, .4), i));
 
@@ -137,9 +137,21 @@ function zoneGate() { seed(293); const g = G(); for (const d of [-1, 1]) { g.add
   g.add(limb([-12, 13.8, 0], [12, 14.1, 0], .7, .62, BARK, 7, .1)); for (const x of [-4.6, 4.6]) g.add(limb([x, 12.7, 0], [x, 13.7, 0], .09, .09, '#cbb68a', 5, 0));
   g.add(at(box(12.6, 3.3, .5, LIGHT, .07), 0, 11.4, 0)); for (const y of [9.75, 13.05]) g.add(at(box(13, .4, .75, WOOD, .05), 0, y, 0)); for (const [x, q] of [[-6, 1.7], [3, 2.1], [9, 1.3]]) { const m = ico(q, MOSS, .17); m.scale.set(1.2, .35, .6); g.add(at(m, x, 14.6, 0)); } return g; }
 
+// ---- mince a pytle: mince má poloměr 1 a čelo k +Z, stejný model je na pultu i v UI ----
+const GOLD_RIM = '#d9860a', GOLD = '#ffbf1f', GOLD_LIGHT = '#ffe67a', LEATHER = '#a5622f', LEATHER_DARK = '#7c4522', ROPE = '#f1dcae', BURLAP = '#dcb27a', BURLAP_DARK = '#b98a52';
+const shroomShape = k => new T.Shape([[-.62, .02], [-.56, .3], [-.32, .54], [0, .62], [.32, .54], [.56, .3], [.62, .02], [.2, -.06], [.26, -.56], [-.26, -.56], [-.2, -.06]].map(([x, y]) => new T.Vector2(x * k, y * k)));
+const slab = (shape, depth, c) => { const g = new T.ExtrudeGeometry(shape, { depth, bevelEnabled: false }); g.translate(0, 0, -depth / 2); return mesh(g, c); };
+function coin(k = 1) { const g = G(at(cyl(1, 1, .3, 14, GOLD_RIM, 0), 0, 0, 0, Math.PI / 2), at(cyl(.8, .8, .36, 14, GOLD, 0), 0, 0, 0, Math.PI / 2), slab(shroomShape(1.06), .42, GOLD_RIM), slab(shroomShape(.84), .5, GOLD_LIGHT)); g.scale.setScalar(k); return G(g); }
+function coinPouch() { seed(311); const g = G(lathe([[0, 0], [.75, .03], [1.12, .45], [1.1, .95], [.72, 1.4], [.4, 1.62]], 9, LEATHER, .05), lathe([[.38, 1.6], [.46, 1.78], [.74, 2.12], [.5, 2.05], [0, 1.85]], 9, LEATHER_DARK, .06));
+  const t = mesh(new T.TorusGeometry(.42, .1, 5, 9), ROPE); g.add(at(t, 0, 1.62, 0, Math.PI / 2), limb([.3, 1.6, .3], [.55, 1.05, .82], .07, .06, ROPE, 5, 0), limb([.12, 1.6, .4], [.05, 1.15, .95], .07, .06, ROPE, 5, 0), at(coin(.44), 0, .72, 1.12, -.1)); return g; }
+function coinSack() { seed(313); const g = G(lathe([[0, 0], [1.2, .05], [1.62, .7], [1.6, 1.5], [1.2, 2.15], [1.02, 2.35]], 10, BURLAP, .07), lathe([[1, 2.3], [1.32, 2.62], [1.18, 2.72], [.9, 2.45]], 10, BURLAP_DARK, .06));
+  const heap = ico(1.05, GOLD, .12); heap.scale.y = .5; g.add(at(heap, 0, 2.5, 0)); const t = mesh(new T.TorusGeometry(1.08, .1, 5, 10), ROPE); g.add(at(t, 0, 2.28, 0, Math.PI / 2));
+  for (const [x, y, z, a, b] of [[.35, 3.05, .3, -.5, .3], [-.45, 2.98, .1, -1.1, -.4], [.1, 2.95, -.45, .4, .2], [.75, 2.8, -.15, -1.3, .6], [-.3, 2.82, .72, -.9, 0]]) g.add(at(coin(.46), x, y, z, a, b, b));
+  g.add(at(slab(shroomShape(1.15), .16, '#c8442f'), 0, 1.12, 1.6, -.08)); return g; }
+
 // Listí se v každé zóně přebarvuje a nedá se do něj narazit, kůra jde přebarvit zvlášť.
 export const LEAVES = ['#4d8f3f', '#5fa348', '#3d7a3c', '#6da544', '#7fb552', '#578f3e', '#3c7f55', '#2f6c49', '#8dbb4a', '#a0c95a', '#78a840', '#5d9a4a', '#6fac55', '#a4c75a', '#b8d56c', '#2f7d5c', '#37906a', '#2c6b66', '#357b74', '#4c8a5a', '#3f7a50', '#c9a13b', '#d8b44e', '#8e9a45', '#a0aa52', '#7f9a48', '#8fac55', '#5f7f45', '#6f8f50', '#f4a0c0', '#fabed4', '#e280a8', '#4f9a48', '#4fa35a', '#6fb04a'];
 export const BARKS = ['#6b4c39', '#8d8a83', '#93492f', '#75594a', '#7d6a5a', '#ece8dd', '#6e4c3b', '#5f5049', '#7a5140', '#b0693f', '#77543f', '#7c5b41', '#6a5a48', '#77655a', '#6b4a48'];
 export const MODELS = { Oak: oak, Beech: beech, Sequoia: sequoia, Linden: linden, Walnut: walnut, BirchA: () => birch(31, 1.2), BirchB: () => birch(37, -.8), Spruce: () => spruce(false), SpruceSnow: () => spruce(true), Fir: () => fir(false), FirSnow: () => fir(true), Pine: () => pine(false), PineSnow: () => pine(true), Larch: larch, Acacia: acacia, Willow: willow, Cypress: cypress, Cherry: cherry, DeadTree: dead, ShroomA: () => shroom(31, .7), ShroomB: () => shroom(37, -.4, .75), ShroomCluster: cluster,
   Log: () => log(false), Uprooted: () => log(true), Stump: stumpProp, Roots: roots, Bridge: bridge, RockA: () => rock(43, [[0, 0, 2.6], [2.6, 1.2, 1.5]]), RockB: () => rock(45, [[0, 0, 1.7], [-1.9, .8, 1], [1.2, -1.4, .8]]), Fern: fern, Bush: bush, Reeds: reeds, Lily: lily, Crystal: crystal, Cactus: cactus, Spire: spire, Ruin: ruin, Lantern: lantern, Camp: camp, Daisies: daisies, Tulips: tulips, Bells: bells, Broadleaf: broadleaf, Tuft: () => tuft('#6fb04a', 277), DryTuft: () => tuft(DRY, 281), GlowBloom: glowbloom, IceSpikes: icespikes,
-  BarrelCactus: barrel, PearCactus: pear, Saguaro: saguaro, DryTree: drytree, DryBush: drybush, Tumbleweed: tumble, Skull: skull, Cabin: cabin, Wagon: wagon, Fence: fence, Well: well, ArrowSign: arrowSign, ZoneGate: zoneGate, Twigs: twigs, Pebbles: pebbles, Pinecones: pinecones, BerryBush: berry, Acorn: acorn, Squirrel: squirrel, Stall: stall, Merchant: bolete, QuestMaster: stump };
+  BarrelCactus: barrel, PearCactus: pear, Saguaro: saguaro, DryTree: drytree, DryBush: drybush, Tumbleweed: tumble, Skull: skull, Cabin: cabin, Wagon: wagon, Fence: fence, Well: well, Trader: snail, Coin: coin, CoinPouch: coinPouch, CoinSack: coinSack, ArrowSign: arrowSign, ZoneGate: zoneGate, Twigs: twigs, Pebbles: pebbles, Pinecones: pinecones, BerryBush: berry, Acorn: acorn, Squirrel: squirrel, Stall: stall, Merchant: bolete, QuestMaster: stump };
