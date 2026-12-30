@@ -1,8 +1,11 @@
 -- Postaví celý svět v editoru. Nejdřív naimportuj assets/ShroomPack.glb (File > Import), potom do Command Baru:
 -- require(game.ServerStorage.WorldBuilder:Clone()).Build()
--- Jde to pustit opakovaně, předchozí postavený svět se nahradí. Ruční úpravy terénu se tím ztratí.
+-- Jde to pustit opakovaně. Přestaví se jen to, co se od minula změnilo: otisky terénu a lesa jsou v BuildStamp,
+-- otisk postaveného světa zůstává v místě (ServerStorage/WorldStamp). Build(true) postaví všechno znovu.
+-- Nový import je potřeba, jen když si o něj stavitel řekne.
 local ChangeHistoryService = game:GetService("ChangeHistoryService")
 local CollectionService = game:GetService("CollectionService")
+local HttpService = game:GetService("HttpService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -21,6 +24,7 @@ local Interiors = require(Modules.Interiors)
 local QuestGivers = require(Modules.QuestGivers)
 local Spawning = require(Modules.Spawning)
 local Manifest = require(ServerStorage.ModelManifest:Clone())
+local Stamp = require(ServerStorage.BuildStamp:Clone())
 
 local WorldBuilder = {}
 local HOUSE_SPACE = 15 -- kolik místa potřebuje domek ve vesnici
@@ -86,28 +90,53 @@ local function collectMeshes(container)
 	return parts
 end
 
--- Převede naimportovaný soubor na šablony v ServerStorage/ShroomModels.
+-- Díly z importu roztříděné do krychlí, aby se každý nemusel hledat mezi všemi.
+local BUCKET, REACH = 4, 1.5
+local function bucketKey(x, y, z)
+	return x .. "," .. y .. "," .. z
+end
+
+-- Převede naimportovaný soubor na šablony. V souboru nemusí být všechny modely, neúplné se přeskočí.
+-- Vrací složku a seznam přeskočených modelů, nebo nil a důvod.
 function WorldBuilder.PrepareModels(source)
 	local parts = collectMeshes(source)
 	local frame, scale = findFrame(parts)
 	if not frame then
 		return nil, "the orientation cubes are missing"
 	end
-	local positions = {}
-	for index, item in ipairs(parts) do
+	local buckets = {}
+	for _, item in ipairs(parts) do
 		local offset = frame:ToObjectSpace(item.CFrame)
-		positions[index] = { Part = item, Position = offset.Position / scale, Rotation = offset.Rotation }
+		local at = offset.Position / scale
+		local key = bucketKey(math.floor(at.X / BUCKET), math.floor(at.Y / BUCKET), math.floor(at.Z / BUCKET))
+		buckets[key] = buckets[key] or {}
+		table.insert(buckets[key], { Part = item, Position = at, Rotation = offset.Rotation })
+	end
+	local function around(at)
+		local result = {}
+		for x = math.floor((at.X - REACH) / BUCKET), math.floor((at.X + REACH) / BUCKET) do
+			for y = math.floor((at.Y - REACH) / BUCKET), math.floor((at.Y + REACH) / BUCKET) do
+				for z = math.floor((at.Z - REACH) / BUCKET), math.floor((at.Z + REACH) / BUCKET) do
+					for _, candidate in ipairs(buckets[bucketKey(x, y, z)] or {}) do
+						table.insert(result, candidate)
+					end
+				end
+			end
+		end
+		return result
 	end
 
 	local folder = Instance.new("Folder")
 	folder.Name = "ShroomModels"
+	local skipped = {}
 	for name, asset in pairs(Manifest) do
 		local group = Instance.new("Folder")
 		group.Name = name
+		group:SetAttribute("Hash", asset.Hash)
 		for order, info in ipairs(asset.Parts) do
 			local expected = asset.Origin + info.Center
-			local best, bestError = nil, 1.5
-			for _, candidate in ipairs(positions) do
+			local best, bestError = nil, REACH
+			for _, candidate in ipairs(around(expected)) do
 				if candidate.Used then
 					continue -- dva díly mohou mít stejné místo i velikost, každý se použije jen jednou
 				end
@@ -122,7 +151,10 @@ function WorldBuilder.PrepareModels(source)
 				end
 			end
 			if not best then
-				return nil, "model " .. name .. " is incomplete"
+				group:Destroy()
+				group = nil
+				table.insert(skipped, name)
+				break
 			end
 			best.Used = true
 			local template = best.Part:Clone()
@@ -148,51 +180,77 @@ function WorldBuilder.PrepareModels(source)
 			end
 			template.Parent = group
 		end
-		group.Parent = folder
+		if group then
+			group.Parent = folder
+		end
 	end
-	return folder
+	return folder, skipped
 end
 
-local function getModels()
-	local problem = nil
+-- Je připravený model stejný jako ten v aktuálním balíčku?
+local function isCurrent(name, group)
+	local asset = Manifest[name]
+	if not group or #group:GetChildren() ~= #asset.Parts then
+		return false
+	end
+	if group:GetAttribute("Hash") then
+		return group:GetAttribute("Hash") == asset.Hash
+	end
+	-- Modely připravené dřív otisk nemají, porovná se poloha a velikost dílů.
+	for order, info in ipairs(asset.Parts) do
+		local template = group:FindFirstChild("Part" .. order)
+		local offset = template and template:GetAttribute("Offset")
+		if not offset or template:GetAttribute("Hex") ~= info.Color or (offset.Position - info.Center).Magnitude > 0.1 then
+			return false
+		end
+		local size = offset.Rotation:VectorToWorldSpace(template.Size)
+		if (Vector3.new(math.abs(size.X), math.abs(size.Y), math.abs(size.Z)) - info.Size).Magnitude > 0.1 then
+			return false
+		end
+	end
+	group:SetAttribute("Hash", asset.Hash)
+	return true
+end
+
+-- Šablony modelů: co je nové v importu, přidá se k těm, které jsou připravené z minula.
+function WorldBuilder.GetModels()
+	local ready = ServerStorage:FindFirstChild("ShroomModels")
 	for _, place in ipairs({ workspace, ServerStorage, ReplicatedStorage }) do
 		for _, item in ipairs(place:GetChildren()) do
-			-- Pozná se podle počtu dílů, jméno po importu může být jakékoli.
-			if item:IsA("Model") and #collectMeshes(item) >= 100 then
-				local models, reason = WorldBuilder.PrepareModels(item)
-				if models then
-					local old = ServerStorage:FindFirstChild("ShroomModels")
-					if old then
-						old:Destroy()
+			-- Import se pozná podle tří orientačních krychlí, jméno může být jakékoli.
+			local fresh = item:IsA("Model") and WorldBuilder.PrepareModels(item)
+			if fresh then
+				if not ready then
+					ready = fresh
+					ready.Parent = ServerStorage
+				else
+					for _, group in ipairs(fresh:GetChildren()) do
+						local old = ready:FindFirstChild(group.Name)
+						if not isCurrent(group.Name, old) then
+							if old then
+								old:Destroy()
+							end
+							group.Parent = ready
+						end
 					end
-					models.Parent = ServerStorage
-					item.Parent = nil
-					return models
 				end
-				problem = reason -- starší import přeskočíme, vedle může být novější
+				item.Parent = nil
 			end
 		end
 	end
-	local ready = ServerStorage:FindFirstChild("ShroomModels")
-	local outdated = problem ~= nil
-	if ready then
-		for name, asset in pairs(Manifest) do
-			local group = ready:FindFirstChild(name)
-			if not group or #group:GetChildren() ~= #asset.Parts then
-				outdated = true
-			end
-		end
-		if not outdated then
-			return ready
+	local missing, small = {}, true
+	for name, asset in pairs(Manifest) do
+		if not ready or not isCurrent(name, ready:FindFirstChild(name)) then
+			table.insert(missing, name)
+			small = small and asset.New == true
 		end
 	end
-	if outdated and not problem then
-		-- V ServerStorage jsou jen připravené modely z minula, nový import ve hře vůbec není.
-		return nil, "No new import found. Use File > Import with the current assets/ShroomPack.glb, wait until the model shows up in Workspace and run this again."
-	elseif outdated then
-		return nil, "The imported models are from an older version" .. (problem and " (" .. problem .. ")" or "") .. ". Delete them, then use File > Import with the current assets/ShroomPack.glb and run this again."
+	if #missing == 0 then
+		return ready
 	end
-	return nil, "Models not found. Use File > Import and choose assets/ShroomPack.glb first, then run this again."
+	table.sort(missing)
+	local shown = table.concat(missing, ", ", 1, math.min(6, #missing)) .. (#missing > 6 and " and " .. #missing - 6 .. " more" or "")
+	return nil, "New models are needed: " .. shown .. ". Use File > Import with assets/" .. (small and "ShroomUpdate.glb (the small file is enough)" or "ShroomPack.glb") .. ", wait until it shows up in Workspace and run this again."
 end
 
 ---------------------------------------------------------------- umístění modelu
@@ -230,22 +288,29 @@ local GLOWS = { rgb(95, 216, 255), rgb(116, 255, 208), rgb(197, 107, 255), rgb(2
 local PETALS = { rgb(232, 90, 110), rgb(250, 246, 236), rgb(246, 196, 70), rgb(120, 110, 214), rgb(238, 140, 190), rgb(240, 128, 60) }
 local CRYSTALS = { rgb(120, 214, 232), rgb(196, 120, 232), rgb(246, 134, 178) }
 
+local bare = {} -- [šablona] = její kopie bez pracovních atributů
 local function create(models, name, cframe, options)
 	options = options or {}
 	local scale = options.Scale or 1
 	local colors = options.Colors or {}
 	local model = Instance.new("Model")
 	model.Name = name
-	for _, template in ipairs(models[name]:GetChildren()) do
+	for _, template in ipairs(models:FindFirstChild(name):GetChildren()) do
 		local hex = template:GetAttribute("Hex")
 		local leaf = template:GetAttribute("Leaf")
 		local bark = template:GetAttribute("Bark")
 		if not (options.NoLeaves and leaf) then
 			local offset = template:GetAttribute("Offset")
-			local item = template:Clone()
-			for _, attribute in ipairs({ "Hex", "Leaf", "Bark", "Offset", "Glow" }) do
-				item:SetAttribute(attribute, nil)
+			-- Kopíruje se předloha, ze které už jsou pracovní atributy pryč.
+			local clean = bare[template]
+			if not clean then
+				clean = template:Clone()
+				for _, attribute in ipairs({ "Hex", "Leaf", "Bark", "Offset", "Glow" }) do
+					clean:SetAttribute(attribute, nil)
+				end
+				bare[template] = clean
 			end
+			local item = clean:Clone()
 			-- Oprava dílu bez nového importu: jiný kloub, nebo jiné místo.
 			local refit = options.Refit and options.Refit[hex .. " " .. (template:GetAttribute("Joint") or "Body")]
 			if refit then
@@ -383,11 +448,22 @@ function WorldBuilder.SurfaceMaterial(x, z, height, slope)
 	return zone.Id == "Forest" and math.noise(x / 26, z / 26, 8.5) > 0.2 and M.Ground or M.Grass
 end
 
-local function fillTerrain(terrain)
+-- Klíč kusu terénu, stejný je v otisku (BuildStamp.Terrain).
+local function chunkKey(x, z)
+	local size = CHUNK * RESOLUTION
+	local firstX, firstZ = math.floor(WorldMap.MinX / RESOLUTION) * RESOLUTION, math.floor(WorldMap.MinZ / RESOLUTION) * RESOLUTION
+	return "T" .. math.floor((x - firstX) / size) .. "_" .. math.floor((z - firstZ) / size)
+end
+
+-- wanted = které kusy se mají zapsat ([klíč] = true), nil = všechny.
+function WorldBuilder.FillTerrain(terrain, wanted)
 	local size = CHUNK * RESOLUTION
 	local firstX, firstZ = math.floor(WorldMap.MinX / RESOLUTION) * RESOLUTION, math.floor(WorldMap.MinZ / RESOLUTION) * RESOLUTION
 	for startX = firstX, WorldMap.MinX + WorldMap.Size - 1, size do
 		for startZ = firstZ, WorldMap.MinZ + WorldMap.Size - 1, size do
+			if wanted and not wanted[chunkKey(startX + 1, startZ + 1)] then
+				continue
+			end
 			local heights, highest = {}, WorldMap.WaterLevel
 			for ix = 0, CHUNK + 1 do
 				heights[ix] = {}
@@ -432,17 +508,27 @@ local function fillTerrain(terrain)
 			end
 
 			local region = Region3.new(Vector3.new(startX, BOTTOM, startZ), Vector3.new(startX + size, BOTTOM + levels * RESOLUTION, startZ + size))
+			if wanted then
+				-- Nad novým povrchem mohl zůstat kus starého kopce.
+				local top = BOTTOM + levels * RESOLUTION
+				terrain:FillBlock(CFrame.new(startX + size / 2, top + 250, startZ + size / 2), Vector3.new(size, 500, size), M.Air)
+			end
 			terrain:WriteVoxels(region, RESOLUTION, materials, occupancy)
 			task.wait()
 		end
-		print(string.format("[WorldBuilder] Terrain %d %%", math.min(100, (startX + size - firstX) / WorldMap.Size * 100)))
+		if not wanted then
+			print(string.format("[WorldBuilder] Terrain %d %%", math.min(100, (startX + size - firstX) / WorldMap.Size * 100)))
+		end
 	end
 end
 
 -- Jeskyně se vytesají do skalních bloků vysoko nad mapou (tvar chodeb popisuje modul Caves).
 local CAVE_LOW, CAVE_HIGH = -16, 64
-local function fillCaves(terrain)
+function WorldBuilder.FillCaves(terrain, wanted)
 	for _, id in ipairs(Caves.Order) do
+		if wanted and not wanted[id] then
+			continue
+		end
 		local cave = Caves.List[id]
 		local frost = cave.Zone == "Frost"
 		local wall, floor = frost and M.Glacier or M.Rock, frost and M.Snow or M.Ground
@@ -482,6 +568,9 @@ local function fillCaves(terrain)
 					end
 				end
 			end
+		end
+		if wanted then
+			terrain:FillBlock(CFrame.new(cave.Origin), Vector3.new(700, 200, 1000), M.Air) -- stará podoba jeskyně
 		end
 		terrain:WriteVoxels(Region3.new(cave.Origin + Vector3.new(startX, CAVE_LOW, startZ), cave.Origin + Vector3.new(endX, CAVE_HIGH, endZ)), RESOLUTION, materials, occupancy)
 		task.wait()
@@ -2301,56 +2390,37 @@ local function buildEdge(parent)
 	end
 end
 
-function WorldBuilder.Build()
-	local models, problem = getModels()
-	if not models then
-		warn("[WorldBuilder] " .. problem)
-		return
-	end
-	local recording = ChangeHistoryService:TryBeginRecording("BuildWorld", "Build world")
-	print("[WorldBuilder] Building the world, this takes a while...")
-	local terrain = workspace.Terrain
-	archiveOldMap()
-	local old = workspace:FindFirstChild("World")
-	if old then
-		old:Destroy()
-	end
-	terrain:Clear()
-	for material, color in pairs(COLORS) do
-		terrain:SetMaterialColor(material, color)
-	end
-	terrain.WaterColor = rgb(70, 158, 176)
-	terrain.WaterTransparency = 0.45
-	terrain.WaterWaveSize = 0.1
-	terrain.WaterWaveSpeed = 12
-	fillTerrain(terrain)
-	fillCaves(terrain)
-	setMood()
-	print("[WorldBuilder] Terrain done, planting the forest...")
-
-	local world = Instance.new("Folder")
-	world.Name = "World"
-	local scenery = Instance.new("Folder")
-	scenery.Name = "Scenery"
-	scenery.Parent = world
-	local random = Random.new(7)
-	local props = WorldBuilder.PlanProps(random)
+-- Skutečný povrch terénu pod daným místem.
+local function terrainGround(terrain)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { terrain }
 	params.IgnoreWater = true
-	local function ground(x, z)
+	return function(x, z)
 		local hit = workspace:Raycast(Vector3.new(x, 420, z), Vector3.new(0, -600, 0), params)
 		if hit then
 			return hit.Position, hit.Normal
 		end
 		return nil
 	end
-	groundAt = ground
-	for index, prop in ipairs(props) do
+end
+
+-- Stromy, kameny a rostliny. Vrací složku a kusy terénu, které se kvůli stavbám srovnaly.
+function WorldBuilder.BuildScenery(models, terrain, ground)
+	local scenery = Instance.new("Folder")
+	scenery.Name = "Scenery"
+	local random = Random.new(7)
+	local flattened = {}
+	local pause = os.clock()
+	for _, prop in ipairs(WorldBuilder.PlanProps(random)) do
 		local cframe, foundation = WorldBuilder.Settle(prop, ground)
 		if foundation then
 			terrain:FillBlock(cframe * CFrame.new(0, -foundation.Y / 2, 0), foundation, M.Ground)
+			for _, x in ipairs({ -30, 30 }) do
+				for _, z in ipairs({ -30, 30 }) do
+					flattened[chunkKey(cframe.X + x, cframe.Z + z)] = true
+				end
+			end
 		end
 		local colors = table.clone(PALETTES[prop.Biome] or PALETTES.Forest)
 		colors["#d8583a"] = CAPS[random:NextInteger(1, #CAPS)]
@@ -2383,14 +2453,20 @@ function WorldBuilder.Build()
 		if harvest then
 			makeHarvestable(model, harvest)
 		end
-		if index % 150 == 0 then
+		-- Studio se nechá nadechnout jen občas, každé čekání stojí čas.
+		if os.clock() - pause > 0.25 then
 			task.wait()
+			pause = os.clock()
 		end
 	end
+	return scenery, flattened
+end
 
+-- Vesnice, jeskyně, obchodníci a předlohy pro hru. Staví se pokaždé, je to rychlé a mění se to nejčastěji.
+function WorldBuilder.BuildPlaces(models)
 	local places = Instance.new("Folder")
 	places.Name = "Places"
-	places.Parent = world
+	local random = Random.new(11)
 	buildCreatures(models)
 	buildIcons(models)
 	buildMushrooms(models)
@@ -2428,12 +2504,135 @@ function WorldBuilder.Build()
 	end
 	buildEdge(places)
 	buildSpawn(places)
-	world.Parent = workspace
+	return places
+end
+
+---------------------------------------------------------------- co se od minula změnilo
+local function readStamp()
+	local item = ServerStorage:FindFirstChild("WorldStamp")
+	local ok, data = pcall(function()
+		return HttpService:JSONDecode(item.Value)
+	end)
+	return ok and type(data) == "table" and data or nil
+end
+
+local function writeStamp(data)
+	local item = ServerStorage:FindFirstChild("WorldStamp")
+	if not item then
+		item = Instance.new("StringValue")
+		item.Name = "WorldStamp"
+		item.Parent = ServerStorage
+	end
+	item.Value = data and HttpService:JSONEncode(data) or ""
+end
+
+local function countCells(terrain)
+	local ok, count = pcall(function()
+		return terrain:CountCells()
+	end)
+	return ok and count or 0
+end
+
+-- Porovná otisk postaveného světa s tím, jak má vypadat. now = { Cells, Props } spočítané ve světě.
+-- Vrací { Terrain = "all" nebo { [klíč] = true }, Scenery = true, když se má les vysadit znovu }.
+function WorldBuilder.Changes(old, stamp, now)
+	if not old or type(old.Terrain) ~= "table" or old.Cells ~= now.Cells then
+		return { Terrain = "all", Scenery = true } -- terén nikdo neotiskl, nebo do něj mezitím někdo sáhl
+	end
+	local wanted = {}
+	for key, hash in pairs(stamp.Terrain) do
+		if old.Terrain[key] ~= hash then
+			wanted[key] = true
+		end
+	end
+	local flattened = old.Flattened or {}
+	local scenery = old.Scenery ~= stamp.Scenery or old.Props ~= now.Props
+	for _, key in ipairs(flattened) do
+		scenery = scenery or wanted[key] == true -- pod stavbou se změnila země, musí se usadit znovu
+	end
+	-- Plácky pod starými stavbami se vrátí do původního stavu.
+	for _, key in ipairs(scenery and flattened or {}) do
+		wanted[key] = true
+	end
+	return { Terrain = wanted, Scenery = scenery, Flattened = flattened }
+end
+
+function WorldBuilder.Build(everything)
+	local started = os.clock()
+	local models, problem = WorldBuilder.GetModels()
+	if not models then
+		warn("[WorldBuilder] " .. problem)
+		return
+	end
+	local terrain = workspace.Terrain
+	local world = workspace:FindFirstChild("World")
+	local scenery = world and world:FindFirstChild("Scenery")
+	local changes = WorldBuilder.Changes(not everything and readStamp() or nil, Stamp, { Cells = countCells(terrain), Props = scenery and #scenery:GetChildren() or 0 })
+	local recording = ChangeHistoryService:TryBeginRecording("BuildWorld", "Build world")
+	writeStamp(nil) -- kdyby se stavba přerušila, příště se začne od začátku
+	archiveOldMap()
+
+	for material, color in pairs(COLORS) do
+		terrain:SetMaterialColor(material, color)
+	end
+	terrain.WaterColor = rgb(70, 158, 176)
+	terrain.WaterTransparency = 0.45
+	terrain.WaterWaveSize = 0.1
+	terrain.WaterWaveSpeed = 12
+	setMood()
+	if changes.Terrain == "all" then
+		print("[WorldBuilder] Building the whole terrain, this takes a while...")
+		terrain:Clear()
+		WorldBuilder.FillTerrain(terrain)
+		WorldBuilder.FillCaves(terrain)
+	else
+		local count = 0
+		for _ in pairs(changes.Terrain) do
+			count += 1
+		end
+		print(count == 0 and "[WorldBuilder] The terrain has not changed, keeping it." or "[WorldBuilder] Updating " .. count .. " pieces of terrain.")
+		WorldBuilder.FillTerrain(terrain, changes.Terrain)
+		WorldBuilder.FillCaves(terrain, changes.Terrain)
+	end
+
+	groundAt = terrainGround(terrain)
+	local flattened = changes.Flattened or {}
+	local new = nil
+	if changes.Scenery then
+		print("[WorldBuilder] Planting the forest...")
+		new = Instance.new("Folder")
+		new.Name = "World"
+		local planted, places = WorldBuilder.BuildScenery(models, terrain, groundAt)
+		planted.Parent = new
+		scenery, flattened = planted, {}
+		for key in pairs(places) do
+			table.insert(flattened, key)
+		end
+	else
+		print("[WorldBuilder] The forest has not changed, keeping it.")
+	end
+	print("[WorldBuilder] Building the village, caves and people...")
+	local places = WorldBuilder.BuildPlaces(models)
+	if new then
+		if world then
+			world:Destroy()
+		end
+		places.Parent = new
+		new.Parent = workspace
+	else
+		-- Les se z místa vůbec nehne, vymění se jen to kolem něj.
+		local old = world:FindFirstChild("Places")
+		if old then
+			old:Destroy()
+		end
+		places.Parent = world
+	end
+	writeStamp({ Terrain = Stamp.Terrain, Scenery = Stamp.Scenery, Props = #scenery:GetChildren(), Cells = countCells(terrain), Flattened = flattened })
 
 	if recording then
 		ChangeHistoryService:FinishRecording(recording, Enum.FinishRecordingOperation.Commit)
 	end
-	print("[WorldBuilder] Done: " .. #props .. " trees, logs, rocks and plants. Save the place now.")
+	print(string.format("[WorldBuilder] Done in %d s. Save the place now.", math.ceil(os.clock() - started)))
 end
 
 return WorldBuilder

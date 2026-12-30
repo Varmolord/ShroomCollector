@@ -3006,14 +3006,14 @@ do
 	local function module(path)
 		return { Clone = function() return { module = path } end }
 	end
-	w.env.Random = { new = function() return random end }
+	w.env.Random = { new = function(from) seed = from or 1 return random end } -- stejné číslo dá vždy stejný svět
 	w.env.Region3 = roblox.Region3
 	w.env.print = function() end
 	local warned = nil
 	w.env.warn = function(text) warned = text end
 	w.services.Lighting = Instance.new("Lighting")
 	w.services.ChangeHistoryService = { TryBeginRecording = function() return nil end }
-	w.services.ServerStorage = setmetatable({ ModelManifest = module("src/tools/ModelManifest.luau") }, {
+	w.services.ServerStorage = setmetatable({ ModelManifest = module("src/tools/ModelManifest.luau"), BuildStamp = module("src/tools/BuildStamp.luau") }, {
 		__index = function(_, key)
 			if key == "FindFirstChild" then return function(_, name) return storage:FindFirstChild(name) end end
 			if key == "GetChildren" then return function() return storage:GetChildren() end end
@@ -3039,12 +3039,33 @@ do
 	end
 	w.services.ReplicatedStorage = replicated
 	local chunks, water, badSize = 0, 0, 0
+	local serde = require("@lune/serde")
+	w.services.HttpService = { JSONEncode = function(_, data) return serde.encode("json", data) end, JSONDecode = function(_, text) return serde.decode("json", text) end }
+	local function digest(list) return serde.hash("sha256", table.concat(list, ";")):sub(1, 10) end
+	local stamp = { Terrain = {}, Scenery = "" } -- otisk toho, co stavitel opravdu zapsal
+	local filled = 0
 	local terrain = {
 		Clear = function() end,
 		SetMaterialColor = function() end,
-		FillBlock = function() end,
-		WriteVoxels = function(_, region, _, materials)
+		FillBlock = function() filled += 1 end,
+		CountCells = function() return 123 end,
+		WriteVoxels = function(_, region, _, materials, occupancy)
 			chunks += 1
+			local corner = region.CFrame.Position - region.Size / 2
+			local map = w.load("src/shared/Modules/WorldMap.luau")
+			local key = corner.Y > 2800 and "FrostCave" or corner.Y > 1000 and "WebCave" or "T" .. math.floor((corner.X + 1 - math.floor(map.MinX / 4) * 4) / 256) .. "_" .. math.floor((corner.Z + 1 - math.floor(map.MinZ / 4) * 4) / 256)
+			local short, rows = {}, { tostring(region.Size) }
+			for ix, plane in materials do
+				for iy, row in plane do
+					local cells = {}
+					for iz, material in row do
+						short[material] = short[material] or material.Name
+						cells[iz] = short[material] .. math.floor(occupancy[ix][iy][iz] * 250 + 0.5)
+					end
+					table.insert(rows, table.concat(cells, " "))
+				end
+			end
+			stamp.Terrain[key] = digest(rows)
 			local size = region.Size / 4
 			if #materials ~= size.X or #materials[1] ~= size.Y or #materials[1][1] ~= size.Z then
 				badSize += 1
@@ -3223,15 +3244,68 @@ do
 	local group = kept.Cabin
 	group.Parent, warned = nil, nil
 	Builder.Build()
-	check("zastaralé modely se poznají předem", warned ~= nil and warned:find("No new import") ~= nil and chunks == 0)
-	group.Parent = kept
+	check("zastaralé modely se poznají předem", warned ~= nil and warned:find("Cabin") ~= nil and warned:find("ShroomPack.glb") ~= nil and chunks == 0)
+	-- Malý import jen s chybějícím modelem stačí, ostatní zůstanou z minula.
+	local oak = kept.Oak
+	local pack = Instance.new("Model")
+	pack.Parent = world
+	local function add(center, size)
+		local item = Instance.new("MeshPart")
+		item.Size, item.CFrame, item.Parent = size, CFrame.new(5, 6, 7) * CFrame.new(center), pack
+	end
+	for _, at in { Vector3.new(0, 0, 0), Vector3.new(100, 0, 0), Vector3.new(0, 0, 100) } do add(at, Vector3.new(2, 2, 2)) end
+	for _, info in Manifest.Cabin.Parts do add(Manifest.Cabin.Origin + info.Center, info.Size) end
+	local merged = Builder.GetModels()
+	check("stačí doimportovat jen nový model", merged == kept and kept:FindFirstChild("Cabin") ~= nil and kept.Oak == oak and pack.Parent == nil)
+	-- Modely připravené starší verzí hry nemají otisk, ale znovu importovat se kvůli tomu nemusí.
+	for _, item in kept:GetChildren() do item:SetAttribute("Hash", nil) end
+	check("dřív připravené modely se uznají", Builder.GetModels() == kept and kept.Oak:GetAttribute("Hash") == Manifest.Oak.Hash)
+	kept.Oak:SetAttribute("Hash", "jine")
+	check("změněný tvar se pozná", Builder.GetModels() == nil)
+	kept.Oak:SetAttribute("Hash", Manifest.Oak.Hash)
+
+	-- Co se přestaví.
+	local now, aim = { Cells = 5, Props = 9 }, { Terrain = { A = "1", B = "2", WebCave = "3" }, Scenery = "x" }
+	local same = { Terrain = { A = "1", B = "2", WebCave = "3" }, Scenery = "x", Cells = 5, Props = 9, Flattened = { "B" } }
+	local function changes(edit)
+		local old = table.clone(same)
+		for key, value in edit do old[key] = value end
+		local result = Builder.Changes(old, aim, now)
+		local list = {}
+		for key in result.Terrain == "all" and {} or result.Terrain do table.insert(list, key) end
+		table.sort(list)
+		return result.Terrain == "all" and "all" or table.concat(list, " "), result.Scenery
+	end
+	local function is(edit, terrainKeys, scenery)
+		local a, b = changes(edit)
+		return a == terrainKeys and b == scenery
+	end
+	check("beze změny zůstane terén i les", is({}, "", false))
+	check("změněný kus terénu se zapíše sám", is({ Terrain = { A = "0", B = "2", WebCave = "3" } }, "A", false))
+	check("změna pod stavbou usadí les znovu", is({ Terrain = { A = "1", B = "0", WebCave = "3" } }, "B", true))
+	check("nový les vrátí plácky do původního stavu", is({ Scenery = "y" }, "B", true) and is({ Props = 8 }, "B", true))
+	check("smazaný nebo upravený terén se postaví celý", is({ Cells = 4 }, "all", true) and Builder.Changes(nil, aim, now).Terrain == "all")
+	local before = chunks
+	Builder.FillTerrain(terrain, { T3_4 = true, T9_9 = true })
+	check("zapíšou se jen vybrané kusy", chunks == before + 2 and stamp.Terrain.T3_4 ~= nil and stamp.Terrain.T9_9 ~= nil and filled == 2)
+	Builder.FillCaves(terrain, { WebCave = true })
+	check("i jeskyně zvlášť", chunks == before + 3 and stamp.Terrain.WebCave ~= nil and stamp.Terrain.FrostCave == nil)
+	chunks = 0
 
 	local archive = Instance.new("Folder")
 	archive.Name = "OldMap"
 	archive.Parent = storage
 	local source, lastLine = fs.readFile("src/tools/WorldBuilder.luau"), 1
-	for before in source:sub(1, (source:find("world.Parent = workspace", 1, true))):gmatch("\n") do
+	for before in source:sub(1, (source:find("new.Parent = workspace", 1, true))):gmatch("\n") do
 		lastLine += 1
+	end
+	local note = Instance.new("StringValue")
+	note.Name, note.Value, note.Parent = "WorldStamp", "", storage
+	local planted, plant = nil, Builder.BuildScenery
+	Builder.BuildScenery = function(...)
+		local flattened
+		planted, flattened = plant(...)
+		return planted, flattened
 	end
 	local _, err = xpcall(Builder.Build, function(message)
 		return tostring(message) .. debug.traceback()
@@ -3247,6 +3321,56 @@ do
 		end
 	end
 	check("ve sněhu rostou jen zasněžené jehličnany", wrong == 0)
+	-- Druhé spuštění beze změny: terén ani les se nedotkne, vymění se jen vesnice a okolí.
+	local home = Instance.new("Folder")
+	home.Name, home.Parent = "World", world
+	planted.Parent = home
+	local oldPlaces = Instance.new("Folder")
+	oldPlaces.Name, oldPlaces.Parent = "Places", home
+	local target = w.load("src/tools/BuildStamp.luau")
+	note.Value = serde.encode("json", { Terrain = target.Terrain, Scenery = target.Scenery, Cells = 123, Props = #planted:GetChildren(), Flattened = {} })
+	local written, trees = chunks, planted:GetChildren()[1]
+	Builder.Build()
+	check("podruhé se terén ani les nestaví", chunks == written and home.Scenery == planted and trees.Parent == planted and oldPlaces.Parent == nil and #home.Places:GetChildren() > 20)
+	check("otisk se uloží", serde.decode("json", note.Value).Scenery == target.Scenery)
+
+	-- Otisk musí odpovídat tomu, co se opravdu postaví, jinak by Studio změnu přeskočilo.
+	local rows = {}
+	for _, item in planted:GetDescendants() do
+		local row = { item.ClassName, item.Name }
+		if item:IsA("BasePart") then
+			for _, value in { item.CFrame:GetComponents() } do table.insert(row, string.format("%.2f", value)) end
+			for _, value in { item.Size.X, item.Size.Y, item.Size.Z, item.Transparency } do table.insert(row, string.format("%.2f", value)) end
+			table.insert(row, item.Color:ToHex() .. item.Material.Name .. tostring(item.CanCollide) .. tostring(item.CastShadow))
+		end
+		local keys = {}
+		for key, value in item:GetAttributes() do table.insert(keys, key .. "=" .. tostring(value)) end
+		table.sort(keys)
+		table.insert(row, table.concat(keys, ","))
+		table.insert(rows, table.concat(row, " "))
+	end
+	local used = {}
+	for _, prop in props do
+		local name = Builder.Assets[prop.Asset].Model or prop.Asset
+		used[name] = Manifest[name].Hash
+	end
+	local shapes = {}
+	for name, hash in used do table.insert(shapes, name .. hash) end
+	table.sort(shapes)
+	stamp.Scenery = digest({ digest(rows), digest(shapes) })
+	local process = require("@lune/process")
+	if process.env.STAMP then
+		local keys, lines = {}, { "-- Otisk terénu a lesa, podle něj stavitel pozná, co se změnilo. Obnoví ho testy: STAMP=1 lune run tests/run.luau", "return {", "\tScenery = \"" .. stamp.Scenery .. "\",", "\tTerrain = {" }
+		for key in stamp.Terrain do table.insert(keys, key) end
+		table.sort(keys)
+		for _, key in keys do table.insert(lines, "\t\t" .. key .. " = \"" .. stamp.Terrain[key] .. "\",") end
+		fs.writeFile("src/tools/BuildStamp.luau", table.concat(lines, "\n") .. "\n\t},\n}\n")
+	else
+		local saved, wrong, count = w.load("src/tools/BuildStamp.luau"), 0, 0
+		for key, hash in stamp.Terrain do count += 1 wrong += saved.Terrain[key] ~= hash and 1 or 0 end
+		check("otisk terénu je aktuální (jinak STAMP=1): " .. wrong, wrong == 0 and count == 402)
+		check("otisk lesa je aktuální (jinak STAMP=1)", saved.Scenery == stamp.Scenery and #planted:GetChildren() > 9000)
+	end
 	check("terén se zapíše celý", chunks == 402 and badSize == 0)
 	check("v řekách a jezerech je voda", water > 3000)
 end

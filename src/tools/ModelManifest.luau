@@ -1,9 +1,10 @@
 -- Vygenerováno skriptem assets/source/build.mjs, neupravovat ručně.
 -- Pro každý model: díly s barvou, středem a velikostí. Origin je poloha modelu v ShroomPack.glb.
 -- Leaf = odstín listí (1 až 3), Bark = kůra; obojí se v zónách přebarvuje. Joint = pohyblivá část, Glow = svítí,
--- Skin = kůže, která mění barvu, Clear = průhlednost.
+-- Skin = kůže, která mění barvu, Clear = průhlednost. Hash = otisk tvaru, New = model je i v malém ShroomUpdate.glb.
 return {
 	Oak = {
+		Hash = "434e86b46a",
 		Origin = Vector3.new(0, 0, 180),
 		Parts = {
 			{ Color = "#6b4c39", Center = Vector3.new(0.776, 19.891, -0.003), Size = Vector3.new(23.725, 44.183, 21.273), Bark = true },
@@ -14,6 +15,7 @@ return {
 		},
 	},
 	Beech = {
+		Hash = "c43c284729",
 		Origin = Vector3.new(70, 0, 180),
 		Parts = {
 			{ Color = "#8d8a83", Center = Vector3.new(-0.211, 24.204, -0.434), Size = Vector3.new(17.718, 52.598, 18.68), Bark = true },
@@ -23,6 +25,7 @@ return {
 		},
 	},
 	Sequoia = {
+		Hash = "976373adc0",
 		Origin = Vector3.new(140, 0, 180),
 		Parts = {
 			{ Color = "#93492f", Center = Vector3.new(0.31, 42.975, -0.101), Size = Vector3.new(20.441, 90.514, 19.68), Bark = true },
@@ -31,6 +34,7 @@ return {
 		},
 	},
 	Linden = {
+		Hash = "088358759b",
 		Origin = Vector3.new(210, 0, 180),
 		Parts = {
 			{ Color = "#75594a", Center = Vector3.new(0.014, 5.251, 0.103), Size = Vector3.new(3.826, 13.637, 3.71), Bark = true },
@@ -39,6 +43,7 @@ return {
 		},
 	},
 	Walnut = {
+		Hash = "02830f9cb4",
 		Origin = Vector3.new(280, 0, 180),
 		Parts = {
 			{ Color = "#7d6a5a", Center = Vector3.new(0.491, 6.804, 0.049), Size = Vector3.new(10.36, 16.698, 10.811), Bark = true },
@@ -48,6 +53,7 @@ return {
 		},
 	},
 	BirchA = {
+		Hash = "bf0cb32e15",
 		Origin = Vector3.new(350, 0, 180),
 		Parts = {
 			{ Color = "#ece8dd", Center = Vector3.new(1.356, 10.921, -0.249), Size = Vector3.new(4.651, 24.996, 3.272), Bark = true },
@@ -57,6 +63,7 @@ return {
 		},
 	},
 	BirchB = {
+		Hash = "b08275e2de",
 		Origin = Vector3.new(0, 0, 250),
 		Parts = {
 			{ Color = "#ece8dd", Center = Vector3.new(-0.652, 10.937, -0.252), Size = Vector3.new(4.653, 24.977, 3.287), Bark = true },
@@ -66,6 +73,7 @@ return {
 		},
 	},
 	Spruce = {
+		Hash = "c61782a9fe",
 		Origin = Vector3.new(70, 0, 250),
 		Parts = {
 			{ Color = "#6e4c3b", Center = Vector3.new(-0.015, 9.346, 0.032), Size = Vector3.new(2.249, 21.752, 2.527), Bark = true },
@@ -74,6 +82,7 @@ return {
 		},
 	},
 	SpruceSnow = {
+		Hash = "58c217e3f7",
 		Origin = Vector3.new(140, 0, 250),
 		Parts = {
 			{ Color = "#6e4c3b", Center = Vector3.new(-0.015, 9.346, 0.032), Size = Vector3.new(2.249, 21.752, 2.527), Bark = true },
@@ -83,6 +92,7 @@ return {
 		},
 	},
 	Fir = {
+		Hash = "34f419c025",
 		Origin = Vector3.new(210, 0, 250),
 		Parts = {
 			{ Color = "#5f5049", Center = Vector3.new(-0.015, 12.057, 0.032), Size = Vector3.new(2.249, 27.175, 2.527), Bark = true },
@@ -91,6 +101,7 @@ return {
 		},
 	},
 	FirSnow = {
+		Hash = "769bf78e7a",
 		Origin = Vector3.new(280, 0, 250),
 		Parts = {
 			{ Color = "#5f5049", Center = Vector3.new(-0.015, 12.057, 0.032), Size = Vector3.new(2.249, 27.175, 2.527), Bark = true },
@@ -100,6 +111,7 @@ return {
 		},
 	},
 	Pine = {
+		Hash = "c538a01aa6",
 		Origin = Vector3.new(350, 0, 250),
 		Parts = {
 			{ Color = "#7a5140", Center = Vector3.new(0.226, 7.231, 0.001), Size = Vector3.new(2.693, 17.664, 2.316), Bark = true },
@@ -109,6 +121,7 @@ return {
 		},
 	},
 	PineSnow = {
+		Hash = "c6ae08201d",
 		Origin = Vector3.new(0, 0, 320),
 		Parts = {
 			{ Color = "#7a5140", Center = Vector3.new(0.226, 7.231, 0.001), Size = Vector3.new(2.693, 17.664, 2.316), Bark = true },
@@ -119,6 +132,7 @@ return {
 		},
 	},
 	Larch = {
+		Hash = "f0476893f4",
 		Origin = Vector3.new(70, 0, 320),
 		Parts = {
 			{ Color = "#77543f", Center = Vector3.new(0.044, 10.471, -0.048), Size = Vector3.new(2.288, 23.995, 2.615), Bark = true },
@@ -127,6 +141,7 @@ return {
 		},
 	},
 	Acacia = {
+		Hash = "4891e411fd",
 		Origin = Vector3.new(140, 0, 320),
 		Parts = {
 			{ Color = "#7c5b41", Center = Vector3.new(0.686, 8.541, -0.267), Size = Vector3.new(11.884, 20.246, 9.411), Bark = true },
@@ -135,6 +150,7 @@ return {
 		},
 	},
 	Willow = {
+		Hash = "aed749a2c0",
 		Origin = Vector3.new(210, 0, 320),
 		Parts = {
 			{ Color = "#6a5a48", Center = Vector3.new(0.008, 5.705, 0.103), Size = Vector3.new(7.6, 14.686, 7.951), Bark = true },
@@ -143,6 +159,7 @@ return {
 		},
 	},
 	Cypress = {
+		Hash = "72084e573e",
 		Origin = Vector3.new(280, 0, 320),
 		Parts = {
 			{ Color = "#77655a", Center = Vector3.new(-0.787, 19.636, -0.082), Size = Vector3.new(17.825, 43.873, 19.513), Bark = true },
@@ -151,6 +168,7 @@ return {
 		},
 	},
 	Cherry = {
+		Hash = "e04ce963c7",
 		Origin = Vector3.new(350, 0, 320),
 		Parts = {
 			{ Color = "#6b4a48", Center = Vector3.new(0.12, 8.195, 0.034), Size = Vector3.new(11.737, 20.03, 10.349), Bark = true },
@@ -159,12 +177,14 @@ return {
 		},
 	},
 	DeadTree = {
+		Hash = "d0e5de242c",
 		Origin = Vector3.new(0, 0, 390),
 		Parts = {
 			{ Color = "#6e4c3b", Center = Vector3.new(1.806, 10.218, -0.168), Size = Vector3.new(12.142, 23.654, 12.119), Bark = true },
 		},
 	},
 	ShroomA = {
+		Hash = "fcda710b8c",
 		Origin = Vector3.new(70, 0, 390),
 		Parts = {
 			{ Color = "#efe3cb", Center = Vector3.new(0.17, 2.282, 0.06), Size = Vector3.new(2.179, 6.055, 1.885) },
@@ -173,6 +193,7 @@ return {
 		},
 	},
 	ShroomB = {
+		Hash = "d8317a82ea",
 		Origin = Vector3.new(140, 0, 390),
 		Parts = {
 			{ Color = "#efe3cb", Center = Vector3.new(-0.014, 2.296, 0.042), Size = Vector3.new(1.88, 5.997, 1.873) },
@@ -181,6 +202,7 @@ return {
 		},
 	},
 	ShroomCluster = {
+		Hash = "6ea04b240a",
 		Origin = Vector3.new(210, 0, 390),
 		Parts = {
 			{ Color = "#efe3cb", Center = Vector3.new(0.061, 1.194, -0.163), Size = Vector3.new(3.901, 3.104, 3.314) },
@@ -189,6 +211,7 @@ return {
 		},
 	},
 	Log = {
+		Hash = "48f7bc553e",
 		Origin = Vector3.new(280, 0, 390),
 		Parts = {
 			{ Color = "#6e4c3b", Center = Vector3.new(-0.053, 3.945, -0.736), Size = Vector3.new(26.193, 8.388, 6.795), Bark = true },
@@ -198,6 +221,7 @@ return {
 		},
 	},
 	Uprooted = {
+		Hash = "ffd0bf2299",
 		Origin = Vector3.new(350, 0, 390),
 		Parts = {
 			{ Color = "#6e4c3b", Center = Vector3.new(1.407, 3.512, 0.414), Size = Vector3.new(29.114, 15.248, 15.6), Bark = true },
@@ -208,6 +232,7 @@ return {
 		},
 	},
 	Stump = {
+		Hash = "c0b35c7349",
 		Origin = Vector3.new(0, 0, 460),
 		Parts = {
 			{ Color = "#6e4c3b", Center = Vector3.new(0.086, 1.289, -0.084), Size = Vector3.new(10.107, 4.821, 9.871), Bark = true },
@@ -216,6 +241,7 @@ return {
 		},
 	},
 	Roots = {
+		Hash = "6864baead0",
 		Origin = Vector3.new(70, 0, 460),
 		Parts = {
 			{ Color = "#6e4c3b", Center = Vector3.new(0.049, 2.295, -0.517), Size = Vector3.new(17.717, 7.584, 13.964), Bark = true },
@@ -223,6 +249,7 @@ return {
 		},
 	},
 	Bridge = {
+		Hash = "7d17b0cbfa",
 		Origin = Vector3.new(140, 0, 460),
 		Parts = {
 			{ Color = "#6e4c3b", Center = Vector3.new(-0.022, -1.742, -0.094), Size = Vector3.new(46.193, 3.198, 7.614), Bark = true },
@@ -232,24 +259,28 @@ return {
 		},
 	},
 	RockA = {
+		Hash = "c3d2a0e38a",
 		Origin = Vector3.new(210, 0, 460),
 		Parts = {
 			{ Color = "#8b8f92", Center = Vector3.new(0.85, 0.697, 0.25), Size = Vector3.new(6.7, 3.596, 5.049) },
 		},
 	},
 	RockB = {
+		Hash = "707656b231",
 		Origin = Vector3.new(280, 0, 460),
 		Parts = {
 			{ Color = "#8b8f92", Center = Vector3.new(-0.499, 0.522, -0.179), Size = Vector3.new(4.8, 2.508, 4.021) },
 		},
 	},
 	Fern = {
+		Hash = "a0ceb5a529",
 		Origin = Vector3.new(350, 0, 460),
 		Parts = {
 			{ Color = "#4f9a48", Center = Vector3.new(0.045, 0.903, 0.057), Size = Vector3.new(5.325, 1.967, 5.321), Leaf = 1 },
 		},
 	},
 	Bush = {
+		Hash = "96c25c68c0",
 		Origin = Vector3.new(0, 0, 530),
 		Parts = {
 			{ Color = "#4fa35a", Center = Vector3.new(0, 1.199, 0.055), Size = Vector3.new(3.569, 2.941, 3.888), Leaf = 1 },
@@ -257,6 +288,7 @@ return {
 		},
 	},
 	Reeds = {
+		Hash = "2a294c02a5",
 		Origin = Vector3.new(70, 0, 530),
 		Parts = {
 			{ Color = "#6f9a45", Center = Vector3.new(0.151, 2.187, 0.402), Size = Vector3.new(3.336, 6.4, 1.782) },
@@ -264,6 +296,7 @@ return {
 		},
 	},
 	Lily = {
+		Hash = "bb969e6d72",
 		Origin = Vector3.new(140, 0, 530),
 		Parts = {
 			{ Color = "#4f9a48", Center = Vector3.new(1.061, 0.1, 1.093), Size = Vector3.new(6.295, 0.218, 5.619), Leaf = 1 },
@@ -271,12 +304,14 @@ return {
 		},
 	},
 	Crystal = {
+		Hash = "edf020cb69",
 		Origin = Vector3.new(210, 0, 530),
 		Parts = {
 			{ Color = "#78d6e8", Center = Vector3.new(0.148, 3.689, -0.301), Size = Vector3.new(6.595, 9.676, 3.467) },
 		},
 	},
 	Cactus = {
+		Hash = "72bed69371",
 		Origin = Vector3.new(280, 0, 530),
 		Parts = {
 			{ Color = "#568c54", Center = Vector3.new(0.027, 4.944, -0.027), Size = Vector3.new(6.607, 11.997, 2.53) },
@@ -284,12 +319,14 @@ return {
 		},
 	},
 	Spire = {
+		Hash = "037965671c",
 		Origin = Vector3.new(350, 0, 530),
 		Parts = {
 			{ Color = "#46424c", Center = Vector3.new(0.259, 5.999, -0.581), Size = Vector3.new(9.335, 15.157, 7.994) },
 		},
 	},
 	Ruin = {
+		Hash = "88d52420d9",
 		Origin = Vector3.new(0, 0, 600),
 		Parts = {
 			{ Color = "#9a9c94", Center = Vector3.new(-0.006, 6.969, -3.458), Size = Vector3.new(16.104, 15.087, 18.63) },
@@ -298,6 +335,7 @@ return {
 		},
 	},
 	Lantern = {
+		Hash = "40113c6dd4",
 		Origin = Vector3.new(70, 0, 600),
 		Parts = {
 			{ Color = "#8a5f3f", Center = Vector3.new(0.79, 3.205, -0.005), Size = Vector3.new(2.278, 8.472, 0.685) },
@@ -306,6 +344,7 @@ return {
 		},
 	},
 	Camp = {
+		Hash = "7ce257c254",
 		Origin = Vector3.new(140, 0, 600),
 		Parts = {
 			{ Color = "#8a5f3f", Center = Vector3.new(-6.998, 3.503, -1.543), Size = Vector3.new(6.749, 9.071, 1.79) },
@@ -318,6 +357,7 @@ return {
 		},
 	},
 	Daisies = {
+		Hash = "3ddfa82061",
 		Origin = Vector3.new(210, 0, 600),
 		Parts = {
 			{ Color = "#4f9a48", Center = Vector3.new(-0.104, 0.744, 0.01), Size = Vector3.new(3.165, 1.888, 2.274), Leaf = 1 },
@@ -326,6 +366,7 @@ return {
 		},
 	},
 	Tulips = {
+		Hash = "7cd65950e8",
 		Origin = Vector3.new(280, 0, 600),
 		Parts = {
 			{ Color = "#4f9a48", Center = Vector3.new(-0.005, 0.886, -0.067), Size = Vector3.new(3.08, 2.172, 2.178), Leaf = 1 },
@@ -333,6 +374,7 @@ return {
 		},
 	},
 	Bells = {
+		Hash = "0a37572bd2",
 		Origin = Vector3.new(350, 0, 600),
 		Parts = {
 			{ Color = "#4f9a48", Center = Vector3.new(-0.572, 1.414, 0.188), Size = Vector3.new(2.117, 3.246, 2.468), Leaf = 1 },
@@ -340,24 +382,28 @@ return {
 		},
 	},
 	Broadleaf = {
+		Hash = "37d9138468",
 		Origin = Vector3.new(0, 0, 670),
 		Parts = {
 			{ Color = "#4f9a48", Center = Vector3.new(0.094, 1.038, -0.076), Size = Vector3.new(5.035, 2.307, 6.676), Leaf = 1 },
 		},
 	},
 	Tuft = {
+		Hash = "6345a0ff70",
 		Origin = Vector3.new(70, 0, 670),
 		Parts = {
 			{ Color = "#6fb04a", Center = Vector3.new(-0.293, 1.014, 0.011), Size = Vector3.new(2.394, 2.544, 2.724), Leaf = 1 },
 		},
 	},
 	DryTuft = {
+		Hash = "90372682ce",
 		Origin = Vector3.new(140, 0, 670),
 		Parts = {
 			{ Color = "#b39a63", Center = Vector3.new(-0.124, 1.068, 0.172), Size = Vector3.new(2.869, 2.625, 2.208) },
 		},
 	},
 	GlowBloom = {
+		Hash = "187172208f",
 		Origin = Vector3.new(210, 0, 670),
 		Parts = {
 			{ Color = "#4f9a48", Center = Vector3.new(-0.398, 1.226, -0.822), Size = Vector3.new(2.606, 2.952, 2.05), Leaf = 1 },
@@ -365,12 +411,14 @@ return {
 		},
 	},
 	IceSpikes = {
+		Hash = "f0e57f1b06",
 		Origin = Vector3.new(280, 0, 670),
 		Parts = {
 			{ Color = "#bfe6f4", Center = Vector3.new(0.083, 2.221, -0.131), Size = Vector3.new(4.495, 6.334, 3.08) },
 		},
 	},
 	BarrelCactus = {
+		Hash = "0b0e478e67",
 		Origin = Vector3.new(350, 0, 670),
 		Parts = {
 			{ Color = "#5f9152", Center = Vector3.new(0.389, 1, 0.37), Size = Vector3.new(5.254, 3.2, 3.56) },
@@ -378,6 +426,7 @@ return {
 		},
 	},
 	PearCactus = {
+		Hash = "0dcb6f5395",
 		Origin = Vector3.new(0, 0, 740),
 		Parts = {
 			{ Color = "#6f9f5a", Center = Vector3.new(-0.009, 2.461, 0.744), Size = Vector3.new(5.125, 5.595, 2.468) },
@@ -385,30 +434,35 @@ return {
 		},
 	},
 	Saguaro = {
+		Hash = "1e86da2dac",
 		Origin = Vector3.new(70, 0, 740),
 		Parts = {
 			{ Color = "#4c8250", Center = Vector3.new(0.551, 7.468, -0.194), Size = Vector3.new(5.671, 16.994, 5.331) },
 		},
 	},
 	DryTree = {
+		Hash = "6427ce6a0d",
 		Origin = Vector3.new(140, 0, 740),
 		Parts = {
 			{ Color = "#a08a6c", Center = Vector3.new(0.447, 9.133, -0.276), Size = Vector3.new(10.271, 21.772, 9.084) },
 		},
 	},
 	DryBush = {
+		Hash = "fb21f31f5a",
 		Origin = Vector3.new(210, 0, 740),
 		Parts = {
 			{ Color = "#b39a63", Center = Vector3.new(0.046, 1.138, -0.079), Size = Vector3.new(4.148, 2.862, 3.926) },
 		},
 	},
 	Tumbleweed = {
+		Hash = "65b3b7fe40",
 		Origin = Vector3.new(280, 0, 740),
 		Parts = {
 			{ Color = "#b39a63", Center = Vector3.new(0.045, -0.004, -0.028), Size = Vector3.new(3.001, 3.343, 2.855) },
 		},
 	},
 	Skull = {
+		Hash = "65e6fc086a",
 		Origin = Vector3.new(350, 0, 740),
 		Parts = {
 			{ Color = "#ece2cc", Center = Vector3.new(1.429, 0.827, 0.378), Size = Vector3.new(7.357, 2.227, 3.012) },
@@ -416,6 +470,7 @@ return {
 		},
 	},
 	Cabin = {
+		Hash = "705cb5229b",
 		Origin = Vector3.new(0, 0, 810),
 		Parts = {
 			{ Color = "#75654f", Center = Vector3.new(-0.005, 6.811, -0.046), Size = Vector3.new(19.033, 13.919, 15.863) },
@@ -425,6 +480,7 @@ return {
 		},
 	},
 	Wagon = {
+		Hash = "957cd4f0ea",
 		Origin = Vector3.new(70, 0, 810),
 		Parts = {
 			{ Color = "#75654f", Center = Vector3.new(-2.098, 2.929, 0.099), Size = Vector3.new(17.484, 6.044, 6.565) },
@@ -434,6 +490,7 @@ return {
 		},
 	},
 	Fence = {
+		Hash = "b9ee57d918",
 		Origin = Vector3.new(140, 0, 810),
 		Parts = {
 			{ Color = "#75654f", Center = Vector3.new(0.193, 1.341, 0.001), Size = Vector3.new(13.243, 4.608, 0.694) },
@@ -441,6 +498,7 @@ return {
 		},
 	},
 	Well = {
+		Hash = "9052c3663b",
 		Origin = Vector3.new(210, 0, 810),
 		Parts = {
 			{ Color = "#9a9c94", Center = Vector3.new(0.006, 1.32, -0.03), Size = Vector3.new(6.443, 2.97, 6.453) },
@@ -450,6 +508,7 @@ return {
 		},
 	},
 	Trader = {
+		Hash = "a8465b687e",
 		Origin = Vector3.new(280, 0, 810),
 		Parts = {
 			{ Color = "#c39c68", Center = Vector3.new(-0.031, 0.424, -0.278), Size = Vector3.new(3.153, 1, 7.946) },
@@ -483,6 +542,7 @@ return {
 		},
 	},
 	Coin = {
+		Hash = "00cc71c64b",
 		Origin = Vector3.new(350, 0, 810),
 		Parts = {
 			{ Color = "#d9860a", Center = Vector3.new(0, 0, 0), Size = Vector3.new(1.95, 2, 0.42) },
@@ -491,6 +551,7 @@ return {
 		},
 	},
 	CoinPouch = {
+		Hash = "66ce3e266d",
 		Origin = Vector3.new(0, 0, 880),
 		Parts = {
 			{ Color = "#a5622f", Center = Vector3.new(0, 0.818, 0.036), Size = Vector3.new(2.264, 1.66, 2.261) },
@@ -502,6 +563,7 @@ return {
 		},
 	},
 	CoinSack = {
+		Hash = "2805cbbead",
 		Origin = Vector3.new(70, 0, 880),
 		Parts = {
 			{ Color = "#dcb27a", Center = Vector3.new(0.005, 1.201, -0.01), Size = Vector3.new(3.157, 2.436, 3.281) },
@@ -514,6 +576,7 @@ return {
 		},
 	},
 	ArrowSign = {
+		Hash = "224ce17d6a",
 		Origin = Vector3.new(140, 0, 880),
 		Parts = {
 			{ Color = "#6e4c3b", Center = Vector3.new(-0.041, 2.957, 0.005), Size = Vector3.new(0.891, 9.004, 0.962), Bark = true },
@@ -528,6 +591,7 @@ return {
 		},
 	},
 	ZoneGate = {
+		Hash = "e557f3c76b",
 		Origin = Vector3.new(210, 0, 880),
 		Parts = {
 			{ Color = "#6e4c3b", Center = Vector3.new(-0.018, 6.28, 0.03), Size = Vector3.new(24.125, 16.801, 1.968), Bark = true },
@@ -540,18 +604,21 @@ return {
 		},
 	},
 	Twigs = {
+		Hash = "97bbe7ab21",
 		Origin = Vector3.new(280, 0, 880),
 		Parts = {
 			{ Color = "#6e4c3b", Center = Vector3.new(-0.847, 0.193, -0.128), Size = Vector3.new(4.494, 0.484, 5.454), Bark = true },
 		},
 	},
 	Pebbles = {
+		Hash = "1f7c845fed",
 		Origin = Vector3.new(350, 0, 880),
 		Parts = {
 			{ Color = "#8b8f92", Center = Vector3.new(0.765, 0.209, -0.236), Size = Vector3.new(2.92, 0.886, 4.403) },
 		},
 	},
 	Pinecones = {
+		Hash = "ce3369a6bb",
 		Origin = Vector3.new(0, 0, 950),
 		Parts = {
 			{ Color = "#936344", Center = Vector3.new(0.307, 0.476, 0.04), Size = Vector3.new(3.553, 1.299, 3.602) },
@@ -559,6 +626,7 @@ return {
 		},
 	},
 	BerryBush = {
+		Hash = "3e619088d9",
 		Origin = Vector3.new(70, 0, 950),
 		Parts = {
 			{ Color = "#3d7a4a", Center = Vector3.new(0.172, 1.346, -0.444), Size = Vector3.new(6.368, 3.469, 5.529) },
@@ -566,6 +634,7 @@ return {
 		},
 	},
 	Acorn = {
+		Hash = "bb872f9f2c",
 		Origin = Vector3.new(140, 0, 950),
 		Parts = {
 			{ Color = "#b9793f", Center = Vector3.new(0.011, 0.484, 0.012), Size = Vector3.new(0.909, 1.155, 0.921) },
@@ -573,6 +642,7 @@ return {
 		},
 	},
 	Squirrel = {
+		Hash = "7b4205613b",
 		Origin = Vector3.new(210, 0, 950),
 		Parts = {
 			{ Color = "#c8652c", Center = Vector3.new(0.026, 1.557, -0.5), Size = Vector3.new(1.668, 1.622, 2.074), Joint = "Rump" },
@@ -615,6 +685,7 @@ return {
 		},
 	},
 	Stall = {
+		Hash = "f8a1c3ff1b",
 		Origin = Vector3.new(280, 0, 950),
 		Parts = {
 			{ Color = "#5f4230", Center = Vector3.new(-0.006, 6.234, 1.11), Size = Vector3.new(11.496, 12.912, 7.026) },
@@ -653,6 +724,7 @@ return {
 		},
 	},
 	Merchant = {
+		Hash = "2bd33e8d6e",
 		Origin = Vector3.new(350, 0, 950),
 		Parts = {
 			{ Color = "#ecdcbc", Center = Vector3.new(0.016, 2.499, -0.01), Size = Vector3.new(3.991, 5.123, 3.946) },
@@ -679,6 +751,7 @@ return {
 		},
 	},
 	QuestMaster = {
+		Hash = "95eceb9a1e",
 		Origin = Vector3.new(0, 0, 1020),
 		Parts = {
 			{ Color = "#7d5a43", Center = Vector3.new(0.014, 2.703, 0.068), Size = Vector3.new(4.871, 5.539, 5.069) },
@@ -707,12 +780,14 @@ return {
 		},
 	},
 	IconStar = {
+		Hash = "7132e0ca9c",
 		Origin = Vector3.new(70, 0, 1020),
 		Parts = {
 			{ Color = "#ffd23b", Center = Vector3.new(0, 0.179, 0), Size = Vector3.new(3.556, 3.382, 1) },
 		},
 	},
 	IconPack = {
+		Hash = "87500d40a8",
 		Origin = Vector3.new(140, 0, 1020),
 		Parts = {
 			{ Color = "#c8502e", Center = Vector3.new(0, 0, 0), Size = Vector3.new(3.64, 3.94, 1.7) },
@@ -724,6 +799,7 @@ return {
 		},
 	},
 	IconBook = {
+		Hash = "2ebd9c3652",
 		Origin = Vector3.new(210, 0, 1020),
 		Parts = {
 			{ Color = "#2b79c4", Center = Vector3.new(0, 0, 0), Size = Vector3.new(3.26, 4.06, 1.45) },
@@ -734,6 +810,7 @@ return {
 		},
 	},
 	IconGlove = {
+		Hash = "c7a1858490",
 		Origin = Vector3.new(280, 0, 1020),
 		Parts = {
 			{ Color = "#e0453a", Center = Vector3.new(0, 0.4, 0), Size = Vector3.new(3.36, 3.2, 2.88) },
@@ -743,6 +820,7 @@ return {
 		},
 	},
 	IconBoot = {
+		Hash = "92382d3f47",
 		Origin = Vector3.new(350, 0, 1020),
 		Parts = {
 			{ Color = "#a5673a", Center = Vector3.new(-0.6, 0.8, 0), Size = Vector3.new(1.9, 2.9, 1.4) },
@@ -753,6 +831,7 @@ return {
 		},
 	},
 	IconClover = {
+		Hash = "29236bc40f",
 		Origin = Vector3.new(0, 0, 1090),
 		Parts = {
 			{ Color = "#5cbf46", Center = Vector3.new(0, 0.5, 0), Size = Vector3.new(3.639, 3.639, 0.624) },
@@ -761,6 +840,7 @@ return {
 		},
 	},
 	IconTag = {
+		Hash = "da038fab69",
 		Origin = Vector3.new(70, 0, 1090),
 		Parts = {
 			{ Color = "#d9860a", Center = Vector3.new(0, 0, 0), Size = Vector3.new(3, 3, 0.42) },
@@ -769,6 +849,7 @@ return {
 		},
 	},
 	IconLock = {
+		Hash = "c0eeaa8bc5",
 		Origin = Vector3.new(140, 0, 1090),
 		Parts = {
 			{ Color = "#b9c3c6", Center = Vector3.new(0, 1.25, 0), Size = Vector3.new(2.2, 1.1, 0.433) },
@@ -777,6 +858,7 @@ return {
 		},
 	},
 	IconBerries = {
+		Hash = "1e6cfeb034",
 		Origin = Vector3.new(210, 0, 1090),
 		Parts = {
 			{ Color = "#4c62d0", Center = Vector3.new(-0.8, -0.4, 0.2), Size = Vector3.new(2, 2, 2) },
@@ -787,6 +869,7 @@ return {
 		},
 	},
 	IconSlime = {
+		Hash = "6090e0d9b1",
 		Origin = Vector3.new(280, 0, 1090),
 		Parts = {
 			{ Color = "#bfe9dc", Center = Vector3.new(0, -0.3, 0), Size = Vector3.new(2.568, 2.1, 2.7) },
@@ -797,6 +880,7 @@ return {
 		},
 	},
 	IconRod = {
+		Hash = "9fefa843e5",
 		Origin = Vector3.new(350, 0, 1090),
 		Parts = {
 			{ Color = "#6b4a30", Center = Vector3.new(-1.617, -1.566, 0), Size = Vector3.new(1.115, 1.18, 0.54) },
@@ -811,6 +895,7 @@ return {
 		},
 	},
 	IconBigPack = {
+		Hash = "508543a288",
 		Origin = Vector3.new(0, 0, 1160),
 		Parts = {
 			{ Color = "#3b8f86", Center = Vector3.new(0, 0, 0), Size = Vector3.new(3.92, 4.22, 1.9) },
@@ -822,6 +907,7 @@ return {
 		},
 	},
 	MushButton = {
+		Hash = "81c0e7b8c6",
 		Origin = Vector3.new(70, 0, 1160),
 		Parts = {
 			{ Color = "#f5ebd6", Center = Vector3.new(0.476, 0.647, 0.104), Size = Vector3.new(2.532, 1.485, 1.697) },
@@ -832,6 +918,7 @@ return {
 		},
 	},
 	MushRed = {
+		Hash = "0ee0f0b85b",
 		Origin = Vector3.new(140, 0, 1160),
 		Parts = {
 			{ Color = "#fbf4e8", Center = Vector3.new(0, 1.204, 0.012), Size = Vector3.new(1.357, 2.472, 1.386) },
@@ -842,6 +929,7 @@ return {
 		},
 	},
 	MushMoss = {
+		Hash = "d7f6736638",
 		Origin = Vector3.new(210, 0, 1160),
 		Parts = {
 			{ Color = "#cdbf96", Center = Vector3.new(0.654, 0.837, 0.225), Size = Vector3.new(2.921, 1.789, 2.027) },
@@ -852,6 +940,7 @@ return {
 		},
 	},
 	MushIced = {
+		Hash = "67302fdced",
 		Origin = Vector3.new(280, 0, 1160),
 		Parts = {
 			{ Color = "#cfeef6", Center = Vector3.new(0.019, 1.106, 0.029), Size = Vector3.new(1.277, 2.266, 1.275) },
@@ -862,6 +951,7 @@ return {
 		},
 	},
 	MushSnowcap = {
+		Hash = "6ad7fc7833",
 		Origin = Vector3.new(350, 0, 1160),
 		Parts = {
 			{ Color = "#96bedc", Center = Vector3.new(-0.003, 0.942, 0.006), Size = Vector3.new(1.161, 1.953, 1.156) },
@@ -871,6 +961,7 @@ return {
 		},
 	},
 	MushClick = {
+		Hash = "6ad2b96b14",
 		Origin = Vector3.new(0, 0, 1230),
 		Parts = {
 			{ Color = "#efe6cf", Center = Vector3.new(-0.018, 1.204, -0.01), Size = Vector3.new(4.066, 2.507, 2.956) },
@@ -884,6 +975,7 @@ return {
 		},
 	},
 	MushSun = {
+		Hash = "a7fb215681",
 		Origin = Vector3.new(70, 0, 1230),
 		Parts = {
 			{ Color = "#9ccf5a", Center = Vector3.new(-0.013, 1.249, 0.021), Size = Vector3.new(0.982, 2.55, 1.029) },
@@ -895,6 +987,7 @@ return {
 		},
 	},
 	MushRainbow = {
+		Hash = "ec296e3d25",
 		Origin = Vector3.new(140, 0, 1230),
 		Parts = {
 			{ Color = "#fff4e4", Center = Vector3.new(0.009, 2.026, 0), Size = Vector3.new(1.232, 4.131, 1.305) },
@@ -909,6 +1002,7 @@ return {
 		},
 	},
 	MushGolden = {
+		Hash = "4bec5d0890",
 		Origin = Vector3.new(210, 0, 1230),
 		Parts = {
 			{ Color = "#ffc428", Center = Vector3.new(-0.008, 1.578, -0.039), Size = Vector3.new(3.634, 3.354, 3.415) },
@@ -920,6 +1014,7 @@ return {
 		},
 	},
 	MushCactus = {
+		Hash = "623b79c7b7",
 		Origin = Vector3.new(280, 0, 1230),
 		Parts = {
 			{ Color = "#5f9c52", Center = Vector3.new(0.104, 1.05, 0), Size = Vector3.new(3.111, 2.532, 1.741) },
@@ -931,6 +1026,7 @@ return {
 		},
 	},
 	MushCrystal = {
+		Hash = "76db711359",
 		Origin = Vector3.new(350, 0, 1230),
 		Parts = {
 			{ Color = "#c6ecf4", Center = Vector3.new(0, 1, 0.053), Size = Vector3.new(1.046, 2, 0.995) },
@@ -941,6 +1037,7 @@ return {
 		},
 	},
 	MushBog = {
+		Hash = "f8977dd315",
 		Origin = Vector3.new(0, 0, 1300),
 		Parts = {
 			{ Color = "#969668", Center = Vector3.new(0.088, 1.082, 0.048), Size = Vector3.new(1.129, 2.64, 1.061) },
@@ -952,6 +1049,7 @@ return {
 		},
 	},
 	MushToxic = {
+		Hash = "bfe502fe95",
 		Origin = Vector3.new(70, 0, 1300),
 		Parts = {
 			{ Color = "#5c4878", Center = Vector3.new(-0.039, 0.993, 0.047), Size = Vector3.new(1.309, 2.055, 1.294) },
@@ -962,6 +1060,7 @@ return {
 		},
 	},
 	MushKing = {
+		Hash = "43be357c38",
 		Origin = Vector3.new(140, 0, 1300),
 		Parts = {
 			{ Color = "#ecd6a0", Center = Vector3.new(-0.022, 1.301, -0.009), Size = Vector3.new(2.765, 2.685, 2.851) },
@@ -977,6 +1076,7 @@ return {
 		},
 	},
 	MushBlossom = {
+		Hash = "6f30479f31",
 		Origin = Vector3.new(210, 0, 1300),
 		Parts = {
 			{ Color = "#ffeef2", Center = Vector3.new(-0.023, 1.158, -0.023), Size = Vector3.new(1.065, 2.345, 1.081) },
@@ -990,6 +1090,7 @@ return {
 		},
 	},
 	MushAsh = {
+		Hash = "2d7ea87604",
 		Origin = Vector3.new(280, 0, 1300),
 		Parts = {
 			{ Color = "#8c878c", Center = Vector3.new(0, 1.024, 0.031), Size = Vector3.new(1.325, 2.219, 1.412) },
@@ -1004,6 +1105,7 @@ return {
 		},
 	},
 	MushLava = {
+		Hash = "fd5ce5d4c3",
 		Origin = Vector3.new(350, 0, 1300),
 		Parts = {
 			{ Color = "#3a2e30", Center = Vector3.new(0.038, 0.845, 0.011), Size = Vector3.new(1.931, 1.817, 1.819) },
@@ -1017,6 +1119,7 @@ return {
 		},
 	},
 	MushVoid = {
+		Hash = "6faee640e1",
 		Origin = Vector3.new(0, 0, 1370),
 		Parts = {
 			{ Color = "#6d55a6", Center = Vector3.new(0.007, 0.759, 0.018), Size = Vector3.new(1.214, 1.555, 1.225) },
@@ -1027,6 +1130,7 @@ return {
 		},
 	},
 	MushStar = {
+		Hash = "0113165379",
 		Origin = Vector3.new(70, 0, 1370),
 		Parts = {
 			{ Color = "#f0f0ff", Center = Vector3.new(0.006, 1.16, -0.014), Size = Vector3.new(1.185, 2.339, 1.218) },
@@ -1039,6 +1143,7 @@ return {
 		},
 	},
 	MushHoney = {
+		Hash = "98554d8170",
 		Origin = Vector3.new(140, 0, 1370),
 		Parts = {
 			{ Color = "#7d5a43", Center = Vector3.new(0.021, 0.451, 0.008), Size = Vector3.new(2.636, 1.051, 2.611) },
@@ -1050,6 +1155,7 @@ return {
 		},
 	},
 	MushMorel = {
+		Hash = "5deade7b30",
 		Origin = Vector3.new(210, 0, 1370),
 		Parts = {
 			{ Color = "#f0e0bd", Center = Vector3.new(0.011, 0.754, -0.005), Size = Vector3.new(1.488, 1.562, 1.447) },
@@ -1058,6 +1164,7 @@ return {
 		},
 	},
 	MushIgloo = {
+		Hash = "7496a9837e",
 		Origin = Vector3.new(280, 0, 1370),
 		Parts = {
 			{ Color = "#d6e8f2", Center = Vector3.new(0.002, 0.549, 0.029), Size = Vector3.new(1.544, 1.162, 1.621) },
@@ -1069,6 +1176,7 @@ return {
 		},
 	},
 	MushFrostbell = {
+		Hash = "184d72aa1b",
 		Origin = Vector3.new(350, 0, 1370),
 		Parts = {
 			{ Color = "#7fb4d6", Center = Vector3.new(0.121, 1.725, -0.009), Size = Vector3.new(1.805, 3.58, 0.607) },
@@ -1080,6 +1188,7 @@ return {
 		},
 	},
 	MushDune = {
+		Hash = "e108bea121",
 		Origin = Vector3.new(0, 0, 1440),
 		Parts = {
 			{ Color = "#e8cf9a", Center = Vector3.new(-0.004, 0.804, 0.012), Size = Vector3.new(1.468, 1.668, 1.45) },
@@ -1090,6 +1199,7 @@ return {
 		},
 	},
 	MushFossil = {
+		Hash = "b21815f473",
 		Origin = Vector3.new(70, 0, 1440),
 		Parts = {
 			{ Color = "#cbb894", Center = Vector3.new(-0.042, 0.849, -0.01), Size = Vector3.new(1.484, 1.818, 1.373) },
@@ -1099,6 +1209,7 @@ return {
 		},
 	},
 	MushCandy = {
+		Hash = "3a3254ca13",
 		Origin = Vector3.new(140, 0, 1440),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0, 1.2, 0), Size = Vector3.new(0.4, 2.4, 0.4) },
@@ -1111,6 +1222,7 @@ return {
 		},
 	},
 	MushLantern = {
+		Hash = "e0ba6c715b",
 		Origin = Vector3.new(210, 0, 1440),
 		Parts = {
 			{ Color = "#6a4a8a", Center = Vector3.new(0.02, 1.199, 0.016), Size = Vector3.new(1.012, 2.455, 1.009) },
@@ -1124,6 +1236,7 @@ return {
 		},
 	},
 	MushEyeball = {
+		Hash = "7994446cd2",
 		Origin = Vector3.new(280, 0, 1440),
 		Parts = {
 			{ Color = "#6f8a4a", Center = Vector3.new(0.004, 0.844, 0.15), Size = Vector3.new(2.504, 1.747, 1.611) },
@@ -1146,6 +1259,7 @@ return {
 		},
 	},
 	MushJelly = {
+		Hash = "75467c35bb",
 		Origin = Vector3.new(350, 0, 1440),
 		Parts = {
 			{ Color = "#6fd6c0", Center = Vector3.new(0.005, 3.292, 0.026), Size = Vector3.new(3.481, 1.424, 3.481) },
@@ -1156,6 +1270,7 @@ return {
 		},
 	},
 	MushHeart = {
+		Hash = "97ddd1156d",
 		Origin = Vector3.new(0, 0, 1510),
 		Parts = {
 			{ Color = "#fff0f4", Center = Vector3.new(0.032, 0.944, -0.005), Size = Vector3.new(1.137, 1.962, 1.208) },
@@ -1167,6 +1282,7 @@ return {
 		},
 	},
 	MushButterfly = {
+		Hash = "c7b039517f",
 		Origin = Vector3.new(70, 0, 1510),
 		Parts = {
 			{ Color = "#fbe9f3", Center = Vector3.new(-0.014, 1.051, 0.007), Size = Vector3.new(1.068, 2.16, 1.042) },
@@ -1183,6 +1299,7 @@ return {
 		},
 	},
 	MushObsidian = {
+		Hash = "5df18203ab",
 		Origin = Vector3.new(140, 0, 1510),
 		Parts = {
 			{ Color = "#3a3446", Center = Vector3.new(-0.041, 0.909, 0.078), Size = Vector3.new(1.346, 1.894, 1.363) },
@@ -1192,6 +1309,7 @@ return {
 		},
 	},
 	MushPhoenix = {
+		Hash = "decfe94278",
 		Origin = Vector3.new(210, 0, 1510),
 		Parts = {
 			{ Color = "#ffd9a0", Center = Vector3.new(-0.003, 0.95, 0.002), Size = Vector3.new(1.336, 1.96, 1.415) },
@@ -1205,6 +1323,7 @@ return {
 		},
 	},
 	MushMoon = {
+		Hash = "49e35578f0",
 		Origin = Vector3.new(280, 0, 1510),
 		Parts = {
 			{ Color = "#c9c2ec", Center = Vector3.new(-0.007, 0.949, -0.023), Size = Vector3.new(1.139, 1.977, 1.144) },
@@ -1218,6 +1337,7 @@ return {
 		},
 	},
 	MushPlanet = {
+		Hash = "3c13802226",
 		Origin = Vector3.new(350, 0, 1510),
 		Parts = {
 			{ Color = "#8a7fd0", Center = Vector3.new(-0.024, 0.899, 0.02), Size = Vector3.new(1.291, 1.84, 1.249) },
@@ -1231,6 +1351,7 @@ return {
 		},
 	},
 	MushCoral = {
+		Hash = "beabed9d63",
 		Origin = Vector3.new(0, 0, 1580),
 		Parts = {
 			{ Color = "#ffd9c2", Center = Vector3.new(0, 0.746, 0.009), Size = Vector3.new(1.66, 1.555, 1.669) },
@@ -1241,6 +1362,7 @@ return {
 		},
 	},
 	MushShell = {
+		Hash = "c2e9b845c3",
 		Origin = Vector3.new(70, 0, 1580),
 		Parts = {
 			{ Color = "#fff1dd", Center = Vector3.new(0.009, 0.848, 0.011), Size = Vector3.new(1.31, 1.775, 1.295) },
@@ -1250,6 +1372,7 @@ return {
 		},
 	},
 	MushCoconut = {
+		Hash = "a20925fe6f",
 		Origin = Vector3.new(140, 0, 1580),
 		Parts = {
 			{ Color = "#c9a878", Center = Vector3.new(0.072, 1.039, 0.023), Size = Vector3.new(0.904, 2.478, 0.887) },
@@ -1263,6 +1386,7 @@ return {
 		},
 	},
 	MushPearl = {
+		Hash = "e82ec5922d",
 		Origin = Vector3.new(210, 0, 1580),
 		Parts = {
 			{ Color = "#dcd0f0", Center = Vector3.new(-0.023, 0.75, -0.036), Size = Vector3.new(1.345, 1.573, 1.359) },
@@ -1275,6 +1399,7 @@ return {
 		},
 	},
 	MushSquire = {
+		Hash = "b99ed03d87",
 		Origin = Vector3.new(280, 0, 1580),
 		Parts = {
 			{ Color = "#f1e2c4", Center = Vector3.new(-0.015, 0.842, 0.035), Size = Vector3.new(1.74, 1.763, 1.754) },
@@ -1288,6 +1413,7 @@ return {
 		},
 	},
 	MushTower = {
+		Hash = "900c69f5cb",
 		Origin = Vector3.new(350, 0, 1580),
 		Parts = {
 			{ Color = "#c9c2b4", Center = Vector3.new(-0.006, 1.589, 0.001), Size = Vector3.new(2.983, 3.249, 2.967) },
@@ -1299,6 +1425,7 @@ return {
 		},
 	},
 	MushJewel = {
+		Hash = "579b7bb9e7",
 		Origin = Vector3.new(0, 0, 1650),
 		Parts = {
 			{ Color = "#f5e2f2", Center = Vector3.new(-0.02, 0.791, 0.009), Size = Vector3.new(1.43, 1.661, 1.465) },
@@ -1312,6 +1439,7 @@ return {
 		},
 	},
 	MushYeti = {
+		Hash = "0d1df68fb0",
 		Origin = Vector3.new(70, 0, 1650),
 		Parts = {
 			{ Color = "#f4f9fc", Center = Vector3.new(-0.029, 1.289, 0.03), Size = Vector3.new(3.627, 2.771, 3.141) },
@@ -1328,6 +1456,7 @@ return {
 		},
 	},
 	MushWitch = {
+		Hash = "69f44b51d5",
 		Origin = Vector3.new(140, 0, 1650),
 		Parts = {
 			{ Color = "#9ab86a", Center = Vector3.new(-0.038, 1.201, 0.033), Size = Vector3.new(2.66, 2.515, 2.757) },
@@ -1350,6 +1479,7 @@ return {
 		},
 	},
 	MushPuffball = {
+		Hash = "7ba256d3ba",
 		Origin = Vector3.new(210, 0, 1650),
 		Parts = {
 			{ Color = "#f3ead6", Center = Vector3.new(0.342, 1.268, 0.004), Size = Vector3.new(3.373, 2.573, 2.694) },
@@ -1363,6 +1493,7 @@ return {
 		},
 	},
 	MushTrumpet = {
+		Hash = "d114fb57b6",
 		Origin = Vector3.new(280, 0, 1650),
 		Parts = {
 			{ Color = "#4a3b46", Center = Vector3.new(0.159, 1.519, -0.169), Size = Vector3.new(4.323, 3.095, 2.903) },
@@ -1370,6 +1501,7 @@ return {
 		},
 	},
 	MushBracket = {
+		Hash = "97a987fe17",
 		Origin = Vector3.new(350, 0, 1650),
 		Parts = {
 			{ Color = "#7d5a43", Center = Vector3.new(0.003, 1.753, -0.322), Size = Vector3.new(1.927, 3.685, 2.079) },
@@ -1382,6 +1514,7 @@ return {
 		},
 	},
 	MushAcorncap = {
+		Hash = "64229d47f4",
 		Origin = Vector3.new(0, 0, 1720),
 		Parts = {
 			{ Color = "#f0ddb8", Center = Vector3.new(-0.028, 0.803, -0.006), Size = Vector3.new(1.48, 1.67, 1.534) },
@@ -1394,6 +1527,7 @@ return {
 		},
 	},
 	MushSnowman = {
+		Hash = "b2b3398042",
 		Origin = Vector3.new(70, 0, 1720),
 		Parts = {
 			{ Color = "#f7fcff", Center = Vector3.new(-0.013, 0.856, 0.008), Size = Vector3.new(2.102, 2.098, 2.104) },
@@ -1408,6 +1542,7 @@ return {
 		},
 	},
 	MushSnowflake = {
+		Hash = "f216294cf3",
 		Origin = Vector3.new(140, 0, 1720),
 		Parts = {
 			{ Color = "#b8dcee", Center = Vector3.new(-0.005, 1.06, 0.021), Size = Vector3.new(1.094, 2.16, 1.006) },
@@ -1419,6 +1554,7 @@ return {
 		},
 	},
 	MushFrozen = {
+		Hash = "070f1bbe87",
 		Origin = Vector3.new(210, 0, 1720),
 		Parts = {
 			{ Color = "#fbf4e8", Center = Vector3.new(0, 0.752, 0.02), Size = Vector3.new(0.952, 1.571, 0.87) },
@@ -1432,6 +1568,7 @@ return {
 		},
 	},
 	MushPinecap = {
+		Hash = "aea7a4e36a",
 		Origin = Vector3.new(280, 0, 1720),
 		Parts = {
 			{ Color = "#8a6244", Center = Vector3.new(0.012, 0.652, 0.04), Size = Vector3.new(1.294, 1.372, 1.328) },
@@ -1445,6 +1582,7 @@ return {
 		},
 	},
 	MushAurora = {
+		Hash = "528632d8a0",
 		Origin = Vector3.new(350, 0, 1720),
 		Parts = {
 			{ Color = "#5f7fb8", Center = Vector3.new(-0.013, 0.95, 0.015), Size = Vector3.new(1.193, 1.963, 1.193) },
@@ -1455,6 +1593,7 @@ return {
 		},
 	},
 	MushWheel = {
+		Hash = "a268569a1a",
 		Origin = Vector3.new(0, 0, 1790),
 		Parts = {
 			{ Color = "#e0c48e", Center = Vector3.new(-0.015, 0.997, -0.015), Size = Vector3.new(1.386, 2.061, 1.374) },
@@ -1468,6 +1607,7 @@ return {
 		},
 	},
 	MushSkullcap = {
+		Hash = "0373a3caa1",
 		Origin = Vector3.new(70, 0, 1790),
 		Parts = {
 			{ Color = "#d9c29a", Center = Vector3.new(0.004, 0.85, 0.032), Size = Vector3.new(1.258, 1.77, 1.295) },
@@ -1481,6 +1621,7 @@ return {
 		},
 	},
 	MushMesa = {
+		Hash = "544a933e07",
 		Origin = Vector3.new(140, 0, 1790),
 		Parts = {
 			{ Color = "#c8643a", Center = Vector3.new(-0.128, 1.355, -0.063), Size = Vector3.new(3.445, 2.918, 3.309) },
@@ -1493,6 +1634,7 @@ return {
 		},
 	},
 	MushTumble = {
+		Hash = "a0dcbacabc",
 		Origin = Vector3.new(210, 0, 1790),
 		Parts = {
 			{ Color = "#c9a060", Center = Vector3.new(0, 0.607, 0.015), Size = Vector3.new(0.945, 1.346, 0.982) },
@@ -1504,6 +1646,7 @@ return {
 		},
 	},
 	MushSombrero = {
+		Hash = "b95d2a550e",
 		Origin = Vector3.new(280, 0, 1790),
 		Parts = {
 			{ Color = "#f0d5a8", Center = Vector3.new(0.007, 0.949, -0.011), Size = Vector3.new(1.582, 1.977, 1.618) },
@@ -1517,6 +1660,7 @@ return {
 		},
 	},
 	MushRattler = {
+		Hash = "8f68eff55a",
 		Origin = Vector3.new(350, 0, 1790),
 		Parts = {
 			{ Color = "#c9984a", Center = Vector3.new(0.323, 1.366, 0.1), Size = Vector3.new(3.41, 2.797, 2.716) },
@@ -1532,6 +1676,7 @@ return {
 		},
 	},
 	MushStarfish = {
+		Hash = "c017c567c2",
 		Origin = Vector3.new(0, 0, 1860),
 		Parts = {
 			{ Color = "#ffe6c8", Center = Vector3.new(0.003, 0.91, 0.02), Size = Vector3.new(1.278, 1.843, 1.254) },
@@ -1540,6 +1685,7 @@ return {
 		},
 	},
 	MushUrchin = {
+		Hash = "d45fd8a3f6",
 		Origin = Vector3.new(70, 0, 1860),
 		Parts = {
 			{ Color = "#c9b8d8", Center = Vector3.new(-0.002, 0.697, -0.011), Size = Vector3.new(1.21, 1.458, 1.25) },
@@ -1549,6 +1695,7 @@ return {
 		},
 	},
 	MushAnemone = {
+		Hash = "e74cf9f801",
 		Origin = Vector3.new(140, 0, 1860),
 		Parts = {
 			{ Color = "#e85a9a", Center = Vector3.new(-0.015, 1.05, -0.02), Size = Vector3.new(2.307, 2.218, 2.253) },
@@ -1558,6 +1705,7 @@ return {
 		},
 	},
 	MushCrabcap = {
+		Hash = "20a9762a5e",
 		Origin = Vector3.new(210, 0, 1860),
 		Parts = {
 			{ Color = "#ffe0c0", Center = Vector3.new(-0.022, 0.553, -0.007), Size = Vector3.new(1.438, 1.156, 1.404) },
@@ -1570,6 +1718,7 @@ return {
 		},
 	},
 	MushParasol = {
+		Hash = "b6f2ff9a0a",
 		Origin = Vector3.new(280, 0, 1860),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0.115, 1.549, 0), Size = Vector3.new(0.529, 3.122, 0.3) },
@@ -1581,6 +1730,7 @@ return {
 		},
 	},
 	MushPrism = {
+		Hash = "4988d4a323",
 		Origin = Vector3.new(350, 0, 1860),
 		Parts = {
 			{ Color = "#e6e0f7", Center = Vector3.new(-0.032, 0.807, 0.002), Size = Vector3.new(1.292, 1.649, 1.231) },
@@ -1595,6 +1745,7 @@ return {
 		},
 	},
 	MushPinwheel = {
+		Hash = "bca0dd913b",
 		Origin = Vector3.new(0, 0, 1930),
 		Parts = {
 			{ Color = "#fff6fb", Center = Vector3.new(0, 1.45, 0), Size = Vector3.new(0.32, 2.9, 0.32) },
@@ -1610,6 +1761,7 @@ return {
 		},
 	},
 	MushBubbles = {
+		Hash = "3968f3b6f2",
 		Origin = Vector3.new(70, 0, 1930),
 		Parts = {
 			{ Color = "#c8e8f7", Center = Vector3.new(-0.004, 0.648, 0.008), Size = Vector3.new(1.442, 1.376, 1.443) },
@@ -1627,6 +1779,7 @@ return {
 		},
 	},
 	MushUnicorn = {
+		Hash = "e4737035ff",
 		Origin = Vector3.new(140, 0, 1930),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0, 1.436, 0.027), Size = Vector3.new(2.67, 2.944, 2.643) },
@@ -1641,6 +1794,7 @@ return {
 		},
 	},
 	MushCloud = {
+		Hash = "a84224deec",
 		Origin = Vector3.new(210, 0, 1930),
 		Parts = {
 			{ Color = "#ee4256", Center = Vector3.new(0, 1.033, 0.008), Size = Vector3.new(2.861, 1.886, 0.154) },
@@ -1656,6 +1810,7 @@ return {
 		},
 	},
 	MushLollipop = {
+		Hash = "248b90d508",
 		Origin = Vector3.new(280, 0, 1930),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0, 1.25, 0), Size = Vector3.new(0.26, 2.5, 0.26) },
@@ -1669,6 +1824,7 @@ return {
 		},
 	},
 	MushFlytrap = {
+		Hash = "2c34d2c2ac",
 		Origin = Vector3.new(350, 0, 1930),
 		Parts = {
 			{ Color = "#5f8a3a", Center = Vector3.new(-0.087, 1.061, 0.015), Size = Vector3.new(1.027, 2.355, 0.724) },
@@ -1679,6 +1835,7 @@ return {
 		},
 	},
 	MushCauldron = {
+		Hash = "7329984d6e",
 		Origin = Vector3.new(0, 0, 2000),
 		Parts = {
 			{ Color = "#3a3a44", Center = Vector3.new(-0.004, 1.469, 0.029), Size = Vector3.new(2.925, 2.007, 2.864) },
@@ -1694,6 +1851,7 @@ return {
 		},
 	},
 	MushTentacle = {
+		Hash = "e07c213270",
 		Origin = Vector3.new(70, 0, 2000),
 		Parts = {
 			{ Color = "#3f4a2c", Center = Vector3.new(0.001, 0.101, 0.009), Size = Vector3.new(3.463, 0.354, 3.283) },
@@ -1702,6 +1860,7 @@ return {
 		},
 	},
 	MushLilypad = {
+		Hash = "9683e4912c",
 		Origin = Vector3.new(140, 0, 2000),
 		Parts = {
 			{ Color = "#6f8a4a", Center = Vector3.new(0.009, 0.798, 0.022), Size = Vector3.new(0.556, 1.647, 0.478) },
@@ -1717,6 +1876,7 @@ return {
 		},
 	},
 	MushRibs = {
+		Hash = "dbf8157a88",
 		Origin = Vector3.new(210, 0, 2000),
 		Parts = {
 			{ Color = "#4a4a30", Center = Vector3.new(-0.002, 0.1, 0.006), Size = Vector3.new(3.288, 0.39, 3.225) },
@@ -1728,6 +1888,7 @@ return {
 		},
 	},
 	MushWisp = {
+		Hash = "f08975cbcd",
 		Origin = Vector3.new(280, 0, 2000),
 		Parts = {
 			{ Color = "#4a3b32", Center = Vector3.new(-0.052, 1.766, -0.031), Size = Vector3.new(1.719, 3.621, 0.463) },
@@ -1741,6 +1902,7 @@ return {
 		},
 	},
 	MushTulip = {
+		Hash = "264a64a922",
 		Origin = Vector3.new(350, 0, 2000),
 		Parts = {
 			{ Color = "#6fae4a", Center = Vector3.new(-0.011, 1.085, -0.005), Size = Vector3.new(0.406, 2.261, 0.366), Leaf = 1 },
@@ -1751,6 +1913,7 @@ return {
 		},
 	},
 	MushSakura = {
+		Hash = "96b20e3767",
 		Origin = Vector3.new(0, 0, 2070),
 		Parts = {
 			{ Color = "#4f73a8", Center = Vector3.new(0.013, 0.301, -0.009), Size = Vector3.new(2.571, 0.638, 2.696) },
@@ -1761,6 +1924,7 @@ return {
 		},
 	},
 	MushTeapot = {
+		Hash = "3cf731e1de",
 		Origin = Vector3.new(70, 0, 2070),
 		Parts = {
 			{ Color = "#fff6ec", Center = Vector3.new(-0.456, 1.229, -0.008), Size = Vector3.new(3.551, 1.984, 2.707) },
@@ -1774,6 +1938,7 @@ return {
 		},
 	},
 	MushFan = {
+		Hash = "a0d9e7819b",
 		Origin = Vector3.new(140, 0, 2070),
 		Parts = {
 			{ Color = "#f7dfe6", Center = Vector3.new(-0.013, 0.792, -0.023), Size = Vector3.new(1.157, 1.664, 1.138) },
@@ -1787,6 +1952,7 @@ return {
 		},
 	},
 	MushRose = {
+		Hash = "841f6c02c6",
 		Origin = Vector3.new(210, 0, 2070),
 		Parts = {
 			{ Color = "#4f8a3a", Center = Vector3.new(0.038, 1.042, 0.019), Size = Vector3.new(0.454, 2.173, 0.407) },
@@ -1799,6 +1965,7 @@ return {
 		},
 	},
 	MushLotus = {
+		Hash = "4bfe0eea57",
 		Origin = Vector3.new(280, 0, 2070),
 		Parts = {
 			{ Color = "#a8d8b8", Center = Vector3.new(-0.025, 0.749, 0.015), Size = Vector3.new(1.2, 1.551, 1.194) },
@@ -1812,6 +1979,7 @@ return {
 		},
 	},
 	MushDaisy = {
+		Hash = "8e152e037e",
 		Origin = Vector3.new(350, 0, 2070),
 		Parts = {
 			{ Color = "#7fc05a", Center = Vector3.new(0.093, 1.261, -0.004), Size = Vector3.new(0.514, 2.572, 0.387) },
@@ -1823,6 +1991,7 @@ return {
 		},
 	},
 	MushCrown = {
+		Hash = "66d898aff6",
 		Origin = Vector3.new(0, 0, 2140),
 		Parts = {
 			{ Color = "#f7ead0", Center = Vector3.new(-0.02, 0.797, -0.021), Size = Vector3.new(1.381, 1.668, 1.317) },
@@ -1836,6 +2005,7 @@ return {
 		},
 	},
 	MushChalice = {
+		Hash = "e1beba2bdf",
 		Origin = Vector3.new(70, 0, 2140),
 		Parts = {
 			{ Color = "#e8b23a", Center = Vector3.new(0.002, 1.651, 0.005), Size = Vector3.new(2.339, 3.327, 2.399) },
@@ -1848,6 +2018,7 @@ return {
 		},
 	},
 	MushShield = {
+		Hash = "b9db9feaf0",
 		Origin = Vector3.new(140, 0, 2140),
 		Parts = {
 			{ Color = "#e6dcc4", Center = Vector3.new(0.004, 0.748, 0.001), Size = Vector3.new(1.273, 1.575, 1.392) },
@@ -1860,6 +2031,7 @@ return {
 		},
 	},
 	MushJester = {
+		Hash = "52b8730b14",
 		Origin = Vector3.new(210, 0, 2140),
 		Parts = {
 			{ Color = "#fff0dc", Center = Vector3.new(-0.002, 0.85, 0.05), Size = Vector3.new(1.354, 1.778, 1.368) },
@@ -1872,6 +2044,7 @@ return {
 		},
 	},
 	MushChest = {
+		Hash = "5e787e4a70",
 		Origin = Vector3.new(280, 0, 2140),
 		Parts = {
 			{ Color = "#8a5a34", Center = Vector3.new(-0.004, 0.732, -0.001), Size = Vector3.new(2.689, 1.218, 1.748) },
@@ -1887,6 +2060,7 @@ return {
 		},
 	},
 	MushScepter = {
+		Hash = "7d9bfebed1",
 		Origin = Vector3.new(350, 0, 2140),
 		Parts = {
 			{ Color = "#ffc62e", Center = Vector3.new(0.088, 2.063, 0.008), Size = Vector3.new(1.893, 4.125, 1.972) },
@@ -1897,6 +2071,7 @@ return {
 		},
 	},
 	MushGeyser = {
+		Hash = "e8be27ec14",
 		Origin = Vector3.new(0, 0, 2210),
 		Parts = {
 			{ Color = "#6b5a56", Center = Vector3.new(0.036, 0.795, 0.01), Size = Vector3.new(3.042, 1.785, 3.058) },
@@ -1908,6 +2083,7 @@ return {
 		},
 	},
 	MushEmber = {
+		Hash = "06a518cf53",
 		Origin = Vector3.new(70, 0, 2210),
 		Parts = {
 			{ Color = "#ff7a1e", Center = Vector3.new(0.144, 0.936, 0.008), Size = Vector3.new(3.477, 2.119, 1.658), Glow = true },
@@ -1921,6 +2097,7 @@ return {
 		},
 	},
 	MushDragon = {
+		Hash = "c020ccd112",
 		Origin = Vector3.new(140, 0, 2210),
 		Parts = {
 			{ Color = "#e8b27a", Center = Vector3.new(0.017, 1.016, 0.299), Size = Vector3.new(1.688, 2.105, 2.256) },
@@ -1937,6 +2114,7 @@ return {
 		},
 	},
 	MushFurnace = {
+		Hash = "6647f00f32",
 		Origin = Vector3.new(210, 0, 2210),
 		Parts = {
 			{ Color = "#4a4650", Center = Vector3.new(0.02, 2.137, 0.025), Size = Vector3.new(2.443, 3.906, 2.425) },
@@ -1950,6 +2128,7 @@ return {
 		},
 	},
 	MushTorch = {
+		Hash = "a418b3fa5c",
 		Origin = Vector3.new(280, 0, 2210),
 		Parts = {
 			{ Color = "#6b4226", Center = Vector3.new(0.015, 1.153, 0.016), Size = Vector3.new(0.729, 2.371, 0.685) },
@@ -1965,6 +2144,7 @@ return {
 		},
 	},
 	MushBasalt = {
+		Hash = "7f6b795f05",
 		Origin = Vector3.new(350, 0, 2210),
 		Parts = {
 			{ Color = "#5a5660", Center = Vector3.new(-0.466, 1.7, -0.007), Size = Vector3.new(2.768, 3.439, 2.645) },
@@ -1975,6 +2155,7 @@ return {
 		},
 	},
 	MushComet = {
+		Hash = "9eef87cdd2",
 		Origin = Vector3.new(0, 0, 2280),
 		Parts = {
 			{ Color = "#8a86c8", Center = Vector3.new(-0.005, 0.75, 0), Size = Vector3.new(1.18, 1.575, 1.265) },
@@ -1989,6 +2170,7 @@ return {
 		},
 	},
 	MushRocket = {
+		Hash = "3a621b8338",
 		Origin = Vector3.new(70, 0, 2280),
 		Parts = {
 			{ Color = "#f0f0ff", Center = Vector3.new(0.006, 2.546, 0), Size = Vector3.new(1.695, 3.11, 1.683) },
@@ -2002,6 +2184,7 @@ return {
 		},
 	},
 	MushUfo = {
+		Hash = "7f2b9c3102",
 		Origin = Vector3.new(140, 0, 2280),
 		Parts = {
 			{ Color = "#8affc0", Center = Vector3.new(0, 1.1, 0), Size = Vector3.new(2.3, 2.2, 2.3), Glow = true },
@@ -2016,6 +2199,7 @@ return {
 		},
 	},
 	MushDish = {
+		Hash = "bb0755430e",
 		Origin = Vector3.new(210, 0, 2280),
 		Parts = {
 			{ Color = "#9a96c0", Center = Vector3.new(0.202, 1.557, 0.39), Size = Vector3.new(2.212, 3.172, 2.005) },
@@ -2029,6 +2213,7 @@ return {
 		},
 	},
 	MushGalaxy = {
+		Hash = "4be2a6f620",
 		Origin = Vector3.new(280, 0, 2280),
 		Parts = {
 			{ Color = "#5a4a9a", Center = Vector3.new(-0.002, 0.852, -0.024), Size = Vector3.new(1.173, 1.759, 1.225) },
@@ -2043,6 +2228,7 @@ return {
 		},
 	},
 	MushAlien = {
+		Hash = "9aa7068884",
 		Origin = Vector3.new(350, 0, 2280),
 		Parts = {
 			{ Color = "#5fb84a", Center = Vector3.new(-0.005, 0.839, 0.008), Size = Vector3.new(2.289, 1.735, 1.373) },
@@ -2055,6 +2241,7 @@ return {
 		},
 	},
 	FoeBoar = {
+		Hash = "3e36a3a578",
 		Origin = Vector3.new(0, 0, 2350),
 		Parts = {
 			{ Color = "#6f4a35", Center = Vector3.new(0, 1.85, -0.346), Size = Vector3.new(2.24, 2.187, 2.947) },
@@ -2075,6 +2262,7 @@ return {
 		},
 	},
 	FoeWolf = {
+		Hash = "ccba535442",
 		Origin = Vector3.new(70, 0, 2350),
 		Parts = {
 			{ Color = "#dfe9f2", Center = Vector3.new(0.026, 2.15, -0.353), Size = Vector3.new(1.649, 1.954, 2.949) },
@@ -2094,6 +2282,7 @@ return {
 		},
 	},
 	FoeScorpion = {
+		Hash = "90b62ad540",
 		Origin = Vector3.new(140, 0, 2350),
 		Parts = {
 			{ Color = "#c8702e", Center = Vector3.new(0.001, 0.949, -0.126), Size = Vector3.new(1.887, 1.138, 2.759) },
@@ -2116,6 +2305,7 @@ return {
 		},
 	},
 	FoeCrab = {
+		Hash = "c051c4c8b9",
 		Origin = Vector3.new(210, 0, 2350),
 		Parts = {
 			{ Color = "#e2553c", Center = Vector3.new(-0.008, 1.159, 0.003), Size = Vector3.new(2.877, 1.669, 2.282) },
@@ -2135,6 +2325,7 @@ return {
 		},
 	},
 	FoeBeetle = {
+		Hash = "c56780d002",
 		Origin = Vector3.new(280, 0, 2350),
 		Parts = {
 			{ Color = "#a46cff", Center = Vector3.new(-0.005, 1.558, -0.297), Size = Vector3.new(2.625, 2.141, 3.072) },
@@ -2153,6 +2344,7 @@ return {
 		},
 	},
 	FoeToad = {
+		Hash = "399ab3dd44",
 		Origin = Vector3.new(350, 0, 2350),
 		Parts = {
 			{ Color = "#7a8a3e", Center = Vector3.new(0.021, 1.343, -0.19), Size = Vector3.new(3.03, 2.297, 2.977) },
@@ -2169,6 +2361,7 @@ return {
 		},
 	},
 	FoeWasp = {
+		Hash = "e656bdfb04",
 		Origin = Vector3.new(0, 0, 2420),
 		Parts = {
 			{ Color = "#ffc62e", Center = Vector3.new(-0.001, 2.373, -0.725), Size = Vector3.new(1.589, 1.952, 2.806) },
@@ -2186,6 +2379,7 @@ return {
 		},
 	},
 	FoeRat = {
+		Hash = "7ef9053292",
 		Origin = Vector3.new(70, 0, 2420),
 		Parts = {
 			{ Color = "#b9c1cf", Center = Vector3.new(0.009, 1.757, 0.018), Size = Vector3.new(2.092, 2.095, 2.05) },
@@ -2216,6 +2410,7 @@ return {
 		},
 	},
 	FoeLizard = {
+		Hash = "eca6bf5cb3",
 		Origin = Vector3.new(140, 0, 2420),
 		Parts = {
 			{ Color = "#3c3238", Center = Vector3.new(0.027, 1.136, -0.374), Size = Vector3.new(1.746, 1.444, 2.749) },
@@ -2235,6 +2430,7 @@ return {
 		},
 	},
 	FoeMite = {
+		Hash = "553f5339d4",
 		Origin = Vector3.new(210, 0, 2420),
 		Parts = {
 			{ Color = "#3f3a78", Center = Vector3.new(0.015, 1.75, -0.319), Size = Vector3.new(2.259, 2.305, 2.323) },
@@ -2251,6 +2447,7 @@ return {
 		},
 	},
 	MushReefback = {
+		Hash = "755174ee7f",
 		Origin = Vector3.new(280, 0, 2420),
 		Parts = {
 			{ Color = "#2f8f9e", Center = Vector3.new(-0.006, 4.263, 0.441), Size = Vector3.new(9.766, 5.372, 7.766) },
@@ -2302,6 +2499,7 @@ return {
 		},
 	},
 	MiniUrchin = {
+		Hash = "8d1755a003",
 		Origin = Vector3.new(350, 0, 2420),
 		Parts = {
 			{ Color = "#5b3f8c", Center = Vector3.new(-0.002, 0.606, -0.005), Size = Vector3.new(1.554, 1.277, 1.602) },
@@ -2312,6 +2510,7 @@ return {
 		},
 	},
 	SwimMinnow = {
+		Hash = "9ee797a7e3",
 		Origin = Vector3.new(0, 0, 2490),
 		Parts = {
 			{ Color = "#6f9a4e", Center = Vector3.new(-0.137, -0.004, 0.001), Size = Vector3.new(2.632, 0.914, 0.637) },
@@ -2324,6 +2523,7 @@ return {
 		},
 	},
 	SwimTrout = {
+		Hash = "29a387a83a",
 		Origin = Vector3.new(70, 0, 2490),
 		Parts = {
 			{ Color = "#8a6a45", Center = Vector3.new(-0.169, -0.006, 0.002), Size = Vector3.new(3.187, 1.192, 0.915) },
@@ -2336,6 +2536,7 @@ return {
 		},
 	},
 	SwimCapcarp = {
+		Hash = "3ad9936bef",
 		Origin = Vector3.new(140, 0, 2490),
 		Parts = {
 			{ Color = "#d9a15a", Center = Vector3.new(-0.164, -0.008, 0.002), Size = Vector3.new(3.077, 1.688, 1.194) },
@@ -2349,6 +2550,7 @@ return {
 		},
 	},
 	SwimPerch = {
+		Hash = "23b03d9b05",
 		Origin = Vector3.new(210, 0, 2490),
 		Parts = {
 			{ Color = "#9ccbe4", Center = Vector3.new(-0.163, -0.007, 0.002), Size = Vector3.new(2.978, 1.47, 0.915) },
@@ -2361,6 +2563,7 @@ return {
 		},
 	},
 	SwimChar = {
+		Hash = "603cb74a38",
 		Origin = Vector3.new(280, 0, 2490),
 		Parts = {
 			{ Color = "#4a78a8", Center = Vector3.new(-0.174, -0.006, 0.002), Size = Vector3.new(3.294, 1.152, 0.915) },
@@ -2372,6 +2575,7 @@ return {
 		},
 	},
 	SwimIcepike = {
+		Hash = "05fe25ba78",
 		Origin = Vector3.new(350, 0, 2490),
 		Parts = {
 			{ Color = "#bfeaf6", Center = Vector3.new(-0.213, -0.005, 0.001), Size = Vector3.new(3.863, 0.993, 0.756) },
@@ -2385,6 +2589,7 @@ return {
 		},
 	},
 	SwimLoach = {
+		Hash = "102d725f6e",
 		Origin = Vector3.new(0, 0, 2560),
 		Parts = {
 			{ Color = "#d8a860", Center = Vector3.new(-0.192, -0.004, 0.001), Size = Vector3.new(3.625, 0.795, 0.716) },
@@ -2397,6 +2602,7 @@ return {
 		},
 	},
 	SwimCactuspuffer = {
+		Hash = "b858bf5027",
 		Origin = Vector3.new(70, 0, 2560),
 		Parts = {
 			{ Color = "#6fae5a", Center = Vector3.new(-0.12, -0.009, 0.003), Size = Vector3.new(2.166, 1.828, 1.711) },
@@ -2411,6 +2617,7 @@ return {
 		},
 	},
 	SwimSungar = {
+		Hash = "f71c3b92f0",
 		Origin = Vector3.new(140, 0, 2560),
 		Parts = {
 			{ Color = "#ffb52e", Center = Vector3.new(-0.208, -0.005, 0.001), Size = Vector3.new(3.755, 0.953, 0.716) },
@@ -2424,6 +2631,7 @@ return {
 		},
 	},
 	SwimCoralclown = {
+		Hash = "635c61f9a8",
 		Origin = Vector3.new(210, 0, 2560),
 		Parts = {
 			{ Color = "#ff7a3a", Center = Vector3.new(-0.137, -0.007, 0.002), Size = Vector3.new(2.533, 1.47, 0.915) },
@@ -2435,6 +2643,7 @@ return {
 		},
 	},
 	SwimParasolray = {
+		Hash = "0342798c4e",
 		Origin = Vector3.new(280, 0, 2560),
 		Parts = {
 			{ Color = "#3fa6c8", Center = Vector3.new(-0.19, 0.063, 0), Size = Vector3.new(3.039, 0.727, 3.954) },
@@ -2448,6 +2657,7 @@ return {
 		},
 	},
 	SwimHammershark = {
+		Hash = "767c77ac93",
 		Origin = Vector3.new(350, 0, 2560),
 		Parts = {
 			{ Color = "#6f8aa6", Center = Vector3.new(-0.023, -0.005, -0.005), Size = Vector3.new(4.312, 1.112, 2.053) },
@@ -2459,6 +2669,7 @@ return {
 		},
 	},
 	SwimGuppy = {
+		Hash = "cdd02a91da",
 		Origin = Vector3.new(0, 0, 2630),
 		Parts = {
 			{ Color = "#ff8fc4", Center = Vector3.new(-0.121, -0.005, 0.001), Size = Vector3.new(2.205, 1.033, 0.716) },
@@ -2470,6 +2681,7 @@ return {
 		},
 	},
 	SwimPrismbetta = {
+		Hash = "202e90ee82",
 		Origin = Vector3.new(70, 0, 2630),
 		Parts = {
 			{ Color = "#5a5fe0", Center = Vector3.new(-0.139, -0.005, 0.001), Size = Vector3.new(2.537, 1.093, 0.716) },
@@ -2486,6 +2698,7 @@ return {
 		},
 	},
 	SwimRainbowkoi = {
+		Hash = "49089225b1",
 		Origin = Vector3.new(140, 0, 2630),
 		Parts = {
 			{ Color = "#fff6ea", Center = Vector3.new(-0.183, -0.007, 0.002), Size = Vector3.new(3.41, 1.391, 0.995) },
@@ -2502,6 +2715,7 @@ return {
 		},
 	},
 	SwimMudcat = {
+		Hash = "db1cda9b72",
 		Origin = Vector3.new(210, 0, 2630),
 		Parts = {
 			{ Color = "#6a5a40", Center = Vector3.new(-0.173, -0.006, 0.002), Size = Vector3.new(3.292, 1.311, 1.313) },
@@ -2513,6 +2727,7 @@ return {
 		},
 	},
 	SwimAngler = {
+		Hash = "4e79b85901",
 		Origin = Vector3.new(280, 0, 2630),
 		Parts = {
 			{ Color = "#3f4a5e", Center = Vector3.new(-0.147, -0.009, 0.002), Size = Vector3.new(2.651, 1.788, 1.393) },
@@ -2526,6 +2741,7 @@ return {
 		},
 	},
 	SwimBogeel = {
+		Hash = "4777ee51fa",
 		Origin = Vector3.new(350, 0, 2630),
 		Parts = {
 			{ Color = "#5a7a3a", Center = Vector3.new(-0.052, 0.027, 0.001), Size = Vector3.new(4.12, 1.272, 0.735) },
@@ -2539,6 +2755,7 @@ return {
 		},
 	},
 	SwimPetalgold = {
+		Hash = "18eac2d37a",
 		Origin = Vector3.new(0, 0, 2700),
 		Parts = {
 			{ Color = "#ff9a7a", Center = Vector3.new(-0.127, -0.008, 0.002), Size = Vector3.new(2.317, 1.629, 1.194) },
@@ -2552,6 +2769,7 @@ return {
 		},
 	},
 	SwimFlutterfish = {
+		Hash = "b5272f0c6a",
 		Origin = Vector3.new(70, 0, 2700),
 		Parts = {
 			{ Color = "#7a5fd0", Center = Vector3.new(-0.142, -0.004, 0.001), Size = Vector3.new(2.642, 0.834, 0.676) },
@@ -2565,6 +2783,7 @@ return {
 		},
 	},
 	SwimLotuskoi = {
+		Hash = "63e44578c4",
 		Origin = Vector3.new(140, 0, 2700),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(-0.186, -0.007, 0), Size = Vector3.new(3.416, 1.351, 1.153) },
@@ -2579,6 +2798,7 @@ return {
 		},
 	},
 	SwimKnightbass = {
+		Hash = "36e006a2d0",
 		Origin = Vector3.new(210, 0, 2700),
 		Parts = {
 			{ Color = "#b3bac6", Center = Vector3.new(-0.172, -0.007, 0.002), Size = Vector3.new(3.193, 1.43, 1.074) },
@@ -2592,6 +2812,7 @@ return {
 		},
 	},
 	SwimCrownsturgeon = {
+		Hash = "42b4f010f9",
 		Origin = Vector3.new(280, 0, 2700),
 		Parts = {
 			{ Color = "#6a4a9a", Center = Vector3.new(0.126, -0.005, 0.002), Size = Vector3.new(4.648, 1.033, 0.915) },
@@ -2603,6 +2824,7 @@ return {
 		},
 	},
 	SwimJesterfish = {
+		Hash = "ab4a738232",
 		Origin = Vector3.new(350, 0, 2700),
 		Parts = {
 			{ Color = "#3f6fd8", Center = Vector3.new(-0.133, -0.008, 0.001), Size = Vector3.new(2.524, 1.708, 0.796) },
@@ -2616,6 +2838,7 @@ return {
 		},
 	},
 	SwimEmbertetra = {
+		Hash = "0a30d2f9b8",
 		Origin = Vector3.new(0, 0, 2770),
 		Parts = {
 			{ Color = "#ff7a2a", Center = Vector3.new(-0.131, -0.006, 0.001), Size = Vector3.new(2.423, 1.192, 0.676) },
@@ -2628,6 +2851,7 @@ return {
 		},
 	},
 	SwimLavaeel = {
+		Hash = "416ef5d934",
 		Origin = Vector3.new(70, 0, 2770),
 		Parts = {
 			{ Color = "#3a3036", Center = Vector3.new(-0.051, 0.025, 0.002), Size = Vector3.new(4.117, 1.276, 0.736) },
@@ -2640,6 +2864,7 @@ return {
 		},
 	},
 	SwimMagmasnapper = {
+		Hash = "f1d79d886a",
 		Origin = Vector3.new(140, 0, 2770),
 		Parts = {
 			{ Color = "#4a3a3e", Center = Vector3.new(-0.16, -0.009, 0.002), Size = Vector3.new(2.971, 1.748, 1.114) },
@@ -2653,6 +2878,7 @@ return {
 		},
 	},
 	SwimComettetra = {
+		Hash = "7571ea87ee",
 		Origin = Vector3.new(210, 0, 2770),
 		Parts = {
 			{ Color = "#5a6ad8", Center = Vector3.new(-0.128, -0.005, 0.001), Size = Vector3.new(2.317, 1.093, 0.716) },
@@ -2665,6 +2891,7 @@ return {
 		},
 	},
 	SwimMoonray = {
+		Hash = "c72d9e66e8",
 		Origin = Vector3.new(280, 0, 2770),
 		Parts = {
 			{ Color = "#3a3470", Center = Vector3.new(-0.19, 0.063, 0), Size = Vector3.new(3.039, 0.727, 3.954) },
@@ -2677,6 +2904,7 @@ return {
 		},
 	},
 	SwimVoidwhale = {
+		Hash = "d6c5162edd",
 		Origin = Vector3.new(350, 0, 2770),
 		Parts = {
 			{ Color = "#2c2452", Center = Vector3.new(-0.193, -0.009, 0.003), Size = Vector3.new(3.528, 1.828, 1.592) },
@@ -2690,6 +2918,7 @@ return {
 		},
 	},
 	SwimGolden = {
+		Hash = "8bc67b6407",
 		Origin = Vector3.new(0, 0, 2840),
 		Parts = {
 			{ Color = "#ffc21f", Center = Vector3.new(-0.177, -0.008, 0.002), Size = Vector3.new(3.202, 1.629, 1.114) },
@@ -2703,6 +2932,7 @@ return {
 		},
 	},
 	SwimBoot = {
+		Hash = "bc2310d347",
 		Origin = Vector3.new(70, 0, 2840),
 		Parts = {
 			{ Color = "#7a5338", Center = Vector3.new(0.347, 0.648, -0.026), Size = Vector3.new(1.999, 1.78, 1.319) },
@@ -2716,6 +2946,7 @@ return {
 		},
 	},
 	RodWillow = {
+		Hash = "637cbf6dea",
 		Origin = Vector3.new(140, 0, 2840),
 		Parts = {
 			{ Color = "#8a6244", Center = Vector3.new(0.134, 0.331, 0.352), Size = Vector3.new(0.685, 2.079, 1.135) },
@@ -2727,6 +2958,7 @@ return {
 		},
 	},
 	RodBamboo = {
+		Hash = "fcc25a53c9",
 		Origin = Vector3.new(210, 0, 2840),
 		Parts = {
 			{ Color = "#3f7a50", Center = Vector3.new(0.2, 0.361, 0.282), Size = Vector3.new(0.82, 2.139, 0.995), Leaf = 1 },
@@ -2737,6 +2969,7 @@ return {
 		},
 	},
 	RodReef = {
+		Hash = "b206ad3e35",
 		Origin = Vector3.new(280, 0, 2840),
 		Parts = {
 			{ Color = "#2f8f9e", Center = Vector3.new(0.004, 0.249, 0.003), Size = Vector3.new(0.424, 1.916, 0.437) },
@@ -2749,6 +2982,7 @@ return {
 		},
 	},
 	RodClockwork = {
+		Hash = "40386e0eb7",
 		Origin = Vector3.new(350, 0, 2840),
 		Parts = {
 			{ Color = "#6b4a35", Center = Vector3.new(-0.143, 0.605, 0.067), Size = Vector3.new(0.822, 2.627, 0.565) },
@@ -2758,6 +2992,7 @@ return {
 		},
 	},
 	RodRoyal = {
+		Hash = "f9c1e1abb4",
 		Origin = Vector3.new(0, 0, 2910),
 		Parts = {
 			{ Color = "#6a2f9a", Center = Vector3.new(0.2, 0.361, 0.282), Size = Vector3.new(0.82, 2.139, 0.995) },
@@ -2769,6 +3004,7 @@ return {
 		},
 	},
 	RodStarfall = {
+		Hash = "5e01050984",
 		Origin = Vector3.new(70, 0, 2910),
 		Parts = {
 			{ Color = "#2c2452", Center = Vector3.new(0.004, 0.249, 0.003), Size = Vector3.new(0.424, 1.916, 0.437) },
@@ -2781,6 +3017,7 @@ return {
 		},
 	},
 	RodFloat = {
+		Hash = "dfef33c6a8",
 		Origin = Vector3.new(140, 0, 2910),
 		Parts = {
 			{ Color = "#e2354a", Center = Vector3.new(0.002, 0.249, -0.003), Size = Vector3.new(0.875, 0.518, 0.913) },
@@ -2789,6 +3026,7 @@ return {
 		},
 	},
 	FolkFinn = {
+		Hash = "5bee909585",
 		Origin = Vector3.new(210, 0, 2910),
 		Parts = {
 			{ Color = "#3f6f8a", Center = Vector3.new(0, 0.456, 0.406), Size = Vector3.new(2.708, 0.961, 1.851) },
@@ -2819,6 +3057,7 @@ return {
 		},
 	},
 	Fishery = {
+		Hash = "e898fe2b70",
 		Origin = Vector3.new(280, 0, 2910),
 		Parts = {
 			{ Color = "#7f7a76", Center = Vector3.new(0.028, 8.412, 0.109), Size = Vector3.new(12.866, 17.076, 11.031) },
@@ -2853,6 +3092,7 @@ return {
 		},
 	},
 	FurnBed = {
+		Hash = "055260d5d3",
 		Origin = Vector3.new(350, 0, 2910),
 		Parts = {
 			{ Color = "#8a6244", Center = Vector3.new(-0.006, 0.744, 0.007), Size = Vector3.new(4.656, 0.876, 7.634) },
@@ -2865,6 +3105,7 @@ return {
 		},
 	},
 	FurnTable = {
+		Hash = "5a3c7d4ea7",
 		Origin = Vector3.new(0, 0, 2980),
 		Parts = {
 			{ Color = "#b98a5e", Center = Vector3.new(0.007, 2.701, 0), Size = Vector3.new(5.107, 0.397, 5.246) },
@@ -2878,6 +3119,7 @@ return {
 		},
 	},
 	FurnStool = {
+		Hash = "8860e22480",
 		Origin = Vector3.new(70, 0, 2980),
 		Parts = {
 			{ Color = "#c8453a", Center = Vector3.new(-0.001, 1.743, 0.014), Size = Vector3.new(2.239, 0.606, 2.291) },
@@ -2886,6 +3128,7 @@ return {
 		},
 	},
 	FurnShelf = {
+		Hash = "82ec22e41e",
 		Origin = Vector3.new(140, 0, 2980),
 		Parts = {
 			{ Color = "#6b4a35", Center = Vector3.new(0.001, 3.997, -0.743), Size = Vector3.new(5.031, 8.017, 0.276) },
@@ -2904,6 +3147,7 @@ return {
 		},
 	},
 	FurnFireplace = {
+		Hash = "025c8117fc",
 		Origin = Vector3.new(210, 0, 2980),
 		Parts = {
 			{ Color = "#9a958e", Center = Vector3.new(-0.015, 2.505, -0.385), Size = Vector3.new(7.154, 5.159, 2.364) },
@@ -2925,6 +3169,7 @@ return {
 		},
 	},
 	FurnRug = {
+		Hash = "b82872199d",
 		Origin = Vector3.new(280, 0, 2980),
 		Parts = {
 			{ Color = "#7a3f5a", Center = Vector3.new(0, 0.08, 0), Size = Vector3.new(8.8, 0.12, 8.8) },
@@ -2933,6 +3178,7 @@ return {
 		},
 	},
 	FurnBarrel = {
+		Hash = "c90da9fab8",
 		Origin = Vector3.new(350, 0, 2980),
 		Parts = {
 			{ Color = "#8a6244", Center = Vector3.new(0.015, 1.301, 0.017), Size = Vector3.new(2.376, 2.654, 2.491) },
@@ -2940,6 +3186,7 @@ return {
 		},
 	},
 	FurnCounter = {
+		Hash = "cec286d26e",
 		Origin = Vector3.new(0, 0, 3050),
 		Parts = {
 			{ Color = "#8a6244", Center = Vector3.new(0.033, 1.495, 0.001), Size = Vector3.new(10.03, 3.054, 2.393) },
@@ -2948,6 +3195,7 @@ return {
 		},
 	},
 	FurnPlant = {
+		Hash = "18e403a964",
 		Origin = Vector3.new(70, 0, 3050),
 		Parts = {
 			{ Color = "#c4663a", Center = Vector3.new(0.001, 0.65, 0.035), Size = Vector3.new(2.203, 1.354, 2.108) },
@@ -2958,6 +3206,7 @@ return {
 		},
 	},
 	FurnDresser = {
+		Hash = "1741a18fff",
 		Origin = Vector3.new(140, 0, 3050),
 		Parts = {
 			{ Color = "#8a6244", Center = Vector3.new(0.004, 1.904, 0.012), Size = Vector3.new(4.467, 3.469, 2.049) },
@@ -2969,6 +3218,7 @@ return {
 		},
 	},
 	FurnLamp = {
+		Hash = "1f381e5a65",
 		Origin = Vector3.new(210, 0, 3050),
 		Parts = {
 			{ Color = "#4b4a52", Center = Vector3.new(0, 1, 0), Size = Vector3.new(0.12, 2, 0.12) },
@@ -2978,6 +3228,7 @@ return {
 		},
 	},
 	FurnWindow = {
+		Hash = "8c54f5e57b",
 		Origin = Vector3.new(280, 0, 3050),
 		Parts = {
 			{ Color = "#ffe0a0", Center = Vector3.new(0, 0, 0), Size = Vector3.new(3.4, 4.2, 0.2), Glow = true },
@@ -2987,6 +3238,7 @@ return {
 		},
 	},
 	FurnDoor = {
+		Hash = "166b73d6fb",
 		Origin = Vector3.new(350, 0, 3050),
 		Parts = {
 			{ Color = "#4f8a6a", Center = Vector3.new(0.002, 3.992, -0.004), Size = Vector3.new(4.035, 8.017, 0.431) },
@@ -2997,6 +3249,7 @@ return {
 		},
 	},
 	FurnHearth = {
+		Hash = "3f55c137cf",
 		Origin = Vector3.new(0, 0, 3120),
 		Parts = {
 			{ Color = "#9a958e", Center = Vector3.new(0.044, 3.422, -0.026), Size = Vector3.new(7.702, 7.127, 5.226) },
@@ -3007,6 +3260,7 @@ return {
 		},
 	},
 	FurnAnvil = {
+		Hash = "051fdb4c6e",
 		Origin = Vector3.new(70, 0, 3120),
 		Parts = {
 			{ Color = "#8a6244", Center = Vector3.new(0.007, 0.887, 0.018), Size = Vector3.new(2.717, 1.849, 2.688) },
@@ -3016,6 +3270,7 @@ return {
 		},
 	},
 	FurnRack = {
+		Hash = "f15191df74",
 		Origin = Vector3.new(140, 0, 3120),
 		Parts = {
 			{ Color = "#8a6244", Center = Vector3.new(0.007, 4.991, 0.011), Size = Vector3.new(7.036, 5.441, 0.321) },
@@ -3025,6 +3280,7 @@ return {
 		},
 	},
 	FurnPotions = {
+		Hash = "5ab3cde83e",
 		Origin = Vector3.new(210, 0, 3120),
 		Parts = {
 			{ Color = "#b98a5e", Center = Vector3.new(0.005, 5.491, 0.001), Size = Vector3.new(7.029, 6.078, 1.432) },
@@ -3039,6 +3295,7 @@ return {
 		},
 	},
 	FurnWorkbench = {
+		Hash = "5bb7cdab25",
 		Origin = Vector3.new(280, 0, 3120),
 		Parts = {
 			{ Color = "#b98a5e", Center = Vector3.new(-0.007, 3.011, -0.005), Size = Vector3.new(8.055, 0.554, 3.454) },
@@ -3052,6 +3309,7 @@ return {
 		},
 	},
 	FurnHides = {
+		Hash = "1224f53ff6",
 		Origin = Vector3.new(350, 0, 3120),
 		Parts = {
 			{ Color = "#6b4a35", Center = Vector3.new(-0.01, 3.8, -0.014), Size = Vector3.new(7.655, 7.68, 0.461) },
@@ -3060,6 +3318,7 @@ return {
 		},
 	},
 	FurnLongTable = {
+		Hash = "653f192e72",
 		Origin = Vector3.new(0, 0, 3190),
 		Parts = {
 			{ Color = "#b98a5e", Center = Vector3.new(-0.003, 2.798, -0.008), Size = Vector3.new(10.006, 0.522, 3.633) },
@@ -3072,6 +3331,7 @@ return {
 		},
 	},
 	FolkMabel = {
+		Hash = "1aeba1f82e",
 		Origin = Vector3.new(70, 0, 3190),
 		Parts = {
 			{ Color = "#5b5468", Center = Vector3.new(-0.002, 0.348, 0.452), Size = Vector3.new(2.258, 0.639, 1.634) },
@@ -3100,18 +3360,21 @@ return {
 		},
 	},
 	MiniHeart = {
+		Hash = "2f8fa48b10",
 		Origin = Vector3.new(140, 0, 3190),
 		Parts = {
 			{ Color = "#ff5f8f", Center = Vector3.new(0, -0.019, 0), Size = Vector3.new(1.322, 1.167, 0.32) },
 		},
 	},
 	MiniStar = {
+		Hash = "ffadaa1b54",
 		Origin = Vector3.new(210, 0, 3190),
 		Parts = {
 			{ Color = "#ffe27a", Center = Vector3.new(0, 0.069, 0), Size = Vector3.new(1.369, 1.302, 0.4), Glow = true },
 		},
 	},
 	MiniFlake = {
+		Hash = "87aba70e65",
 		Origin = Vector3.new(280, 0, 3190),
 		Parts = {
 			{ Color = "#eaf8ff", Center = Vector3.new(0, 0, 0), Size = Vector3.new(0.916, 1, 0.08) },
@@ -3119,6 +3382,7 @@ return {
 		},
 	},
 	MiniBee = {
+		Hash = "758417432d",
 		Origin = Vector3.new(350, 0, 3190),
 		Parts = {
 			{ Color = "#ffc62e", Center = Vector3.new(-0.002, 0.001, 0), Size = Vector3.new(0.641, 0.576, 0.858) },
@@ -3128,18 +3392,21 @@ return {
 		},
 	},
 	MiniPetal = {
+		Hash = "d05ed171d7",
 		Origin = Vector3.new(0, 0, 3260),
 		Parts = {
 			{ Color = "#ffb3cc", Center = Vector3.new(0.002, 0, -0.006), Size = Vector3.new(0.693, 0.12, 1.001) },
 		},
 	},
 	MiniLeaf = {
+		Hash = "df59695607",
 		Origin = Vector3.new(70, 0, 3260),
 		Parts = {
 			{ Color = "#86b54a", Center = Vector3.new(-0.002, 0.001, 0), Size = Vector3.new(0.447, 0.101, 0.986) },
 		},
 	},
 	MiniButterfly = {
+		Hash = "55c60fa88a",
 		Origin = Vector3.new(140, 0, 3260),
 		Parts = {
 			{ Color = "#5a3f7a", Center = Vector3.new(0, -0.008, 0), Size = Vector3.new(0.152, 0.145, 0.7) },
@@ -3150,6 +3417,7 @@ return {
 		},
 	},
 	Bench = {
+		Hash = "1c41829dee",
 		Origin = Vector3.new(210, 0, 3260),
 		Parts = {
 			{ Color = "#fbf4e8", Center = Vector3.new(-4.794, 3.239, 3.301), Size = Vector3.new(0.555, 0.988, 0.548), Joint = "Good1" },
@@ -3218,6 +3486,7 @@ return {
 		},
 	},
 	PackSatchel = {
+		Hash = "c9684dae2d",
 		Origin = Vector3.new(280, 0, 3260),
 		Parts = {
 			{ Color = "#7a5236", Center = Vector3.new(0, 0.192, -0.523), Size = Vector3.new(2.165, 1.954, 1.337) },
@@ -3229,6 +3498,7 @@ return {
 		},
 	},
 	PackLeaf = {
+		Hash = "4eecd3362c",
 		Origin = Vector3.new(350, 0, 3260),
 		Parts = {
 			{ Color = "#5c7a34", Center = Vector3.new(0, 0.192, -0.523), Size = Vector3.new(2.165, 1.954, 1.337) },
@@ -3240,6 +3510,7 @@ return {
 		},
 	},
 	PackCap = {
+		Hash = "134d611b89",
 		Origin = Vector3.new(0, 0, 3330),
 		Parts = {
 			{ Color = "#6b3a28", Center = Vector3.new(0, 0.192, -0.523), Size = Vector3.new(2.165, 1.954, 1.337) },
@@ -3251,6 +3522,7 @@ return {
 		},
 	},
 	PackBasket = {
+		Hash = "3cd72fe036",
 		Origin = Vector3.new(70, 0, 3330),
 		Parts = {
 			{ Color = "#7a5236", Center = Vector3.new(0, 0.192, -0.523), Size = Vector3.new(2.165, 1.954, 1.337) },
@@ -3281,6 +3553,7 @@ return {
 		},
 	},
 	PackExplorer = {
+		Hash = "2a42f2a027",
 		Origin = Vector3.new(140, 0, 3330),
 		Parts = {
 			{ Color = "#8a5a34", Center = Vector3.new(0, 0.781, 0.175), Size = Vector3.new(2.207, 3.173, 2.78) },
@@ -3298,6 +3571,7 @@ return {
 		},
 	},
 	PackRoyal = {
+		Hash = "0f8d79e546",
 		Origin = Vector3.new(210, 0, 3330),
 		Parts = {
 			{ Color = "#ffc62e", Center = Vector3.new(0, 0.107, 0.353), Size = Vector3.new(3, 4.685, 3.135) },
@@ -3314,6 +3588,7 @@ return {
 		},
 	},
 	PackRoll = {
+		Hash = "0c817d5cd3",
 		Origin = Vector3.new(280, 0, 3330),
 		Parts = {
 			{ Color = "#3b8f86", Center = Vector3.new(0.005, -1.351, 0.742), Size = Vector3.new(2.129, 0.72, 0.736) },
@@ -3322,6 +3597,7 @@ return {
 		},
 	},
 	GiantOakA = {
+		Hash = "6416f28e3d",
 		Origin = Vector3.new(350, 0, 3330),
 		Parts = {
 			{ Color = "#6a4d3a", Center = Vector3.new(-1.056, 47.254, 1.642), Size = Vector3.new(57.693, 99.508, 47.633), Bark = true },
@@ -3335,6 +3611,7 @@ return {
 		},
 	},
 	GiantOakB = {
+		Hash = "29c5640e20",
 		Origin = Vector3.new(0, 0, 3400),
 		Parts = {
 			{ Color = "#6a4d3a", Center = Vector3.new(0.897, 48.395, -1.494), Size = Vector3.new(53.82, 101.79, 50.374), Bark = true },
@@ -3348,6 +3625,7 @@ return {
 		},
 	},
 	GiantOakHollow = {
+		Hash = "7e99c00b8c",
 		Origin = Vector3.new(70, 0, 3400),
 		Parts = {
 			{ Color = "#6a4d3a", Center = Vector3.new(0.955, 49.555, 0), Size = Vector3.new(57.27, 104.111, 50.424), Bark = true },
@@ -3362,6 +3640,7 @@ return {
 		},
 	},
 	GiantBeechA = {
+		Hash = "4dc4d808ad",
 		Origin = Vector3.new(140, 0, 3400),
 		Parts = {
 			{ Color = "#7d766c", Center = Vector3.new(-1.965, 57.402, -0.176), Size = Vector3.new(48.765, 119.804, 47.614), Bark = true },
@@ -3373,6 +3652,7 @@ return {
 		},
 	},
 	GiantBeechB = {
+		Hash = "46631c213f",
 		Origin = Vector3.new(210, 0, 3400),
 		Parts = {
 			{ Color = "#7d766c", Center = Vector3.new(0.563, 59.683, -1.836), Size = Vector3.new(41.455, 124.366, 48.942), Bark = true },
@@ -3384,6 +3664,7 @@ return {
 		},
 	},
 	GiantSpruceA = {
+		Hash = "3d966156e1",
 		Origin = Vector3.new(280, 0, 3400),
 		Parts = {
 			{ Color = "#5b4335", Center = Vector3.new(1.537, 59.5, 0), Size = Vector3.new(21.479, 124, 22.172), Bark = true },
@@ -3395,6 +3676,7 @@ return {
 		},
 	},
 	GiantSpruceB = {
+		Hash = "3cae301492",
 		Origin = Vector3.new(350, 0, 3400),
 		Parts = {
 			{ Color = "#5b4335", Center = Vector3.new(1.537, 62.5, 0), Size = Vector3.new(21.479, 130, 22.172), Bark = true },
@@ -3406,6 +3688,7 @@ return {
 		},
 	},
 	GiantShroom = {
+		Hash = "f6f7570bec",
 		Origin = Vector3.new(0, 0, 3470),
 		Parts = {
 			{ Color = "#e8dcc6", Center = Vector3.new(-0.735, 13.357, 0.074), Size = Vector3.new(8.211, 27.474, 6.706) },
@@ -3417,6 +3700,7 @@ return {
 		},
 	},
 	PalmA = {
+		Hash = "da0097efb6",
 		Origin = Vector3.new(70, 0, 3470),
 		Parts = {
 			{ Color = "#a98a62", Center = Vector3.new(2.195, 9.815, 0.531), Size = Vector3.new(6.626, 22.874, 3.186), Bark = true },
@@ -3426,6 +3710,7 @@ return {
 		},
 	},
 	PalmB = {
+		Hash = "b44603827c",
 		Origin = Vector3.new(140, 0, 3470),
 		Parts = {
 			{ Color = "#a98a62", Center = Vector3.new(-1.229, 12.291, -0.266), Size = Vector3.new(4.634, 27.682, 2.666), Bark = true },
@@ -3435,6 +3720,7 @@ return {
 		},
 	},
 	ShellPile = {
+		Hash = "07d8282538",
 		Origin = Vector3.new(210, 0, 3470),
 		Parts = {
 			{ Color = "#ffb59a", Center = Vector3.new(0, 0.376, 0.518), Size = Vector3.new(2.173, 0.743, 1.197) },
@@ -3443,6 +3729,7 @@ return {
 		},
 	},
 	Topiary = {
+		Hash = "49c0586903",
 		Origin = Vector3.new(280, 0, 3470),
 		Parts = {
 			{ Color = "#77604a", Center = Vector3.new(-0.014, 1.26, 0.051), Size = Vector3.new(1.526, 5.577, 1.457), Bark = true },
@@ -3452,6 +3739,7 @@ return {
 		},
 	},
 	HayBale = {
+		Hash = "44e0ecf753",
 		Origin = Vector3.new(350, 0, 3470),
 		Parts = {
 			{ Color = "#dfb95a", Center = Vector3.new(0.015, 2.213, -0.039), Size = Vector3.new(5.063, 4.671, 6.521) },
@@ -3459,6 +3747,7 @@ return {
 		},
 	},
 	GlowCaps = {
+		Hash = "9625ffd8c9",
 		Origin = Vector3.new(0, 0, 3540),
 		Parts = {
 			{ Color = "#d6eef2", Center = Vector3.new(0.119, 1.544, -0.221), Size = Vector3.new(3.529, 3.76, 3.003) },
@@ -3466,6 +3755,7 @@ return {
 		},
 	},
 	Arch = {
+		Hash = "ac6b58d888",
 		Origin = Vector3.new(70, 0, 3540),
 		Parts = {
 			{ Color = "#8b8f92", Center = Vector3.new(0.038, 8.22, 0.001), Size = Vector3.new(49.57, 22.993, 6.524) },
@@ -3473,6 +3763,7 @@ return {
 		},
 	},
 	BushRaspberry = {
+		Hash = "39b850cf7d",
 		Origin = Vector3.new(140, 0, 3540),
 		Parts = {
 			{ Color = "#5c9a46", Center = Vector3.new(-0.415, 1.637, -0.026), Size = Vector3.new(4.544, 3.051, 3.652) },
@@ -3482,6 +3773,7 @@ return {
 		},
 	},
 	BushBlackberry = {
+		Hash = "340ea4c287",
 		Origin = Vector3.new(210, 0, 3540),
 		Parts = {
 			{ Color = "#3f7a44", Center = Vector3.new(-0.682, 1.428, 0.119), Size = Vector3.new(4.761, 3.399, 4.181) },
@@ -3490,6 +3782,7 @@ return {
 		},
 	},
 	BushStrawberry = {
+		Hash = "c0b290596c",
 		Origin = Vector3.new(280, 0, 3540),
 		Parts = {
 			{ Color = "#4c9640", Center = Vector3.new(0.385, 0.836, 0.001), Size = Vector3.new(5.247, 0.568, 5.023) },
@@ -3499,6 +3792,7 @@ return {
 		},
 	},
 	BushElderberry = {
+		Hash = "8de7535754",
 		Origin = Vector3.new(350, 0, 3540),
 		Parts = {
 			{ Color = "#8a7258", Center = Vector3.new(0.185, 2.822, 0.018), Size = Vector3.new(4.185, 6.902, 4.352) },
@@ -3508,6 +3802,7 @@ return {
 		},
 	},
 	BushFrostberry = {
+		Hash = "cafe8f5277",
 		Origin = Vector3.new(0, 0, 3610),
 		Parts = {
 			{ Color = "#4f8a86", Center = Vector3.new(-0.709, 1.435, 0.264), Size = Vector3.new(4.816, 3.384, 4.47) },
@@ -3517,6 +3812,7 @@ return {
 		},
 	},
 	BushPricklyPear = {
+		Hash = "bfedbcad3d",
 		Origin = Vector3.new(70, 0, 3610),
 		Parts = {
 			{ Color = "#6aa15c", Center = Vector3.new(0.06, 2.145, 0.067), Size = Vector3.new(4.384, 4.86, 1.439) },
@@ -3525,6 +3821,7 @@ return {
 		},
 	},
 	BushSeaGrape = {
+		Hash = "f4d3aa1553",
 		Origin = Vector3.new(140, 0, 3610),
 		Parts = {
 			{ Color = "#7fae4e", Center = Vector3.new(-0.678, 1.165, 0.056), Size = Vector3.new(5.05, 3.075, 3.416) },
@@ -3533,6 +3830,7 @@ return {
 		},
 	},
 	BushGlowberry = {
+		Hash = "390d9b2d5e",
 		Origin = Vector3.new(210, 0, 3610),
 		Parts = {
 			{ Color = "#3f8f86", Center = Vector3.new(-0.539, 1.358, 0.214), Size = Vector3.new(4.476, 3.539, 4.372) },
@@ -3541,6 +3839,7 @@ return {
 		},
 	},
 	BushCranberry = {
+		Hash = "7209dc1ab7",
 		Origin = Vector3.new(280, 0, 3610),
 		Parts = {
 			{ Color = "#6b7d3c", Center = Vector3.new(-0.727, 0.783, -0.551), Size = Vector3.new(4.432, 2.548, 4.186) },
@@ -3549,6 +3848,7 @@ return {
 		},
 	},
 	BushRosehip = {
+		Hash = "45596e7c2f",
 		Origin = Vector3.new(350, 0, 3610),
 		Parts = {
 			{ Color = "#6fa656", Center = Vector3.new(-0.649, 1.435, 0.248), Size = Vector3.new(4.695, 3.384, 4.44) },
@@ -3558,6 +3858,7 @@ return {
 		},
 	},
 	BushGrapes = {
+		Hash = "19c8784da1",
 		Origin = Vector3.new(0, 0, 3680),
 		Parts = {
 			{ Color = "#8a6244", Center = Vector3.new(0, 1.998, 0.005), Size = Vector3.new(6.2, 6.095, 0.405) },
@@ -3567,6 +3868,7 @@ return {
 		},
 	},
 	BushEmberberry = {
+		Hash = "8bd106903f",
 		Origin = Vector3.new(70, 0, 3680),
 		Parts = {
 			{ Color = "#3a3036", Center = Vector3.new(0.122, 0.829, -0.279), Size = Vector3.new(2.324, 2.602, 2.12) },
@@ -3575,6 +3877,7 @@ return {
 		},
 	},
 	BushStarberry = {
+		Hash = "ec25d1ca07",
 		Origin = Vector3.new(140, 0, 3680),
 		Parts = {
 			{ Color = "#4a4690", Center = Vector3.new(-0.653, 1.419, 0.089), Size = Vector3.new(4.704, 3.417, 4.121) },
@@ -3583,6 +3886,7 @@ return {
 		},
 	},
 	BeeHive = {
+		Hash = "cc12f1da1b",
 		Origin = Vector3.new(210, 0, 3680),
 		Parts = {
 			{ Color = "#6a4d3a", Center = Vector3.new(0.904, 3.833, -0.001), Size = Vector3.new(5.197, 9.802, 2.72), Bark = true },
@@ -3596,6 +3900,7 @@ return {
 		},
 	},
 	GiantCherry = {
+		Hash = "f397edac17",
 		Origin = Vector3.new(280, 0, 3680),
 		Parts = {
 			{ Color = "#6b4a48", Center = Vector3.new(-0.525, 28.729, -2.946), Size = Vector3.new(53.844, 62.458, 63.447), Bark = true },
@@ -3605,6 +3910,7 @@ return {
 		},
 	},
 	GiantPalmA = {
+		Hash = "3f48c4ffb2",
 		Origin = Vector3.new(350, 0, 3680),
 		Parts = {
 			{ Color = "#a98a62", Center = Vector3.new(6.544, 37.588, 0.861), Size = Vector3.new(24.606, 82.282, 12.701), Bark = true },
@@ -3615,6 +3921,7 @@ return {
 		},
 	},
 	GiantPalmB = {
+		Hash = "ccc3625266",
 		Origin = Vector3.new(0, 0, 3750),
 		Parts = {
 			{ Color = "#a98a62", Center = Vector3.new(-3.129, 44.042, 0.156), Size = Vector3.new(17.815, 94.684, 11.348), Bark = true },
@@ -3625,6 +3932,7 @@ return {
 		},
 	},
 	GiantCypress = {
+		Hash = "fb5e073dd4",
 		Origin = Vector3.new(70, 0, 3750),
 		Parts = {
 			{ Color = "#77655a", Center = Vector3.new(1.469, 43.5, 0), Size = Vector3.new(65.883, 92, 67.263), Bark = true },
@@ -3637,6 +3945,7 @@ return {
 		},
 	},
 	GiantSpruceSnow = {
+		Hash = "0c2bafd2ff",
 		Origin = Vector3.new(140, 0, 3750),
 		Parts = {
 			{ Color = "#5b4335", Center = Vector3.new(1.606, 58.5, 0), Size = Vector3.new(22.455, 122, 23.18), Bark = true },
@@ -3647,6 +3956,7 @@ return {
 		},
 	},
 	GiantAcacia = {
+		Hash = "f47d4673d3",
 		Origin = Vector3.new(210, 0, 3750),
 		Parts = {
 			{ Color = "#8a6a4c", Center = Vector3.new(2.761, 29.957, -3.962), Size = Vector3.new(61.446, 64.915, 55.705) },
@@ -3656,6 +3966,7 @@ return {
 		},
 	},
 	GiantSaguaro = {
+		Hash = "05fa2c2e3d",
 		Origin = Vector3.new(280, 0, 3750),
 		Parts = {
 			{ Color = "#4c8250", Center = Vector3.new(0.248, 28.476, 3.846), Size = Vector3.new(30.099, 63.026, 17.241) },
@@ -3664,6 +3975,7 @@ return {
 		},
 	},
 	GiantDead = {
+		Hash = "ad52dec5b9",
 		Origin = Vector3.new(350, 0, 3750),
 		Parts = {
 			{ Color = "#3a3034", Center = Vector3.new(1.998, 40.056, 0), Size = Vector3.new(47.153, 85.112, 46.523) },
@@ -3671,6 +3983,7 @@ return {
 		},
 	},
 	FolkFrost = {
+		Hash = "e16ed1649c",
 		Origin = Vector3.new(0, 0, 3820),
 		Parts = {
 			{ Color = "#f29a2e", Center = Vector3.new(0.005, 0.353, 0.473), Size = Vector3.new(2.719, 0.767, 1.867) },
@@ -3693,6 +4006,7 @@ return {
 		},
 	},
 	FolkCanyon = {
+		Hash = "fe13e96489",
 		Origin = Vector3.new(70, 0, 3820),
 		Parts = {
 			{ Color = "#c9a27c", Center = Vector3.new(-0.005, 2.243, -0.022), Size = Vector3.new(3.371, 4.535, 3.405) },
@@ -3715,6 +4029,7 @@ return {
 		},
 	},
 	FolkBeach = {
+		Hash = "dd584c0a4b",
 		Origin = Vector3.new(140, 0, 3820),
 		Parts = {
 			{ Color = "#f0a03a", Center = Vector3.new(-0.001, 0.697, 0.492), Size = Vector3.new(2.279, 1.434, 1.559) },
@@ -3738,6 +4053,7 @@ return {
 		},
 	},
 	FolkGrove = {
+		Hash = "2776945f56",
 		Origin = Vector3.new(210, 0, 3820),
 		Parts = {
 			{ Color = "#6b4a35", Center = Vector3.new(-0.008, 0.353, 0.449), Size = Vector3.new(2.212, 0.608, 1.496) },
@@ -3762,6 +4078,7 @@ return {
 		},
 	},
 	FolkSwamp = {
+		Hash = "e52f1542a2",
 		Origin = Vector3.new(280, 0, 3820),
 		Parts = {
 			{ Color = "#6f8d44", Center = Vector3.new(0.005, 0.353, 0.444), Size = Vector3.new(3.184, 0.837, 2.104) },
@@ -3788,6 +4105,7 @@ return {
 		},
 	},
 	FolkBlossom = {
+		Hash = "a06fddf440",
 		Origin = Vector3.new(350, 0, 3820),
 		Parts = {
 			{ Color = "#d8c4ae", Center = Vector3.new(-0.004, 0.353, 0.455), Size = Vector3.new(2.017, 0.572, 1.416) },
@@ -3816,6 +4134,7 @@ return {
 		},
 	},
 	FolkKingdom = {
+		Hash = "1d462923c0",
 		Origin = Vector3.new(0, 0, 3890),
 		Parts = {
 			{ Color = "#e8a53a", Center = Vector3.new(0.005, 0.603, 0.346), Size = Vector3.new(2.083, 1.226, 1.311) },
@@ -3839,6 +4158,7 @@ return {
 		},
 	},
 	FolkVolcano = {
+		Hash = "8b57ba41c1",
 		Origin = Vector3.new(70, 0, 3890),
 		Parts = {
 			{ Color = "#34303a", Center = Vector3.new(-0.001, 2.17, -1.234), Size = Vector3.new(3.106, 4.41, 5.598) },
@@ -3860,6 +4180,7 @@ return {
 		},
 	},
 	FolkStarfall = {
+		Hash = "862c1afec7",
 		Origin = Vector3.new(140, 0, 3890),
 		Parts = {
 			{ Color = "#5a4a80", Center = Vector3.new(-0.01, 2.135, -0.002), Size = Vector3.new(2.618, 4.187, 2.587) },
@@ -3886,6 +4207,7 @@ return {
 		},
 	},
 	GearScarf = {
+		Hash = "acae8a6f5e",
 		Origin = Vector3.new(210, 0, 3890),
 		Parts = {
 			{ Color = "#d2453a", Center = Vector3.new(-0.011, -1.173, 0.002), Size = Vector3.new(1.771, 1.509, 1.727) },
@@ -3894,6 +4216,7 @@ return {
 		},
 	},
 	GearFurHat = {
+		Hash = "78861742de",
 		Origin = Vector3.new(280, 0, 3890),
 		Parts = {
 			{ Color = "#8a6244", Center = Vector3.new(0.002, 0.008, -0.014), Size = Vector3.new(1.395, 1.953, 1.442) },
@@ -3902,6 +4225,7 @@ return {
 		},
 	},
 	GearStrawHat = {
+		Hash = "6cd3c05da8",
 		Origin = Vector3.new(350, 0, 3890),
 		Parts = {
 			{ Color = "#e6c36a", Center = Vector3.new(0.003, 0.504, 0.022), Size = Vector3.new(3.117, 0.977, 3.069) },
@@ -3910,6 +4234,7 @@ return {
 		},
 	},
 	GearIceCrown = {
+		Hash = "76108d94e7",
 		Origin = Vector3.new(0, 0, 3960),
 		Parts = {
 			{ Color = "#5fb8dc", Center = Vector3.new(0.001, 0.368, -0.004), Size = Vector3.new(1.707, 0.373, 1.707) },
@@ -3918,6 +4243,7 @@ return {
 		},
 	},
 	GearGoggles = {
+		Hash = "5c87fc1e39",
 		Origin = Vector3.new(70, 0, 3960),
 		Parts = {
 			{ Color = "#7a4f30", Center = Vector3.new(0, 0.08, 0), Size = Vector3.new(1.36, 0.18, 1.36) },
@@ -3926,6 +4252,7 @@ return {
 		},
 	},
 	GearFirefly = {
+		Hash = "7d55be0756",
 		Origin = Vector3.new(140, 0, 3960),
 		Parts = {
 			{ Color = "#5f8b4a", Center = Vector3.new(0.002, 0.509, -0.006), Size = Vector3.new(1.569, 0.793, 1.537) },
@@ -3935,6 +4262,7 @@ return {
 		},
 	},
 	GearVeil = {
+		Hash = "262f46bc82",
 		Origin = Vector3.new(210, 0, 3960),
 		Parts = {
 			{ Color = "#f1e6c8", Center = Vector3.new(0.002, 0.643, 0.016), Size = Vector3.new(2.679, 0.718, 2.702) },
@@ -3943,6 +4271,7 @@ return {
 		},
 	},
 	MiniFlame = {
+		Hash = "c97cb56f47",
 		Origin = Vector3.new(280, 0, 3960),
 		Parts = {
 			{ Color = "#ff8a2a", Center = Vector3.new(0.001, 0.44, 0), Size = Vector3.new(0.89, 1.52, 0.9), Glow = true },
@@ -3950,6 +4279,7 @@ return {
 		},
 	},
 	HouseA = {
+		Hash = "6ae26af1fa",
 		Origin = Vector3.new(350, 0, 3960),
 		Parts = {
 			{ Color = "#7f7a76", Center = Vector3.new(-0.011, 9.476, 0.111), Size = Vector3.new(15.865, 19.413, 13.022) },
@@ -3975,6 +4305,7 @@ return {
 		},
 	},
 	HouseB = {
+		Hash = "9906ec45a3",
 		Origin = Vector3.new(0, 0, 4030),
 		Parts = {
 			{ Color = "#7f7a76", Center = Vector3.new(0.005, 12.036, 0.117), Size = Vector3.new(13.877, 24.402, 12.017) },
@@ -3999,6 +4330,7 @@ return {
 		},
 	},
 	HouseC = {
+		Hash = "d9c86ee3ef",
 		Origin = Vector3.new(70, 0, 4030),
 		Parts = {
 			{ Color = "#7f7a76", Center = Vector3.new(-0.044, 10.095, 0.094), Size = Vector3.new(17.845, 20.603, 13.062) },
@@ -4024,6 +4356,7 @@ return {
 		},
 	},
 	HouseD = {
+		Hash = "17eca87150",
 		Origin = Vector3.new(140, 0, 4030),
 		Parts = {
 			{ Color = "#7f7a76", Center = Vector3.new(0.027, 10.028, 0.108), Size = Vector3.new(12.876, 20.54, 12.044) },
@@ -4049,6 +4382,7 @@ return {
 		},
 	},
 	CapRed = {
+		Hash = "677f07fa24",
 		Origin = Vector3.new(210, 0, 4030),
 		Parts = {
 			{ Color = "#f3e6ca", Center = Vector3.new(-0.001, 5.496, 0.005), Size = Vector3.new(14.104, 11.061, 14.416) },
@@ -4074,6 +4408,7 @@ return {
 		},
 	},
 	CapGold = {
+		Hash = "7ba82607e4",
 		Origin = Vector3.new(280, 0, 4030),
 		Parts = {
 			{ Color = "#f3e6ca", Center = Vector3.new(-0.001, 4.837, 0.005), Size = Vector3.new(12.412, 9.734, 12.686) },
@@ -4099,6 +4434,7 @@ return {
 		},
 	},
 	CapBlue = {
+		Hash = "b3aafdc9c3",
 		Origin = Vector3.new(350, 0, 4030),
 		Parts = {
 			{ Color = "#f3e6ca", Center = Vector3.new(-0.001, 4.397, 0.004), Size = Vector3.new(11.283, 8.849, 11.533) },
@@ -4124,6 +4460,7 @@ return {
 		},
 	},
 	Tannery = {
+		Hash = "66880f5967",
 		Origin = Vector3.new(0, 0, 4100),
 		Parts = {
 			{ Color = "#f3e6ca", Center = Vector3.new(-0.001, 5.496, 0.005), Size = Vector3.new(14.104, 11.061, 14.416) },
@@ -4156,6 +4493,7 @@ return {
 		},
 	},
 	Inn = {
+		Hash = "19906b78f6",
 		Origin = Vector3.new(70, 0, 4100),
 		Parts = {
 			{ Color = "#7f7a76", Center = Vector3.new(-0.035, 14.345, 0.084), Size = Vector3.new(22.818, 29.123, 15.09) },
@@ -4185,6 +4523,7 @@ return {
 		},
 	},
 	Smithy = {
+		Hash = "b92f126555",
 		Origin = Vector3.new(140, 0, 4100),
 		Parts = {
 			{ Color = "#7f7a76", Center = Vector3.new(4.854, 8.876, 0.116), Size = Vector3.new(23.576, 18.083, 12.015) },
@@ -4217,6 +4556,7 @@ return {
 		},
 	},
 	Store = {
+		Hash = "c1453a71a3",
 		Origin = Vector3.new(210, 0, 4100),
 		Parts = {
 			{ Color = "#7f7a76", Center = Vector3.new(0.027, 13.114, 0.119), Size = Vector3.new(17.861, 26.609, 14.012) },
@@ -4250,6 +4590,7 @@ return {
 		},
 	},
 	FolkBram = {
+		Hash = "ac5c993d35",
 		Origin = Vector3.new(280, 0, 4100),
 		Parts = {
 			{ Color = "#33323a", Center = Vector3.new(-0.006, 0.352, 0.437), Size = Vector3.new(3.261, 0.762, 1.886) },
@@ -4273,6 +4614,7 @@ return {
 		},
 	},
 	Fountain = {
+		Hash = "7ab32c93c9",
 		Origin = Vector3.new(350, 0, 4100),
 		Parts = {
 			{ Color = "#7f7a76", Center = Vector3.new(0.015, 0.35, 0.01), Size = Vector3.new(16.629, 0.819, 16.791) },
@@ -4286,6 +4628,7 @@ return {
 		},
 	},
 	VillageLamp = {
+		Hash = "ef1db443a7",
 		Origin = Vector3.new(0, 0, 4170),
 		Parts = {
 			{ Color = "#9a958e", Center = Vector3.new(0.017, 0.4, 0.023), Size = Vector3.new(1.719, 0.876, 1.716) },
@@ -4295,6 +4638,7 @@ return {
 		},
 	},
 	FolkNettie = {
+		Hash = "b268bba6e3",
 		Origin = Vector3.new(70, 0, 4170),
 		Parts = {
 			{ Color = "#b98a5e", Center = Vector3.new(0, 0.344, 0.456), Size = Vector3.new(2.417, 0.632, 1.581) },
@@ -4323,6 +4667,7 @@ return {
 		},
 	},
 	CaveSpider = {
+		Hash = "c5a79727ab",
 		Origin = Vector3.new(140, 0, 4170),
 		Parts = {
 			{ Color = "#4b3a52", Center = Vector3.new(-0.047, 3.9, -3.018), Size = Vector3.new(4.507, 3.959, 5.317), Joint = "Belly" },
@@ -4369,6 +4714,7 @@ return {
 		},
 	},
 	CaveBat = {
+		Hash = "4e352e26bb",
 		Origin = Vector3.new(210, 0, 4170),
 		Parts = {
 			{ Color = "#5a4668", Center = Vector3.new(-0.008, 0.644, 0.133), Size = Vector3.new(1.3, 3.115, 1.482), Joint = "Body" },
@@ -4382,12 +4728,14 @@ return {
 		},
 	},
 	Web = {
+		Hash = "418f25c2e7",
 		Origin = Vector3.new(280, 0, 4170),
 		Parts = {
 			{ Color = "#e9edf2", Center = Vector3.new(-0.024, 0.091, 0), Size = Vector3.new(10.239, 10.263, 0.12), Clear = 0.2 },
 		},
 	},
 	Cocoon = {
+		Hash = "b307f7f652",
 		Origin = Vector3.new(350, 0, 4170),
 		Parts = {
 			{ Color = "#e9edf2", Center = Vector3.new(0.085, 2.219, -0.009), Size = Vector3.new(3.501, 4.468, 3.466) },
@@ -4396,6 +4744,7 @@ return {
 		},
 	},
 	CaveBear = {
+		Hash = "32bb2cb832",
 		Origin = Vector3.new(0, 0, 4240),
 		Parts = {
 			{ Color = "#8a7463", Center = Vector3.new(0, 4.546, -0.986), Size = Vector3.new(4.6, 4.479, 7.572) },
@@ -4417,6 +4766,7 @@ return {
 		},
 	},
 	IceTroll = {
+		Hash = "c5eca97f78",
 		Origin = Vector3.new(70, 0, 4240),
 		Parts = {
 			{ Color = "#6f93ad", Center = Vector3.new(-0.018, 7.591, 0.096), Size = Vector3.new(7.297, 8.462, 7.292) },
@@ -4445,6 +4795,7 @@ return {
 		},
 	},
 	CaveMouth = {
+		Hash = "b8d27d65a0",
 		Origin = Vector3.new(140, 0, 4240),
 		Parts = {
 			{ Color = "#6d6a6e", Center = Vector3.new(-0.257, 6.768, -0.247), Size = Vector3.new(26.587, 18.569, 12.804) },
@@ -4461,6 +4812,7 @@ return {
 		},
 	},
 	IceMouth = {
+		Hash = "ddfb9bc49b",
 		Origin = Vector3.new(210, 0, 4240),
 		Parts = {
 			{ Color = "#8fb3c9", Center = Vector3.new(0.002, 6.537, -0.221), Size = Vector3.new(27.105, 17.891, 12.621) },
@@ -4473,6 +4825,7 @@ return {
 		},
 	},
 	Stalactite = {
+		Hash = "698416a614",
 		Origin = Vector3.new(280, 0, 4240),
 		Parts = {
 			{ Color = "#6a656c", Center = Vector3.new(-0.756, 4.5, -0.059), Size = Vector3.new(4.827, 9, 4.481) },
@@ -4480,6 +4833,7 @@ return {
 		},
 	},
 	Stalagmite = {
+		Hash = "9f425a056b",
 		Origin = Vector3.new(350, 0, 4240),
 		Parts = {
 			{ Color = "#6a656c", Center = Vector3.new(-0.626, 3.244, 0.016), Size = Vector3.new(4.566, 7.311, 4.341) },
@@ -4487,6 +4841,7 @@ return {
 		},
 	},
 	IceStalactite = {
+		Hash = "aedf11b089",
 		Origin = Vector3.new(0, 0, 4310),
 		Parts = {
 			{ Color = "#c3ecfb", Center = Vector3.new(-0.756, 4.5, -0.059), Size = Vector3.new(4.827, 9, 4.481), Clear = 0.1 },
@@ -4494,6 +4849,7 @@ return {
 		},
 	},
 	IceStalagmite = {
+		Hash = "edf2014f99",
 		Origin = Vector3.new(70, 0, 4310),
 		Parts = {
 			{ Color = "#c3ecfb", Center = Vector3.new(-0.626, 3.244, 0.016), Size = Vector3.new(4.566, 7.311, 4.341), Clear = 0.1 },
@@ -4501,6 +4857,7 @@ return {
 		},
 	},
 	IceCrystals = {
+		Hash = "79c32e07bd",
 		Origin = Vector3.new(140, 0, 4310),
 		Parts = {
 			{ Color = "#7fdcff", Center = Vector3.new(-1.081, 3.356, -0.055), Size = Vector3.new(4.139, 7.304, 5.619), Glow = true, Clear = 0.1 },
@@ -4508,6 +4865,7 @@ return {
 		},
 	},
 	CaveTorch = {
+		Hash = "54de0c89b2",
 		Origin = Vector3.new(210, 0, 4310),
 		Parts = {
 			{ Color = "#6b4a35", Center = Vector3.new(-0.015, 2.212, -0.006), Size = Vector3.new(0.542, 4.447, 0.649) },
@@ -4517,6 +4875,7 @@ return {
 		},
 	},
 	GemVein = {
+		Hash = "b7473c6d6a",
 		Origin = Vector3.new(280, 0, 4310),
 		Parts = {
 			{ Color = "#5f5b66", Center = Vector3.new(-0.051, 1.526, 0.17), Size = Vector3.new(5.633, 4.885, 5.411) },
@@ -4527,6 +4886,7 @@ return {
 		},
 	},
 	Chest = {
+		Hash = "455ba5fe29",
 		Origin = Vector3.new(350, 0, 4310),
 		Parts = {
 			{ Color = "#8a5230", Center = Vector3.new(0.003, 1.145, 0), Size = Vector3.new(4.429, 2.05, 2.947) },
@@ -4544,6 +4904,7 @@ return {
 		},
 	},
 	FolkVelvet = {
+		Hash = "986ce22d50",
 		Origin = Vector3.new(0, 0, 4380),
 		Parts = {
 			{ Color = "#5d4488", Center = Vector3.new(0.005, 0.345, 0.448), Size = Vector3.new(2.196, 0.601, 1.49) },
@@ -4579,6 +4940,7 @@ return {
 		},
 	},
 	TraderFrost = {
+		Hash = "290c194b8a",
 		Origin = Vector3.new(70, 0, 4380),
 		Parts = {
 			{ Color = "#8f7567", Center = Vector3.new(0.04, 3.31, -0.021), Size = Vector3.new(4.922, 6.728, 4.95) },
@@ -4608,6 +4970,7 @@ return {
 		},
 	},
 	MarketFrost = {
+		Hash = "6e65035a6f",
 		Origin = Vector3.new(140, 0, 4380),
 		Parts = {
 			{ Color = "#7a5140", Center = Vector3.new(-0.87, 5.915, 0.692), Size = Vector3.new(17.122, 11.899, 8.27), Bark = true },
@@ -4647,6 +5010,7 @@ return {
 		},
 	},
 	TraderCanyon = {
+		Hash = "6dcab3d7e7",
 		Origin = Vector3.new(210, 0, 4380),
 		Parts = {
 			{ Color = "#ffc62e", Center = Vector3.new(-2.85, 2.75, 0.1), Size = Vector3.new(0.97, 0.16, 3.9), Joint = "Rug0" },
@@ -4698,6 +5062,7 @@ return {
 		},
 	},
 	MarketCanyon = {
+		Hash = "daf6cf9ad4",
 		Origin = Vector3.new(280, 0, 4380),
 		Parts = {
 			{ Color = "#b5433a", Center = Vector3.new(-0.005, 0.103, 1.404), Size = Vector3.new(14.046, 0.188, 9.549) },
@@ -4739,6 +5104,7 @@ return {
 		},
 	},
 	TraderGrove = {
+		Hash = "f1a0667914",
 		Origin = Vector3.new(350, 0, 4380),
 		Parts = {
 			{ Color = "#4fbf6a", Center = Vector3.new(-0.037, 2.979, 0.201), Size = Vector3.new(3.681, 6.026, 4.037), Skin = true },
@@ -4799,6 +5165,7 @@ return {
 		},
 	},
 	MarketGrove = {
+		Hash = "459546b489",
 		Origin = Vector3.new(0, 0, 4450),
 		Parts = {
 			{ Color = "#fff3e0", Center = Vector3.new(0.012, 4.69, 0.003), Size = Vector3.new(15.385, 9.519, 15.4) },
@@ -4835,6 +5202,7 @@ return {
 		},
 	},
 	TraderSwamp = {
+		Hash = "ed5e7fc3bb",
 		Origin = Vector3.new(70, 0, 4450),
 		Parts = {
 			{ Color = "#6f9a44", Center = Vector3.new(-0.038, 2.911, -0.029), Size = Vector3.new(4.623, 5.949, 4.558) },
@@ -4868,6 +5236,7 @@ return {
 		},
 	},
 	MarketSwamp = {
+		Hash = "c7795c593e",
 		Origin = Vector3.new(140, 0, 4450),
 		Parts = {
 			{ Color = "#7a664b", Center = Vector3.new(-0.02, 6.017, 1.302), Size = Vector3.new(15.915, 12.47, 10.824) },
@@ -4925,6 +5294,7 @@ return {
 		},
 	},
 	TraderBlossom = {
+		Hash = "c728c2d909",
 		Origin = Vector3.new(210, 0, 4450),
 		Parts = {
 			{ Color = "#fff6ea", Center = Vector3.new(-0.006, 3.273, 0.189), Size = Vector3.new(4.16, 6.572, 4.491) },
@@ -4981,6 +5351,7 @@ return {
 		},
 	},
 	MarketBlossom = {
+		Hash = "a4aa5a208b",
 		Origin = Vector3.new(280, 0, 4450),
 		Parts = {
 			{ Color = "#fff1ea", Center = Vector3.new(0.006, 1.746, 3.21), Size = Vector3.new(11.428, 1.77, 2.839) },
@@ -5022,6 +5393,7 @@ return {
 		},
 	},
 	TraderVolcano = {
+		Hash = "05f6310651",
 		Origin = Vector3.new(350, 0, 4450),
 		Parts = {
 			{ Color = "#4d4756", Center = Vector3.new(0.031, 0.838, 0.035), Size = Vector3.new(3.202, 2.475, 2.64), Joint = "Base" },
@@ -5071,6 +5443,7 @@ return {
 		},
 	},
 	MarketVolcano = {
+		Hash = "d59fac7db6",
 		Origin = Vector3.new(0, 0, 4520),
 		Parts = {
 			{ Color = "#6d6574", Center = Vector3.new(-0.028, 5.411, 2.958), Size = Vector3.new(17.081, 10.915, 3.926) },
@@ -5105,6 +5478,7 @@ return {
 		},
 	},
 	TraderStarfall = {
+		Hash = "045f2e040f",
 		Origin = Vector3.new(70, 0, 4520),
 		Parts = {
 			{ Color = "#7f86dc", Center = Vector3.new(0.012, 2.21, 0.012), Size = Vector3.new(4.183, 3.913, 4.08) },
@@ -5152,6 +5526,7 @@ return {
 		},
 	},
 	MarketStarfall = {
+		Hash = "a7fee63cbf",
 		Origin = Vector3.new(140, 0, 4520),
 		Parts = {
 			{ Color = "#6a63ac", Center = Vector3.new(-0.006, 0.203, -0.033), Size = Vector3.new(15.826, 0.574, 15.793) },
@@ -5199,6 +5574,7 @@ return {
 		},
 	},
 	TraderBeach = {
+		Hash = "c7613cb919",
 		Origin = Vector3.new(210, 0, 4520),
 		Parts = {
 			{ Color = "#e2708a", Center = Vector3.new(-0.001, 3.544, -0.371), Size = Vector3.new(5.93, 6.74, 4.127) },
@@ -5238,6 +5614,7 @@ return {
 		},
 	},
 	MarketBeach = {
+		Hash = "5261fa5027",
 		Origin = Vector3.new(280, 0, 4520),
 		Parts = {
 			{ Color = "#c98d5a", Center = Vector3.new(0.011, 1.596, 3.193), Size = Vector3.new(11.436, 2.09, 2.679) },
@@ -5278,6 +5655,7 @@ return {
 		},
 	},
 	TraderKingdom = {
+		Hash = "6bd106d2a1",
 		Origin = Vector3.new(350, 0, 4520),
 		Parts = {
 			{ Color = "#e0a03a", Center = Vector3.new(-0.003, 0.621, 0.395), Size = Vector3.new(2.194, 1.197, 1.318) },
@@ -5322,6 +5700,7 @@ return {
 		},
 	},
 	MarketKingdom = {
+		Hash = "8850cd25d8",
 		Origin = Vector3.new(0, 0, 4590),
 		Parts = {
 			{ Color = "#bdb1a2", Center = Vector3.new(0.016, 0.201, -0.013), Size = Vector3.new(16.444, 0.585, 16.458) },
