@@ -19,6 +19,7 @@ local Trees = require(script.Parent:WaitForChild("Trees"))
 
 local Effects = {}
 
+Effects.Bosses = nil -- nastaví Main (Ui/BossBar)
 Effects.Hud = nil -- nastaví Main, aby mince a houby mohly doletět na obrazovku
 
 local MAX_POPUPS = 4
@@ -161,6 +162,16 @@ function Effects.Play(kind, info)
 	elseif kind == "Hurt" then
 		Sounds.Play("Hurt", Sounds.Vary(0.1))
 		floatText(info.Position, "-" .. info.Damage, Theme.Red, 28)
+	elseif kind == "Failed" then
+		Sounds.Play("UiError")
+		floatText(info.Position, "Missed!", Theme.Sets.Crimson.Light, 28)
+	elseif kind == "Shard" then
+		Sounds.Play("Pick", info.Pitch)
+		floatText(info.Position, "Got it", Theme.Gold, 24)
+	elseif kind == "BossResult" then
+		if Effects.Bosses then
+			Effects.Bosses.Result(info)
+		end
 	elseif kind == "Throw" then
 		Creatures.Throw(info)
 		Sounds.At("BossThrow", info.From, 1.6, 0.5)

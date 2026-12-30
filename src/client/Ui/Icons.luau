@@ -5,6 +5,7 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local FruitModels = require(Modules:WaitForChild("FruitModels"))
 local Items = require(Modules:WaitForChild("Items"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
+local Variants = require(Modules:WaitForChild("Variants"))
 
 local Icons = {}
 
@@ -168,13 +169,14 @@ function Icons.Model(name, properties)
 	return show(name, source and clean(source:Clone()), properties)
 end
 
-function Icons.Mushroom(id, properties, hidden)
+-- variant = která ze tří variant se má ukázat (bez ní obyčejná).
+function Icons.Mushroom(id, properties, hidden, variant)
 	local data = MushroomData[id]
 	-- Každý druh má vlastní model. Dokud není svět přestavěný, poslouží přebarvená obyčejná houba.
 	local looks = ReplicatedStorage:FindFirstChild("Mushrooms")
 	local own = looks and looks:FindFirstChild(id)
 	local source = own or template(#id % 2 == 0 and "ShroomA" or "ShroomB")
-	local model = source and source:Clone()
+	local model = source and (own and Variants.Build(own, id, variant) or source:Clone())
 	if model and own then
 		for _, part in ipairs(hidden and model:GetDescendants() or {}) do
 			if part:IsA("BasePart") then
@@ -199,6 +201,7 @@ function Icons.Mushroom(id, properties, hidden)
 	end
 	local frame = show("Shroom", model, properties)
 	frame:SetAttribute("Mushroom", id)
+	frame:SetAttribute("Variant", variant)
 	if hidden then
 		frame:SetAttribute("Hidden", true)
 		frame.Ambient, frame.LightColor = rgb(200, 200, 200), rgb(60, 60, 60)

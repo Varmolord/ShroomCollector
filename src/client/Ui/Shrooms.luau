@@ -4,6 +4,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Challenges = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Challenges"))
+local Variants = require(ReplicatedStorage.Modules:WaitForChild("Variants"))
 local Voices = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("MushroomVoices"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 
@@ -17,6 +19,7 @@ local WING_PIVOT = Vector3.new(0, 2.4, 0)
 local EYES = { Vector3.new(0, 2.3, 0.1), Vector3.new(1.35, 1.7, 0.2), Vector3.new(-1.3, 2, 0.2), Vector3.new(0.8, 0.95, 0.9) }
 local BUMP_DISTANCE = 6 -- jak blízko musí hráč projít, aby se houba zakývala
 local WOBBLE_SECONDS = 1.3
+local HOP_SECONDS = 0.42
 
 local v = Vector3.new
 local active = {} -- [model] = { Parts, Origin, Scale, Boss, Seed, HitAt }
@@ -95,6 +98,37 @@ function Shrooms.Wobble(t, angle)
 	end
 	local lean = math.exp(-3.2 * t) * math.sin(t * 13) * 0.3
 	return CFrame.new(0, math.abs(math.sin(t * 13)) * math.exp(-4 * t) * 0.12, 0) * CFrame.Angles(-math.cos(angle) * lean, 0, math.sin(angle) * lean)
+end
+
+-- Pohyb podle toho, co houba po hráči chce. tapped = jak dávno ji někdo zatáhl, facing = kam míří její předek.
+function Shrooms.Challenge(challenge, t, progress, tapped, facing)
+	local pose_ = nil
+	if challenge.Kind == "Timing" then
+		-- Zavřená je zalezlá v zemi, chvíli před otevřením se zachvěje.
+		local open, left = Challenges.IsOpen(challenge, t)
+		local length = open and challenge.Open or challenge.Shut
+		local edge = math.clamp((length - left) / 0.16, 0, 1)
+		local down = open and 1 - edge or edge
+		local shake = not open and left < 0.45 and math.sin(t * 55) * 0.05 or 0
+		pose_ = CFrame.new(shake, -0.95 * down, 0)
+	elseif challenge.Kind == "Gaze" then
+		pose_ = CFrame.Angles(0, Challenges.LookAngle(challenge, t) - facing, 0)
+	elseif challenge.Kind == "Tap" and progress > 0 then
+		pose_ = CFrame.new(0, progress * 0.45, 0) -- pomalu leze ze země
+	elseif challenge.Kind == "Shards" and progress > 0 then
+		pose_ = CFrame.Angles(0, t * 5, 0)
+	end
+	if tapped and tapped < 0.3 then
+		local power = 1 - tapped / 0.3
+		pose_ = (pose_ or CFrame.new()) * CFrame.new(0, math.sin(tapped / 0.3 * math.pi) * 0.3, 0) * CFrame.Angles(math.sin(tapped * 50) * 0.16 * power, 0, math.cos(tapped * 43) * 0.16 * power)
+	end
+	return pose_
+end
+
+-- Skok na nové místo. shift = o kolik je staré místo jinde (v jednotkách předlohy), t = 0 až 1.
+function Shrooms.Hop(shift, t)
+	local left = 1 - t * t * (3 - 2 * t)
+	return CFrame.new(shift * left + v(0, math.sin(t * math.pi) * 2.6, 0)) * CFrame.Angles(0, t * math.pi * 2, 0)
 end
 
 local function track(model)
@@ -176,10 +210,11 @@ end
 function Shrooms.Down(info)
 	local looks = ReplicatedStorage:FindFirstChild("Mushrooms")
 	local look = looks and looks:FindFirstChild(info.Id)
+	look = look and Variants.Build(look, info.Id, info.Variant)
 	if not look or (info.Origin.Position - workspace.CurrentCamera.CFrame.Position).Magnitude > ACTIVE_DISTANCE * 2 then
 		return
 	end
-	local model = look:Clone()
+	local model = look
 	local parts = {}
 	for _, part in ipairs(model:GetChildren()) do
 		if part:IsA("BasePart") then
@@ -249,7 +284,7 @@ function Shrooms.Start()
 							for slot, info in ipairs(active[model].Parts) do
 								active[model].Parts[slot] = known[info.Part] or info
 							end
-							for _, key in ipairs({ "Seed", "HitAt", "Attack", "Turn", "Yaw" }) do
+							for _, key in ipairs({ "Seed", "HitAt", "Attack", "Turn", "Yaw", "Hop", "Tapped", "TapAt", "Moved" }) do
 								active[model][key] = before[key]
 							end
 						end
@@ -271,6 +306,12 @@ function Shrooms.Start()
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local moving = root and root.AssemblyLinearVelocity.Magnitude > 3
 		for model, entry in pairs(active) do
+			local origin = model:GetAttribute("LookOrigin")
+			if origin and origin ~= entry.Origin then
+				entry.Hop = { Shift = origin:PointToObjectSpace(entry.Origin.Position) / entry.Scale, Start = now }
+				entry.Origin = origin
+				Sounds.At("BossThrow", origin.Position, 1.9, 0.5)
+			end
 			local look = root and entry.Origin:PointToObjectSpace(root.Position + v(0, 1.5, 0)) / entry.Scale
 			local distance = root and (root.Position - entry.Origin.Position).Magnitude or math.huge
 			local body = nil
@@ -288,6 +329,27 @@ function Shrooms.Start()
 				end
 				entry.Close = close
 				body = entry.Wobble and Shrooms.Wobble(now - entry.Wobble, entry.Side)
+				local challenge = model:GetAttribute("Challenge") and Challenges.List[model:GetAttribute("MushroomId")]
+				if challenge then
+					local tapped = model:GetAttribute("Tapped")
+					if tapped ~= entry.Tapped then
+						entry.Tapped, entry.TapAt = tapped, now
+						Sounds.At("Hit", entry.Origin.Position, 0.9 + (model:GetAttribute("Progress") or 0) * 0.8, 0.7)
+					end
+					local front = entry.Origin:VectorToWorldSpace(v(0, 0, 1))
+					local t = workspace:GetServerTimeNow() - (model:GetAttribute("ChallengeStart") or 0)
+					local act = Shrooms.Challenge(challenge, t, model:GetAttribute("Progress") or 0, entry.TapAt and now - entry.TapAt, math.atan2(front.X, front.Z))
+					body = act and body and act * body or act or body
+					look = challenge.Kind ~= "Gaze" and look or nil
+				end
+				if entry.Hop then
+					local share = (now - entry.Hop.Start) / HOP_SECONDS
+					if share >= 1 then
+						entry.Hop = nil
+					else
+						body = Shrooms.Hop(entry.Hop.Shift, share)
+					end
+				end
 			end
 			pose(entry, body, now, distance < 40 and look or nil)
 		end

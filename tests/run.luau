@@ -355,9 +355,9 @@ do
 		return result
 	end
 	local base, lucky, pass = sample({}, false), sample({ Luck = 15 }, false), sample({}, true)
-	check("spawnují se všechny druhy", base.Red and base.Iced and base.Click and base.Rainbow)
-	check("štěstí přidá vzácné houby", lucky.Rainbow > base.Rainbow * 1.5 and lucky.Red < base.Red)
-	check("gamepass přidá vzácné houby", pass.Rainbow > base.Rainbow)
+	check("spawnují se všechny druhy", base.Red and base.Moss and base.Click and base.Golden)
+	check("štěstí přidá vzácné houby", lucky.Golden > base.Golden * 1.5 and lucky.Red < base.Red)
+	check("gamepass přidá vzácné houby", pass.Golden > base.Golden)
 	check("plný druh se přeskočí", sample({}, false, { Red = 60 }).Red == nil)
 	local full = {}
 	for _, entry in config.Mushrooms do
@@ -489,13 +489,22 @@ do
 	check("na okraji světa je všude moře", shore == 0)
 	check("v zimě jsou hory", WorldMap.Height(WorldMap.Zones[2].X, WorldMap.Zones[2].Z) > 40)
 
-	local winner, coins = Boss.SplitReward({ a = 60, b = 35, c = 5 }, 100, 200)
-	check("odměna za bosse podle podílu", winner == "a" and coins.b == 70 and coins.c == nil and coins.a == nil)
+	local ranks = Boss.Rank({ [{ UserId = 1 }] = 35, [{ UserId = 2 }] = 60, [{ UserId = 3 }] = 5 })
+	check("odměna za bosse podle podílu", ranks[1].Player.UserId == 2 and ranks[1].Share == 0.6 and ranks[2].Share == 0.35 and ranks[3].Share == 0.05)
+	check("pořadí se přenese do Boss UI", (function() local rows = w.load("src/client/Ui/BossBar.luau").Parse(Boss.Encode(ranks)); return #rows == 3 and rows[1].UserId == 2 and rows[1].Damage == 60 end)())
+	local grows = {}
+	for _, zone in WorldMap.Zones do
+		for _, entry in zone.Mushrooms do
+			check("houba roste jen v jednom biomu: " .. entry.id, grows[entry.id] == nil)
+			grows[entry.id] = zone.Id
+		end
+	end
+	for id in MushroomData do check("houba někde roste: " .. id, grows[id] ~= nil) end
 
 	check("sám za 60 s", Gather.Advance(59.75, 1, 5, 0.25) == 60)
 	check("ve třech třikrát rychleji", Gather.Advance(0, 3, 5, 1) == 3)
 	check("prázdný kruh chladne", Gather.Advance(1, 0, 5, 1) == 0)
-	print("vzorek spawnu bez vylepšení:", base.Red, base.Iced, base.Click, base.Rainbow)
+	print("vzorek spawnu bez vylepšení:", base.Red, base.Moss, base.Click, base.Golden)
 
 end
 
@@ -740,6 +749,213 @@ do
 	open({ Mode = "busy", Giver = "Frost", Talking = "Swamp", Text = "Hm", Task = "x", Kind = "Collect", Target = "Red", Progress = 0, Goal = 10, Coins = 5, XP = 5 })
 	activated[gui.QuestDialog:FindFirstChild("Drop", true)].Fire()
 	check("vzdát úkol z dialogu", sent.dropQuest == true)
+end
+
+---------------------------------------------------------------- sbírání jako výzva, varianty a Boss UI
+do
+	local w = newWorld()
+	local M = "src/shared/Modules/"
+	local threads = {}
+	w.env.task.spawn = function(fn) local thread = coroutine.create(fn); table.insert(threads, thread); assert(coroutine.resume(thread)) end
+	w.env.task.wait = function() return coroutine.yield() end
+	local function run(seconds)
+		for _ = 1, math.floor(seconds / 0.1 + 0.5) do
+			w.clock += 0.1
+			for _, thread in threads do
+				if coroutine.status(thread) == "suspended" then assert(coroutine.resume(thread)) end
+			end
+		end
+	end
+	local Challenges, Variants, Data = w.load(M .. "Challenges.luau"), w.load(M .. "Variants.luau"), w.load(M .. "MushroomData.luau")
+	local Handler, Auras, Manifest = w.load(S .. "ChallengeHandler.luau"), w.load(M .. "Auras.luau"), w.load("src/tools/ModelManifest.luau")
+	local p, friend = w.join(1), w.join(2)
+	local hurt = 0
+	local function body(player)
+		local root = { Position = V0(0, 3, 0), AssemblyLinearVelocity = V0(0, 0, 0) }
+		local humanoid = { Health = 100, TakeDamage = function(_, amount) hurt += amount end }
+		player.Character = { FindFirstChild = function() return root end, FindFirstChildOfClass = function() return humanoid end }
+		return root
+	end
+	p.Parent, friend.Parent = w.services.Players, w.services.Players
+	local root, other = body(p), body(friend)
+	other.Position = V0(500, 3, 500)
+
+	-- Každá houba, která není boss, má výzvu, a všechny druhy výzev jdou splnit i pokazit.
+	local kinds = {}
+	for id, info in Data do
+		local challenge = Challenges.List[id]
+		local boss = table.find(info.Abilities, "ClickBoss") ~= nil
+		check("houba nejde sebrat jen tak: " .. id, boss == (challenge == nil))
+		check("houba má tři varianty: " .. id, Variants.Looks[id] ~= nil and #Variants.Looks[id] == 2)
+		if challenge then
+			kinds[challenge.Kind] = true
+			check("úlomky mají model: " .. id, challenge.Kind ~= "Shards" or challenge.Item == "Ball" or Manifest[challenge.Item] ~= nil)
+		end
+	end
+	local folder = roblox.Instance.new("Folder")
+	local function start(id, full)
+		local model = roblox.Instance.new("Model")
+		model.Parent = folder
+		local area = roblox.Instance.new("Part")
+		area.Name, area.Position, area.Size, area.Parent = "Area", V0(0, 2, 0), V0(3, 4, 3), model
+		local game_ = { Model = model, Hops = 0 }
+		Handler.Setup(model, id, {
+			Area = area, Spot = V0(0, 0, 0), Color = roblox.Color3.new(1, 1, 1),
+			GroundAt = function(x, z) return V0(x, 0, z), V0(0, 1, 0) end,
+			MayInteract = function() return true end,
+			Detector = function() return { MouseClick = { Connect = function(_, fn) game_.Click = fn end } } end,
+			Award = function(player) if full then return nil end game_.Winner = player return 10 end,
+			Win = function() model:SetAttribute("Gone", true); model.Parent = nil end,
+			FindSpot = function() return V0(10, 0, 0) end,
+			Move = function() game_.Hops += 1 end,
+		})
+		return game_
+	end
+	for id, challenge in Challenges.List do
+		root.Position, root.AssemblyLinearVelocity = V0(2, 3, 0), V0(0, 0, 0)
+		local try = start(id)
+		check("bez snahy houba není: " .. id, try.Winner == nil)
+		if challenge.Kind == "Tap" or challenge.Kind == "Hop" then
+			for _ = 1, challenge.Count do
+				check("výzva neskončí předčasně: " .. id, try.Winner == nil)
+				run(challenge.Kind == "Hop" and 0.6 or 0.1)
+				try.Click(p)
+			end
+		elseif challenge.Kind == "Timing" then
+			for _ = 1, 200 do
+				if try.Winner then break end
+				run(0.1)
+				if Challenges.IsOpen(challenge, w.clock - try.Model:GetAttribute("ChallengeStart")) then try.Click(p) end
+			end
+		elseif challenge.Kind == "Gaze" then
+			for _ = 1, 100 do
+				if try.Winner then break end
+				run(0.1)
+				local t = w.clock - try.Model:GetAttribute("ChallengeStart")
+				local angle = Challenges.LookAngle(challenge, t) + math.pi
+				root.Position = V0(math.sin(angle) * 5, 3, math.cos(angle) * 5)
+				if t > 1 then try.Click(p) end
+			end
+		elseif challenge.Kind == "Still" then
+			run(challenge.Seconds + 0.5)
+		elseif challenge.Kind == "Shards" then
+			try.Click(p)
+			for _, part in try.Model:GetChildren() do
+				if part.Name == "Shard" then
+					root.Position = part.Position
+					run(0.1)
+				end
+			end
+		else
+			run(challenge.GatherSeconds * 4)
+			check("kruh měří čas: " .. id, (try.Model:GetAttribute("Progress") or 0) > 0)
+			continue
+		end
+		check("výzva jde splnit: " .. id, try.Winner == p)
+	end
+	check("jsou tu všechny druhy výzev", kinds.Tap and kinds.Timing and kinds.Still and kinds.Circle and kinds.Hop and kinds.Shards and kinds.Gaze)
+
+	-- Chyby
+	root.Position = V0(2, 3, 0)
+	run(5)
+	hurt = 0
+	local cactus = start("Cactus")
+	run(0.6)
+	cactus.Click(p)
+	check("kaktus píchne", hurt == Challenges.List.Cactus.Hurt and cactus.Winner == nil)
+	run(5)
+	local toxic = start("Toxic")
+	run(0.6)
+	toxic.Click(p)
+	check("jedovatá houba otráví", Auras.Effects(p)[1] ~= nil and Auras.Effects(p)[1].Id == "Toxic")
+	local iced = start("Iced")
+	for _ = 1, 5 do run(0.1); iced.Click(p) end
+	local before = iced.Model:GetAttribute("Progress")
+	run(3)
+	check("houba zaleze zpátky", before > 0.5 and iced.Model:GetAttribute("Progress") == 0 and iced.Winner == nil)
+	local bell = start("Frostbell")
+	run(3)
+	root.AssemblyLinearVelocity = V0(10, 0, 0)
+	run(0.2)
+	check("pohyb zruší čekání", bell.Model:GetAttribute("Progress") == 0)
+	root.AssemblyLinearVelocity = V0(0, 0, 0)
+	run(3)
+	check("po pohybu se čeká znovu", bell.Winner == nil)
+	run(3)
+	check("a pak se povede", bell.Winner == p)
+	local star = start("Star")
+	star.Click(p)
+	run(Challenges.List.Star.Seconds + 0.5)
+	check("pozdě posbírané úlomky zmizí", star.Winner == nil and #star.Model:GetChildren() == 1 and star.Model:GetAttribute("ShardsUntil") == nil)
+	local packed = start("Button", true)
+	for _ = 1, 4 do run(0.1); packed.Click(p) end
+	check("s plným batohem houba zůstane", packed.Winner == nil and packed.Model.Parent ~= nil)
+
+	-- Varianty
+	local counts = { 0, 0, 0 }
+	for index = 1, 10000 do counts[Variants.Roll({}, false, (index - 0.5) / 10000)] += 1 end
+	check("varianty jsou různě vzácné", counts[1] > counts[2] * 3 and counts[2] > counts[3] * 3 and counts[3] > 400)
+	local better = 0
+	for index = 1, 10000 do better += Variants.Roll({ Luck = 15 }, true, (index - 0.5) / 10000) == 3 and 1 or 0 end
+	check("štěstí pomáhá i variantám", better > counts[3] * 1.5)
+	check("vzácnější varianta má větší šanci na lepší raritu", Variants.Tiers[1].Luck < Variants.Tiers[2].Luck and Variants.Tiers[2].Luck < Variants.Tiers[3].Luck and Variants.Better("Moss") == "Rare" and Variants.Better("Golden") == "Mythic")
+	local names = {}
+	for id in Data do
+		local look = roblox.Instance.new("Model")
+		look:SetAttribute("Height", 5)
+		look:SetAttribute("Width", 4)
+		for index, color in { roblox.Color3.fromRGB(220, 60, 50), roblox.Color3.fromRGB(240, 230, 210) } do
+			local part = roblox.Instance.new("Part")
+			part.Name, part.Size, part.Color, part.CFrame, part.Parent = "Part" .. index, V0(3, 2, 3), color, roblox.CFrame.new(0, 5 - index * 2, 0), look
+		end
+		local prints = {}
+		for index = 1, 3 do
+			local _, name = Variants.Get(id, index)
+			check("jméno varianty je jedinečné: " .. name, names[name] == nil)
+			names[name] = true
+			local model = Variants.Build(look, id, index)
+			local sum = #model:GetChildren() .. ""
+			for _, part in model:GetChildren() do sum ..= part.Color:ToHex() .. string.format("%.2f", part.Size.Y) end
+			check("varianta vypadá jinak: " .. name, prints[sum] == nil)
+			prints[sum] = true
+		end
+	end
+
+	-- Podíl z bosse a lepší rarita v batohu
+	local PD, E = w.load(S .. "PlayerData.luau"), w.load(S .. "Economy.luau")
+	local data = PD.Open(p)
+	data.Level = 40
+	E.Collect(p, "King", 1000, true, { Variant = 1, Share = 0.6 })
+	check("podíl z bosse je podle poškození", data.Inventory.King.Value == 600)
+	data.Dex.Red = true
+	E.Collect(p, "Red", 100, true, { Variant = 3, Lucky = true })
+	check("lepší rarita zvedne cenu a varianta se zapíše", data.Inventory.Red.Value == 250 and data.Variants.Red3 == true)
+
+	-- Obrazovka
+	local gui = roblox.Instance.new("ScreenGui")
+	w.services.Players.LocalPlayer = p
+	p.DisplayName = "Adam"
+	local bar = w.load("src/client/Ui/BossBar.luau").Create(gui)
+	local boss = roblox.Instance.new("Model")
+	for name, value in { MushroomId = "King", Variant = 2, HP = 300, MaxHP = 1000, Board = "2:400;1:300" } do boss:SetAttribute(name, value) end
+	bar.Show(boss)
+	check("pruh bosse je vidět", gui.BossBar.Visible and gui.BossBar.Title.Text == "Usurper king" and gui.BossBar.Board.Row2.Visible and not gui.BossBar.Board.Row3.Visible)
+	bar.Show(nil)
+	check("pruh bosse zmizí", not gui.BossBar.Visible)
+	local result = bar.Result({ Id = "King", Variant = 1, Board = { { Name = "Nikol", UserId = 2, Damage = 700, Share = 0.7, Value = 2100 }, { Name = "Adam", UserId = 1, Damage = 300, Share = 0.3, Value = 900 } } })
+	check("výsledek ukáže podíly", result.Card.Place1.Percent.Text == "70%" and result.Card.Place2.Player.Text == "Adam (you)")
+	local Fx, Shrooms = w.load("src/client/Ui/ChallengeFx.luau"), w.load("src/client/Ui/Shrooms.luau")
+	for id, challenge in Challenges.List do
+		for step = 0, 40 do
+			local text, tone = Challenges.Describe(challenge, step * 0.21, 0.5, nil)
+			check("nápověda má text: " .. id, #text > 2 and (tone == "Good" or tone == "Bad" or tone == "Info"))
+			local pose = Shrooms.Challenge(challenge, step * 0.21, step / 40, step / 100, 0)
+			check("houba při výzvě neuletí: " .. id, pose == nil or pose.Position.Magnitude < 1.6)
+		end
+		check("tečky kolem houby: " .. id, #Fx.Layout(challenge, 5, 1) == 26)
+	end
+	check("skok skončí na novém místě", Shrooms.Hop(V0(8, 0, 3), 1).Position.Magnitude < 0.01 and (Shrooms.Hop(V0(8, 0, 3), 0).Position - V0(8, 0, 3)).Magnitude < 0.01)
+	Fx.Show(Fx.Create(), Challenges.List.Toxic, 1, 0.5, nil)
 end
 
 ---------------------------------------------------------------- úkoly
@@ -1102,8 +1318,6 @@ do
 				check("drobnosti zůstávají u houby: " .. id, offset.Magnitude < 11 and offset.Y > 0 and size >= 0 and size <= 1)
 			end
 		end
-		local sources = { { Id = "Heart", Position = V(0, 2, 0), Reach = 1 }, { Id = "Toxic", Position = V(12, 2, 0), Reach = 1 } }
-		check("působí nejbližší houba", AS.Find(sources, V(4, 3, 0)) == "Heart" and AS.Find(sources, V(9, 3, 0)) == "Toxic" and AS.Find(sources, V(40, 3, 0)) == nil)
 		check("láska léčí", AS.Health(Auras.Status.Love, 50, 100, 1) == 53 and AS.Health(Auras.Status.Love, 99, 100, 1) == 100)
 		check("jed nezabije", AS.Health(Auras.Status.Poisoned, 21, 100, 5) == 20 and AS.Health(Auras.Status.Poisoned, 10, 100, 5) == 10)
 		data.Inventory = {}

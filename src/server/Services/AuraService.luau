@@ -1,11 +1,9 @@
 -- Efekty hub na hráče: kdo má právě které a jak dlouho ještě, a léčení nebo zranění, která z nich plynou.
--- Efekt bosse hráč dostane, když ho boss zasáhne (viz BossFight).
-local CollectionService = game:GetService("CollectionService")
+-- Dobrý efekt je odměna za sebranou houbu, špatný trest za chybu (viz ChallengeHandler) nebo za zásah od bosse (viz BossFight).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Auras = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Auras"))
-local MushroomData = require(ReplicatedStorage.Modules:WaitForChild("MushroomData"))
 
 local AuraService = {}
 
@@ -59,19 +57,6 @@ function AuraService.Clear(player)
 	publish(player)
 end
 
--- Nejbližší houba s efektem, v jejímž dosahu místo leží. sources = { { Id, Position, Reach } }
-function AuraService.Find(sources, position)
-	local best, bestDistance = nil, math.huge
-	for _, source in ipairs(sources) do
-		local offset = position - source.Position
-		local distance = math.sqrt(offset.X ^ 2 + offset.Z ^ 2) - source.Reach
-		if distance < Auras.Radius and distance < bestDistance and math.abs(offset.Y) < 18 then
-			best, bestDistance = source.Id, distance
-		end
-	end
-	return best
-end
-
 -- Kolik životů efekt za čas dt přidá (nebo ubere). Zranění nikdy nesrazí hráče pod bezpečnou hranici.
 function AuraService.Health(status, health, most, dt)
 	if status.Heal then
@@ -82,32 +67,15 @@ function AuraService.Health(status, health, most, dt)
 	return health
 end
 
-local function getSources()
-	local sources = {}
-	for _, model in ipairs(CollectionService:GetTagged("Mushroom")) do
-		local area = model.PrimaryPart
-		local id = model:GetAttribute("MushroomId")
-		if area and Auras.StatusOf(id) and not MushroomData[id].MinHP and not model:GetAttribute("Gone") and model:IsDescendantOf(workspace) then
-			table.insert(sources, { Id = id, Position = area.Position, Reach = area.Size.X / 2 })
-		end
-	end
-	return sources
-end
-
 function AuraService.Run()
 	while true do
 		task.wait(TICK)
-		local sources = getSources()
 		local now = workspace:GetServerTimeNow()
 		for _, player in ipairs(Players:GetPlayers()) do
 			local character = player.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			local alive = root and humanoid and humanoid.Health > 0
-			local id = alive and AuraService.Find(sources, root.Position)
-			if id then
-				AuraService.Give(player, id)
-			end
 			local list = active[player]
 			if list and not alive then
 				AuraService.Clear(player)

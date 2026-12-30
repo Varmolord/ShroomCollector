@@ -3,6 +3,8 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MushroomData = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("MushroomData"))
+local Challenges = require(ReplicatedStorage.Modules:WaitForChild("Challenges"))
+local Variants = require(ReplicatedStorage.Modules:WaitForChild("Variants"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
@@ -60,10 +62,12 @@ end
 local function createMushroom(model, area)
 	local id = model:GetAttribute("MushroomId")
 	local data = MushroomData[id]
+	local variant = model:GetAttribute("Variant") or 1
+	local tier, name = Variants.Get(id, variant)
 	local boss, gather = model:GetAttribute("MaxHP") ~= nil, model:GetAttribute("GatherSeconds") ~= nil
 	local anchor = pin(area.Position + Vector3.new(0, area.Size.Y / 2 + 0.8, 0))
 	local gui, column = Plates.Create(anchor, 260, 120, (boss or gather) and BOSS_DISTANCE or MUSHROOM_DISTANCE)
-	local title = Plates.Title(column, data.Name, boss and 28 or 20)
+	local title = Plates.Title(column, name, boss and 28 or 20)
 
 	local refresh = function() end
 	if boss then
@@ -76,7 +80,7 @@ local function createMushroom(model, area)
 		model:GetAttributeChangedSignal("HP"):Connect(refresh)
 		local function rage()
 			if model:GetAttribute("Rage") then
-				title.Text, title.TextColor3 = data.Name .. " is furious!", Theme.Sets.Crimson.Light
+				title.Text, title.TextColor3 = name .. " is furious!", Theme.Sets.Crimson.Light
 				Sounds.At("BossRage", area.Position)
 			end
 		end
@@ -84,13 +88,13 @@ local function createMushroom(model, area)
 		rage()
 	elseif gather then
 		local bar, fill, label = Theme.Bar({ LayoutOrder = 2, Size = UDim2.fromOffset(170, 26), Parent = column }, Theme.Purple, Theme.Sets.Purple.Light, 17)
-		local crowd = Theme.Pill({ LayoutOrder = 3, Parent = column }, { Text = "Stand in the ring", TextSize = 16, Height = 28 })
+		local crowd = Theme.Pill({ LayoutOrder = 3, Parent = column }, { Text = Challenges.List[id].Hint, TextSize = 16, Height = 28 })
 		refresh = function()
 			local count, left = model:GetAttribute("Pickers") or 0, model:GetAttribute("SecondsLeft") or 0
 			bar.Visible = (model:GetAttribute("Progress") or 0) > 0
 			Theme.Fill(fill, model:GetAttribute("Progress") or 0)
 			label.Text = left .. " s"
-			crowd.Caption.Text = count == 0 and "Stand in the ring" or (count == 1 and "1 player picking" or count .. " players picking")
+			crowd.Caption.Text = count == 0 and Challenges.List[id].Hint or (count == 1 and "1 player picking" or count .. " players picking")
 		end
 		for _, name in ipairs({ "Pickers", "SecondsLeft", "Progress" }) do
 			model:GetAttributeChangedSignal(name):Connect(refresh)
@@ -100,6 +104,12 @@ local function createMushroom(model, area)
 	local tags = New("Frame", { Name = "Tags", LayoutOrder = 4, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = column }, { Theme.List("Horizontal", 5, "Center", "Center") })
 	if data.Rarity == "Epic" or data.Rarity == "Legendary" then
 		Theme.Pill({ LayoutOrder = 1, Parent = tags }, { Text = data.Rarity, TextSize = 15, Height = 26, Back = Theme.Rarity[data.Rarity].Main, Outline = 2, Border = true })
+	end
+	-- Vzácnější varianta hned napoví, že se vyplatí: jakou má šanci na lepší raritu.
+	if variant > 1 then
+		local set = variant == 3 and Theme.Sets.Gold or Theme.Sets.Blue
+		title.TextColor3 = set.Light
+		Theme.Pill({ LayoutOrder = 2, Parent = tags }, { Text = math.floor(tier.Luck * 100 + 0.5) .. "% " .. Variants.Better(id), TextSize = 15, Height = 26, Back = set.Main, Outline = 2, Border = true })
 	end
 	refresh()
 	gui.Parent = anchor
@@ -168,6 +178,10 @@ function Plates.Start()
 				end
 			end
 			for model, anchor in pairs(shown) do
+				local area = near[model] and model:FindFirstChild("Area")
+				if area and model:GetAttribute("Challenge") == "Hop" then
+					anchor.WorldPosition = area.Position + Vector3.new(0, area.Size.Y / 2 + 0.8, 0)
+				end
 				if not near[model] then
 					anchor:Destroy()
 					shown[model] = nil

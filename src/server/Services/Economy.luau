@@ -15,6 +15,7 @@ local Sale = require(Modules:WaitForChild("Sale"))
 local Traders = require(Modules:WaitForChild("Traders"))
 local TraderGoods = require(Modules:WaitForChild("TraderGoods"))
 local Upgrades = require(Modules:WaitForChild("Upgrades"))
+local Variants = require(Modules:WaitForChild("Variants"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
 local Economy = {}
@@ -98,6 +99,7 @@ function Economy.Snapshot(player)
 		Level = data.Level,
 		Inventory = data.Inventory,
 		Dex = data.Dex,
+		Variants = data.Variants,
 		Upgrades = data.Upgrades,
 		Count = Economy.BackpackCount(data),
 		Capacity = Progression.BackpackSize(data.Upgrades, data.Owned),
@@ -191,7 +193,8 @@ function Economy.MeetsZone(player, zone)
 end
 
 -- Přidá houbu do batohu. Odměny za bosse (ignoreCapacity) se vejdou vždycky.
-function Economy.Collect(player, mushroomId, value, ignoreCapacity)
+-- extra (jen houby): Variant = číslo varianty, Lucky = padla lepší rarita, Share = podíl na poraženém bossovi.
+function Economy.Collect(player, mushroomId, value, ignoreCapacity, extra)
 	local data = PlayerData.Get(player)
 	local mushroom = Items.Get(mushroomId)
 	if not data or not mushroom or not Economy.MeetsLevel(player, mushroomId) then
@@ -204,7 +207,12 @@ function Economy.Collect(player, mushroomId, value, ignoreCapacity)
 
 	-- Některé houby v okolí zvyšují cenu nebo zkušenosti (viz Auras).
 	local status = Items.IsMushroom(mushroomId) and Auras.Active(player) or {}
-	value = math.floor(value * (status.Value or 1) + 0.5)
+	local tier, variantName = nil, nil
+	if extra and Items.IsMushroom(mushroomId) then
+		tier, variantName = Variants.Get(mushroomId, extra.Variant)
+	end
+	local lucky, share = extra and extra.Lucky, extra and extra.Share or 1
+	value = math.max(1, math.floor(value * (status.Value or 1) * (lucky and Variants.LuckyValue or 1) * share + 0.5))
 	local entry = data.Inventory[mushroomId] or { Count = 0, Value = 0 }
 	entry.Count += 1
 	entry.Value += value
@@ -223,8 +231,24 @@ function Economy.Collect(player, mushroomId, value, ignoreCapacity)
 		end
 	end
 
+	if tier then
+		local key = Variants.Key(mushroomId, extra.Variant or 1)
+		if not data.Variants[key] then
+			data.Variants[key] = true
+			if (extra.Variant or 1) > 1 then
+				local coins = Progression.DiscoveryReward(mushroom.RarityLevel, mushroom.Level)
+				Economy.AddCoins(player, coins)
+				Economy.Popup(player, "New variant: " .. variantName .. "! +" .. coins .. " coins", "good")
+			end
+		end
+		if lucky then
+			Economy.Popup(player, "Lucky! Your " .. variantName .. " is " .. Variants.Better(mushroomId), "good")
+		end
+	end
+
 	local xpRange = mushroom.RewardData.XP
-	Economy.AddXP(player, math.floor(math.random(xpRange.Min, xpRange.Max) * (status.XP or 1) + 0.5))
+	local bonus = (status.XP or 1) * (tier and tier.XP or 1) * (lucky and Variants.LuckyXP or 1) * share
+	Economy.AddXP(player, math.max(1, math.floor(math.random(xpRange.Min, xpRange.Max) * bonus + 0.5)))
 	Economy.Emit(player, "Collect", mushroomId, 1)
 	dirty[player] = true
 	return true

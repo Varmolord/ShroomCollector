@@ -538,4 +538,11 @@ species("Squire", "Red", "Squire shroom", 24, "Rare", 3, { 440, 860 }, { 160, 22
 species("Tower", "Red", "Tower shroom", 24, "Rare", 3, { 480, 940 }, { 165, 235 }, rgb(122, 44, 160), rgb(201, 194, 180))
 species("Jewel", "Red", "Jewel shroom", 25, "Legendary", 5, { 1400, 2900 }, { 320, 460 }, rgb(255, 95, 168), rgb(255, 198, 46), { Glow = 14 })
 
+-- Životy patří jen bossům.
+for _, mushroom in pairs(Mushrooms) do
+	if not table.find(mushroom.Abilities, "ClickBoss") then
+		mushroom.MinHP, mushroom.MaxHP = nil, nil
+	end
+end
+
 return Mushrooms

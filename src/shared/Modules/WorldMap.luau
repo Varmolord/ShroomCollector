@@ -13,6 +13,7 @@ WorldMap.CenterX, WorldMap.CenterZ = Data.MinX + WorldMap.Size / 2, Data.MinZ + 
 WorldMap.WaterLevel = Data.WaterLevel
 WorldMap.HubRadius = 46
 
+-- Každá houba roste jen v jedné zóně.
 -- Mushrooms: chance = váha při losování, max = kolik jich smí být v zóně najednou.
 WorldMap.Zones = {
 	{
@@ -25,12 +26,10 @@ WorldMap.Zones = {
 			{ id = "Button", chance = 60, max = 60 },
 			{ id = "Red", chance = 45, max = 60 },
 			{ id = "Honey", chance = 38, max = 45 },
-			{ id = "Morel", chance = 5, max = 8 },
+			{ id = "Morel", chance = 9, max = 10 },
 			{ id = "Moss", chance = 18, max = 35 },
-			{ id = "Iced", chance = 6, max = 8 },
 			{ id = "Click", chance = 5, max = 6 },
-			{ id = "Rainbow", chance = 1.5, max = 2 },
-			{ id = "Golden", chance = 0.4, max = 2 },
+			{ id = "Golden", chance = 1, max = 2 },
 		},
 	},
 	{
@@ -45,10 +44,6 @@ WorldMap.Zones = {
 			{ id = "Igloo", chance = 34, max = 20 },
 			{ id = "Frostbell", chance = 14, max = 8 },
 			{ id = "Yeti", chance = 7, max = 2 },
-			{ id = "Moss", chance = 10, max = 6 },
-			{ id = "Sun", chance = 6, max = 3 },
-			{ id = "Click", chance = 12, max = 3 },
-			{ id = "Golden", chance = 0.5, max = 1 },
 		},
 	},
 	{
@@ -62,10 +57,6 @@ WorldMap.Zones = {
 			{ id = "Cactus", chance = 50, max = 25 },
 			{ id = "Dune", chance = 38, max = 20 },
 			{ id = "Fossil", chance = 14, max = 8 },
-			{ id = "Red", chance = 8, max = 6 },
-			{ id = "Click", chance = 12, max = 3 },
-			{ id = "Rainbow", chance = 2, max = 1 },
-			{ id = "Golden", chance = 0.6, max = 1 },
 		},
 	},
 	{
@@ -81,9 +72,6 @@ WorldMap.Zones = {
 			{ id = "Coconut", chance = 34, max = 18 },
 			{ id = "Jelly", chance = 22, max = 12 },
 			{ id = "Pearl", chance = 8, max = 4 },
-			{ id = "Sun", chance = 10, max = 6 },
-			{ id = "Rainbow", chance = 2, max = 1 },
-			{ id = "Golden", chance = 0.6, max = 1 },
 		},
 	},
 	{
@@ -94,13 +82,9 @@ WorldMap.Zones = {
 		Color = Color3.fromRGB(140, 74, 170),
 		Mushrooms = {
 			{ id = "Crystal", chance = 50, max = 25 },
-			{ id = "Sun", chance = 30, max = 15 },
 			{ id = "Candy", chance = 40, max = 20 },
 			{ id = "Lantern", chance = 9, max = 4 },
-			{ id = "Snowcap", chance = 10, max = 6 },
-			{ id = "Click", chance = 10, max = 3 },
-			{ id = "Rainbow", chance = 9, max = 3 },
-			{ id = "Golden", chance = 0.7, max = 1 },
+			{ id = "Rainbow", chance = 7, max = 2 },
 		},
 	},
 	{
@@ -114,9 +98,6 @@ WorldMap.Zones = {
 			{ id = "Toxic", chance = 40, max = 20 },
 			{ id = "Eyeball", chance = 10, max = 5 },
 			{ id = "Witch", chance = 4, max = 1 },
-			{ id = "Moss", chance = 8, max = 6 },
-			{ id = "Rainbow", chance = 3, max = 1 },
-			{ id = "Golden", chance = 0.8, max = 1 },
 		},
 	},
 	{
@@ -127,12 +108,8 @@ WorldMap.Zones = {
 		Color = Color3.fromRGB(214, 98, 146),
 		Mushrooms = {
 			{ id = "Blossom", chance = 60, max = 30 },
-			{ id = "Crystal", chance = 22, max = 12 },
 			{ id = "Heart", chance = 34, max = 18 },
 			{ id = "Butterfly", chance = 11, max = 5 },
-			{ id = "Button", chance = 8, max = 6 },
-			{ id = "Rainbow", chance = 4, max = 2 },
-			{ id = "Golden", chance = 1, max = 1 },
 		},
 	},
 	{
@@ -146,11 +123,7 @@ WorldMap.Zones = {
 			{ id = "Squire", chance = 50, max = 25 },
 			{ id = "Tower", chance = 40, max = 20 },
 			{ id = "Jewel", chance = 12, max = 6 },
-			{ id = "Honey", chance = 12, max = 8 },
-			{ id = "Heart", chance = 8, max = 6 },
 			{ id = "King", chance = 6, max = 2 },
-			{ id = "Rainbow", chance = 4, max = 2 },
-			{ id = "Golden", chance = 1.1, max = 1 },
 		},
 	},
 	{
@@ -164,8 +137,6 @@ WorldMap.Zones = {
 			{ id = "Lava", chance = 42, max = 22 },
 			{ id = "Obsidian", chance = 38, max = 20 },
 			{ id = "Phoenix", chance = 5, max = 2 },
-			{ id = "Sun", chance = 6, max = 5 },
-			{ id = "Golden", chance = 1.2, max = 1 },
 		},
 	},
 	{
@@ -179,9 +150,6 @@ WorldMap.Zones = {
 			{ id = "Star", chance = 38, max = 20 },
 			{ id = "Moon", chance = 32, max = 16 },
 			{ id = "Planet", chance = 6, max = 3 },
-			{ id = "Crystal", chance = 10, max = 8 },
-			{ id = "Rainbow", chance = 6, max = 2 },
-			{ id = "Golden", chance = 1.5, max = 1 },
 		},
 	},
 }

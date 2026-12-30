@@ -1,5 +1,5 @@
 -- Klikací boss: hráči mu společně ubírají HP.
--- Houbu získá ten, kdo dal nejvíc poškození, ostatní dostanou mince podle svého podílu.
+-- Odměna se rozdělí mezi všechny přesně podle toho, kolik kdo dal poškození.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Progression = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Progression"))
@@ -11,27 +11,34 @@ local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 local BossHandler = {}
 
 local MIN_CLICK_INTERVAL = 0.07 -- brzda proti autoclickerům
-local MIN_SHARE = 0.1
+local MIN_SHARE = 0.02 -- za jedno náhodné klepnutí odměna není
+local BOARD_SIZE = 5
 
--- Rozdělí odměnu podle poškození. Vrací vítěze a tabulku mincí pro ostatní.
-function BossHandler.SplitReward(damageByPlayer, maxHp, value)
-	local winner, best = nil, 0
-	for player, damage in pairs(damageByPlayer) do
-		if damage > best then
-			winner, best = player, damage
-		end
+-- Pořadí podle poškození s podílem každého hráče. Podíly dohromady dají 1.
+function BossHandler.Rank(damageByPlayer)
+	local total, rows = 0, {}
+	for _, damage in pairs(damageByPlayer) do
+		total += damage
 	end
-	local coins = {}
 	for player, damage in pairs(damageByPlayer) do
-		local share = damage / maxHp
-		if player ~= winner and share >= MIN_SHARE then
-			coins[player] = math.floor(value * share)
-		end
+		table.insert(rows, { Player = player, Damage = damage, Share = damage / total })
 	end
-	return winner, coins
+	table.sort(rows, function(a, b)
+		return a.Damage > b.Damage
+	end)
+	return rows
 end
 
-function BossHandler.Setup(model, mushroomId, detector, mayInteract, onDefeated, groundAt)
+-- Pro Boss UI: "userId:poškození;userId:poškození" od nejlepšího.
+function BossHandler.Encode(rows)
+	local parts = {}
+	for index = 1, math.min(BOARD_SIZE, #rows) do
+		table.insert(parts, rows[index].Player.UserId .. ":" .. rows[index].Damage)
+	end
+	return table.concat(parts, ";")
+end
+
+function BossHandler.Setup(model, mushroomId, detector, mayInteract, onDefeated, groundAt, award)
 	local area = model.PrimaryPart
 	local damageByPlayer = {}
 	local lastClick = {}
@@ -59,7 +66,8 @@ function BossHandler.Setup(model, mushroomId, detector, mayInteract, onDefeated,
 		damageByPlayer[player] = (damageByPlayer[player] or 0) + damage
 		provoke(player)
 		model:SetAttribute("HP", hp)
-			local clickSound = area:FindFirstChild("ClickSound")
+		model:SetAttribute("Board", BossHandler.Encode(BossHandler.Rank(damageByPlayer)))
+		local clickSound = area:FindFirstChild("ClickSound")
 		if clickSound then
 			clickSound:Play()
 		end
@@ -82,21 +90,23 @@ function BossHandler.Setup(model, mushroomId, detector, mayInteract, onDefeated,
 				present[attacker] = dealt
 			end
 		end
-		local value = model:GetAttribute("Value")
-		local winner, coins = BossHandler.SplitReward(present, model:GetAttribute("MaxHP"), value)
-		for helper, amount in pairs(coins) do
-			Economy.AddCoins(helper, amount)
-			Economy.Emit(helper, "Boss", mushroomId, 1)
-			Economy.Popup(helper, "Boss defeated! Your share is " .. amount .. " coins", "good")
+		-- Každý dostane z hodnoty i zkušeností přesně takový díl, jaký udělal poškození.
+		local rows, winners, board = BossHandler.Rank(present), {}, {}
+		for _, row in ipairs(rows) do
+			local earned = 0
+			if row.Share >= MIN_SHARE then
+				earned = award(row.Player, row.Share) or 0
+				PlayerData.Get(row.Player).Stats.Bosses += 1
+				Economy.Emit(row.Player, "Boss", mushroomId, 1)
+				table.insert(winners, row.Player)
+			end
+			table.insert(board, { Name = row.Player.DisplayName or row.Player.Name, UserId = row.Player.UserId, Damage = row.Damage, Share = row.Share, Value = earned })
 		end
-		if winner then
-			Economy.Collect(winner, mushroomId, value, true)
-			PlayerData.Get(winner).Stats.Bosses += 1
-			Economy.Emit(winner, "Boss", mushroomId, 1)
-			onDefeated({ winner })
-		else
-			onDefeated({})
+		local result = { Id = mushroomId, Variant = model:GetAttribute("Variant"), Board = board }
+		for player in pairs(present) do
+			Remotes.Effect:FireClient(player, "BossResult", result)
 		end
+		onDefeated(winners)
 	end)
 end
 

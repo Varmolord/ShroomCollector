@@ -2,8 +2,6 @@
 -- Jeden hráč ji otevře za GatherSeconds, s každým dalším to jde rychleji. Houbu dostanou všichni v kruhu.
 local Players = game:GetService("Players")
 
-local Economy = require(script.Parent:WaitForChild("Economy"))
-
 local GatherHandler = {}
 
 local TICK = 0.25
@@ -39,8 +37,7 @@ function GatherHandler.Advance(progress, playerCount, maxPlayers, dt)
 	return progress + dt * math.min(playerCount, maxPlayers)
 end
 
-function GatherHandler.Setup(model, mushroomId, data, groundPosition, groundAt, mayInteract, onDefeated)
-	local value = model:GetAttribute("Value")
+function GatherHandler.Setup(model, _, data, groundPosition, groundAt, mayInteract, onDefeated, award)
 	local radius = data.GatherRadius
 	local progress = 0
 	local presence = {}
@@ -85,7 +82,7 @@ function GatherHandler.Setup(model, mushroomId, data, groundPosition, groundAt, 
 			if progress >= data.GatherSeconds then
 				local winners = {}
 				for player, seconds in pairs(presence) do
-					if seconds >= MIN_PRESENCE_SECONDS and Economy.Collect(player, mushroomId, value, true) then
+					if seconds >= MIN_PRESENCE_SECONDS and award(player) then
 						table.insert(winners, player)
 					end
 				end

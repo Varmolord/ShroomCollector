@@ -13,6 +13,7 @@ local Sale = require(Modules:WaitForChild("Sale"))
 local Traders = require(Modules:WaitForChild("Traders"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
+local Variants = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Variants"))
 local QuestGivers = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("QuestGivers"))
 local MapView = require(script.Parent:WaitForChild("MapView"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
@@ -177,7 +178,7 @@ function render.Bag(body, side, state, _, view)
 			line(frame, 6, buyer == Traders.Village and "Merchant" or "Trader" .. buyer, "Sell to " .. Traders.List[buyer].Name)
 		end
 	else
-		Theme.Text({ Text = "Nothing here yet. Walk into the forest and touch a mushroom to pick it.", TextSize = 18, Center = true, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 130), Size = UDim2.fromOffset(248, 120), Parent = top })
+		Theme.Text({ Text = "Nothing here yet. Walk into the forest, find a mushroom and do what it asks for.", TextSize = 18, Center = true, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 130), Size = UDim2.fromOffset(248, 120), Parent = top })
 	end
 end
 
@@ -294,10 +295,18 @@ function render.Dex(body, side, state, _, view)
 	Theme.Label({ LayoutOrder = 2, Text = known and data.Name or "Undiscovered", TextSize = 25, Center = true, Size = UDim2.new(1, 0, 0, 30), Parent = frame })
 	chip(frame, 3, known and data.Rarity or "???", set)
 	if Items.IsMushroom(id) then
-		line(frame, 4, "ArrowSign", homes[id] or "Somewhere")
-		line(frame, 5, "IconStar", "From level " .. data.Level)
+		-- Tři varianty: nalezené v barvách, ostatní jako stín, a šance na lepší raritu.
+		local found = New("Frame", { Name = "Variants", LayoutOrder = 4, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 78), Parent = frame }, { Theme.List("Horizontal", 8, "Center", "Center") })
+		for index, tier in ipairs(Variants.Tiers) do
+			local seen = state.Variants and state.Variants[Variants.Key(id, index)] == true or index == 1 and known
+			local slot = New("Frame", { Name = "Variant" .. index, LayoutOrder = index, Size = UDim2.fromOffset(68, 76), BackgroundColor3 = Theme.PanelDark, BorderSizePixel = 0, Parent = found }, { Theme.Corner(14) })
+			Icons.Mushroom(id, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 2), Size = UDim2.fromOffset(52, 52), Parent = slot }, not seen, index)
+			Theme.Label({ Text = math.floor(tier.Luck * 100 + 0.5) .. "%", TextSize = 15, TextColor3 = Theme.Coin, Center = true, Position = UDim2.new(0, 0, 1, -22), Size = UDim2.new(1, 0, 0, 18), Parent = slot })
+		end
+		line(frame, 5, "ArrowSign", homes[id] or "Somewhere")
+		line(frame, 6, "IconStar", "From level " .. data.Level)
 		local buyer = Traders.Best(id)[1] or Traders.Village
-		line(frame, 6, buyer == Traders.Village and "Merchant" or "Trader" .. buyer, "Sell to " .. Traders.List[buyer].Name)
+		line(frame, 7, buyer == Traders.Village and "Merchant" or "Trader" .. buyer, "Sell to " .. Traders.List[buyer].Name)
 	else
 		line(frame, 4, "ArrowSign", data.Source)
 		line(frame, 5, "Trader", data.Lost and "Shelby wants it back" or "Sell to Shelby")

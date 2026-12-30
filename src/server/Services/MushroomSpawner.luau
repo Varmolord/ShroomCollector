@@ -7,16 +7,22 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
 local Progression = require(Modules:WaitForChild("Progression"))
+local Auras = require(Modules:WaitForChild("Auras"))
+local Challenges = require(Modules:WaitForChild("Challenges"))
 local Spawning = require(Modules:WaitForChild("Spawning"))
+local Variants = require(Modules:WaitForChild("Variants"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local BossHandler = require(script.Parent:WaitForChild("BossHandler"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
-local GatherHandler = require(script.Parent:WaitForChild("GatherHandler"))
+local AuraService = require(script.Parent:WaitForChild("AuraService"))
+local ChallengeHandler = require(script.Parent:WaitForChild("ChallengeHandler"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
 local MushroomSpawner = {}
 
-local CLICK_DISTANCE = 32
+local CLICK_DISTANCE = 32 -- u bosse
+local PICK_DISTANCE = 16
+local HOP_MIN, HOP_MAX = 9, 16 -- jak daleko houba uskočí
 local PLACEMENT_ATTEMPTS = 12
 local MIN_DISTANCE, MAX_DISTANCE = 14, 80 -- jak daleko od hráče houby rostou
 local NEARBY_RADIUS = 100
@@ -148,12 +154,13 @@ local function despawn(model)
 end
 
 -- Vymění původní díly houby za její vlastní model. Area se zvuky a efekty zůstává a přizpůsobí se nové velikosti.
-local function dress(model, mushroomId, spot, turn)
+local function dress(model, mushroomId, spot, turn, variant)
 	local looks = ReplicatedStorage:FindFirstChild("Mushrooms")
-	local look = looks and looks:FindFirstChild(mushroomId)
-	if not look then
+	local original = looks and looks:FindFirstChild(mushroomId)
+	if not original then
 		return
 	end
+	local look = Variants.Build(original, mushroomId, variant)
 	local area = model.PrimaryPart
 	local top = spot.Y
 	for _, part in ipairs(model:GetDescendants()) do
@@ -183,10 +190,12 @@ local function dress(model, mushroomId, spot, turn)
 	area.CFrame = origin * CFrame.new(0, height * scale / 2, 0)
 	model:SetAttribute("LookOrigin", origin)
 	model:SetAttribute("LookScale", scale)
+	look:Destroy()
 end
 
-local function grow(origin, zone, container, mushroomId)
+local function grow(origin, zone, container, mushroomId, variant)
 	local data = MushroomData[mushroomId]
+	local challenge, tier = Challenges.List[mushroomId], Variants.Get(mushroomId, variant)
 	local template = ReplicatedStorage.Assets.Mushrooms:FindFirstChild(data.ModelName)
 	if not template then
 		warn("[Spawner] Missing model " .. data.ModelName)
@@ -195,7 +204,7 @@ local function grow(origin, zone, container, mushroomId)
 
 	local quality = math.random()
 	local scale = data.MinSize + (data.MaxSize - data.MinSize) * quality
-	local spacing = data.GatherRadius or 1.5 * scale
+	local spacing = challenge and challenge.GatherRadius or 1.5 * scale
 	local spot = findSpot(origin, zone, container, spacing)
 	if not spot then
 		return
@@ -224,7 +233,7 @@ local function grow(origin, zone, container, mushroomId)
 	local stemBottom = stem.Position.Y - stem.Size.Y / 2
 	model:PivotTo(model:GetPivot() + Vector3.new(0, spot.Y - stemBottom - 0.15 * scale, 0))
 	paint(model, data)
-	dress(model, mushroomId, spot, turn)
+	dress(model, mushroomId, spot, turn, variant)
 	if data.Glow and model:GetAttribute("LookOrigin") then
 		local light = Instance.new("PointLight")
 		light.Color = data.CapColor
@@ -232,8 +241,9 @@ local function grow(origin, zone, container, mushroomId)
 		light.Parent = area
 	end
 
-	local value = math.floor(MushroomSpawner.Lerp(data.MinValue, data.MaxValue, quality) * zone.ValueMultiplier + 0.5)
+	local value = math.floor(MushroomSpawner.Lerp(data.MinValue, data.MaxValue, quality) * zone.ValueMultiplier * tier.Value + 0.5)
 	model:SetAttribute("MushroomId", mushroomId)
+	model:SetAttribute("Variant", variant)
 	model:SetAttribute("Value", value)
 	model:SetAttribute("Spacing", spacing)
 	-- Cedulky kreslí klient (Ui/Plates), původní z modelu nejsou potřeba.
@@ -252,7 +262,7 @@ local function grow(origin, zone, container, mushroomId)
 		taken = true
 		-- Poražený boss se u hráčů ještě efektně rozplácne (Ui/Shrooms).
 		if model:GetAttribute("MaxHP") and model:GetAttribute("LookOrigin") then
-			Remotes.Effect:FireAllClients("BossDown", { Id = mushroomId, Origin = model:GetAttribute("LookOrigin"), Scale = model:GetAttribute("LookScale") })
+			Remotes.Effect:FireAllClients("BossDown", { Id = mushroomId, Variant = variant, Origin = model:GetAttribute("LookOrigin"), Scale = model:GetAttribute("LookScale") })
 		end
 		model:SetAttribute("Gone", true)
 		for _, winner in ipairs(winners) do
@@ -269,43 +279,68 @@ local function grow(origin, zone, container, mushroomId)
 		return Economy.MeetsZone(player, zone) and Economy.MeetsLevel(player, mushroomId)
 	end
 
-	local function tryCollect(player)
-		if not taken and mayInteract(player) and not model:GetAttribute("Gone") and Economy.Collect(player, mushroomId, value) then
-			finish({ player })
+	-- Předá houbu hráči. share = jeho podíl na poraženém bossovi. Vrací cenu, nebo nil, když se nevešla do batohu.
+	local function award(player, share)
+		local lucky = math.random() < tier.Luck
+		if taken or not Economy.Collect(player, mushroomId, value, share ~= nil or (challenge and challenge.Kind == "Circle"), { Variant = variant, Lucky = lucky, Share = share }) then
+			return nil
 		end
+		local status = Auras.StatusOf(mushroomId)
+		if not share and status and not Auras.IsBad(status) and not challenge.Fail then
+			AuraService.Give(player, mushroomId) -- dobrý efekt je odměna
+		end
+		return math.floor(value * (share or 1) * (lucky and Variants.LuckyValue or 1) + 0.5)
 	end
 
-	local function getDetector()
+	local function getDetector(distance)
 		local detector = area:FindFirstChildOfClass("ClickDetector") or Instance.new("ClickDetector")
-		detector.MaxActivationDistance = CLICK_DISTANCE
+		detector.MaxActivationDistance = distance or PICK_DISTANCE
 		detector.Parent = area
 		return detector
 	end
 
-	for _, ability in ipairs(data.Abilities) do
-		if ability == "Clickable" then
-			getDetector().MouseClick:Connect(tryCollect)
-		elseif ability == "Touchable" then
-			area.Touched:Connect(function(hit)
-				local player = Players:GetPlayerFromCharacter(hit.Parent)
-				if player then
-					tryCollect(player)
-				end
-			end)
-		elseif ability == "ClickBoss" then
-			local hp = MushroomSpawner.Lerp(data.MinHP, data.MaxHP, quality)
-			model:SetAttribute("HP", hp)
-			model:SetAttribute("MaxHP", hp)
-			BossHandler.Setup(model, mushroomId, getDetector(), mayInteract, finish, groundAt)
-		elseif ability == "PlayerCountBoss" then
-			-- Spustí se až po vložení do světa, viz níže.
-			model:SetAttribute("Gather", true)
-		end
-	end
-
 	model.Parent = container
-	if model:GetAttribute("Gather") then
-		GatherHandler.Setup(model, mushroomId, data, spot, groundAt, mayInteract, finish)
+	if data.MinHP and not challenge then
+		local hp = math.floor(MushroomSpawner.Lerp(data.MinHP, data.MaxHP, quality) * tier.HP + 0.5)
+		model:SetAttribute("HP", hp)
+		model:SetAttribute("MaxHP", hp)
+		BossHandler.Setup(model, mushroomId, getDetector(CLICK_DISTANCE), mayInteract, finish, groundAt, award)
+	else
+		ChallengeHandler.Setup(model, mushroomId, {
+			Area = area,
+			Spot = spot,
+			Color = data.RarityColor,
+			GroundAt = groundAt,
+			MayInteract = mayInteract,
+			Detector = getDetector,
+			Award = award,
+			Win = finish,
+			-- Kam uskočí: pryč od hráče, na volné rovné místo ve stejné zóně.
+			FindSpot = function(from, threat)
+				local away = math.atan2(from.Z - threat.Z, from.X - threat.X)
+				for attempt = 1, 10 do
+					local angle = away + (math.random() - 0.5) * (1 + attempt * 0.35)
+					local distance = HOP_MIN + math.random() * (HOP_MAX - HOP_MIN)
+					local x, z = from.X + math.cos(angle) * distance, from.Z + math.sin(angle) * distance
+					local ground, normal = groundAt(x, z)
+					if ground and normal.Y >= MIN_FLATNESS and WorldMap.GrowingAreaAt(x, z) == zone and #workspace:GetPartBoundsInRadius(ground, 3, sceneryParams) == 0 then
+						return ground
+					end
+				end
+				return nil
+			end,
+			Move = function(target)
+				local before = model:GetAttribute("LookOrigin") or area.CFrame
+				local shift = target - spot
+				spot = target
+				for _, part in ipairs(model:GetDescendants()) do
+					if part:IsA("BasePart") then
+						part.CFrame += shift
+					end
+				end
+				model:SetAttribute("LookOrigin", before + shift)
+			end,
+		})
 	end
 
 	local function expire()
@@ -368,7 +403,7 @@ local function spawnFor(info, zone, container)
 		local hasPass = Economy.HasRarityPass(info.Player)
 		local id = MushroomSpawner.Choose(zone.Mushrooms, counts, info.Data.Upgrades, hasPass, math.random())
 		if id then
-			grow(info.Position, zone, container, id)
+			grow(info.Position, zone, container, id, Variants.Roll(info.Data.Upgrades, hasPass, math.random()))
 		end
 	end
 	return nearby < FAST_BELOW and FAST_COOLDOWN or Spawning.Zones[zone.Id].Mushrooms.Every

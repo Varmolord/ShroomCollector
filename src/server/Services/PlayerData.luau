@@ -18,6 +18,7 @@ local TEMPLATE = {
 	Level = 1,
 	Inventory = {}, -- [id houby] = { Count, Value }
 	Dex = {}, -- [id houby] = true
+	Variants = {}, -- [id houby .. číslo varianty] = true
 	Upgrades = {}, -- [id vylepšení] = úroveň
 	Owned = {}, -- [id zboží od Shelbyho] = true
 	Slime = 0, -- skleničky šnečího slizu
