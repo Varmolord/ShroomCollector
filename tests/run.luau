@@ -675,9 +675,26 @@ do
 		end
 	end
 	check("žádný strom nevisí ve vzduchu", floating == 0)
+	local landmarks = 0
+	for _, prop in props do
+		if prop.Asset == "Cabin" or prop.Asset == "Wagon" then
+			landmarks += 1
+			local at = prop.CFrame.Position
+			check(prop.Asset .. " stojí na rovném místě", math.abs(WorldMap.Height(at.X + 6, at.Z) - WorldMap.Height(at.X - 6, at.Z)) < 5)
+		end
+	end
+	check("sruby a kočáry jsou na mapě", landmarks >= 9)
 	check("les je hustý", forest > 900)
-	check("počet dílů je únosný", meshes < 9500 and kinds.BerryBush > 25)
+	check("počet dílů je únosný", meshes < 10500 and kinds.BerryBush > 25)
 	print("kulis:", #props, "z toho v lese:", forest, "dílů:", meshes, "dubů, buků, sekvojí:", kinds.Oak, kinds.Beech, kinds.Sequoia, "kmenů:", kinds.Log + kinds.Uprooted, "kořenů:", kinds.Roots, "ruin:", kinds.Ruin, "borůvek:", kinds.BerryBush)
+
+	-- Starší sada modelů nesmí stavbu rozbít v půlce.
+	local kept = storage:FindFirstChild("ShroomModels")
+	local group = kept.Cabin
+	group.Parent, warned = nil, nil
+	Builder.Build()
+	check("zastaralé modely se poznají předem", warned ~= nil and warned:find("older version") ~= nil and chunks == 0)
+	group.Parent = kept
 
 	local archive = Instance.new("Folder")
 	archive.Name = "OldMap"

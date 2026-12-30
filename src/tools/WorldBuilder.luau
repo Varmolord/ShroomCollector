@@ -16,6 +16,9 @@ local M = Enum.Material
 local rgb = Color3.fromRGB
 
 ---------------------------------------------------------------- modely z importu
+-- Kolize, které kopírují tvar: dá se vejít dovnitř nebo projít skrz.
+local PRECISE = { Cabin = true, Wagon = true, Ruin = true, Well = true, Roots = true, Uprooted = true, Fence = true }
+
 local function near(a, b)
 	return math.abs(a - b) <= 0.02 * math.max(a, b)
 end
@@ -109,6 +112,12 @@ function WorldBuilder.PrepareModels(source)
 			template:SetAttribute("Leaf", info.Leaf)
 			template:SetAttribute("Bark", info.Bark)
 			template:SetAttribute("Offset", CFrame.new(best.Position - asset.Origin) * best.Rotation)
+			if PRECISE[name] then
+				-- Nastavit to jde jen v editoru; když to verze Studia odmítne, zůstane kolize z importu.
+				pcall(function()
+					template.CollisionFidelity = Enum.CollisionFidelity.PreciseConvexDecomposition
+				end)
+			end
 			template.Parent = group
 		end
 		group.Parent = folder
@@ -117,36 +126,49 @@ function WorldBuilder.PrepareModels(source)
 end
 
 local function getModels()
+	local problem = nil
 	for _, place in ipairs({ workspace, ServerStorage, ReplicatedStorage }) do
 		for _, item in ipairs(place:GetChildren()) do
 			-- Pozná se podle počtu dílů, jméno po importu může být jakékoli.
-			if item:IsA("Model") and #collectMeshes(item) >= 100 and item.Name ~= "World" then
-				local models, problem = WorldBuilder.PrepareModels(item)
-				if not models then
-					return nil, "The imported model can't be used: " .. problem .. ". Import ShroomPack.glb again with default settings."
+			if item:IsA("Model") and #collectMeshes(item) >= 100 then
+				local models, reason = WorldBuilder.PrepareModels(item)
+				if models then
+					local old = ServerStorage:FindFirstChild("ShroomModels")
+					if old then
+						old:Destroy()
+					end
+					models.Parent = ServerStorage
+					item.Parent = nil
+					return models
 				end
-				local old = ServerStorage:FindFirstChild("ShroomModels")
-				if old then
-					old:Destroy()
-				end
-				models.Parent = ServerStorage
-				item.Parent = nil
-				return models
+				problem = reason -- starší import přeskočíme, vedle může být novější
 			end
 		end
 	end
 	local ready = ServerStorage:FindFirstChild("ShroomModels")
+	local outdated = problem ~= nil
 	if ready then
-		return ready
+		for name, asset in pairs(Manifest) do
+			local group = ready:FindFirstChild(name)
+			if not group or #group:GetChildren() ~= #asset.Parts then
+				outdated = true
+			end
+		end
+		if not outdated then
+			return ready
+		end
+	end
+	if outdated then
+		return nil, "The imported models are from an older version" .. (problem and " (" .. problem .. ")" or "") .. ". Delete them, then use File > Import with the current assets/ShroomPack.glb and run this again."
 	end
 	return nil, "Models not found. Use File > Import and choose assets/ShroomPack.glb first, then run this again."
 end
 
 ---------------------------------------------------------------- umístění modelu
 local MOSS, SNOW, STONE = "#6f8f3c", "#f2f8fc", "#8b8f92"
-local WALK_THROUGH = { Twigs = true, Pebbles = true, Pinecones = true, BerryBush = true, Acorn = true, Squirrel = true, Fern = true, Bush = true, Reeds = true, Lily = true, Bridge = true }
-local NO_SHADOW = { Twigs = true, Pebbles = true, Pinecones = true, Fern = true, Bush = true, Reeds = true, Lily = true, RockB = true }
-local GLOW = { ["#ffd37a"] = 18, ["#ff9a3d"] = 22 }
+local WALK_THROUGH = { Daisies = true, Tulips = true, Bells = true, Broadleaf = true, Tuft = true, DryTuft = true, GlowBloom = true, DryBush = true, Tumbleweed = true, Skull = true, Twigs = true, Pebbles = true, Pinecones = true, BerryBush = true, Acorn = true, Squirrel = true, Fern = true, Bush = true, Reeds = true, Lily = true, Bridge = true }
+local NO_SHADOW = { Daisies = true, Tulips = true, Bells = true, Broadleaf = true, Tuft = true, DryTuft = true, GlowBloom = true, Twigs = true, Pebbles = true, Pinecones = true, Fern = true, Bush = true, Reeds = true, Lily = true, RockB = true }
+local GLOW = { ["#8ff0e0"] = 9, ["#ffd37a"] = 18, ["#ff9a3d"] = 22 }
 
 -- Leaves = tři odstíny listí, Bark = kůra, ostatní klíče jsou konkrétní barvy modelu.
 -- Zóny bez Leaves nechávají stromům jejich přirozené barvy.
@@ -170,6 +192,7 @@ local PALETTES = {
 	},
 }
 local CAPS = { rgb(216, 88, 58), rgb(232, 137, 58), rgb(217, 79, 126), rgb(196, 62, 48), rgb(127, 91, 184) }
+local PETALS = { rgb(232, 90, 110), rgb(250, 246, 236), rgb(246, 196, 70), rgb(120, 110, 214), rgb(238, 140, 190), rgb(240, 128, 60) }
 local CRYSTALS = { rgb(120, 214, 232), rgb(196, 120, 232), rgb(246, 134, 178) }
 
 local function create(models, name, cframe, options)
@@ -204,7 +227,7 @@ local function create(models, name, cframe, options)
 				light.Color = item.Color
 				light.Range = GLOW[hex]
 				light.Parent = item
-			elseif name == "Crystal" then
+			elseif name == "Crystal" or name == "IceSpikes" then
 				item.Material = M.Glass
 				item.Transparency = 0.1
 			end
@@ -360,6 +383,24 @@ WorldBuilder.Assets = {
 	Fern = { Radius = 2.2, Scale = { 0.9, 1.6 } },
 	Bush = { Radius = 2.8, Scale = { 0.8, 1.5 } },
 	BerryBush = { Radius = 3.2, Scale = { 0.9, 1.2 } },
+	Daisies = { Radius = 1.6, Scale = { 0.8, 1.3 } },
+	Tulips = { Radius = 1.6, Scale = { 0.8, 1.3 } },
+	Bells = { Radius = 1.6, Scale = { 0.8, 1.3 } },
+	Broadleaf = { Radius = 2.2, Scale = { 0.8, 1.5 } },
+	Tuft = { Radius = 1.2, Scale = { 0.9, 1.6 } },
+	DryTuft = { Radius = 1.2, Scale = { 0.9, 1.6 } },
+	GlowBloom = { Radius = 1.6, Scale = { 0.8, 1.5 } },
+	IceSpikes = { Radius = 2.2, Scale = { 0.7, 1.7 } },
+	BarrelCactus = { Radius = 2.6, Scale = { 0.8, 1.6 } },
+	PearCactus = { Radius = 2.4, Scale = { 0.8, 1.5 } },
+	Saguaro = { Radius = 3.4, Scale = { 0.9, 1.5 } },
+	DryTree = { Radius = 3.4, Scale = { 0.95, 1.4 }, Tree = true }, -- uschlý strom
+	DryBush = { Radius = 2.2, Scale = { 0.8, 1.6 } },
+	Skull = { Radius = 3.5, Scale = { 0.8, 1.2 } },
+	Fence = { Radius = 7, Scale = { 0.9, 1.1 }, Lies = true },
+	Cabin = { Radius = 14, Scale = { 1, 1.1 } }, -- rozbitý srub
+	Wagon = { Radius = 13, Scale = { 1, 1.1 } }, -- starý kočár
+	Well = { Radius = 5, Scale = { 1, 1.1 } },
 	Twigs = { Radius = 1.8, Scale = { 0.8, 1.6 } },
 	Pebbles = { Radius = 1.8, Scale = { 0.7, 1.6 } },
 	Pinecones = { Radius = 1.4, Scale = { 0.8, 1.2 } },
@@ -384,49 +425,49 @@ local BIOMES = {
 		Giant = { Chance = 0.85, "Oak", "Oak", "Oak", "Beech", "Beech", "Beech", "Sequoia" },
 		Mid = { Chance = 0.62, "Linden", "Linden", "Walnut", "Walnut", "BirchA", "BirchB", "Spruce", "Spruce", "Pine", "Fir" },
 		Small = { Chance = 0.78, "ShroomA", "ShroomB", "Fern", "Fern", "Fern", "Bush", "Bush", "Bush", "BerryBush", "BerryBush", "RockA", "RockB", "Log", "Uprooted", "Stump", "Roots", "Ruin" },
-		Detail = { Chance = 0.6, "Twigs", "Twigs", "Twigs", "Pebbles", "Pebbles", "Pinecones", "Pinecones", "Fern", "Bush" },
+		Detail = { Chance = 0.75, "Twigs", "Twigs", "Pebbles", "Pebbles", "Pinecones", "Fern", "Bush", "Daisies", "Tulips", "Bells", "Broadleaf", "Broadleaf", "Tuft", "Tuft" },
 	},
 	Wilds = {
 		Giant = { Chance = 0.45, "Oak", "Beech", "Beech" },
 		Mid = { Chance = 0.35, "BirchA", "BirchB", "Larch", "Pine", "Spruce", "Linden" },
 		Small = { Chance = 0.24, "Fern", "Bush", "BerryBush", "RockA", "RockB", "Log", "Stump", "Roots" },
-		Detail = { Chance = 0.12, "Twigs", "Pebbles", "Pinecones" },
+		Detail = { Chance = 0.2, "Twigs", "Pebbles", "Daisies", "Tulips", "Bells", "Tuft", "Tuft" },
 	},
 	Frost = {
 		Giant = { Chance = 0 },
 		Mid = { Chance = 0.62, "SpruceSnow", "SpruceSnow", "SpruceSnow", "FirSnow", "FirSnow", "PineSnow" },
 		Small = { Chance = 0.2, "RockA", "RockB", "Log", "Stump" },
-		Detail = { Chance = 0.2, "Pebbles", "Pinecones", "Twigs" },
+		Detail = { Chance = 0.28, "Pebbles", "Pinecones", "Twigs", "IceSpikes" },
 	},
 	Canyon = {
 		Giant = { Chance = 0 },
-		Mid = { Chance = 0.32, "Cactus", "Cactus", "Acacia" },
-		Small = { Chance = 0.2, "RockA", "RockA", "RockB", "Ruin" },
-		Detail = { Chance = 0.2, "Pebbles" },
+		Mid = { Chance = 0.4, "Saguaro", "Saguaro", "Cactus", "PearCactus", "Acacia", "DryTree", "DryTree" },
+		Small = { Chance = 0.36, "BarrelCactus", "PearCactus", "DryBush", "DryBush", "RockA", "RockB", "Skull", "Fence" },
+		Detail = { Chance = 0.32, "DryTuft", "DryTuft", "DryBush", "Pebbles", "Twigs" },
 	},
 	Grove = {
 		Giant = { Chance = 0.45, "Oak", "Beech" },
 		Mid = { Chance = 0.3, "ShroomA", "ShroomB", "Crystal", "Willow" },
 		Small = { Chance = 0.35, "Crystal", "ShroomA", "ShroomB", "Fern", "Roots" },
-		Detail = { Chance = 0.2, "Pebbles", "Twigs", "Fern" },
+		Detail = { Chance = 0.2, "GlowBloom", "GlowBloom", "Broadleaf", "Fern", "Pebbles" },
 	},
 	Swamp = {
 		Giant = { Chance = 0.4, "Cypress" },
 		Mid = { Chance = 0.4, "Willow", "Willow", "DeadTree" },
 		Small = { Chance = 0.4, "Reeds", "Reeds", "Log", "Uprooted", "Roots", "Stump", "RockB", "Fern" },
-		Detail = { Chance = 0.2, "Twigs", "Twigs", "Pebbles" },
+		Detail = { Chance = 0.3, "Twigs", "Broadleaf", "Tuft", "Tuft", "Bells" },
 	},
 	Blossom = {
 		Giant = { Chance = 0.12, "Beech" },
 		Mid = { Chance = 0.6, "Cherry", "Cherry", "Cherry", "BirchA" },
 		Small = { Chance = 0.25, "Bush", "Bush", "RockB", "Log" },
-		Detail = { Chance = 0.2, "Twigs", "Pebbles", "Bush" },
+		Detail = { Chance = 0.2, "Daisies", "Tulips", "Tulips", "Bells", "Tuft", "Bush" },
 	},
 	Volcano = {
 		Giant = { Chance = 0.12, "Oak" },
 		Mid = { Chance = 0.4, "DeadTree", "Spire", "Pine" },
 		Small = { Chance = 0.25, "RockA", "RockB", "Stump", "Log" },
-		Detail = { Chance = 0.2, "Pebbles", "Twigs" },
+		Detail = { Chance = 0.25, "Pebbles", "Twigs", "DryBush", "DryTuft" },
 	},
 	Starfall = {
 		Giant = { Chance = 0 },
@@ -434,6 +475,15 @@ local BIOMES = {
 		Small = { Chance = 0.25, "Crystal", "RockA", "RockB" },
 		Detail = { Chance = 0.2, "Pebbles" },
 	},
+}
+
+-- Větší místa k objevování. Umístí se jako první, na nejrovnější plácek, který se v zóně najde.
+local LANDMARKS = {
+	{ Zone = "Canyon", "Cabin", "Wagon", "Well", "Cabin", "Wagon" },
+	{ Zone = "Forest", "Cabin", "Ruin", "Wagon", "Well", "Cabin", "Ruin", "Wagon", "Cabin", "Ruin" },
+	{ Zone = "Frost", "Cabin" },
+	{ Zone = "Swamp", "Cabin", "Wagon" },
+	{ Zone = "Blossom", "Well", "Wagon" },
 }
 
 -- Seznam všeho, co se má rozmístit. Cesty, vesnice, stánky, tábor i voda zůstávají volné.
@@ -482,6 +532,54 @@ function WorldBuilder.PlanProps(random)
 		table.insert(props, { Asset = asset, Biome = biome, CFrame = cframe * CFrame.new(0, -0.3 * scale, 0), Scale = scale })
 	end
 
+	-- Je místo volné od cest, vesnice, stánků, tábora a mostů?
+	local function isOpen(x, z, space)
+		if x * x + z * z < (WorldMap.HubRadius + space + 2) ^ 2 or WorldMap.Path(x, z) < space + 6 then
+			return false
+		end
+		local function clear(place, distance)
+			return (x - place.X) ^ 2 + (z - place.Z) ^ 2 > (distance + space) ^ 2
+		end
+		for _, stand in ipairs(WorldMap.Stands) do
+			if not clear(stand, 15) then
+				return false
+			end
+		end
+		for _, bridge in ipairs(WorldMap.Bridges) do
+			if not clear(bridge.From, 9) or not clear(bridge.To, 9) then
+				return false
+			end
+		end
+		return clear(WorldMap.QuestCamp, 20)
+	end
+
+	for _, group in ipairs(LANDMARKS) do
+		for _, zone in ipairs(WorldMap.Zones) do
+			if zone.Id == group.Zone then
+				for _, asset in ipairs(group) do
+					local space = WorldBuilder.Assets[asset].Radius
+					local best, bestScore = nil, math.huge
+					for _ = 1, 60 do
+						local angle = random:NextNumber(0, math.pi * 2)
+						local distance = math.sqrt(random:NextNumber()) * (zone.Radius - space - 6)
+						local x, z = zone.X + math.cos(angle) * distance, zone.Z + math.sin(angle) * distance
+						local low, high = math.huge, -math.huge
+						for _, offset in ipairs({ { 0, 0 }, { 8, 0 }, { -8, 0 }, { 0, 8 }, { 0, -8 } }) do
+							local height = WorldMap.Height(x + offset[1], z + offset[2])
+							low, high = math.min(low, height), math.max(high, height)
+						end
+						if low > WorldMap.WaterLevel + 2 and high - low < bestScore and isOpen(x, z, space) and isFree(x, z, space * 3) then
+							best, bestScore = { x, (low + high) / 2, z }, high - low
+						end
+					end
+					if best then
+						place(asset, zone.Id, best[1], best[2], best[3])
+					end
+				end
+			end
+		end
+	end
+
 	-- Na svahu se strom usadí podle nejnižšího místa pod kmenem, aby nevisel ve vzduchu.
 	local function lowestAround(x, z, height)
 		for _, offset in ipairs({ { 2.5, 0 }, { -2.5, 0 }, { 0, 2.5 }, { 0, -2.5 } }) do
@@ -505,17 +603,7 @@ function WorldBuilder.PlanProps(random)
 					local asset = options[math.min(#options, math.floor(pick * #options) + 1)]
 					if asset and roll < options.Chance then
 						local space = WorldBuilder.Assets[asset].Radius
-						local free = radius > WorldMap.HubRadius + space + 2 and WorldMap.Path(x, z) > space + 6
-						for _, stand in ipairs(WorldMap.Stands) do
-							free = free and Vector3.new(x - stand.X, 0, z - stand.Z).Magnitude > 15 + space
-						end
-						local camp = WorldMap.QuestCamp
-						free = free and Vector3.new(x - camp.X, 0, z - camp.Z).Magnitude > 20 + space
-						for _, bridge in ipairs(WorldMap.Bridges) do
-							for _, finish in ipairs({ bridge.From, bridge.To }) do
-								free = free and Vector3.new(x - finish.X, 0, z - finish.Z).Magnitude > 9 + space
-							end
-						end
+						local free = isOpen(x, z, space)
 						if free then
 							local height = WorldMap.Height(x, z)
 							local slope = math.max(math.abs(WorldMap.Height(x + 3, z) - height), math.abs(WorldMap.Height(x, z + 3) - height))
@@ -630,7 +718,7 @@ local function makeHarvestable(model)
 	CollectionService:AddTag(model, "BerryBush")
 end
 
--- Veverka a žalud: předlohy, ze kterých si je hra za běhu kopíruje.
+-- Veverka, žalud a kutálející se keř: předlohy, ze kterých si je hra za běhu kopíruje.
 local function buildCreatures(models)
 	local old = ReplicatedStorage:FindFirstChild("Creatures")
 	if old then
@@ -638,7 +726,7 @@ local function buildCreatures(models)
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "Creatures"
-	for _, name in ipairs({ "Squirrel", "Acorn" }) do
+	for _, name in ipairs({ "Squirrel", "Acorn", "Tumbleweed" }) do
 		local model = create(models, name, CFrame.new(), { Parent = folder })
 		local base = part(model, { Name = "Base", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
 		model.PrimaryPart = base
@@ -774,6 +862,7 @@ function WorldBuilder.Build()
 	for index, prop in ipairs(props) do
 		local colors = table.clone(PALETTES[prop.Biome] or PALETTES.Forest)
 		colors["#d8583a"] = CAPS[random:NextInteger(1, #CAPS)]
+		colors["#e86a8a"] = PETALS[random:NextInteger(1, #PETALS)]
 		colors["#78d6e8"] = CRYSTALS[random:NextInteger(1, #CRYSTALS)]
 		local model = create(models, prop.Asset, prop.CFrame, {
 			Scale = prop.Scale,
