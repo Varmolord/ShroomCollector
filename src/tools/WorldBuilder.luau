@@ -7,8 +7,11 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
-local WorldMap = require(ReplicatedStorage.Modules.WorldMap:Clone())
-local FruitModels = require(ReplicatedStorage.Modules.FruitModels:Clone())
+-- Kopie celé složky, aby Studio nepoužilo starší verzi, kterou má v paměti.
+local Modules = ReplicatedStorage.Modules:Clone()
+local WorldMap = require(Modules.WorldMap)
+local FruitModels = require(Modules.FruitModels)
+local Traders = require(Modules.Traders)
 local Manifest = require(ServerStorage.ModelManifest:Clone())
 
 local WorldBuilder = {}
@@ -34,9 +37,16 @@ local function findFrame(parts)
 		end
 	end
 	for _, origin in ipairs(cubes) do
-		for _, first in ipairs(cubes) do
-			for _, second in ipairs(cubes) do
-				if origin ~= first and origin ~= second and first ~= second then
+		-- Zkoušejí se jen krychle stejné velikosti, malých krychliček je v balíčku spousta.
+		local same = {}
+		for _, item in ipairs(cubes) do
+			if item ~= origin and near(item.Size.X, origin.Size.X) and near((item.CFrame.Position - origin.CFrame.Position).Magnitude, origin.Size.X * 50) then
+				table.insert(same, item)
+			end
+		end
+		for _, first in ipairs(same) do
+			for _, second in ipairs(same) do
+				if first ~= second then
 					local x, z = first.CFrame.Position - origin.CFrame.Position, second.CFrame.Position - origin.CFrame.Position
 					local size = origin.Size.X
 					if
@@ -118,6 +128,8 @@ function WorldBuilder.PrepareModels(source)
 			template:SetAttribute("Bark", info.Bark)
 			template:SetAttribute("Joint", info.Joint)
 			template:SetAttribute("Glow", info.Glow)
+			template:SetAttribute("Skin", info.Skin)
+			template:SetAttribute("Clear", info.Clear)
 			template:SetAttribute("Offset", CFrame.new(best.Position - asset.Origin) * best.Rotation)
 			if PRECISE[name] then
 				-- Nastavit to jde jen v editoru; když to verze Studia odmítne, zůstane kolize z importu.
@@ -240,6 +252,13 @@ local function create(models, name, cframe, options)
 			elseif name == "Crystal" or name == "IceSpikes" then
 				item.Material = M.Glass
 				item.Transparency = 0.1
+			end
+			if item:GetAttribute("Clear") then
+				item.Transparency = item:GetAttribute("Clear")
+				item.CastShadow = false
+			end
+			if Traders.IsLoose(item:GetAttribute("Joint")) then
+				item.Transparency = 1 -- na místo ji dá až animace
 			end
 			item.Parent = model
 			model.PrimaryPart = model.PrimaryPart or item
@@ -829,7 +848,7 @@ local function buildMushrooms(models)
 end
 
 -- Modely, které UI ukazuje jako 3D ikony (Ui/Icons).
-local ICONS = { "ShroomA", "ShroomB", "Coin", "CoinPouch", "CoinSack", "Acorn", "Squirrel", "Merchant", "QuestMaster", "Trader", "Stall", "ArrowSign" }
+local ICONS = { "ShroomA", "ShroomB", "Coin", "CoinPouch", "CoinSack", "Acorn", "Squirrel", "Merchant", "QuestMaster", "Trader", "Stall", "ArrowSign", "TraderFrost", "TraderCanyon", "TraderGrove", "TraderSwamp", "TraderBlossom", "TraderVolcano", "TraderStarfall" }
 local function buildIcons(models)
 	local old = ReplicatedStorage:FindFirstChild("Icons")
 	if old then
@@ -839,13 +858,32 @@ local function buildIcons(models)
 	folder.Name = "Icons"
 	local names = table.clone(ICONS)
 	for name in pairs(Manifest) do
-		if name:sub(1, 4) == "Icon" or name:sub(1, 4) == "Mini" then
+		if name:sub(1, 4) == "Icon" or name:sub(1, 4) == "Mini" or name:sub(1, 4) == "Pack" then
 			table.insert(names, name)
 		end
 	end
 	for _, name in ipairs(names) do
 		for _, item in ipairs(create(models, name, CFrame.new(), { Parent = folder }):GetChildren()) do
 			item.CanCollide, item.CanQuery, item.CanTouch = false, false, false
+			if Traders.IsLoose(item:GetAttribute("Joint")) then
+				item:Destroy()
+			end
+		end
+	end
+	folder.Parent = ReplicatedStorage
+end
+
+-- Batohy, které server připíná hráčům na záda.
+local function buildBackpacks(models)
+	local old = ReplicatedStorage:FindFirstChild("Backpacks")
+	if old then
+		old:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Backpacks"
+	for name in pairs(Manifest) do
+		if name:sub(1, 4) == "Pack" then
+			create(models, name, CFrame.new(), { Parent = folder })
 		end
 	end
 	folder.Parent = ReplicatedStorage
@@ -914,12 +952,44 @@ local function createNpc(models, name, cframe, scale, parent)
 	CollectionService:AddTag(model, "Npc")
 end
 
-local function buildStand(models, parent, stand)
-	local at = CFrame.new(stand.X, WorldMap.Height(stand.X, stand.Z), stand.Z) * CFrame.Angles(0, math.rad(stand.Yaw) + math.pi, 0)
+-- Stánek místního obchodníka zóny. Projít se jím nedá díky jednoduchým neviditelným kvádrům.
+local function buildMarket(models, parent, stand, at)
+	local info = Traders.List[stand.Zone]
 	local model = Instance.new("Model")
 	model.Name = "SellStand"
+	model:SetAttribute("Zone", stand.Zone)
+	local market = create(models, "Market" .. stand.Zone, at, { Parent = model })
+	local who = create(models, "Trader" .. stand.Zone, at, { Parent = model })
+	for _, item in ipairs(market:GetChildren()) do
+		item.CanCollide, item.CanTouch, item.CanQuery = false, false, false
+	end
+	for _, item in ipairs(who:GetChildren()) do
+		item.CanCollide, item.CanTouch, item.CanQuery, item.CastShadow = false, false, false, item.Transparency < 1
+	end
+	for _, solid in ipairs(info.Solid) do
+		part(model, { Name = "Solid", Size = solid[1], CFrame = at * CFrame.new(solid[2]), Transparency = 1 })
+	end
+	who:SetAttribute("Zone", stand.Zone)
+	who:SetAttribute("Origin", at)
+	CollectionService:AddTag(who, "ZoneTrader")
+	prompt(model, at * CFrame.new(0, 3.6, 5), Vector3.new(8, 2, 2), "SellPrompt", "Sell mushrooms", info.Name)
+	model.Parent = parent
+end
+
+local function buildStand(models, parent, stand)
+	local at = CFrame.new(stand.X, WorldMap.Height(stand.X, stand.Z), stand.Z) * CFrame.Angles(0, math.rad(stand.Yaw) + math.pi, 0)
+	if stand.Zone ~= Traders.Village then
+		buildMarket(models, parent, stand, at)
+		return
+	end
+	local model = Instance.new("Model")
+	model.Name = "SellStand"
+	model:SetAttribute("Zone", stand.Zone)
 	create(models, "Stall", at, { Parent = model })
-	part(model, { Name = "Step", Size = Vector3.new(6, 1.2, 4), CFrame = at * CFrame.new(0, 0.6, -0.4), Color = rgb(138, 95, 63) })
+	for _, item in ipairs(create(models, "Bench", at, { Parent = model }):GetChildren()) do
+		item.CanCollide, item.CanTouch, item.CanQuery = false, false, false
+	end
+	part(model, { Name = "Step", Size = Vector3.new(11, 1.2, 4), CFrame = at * CFrame.new(0, 0.6, -0.4), Color = rgb(138, 95, 63) })
 	createNpc(models, "Merchant", at * CFrame.new(0, 1.15, -0.2), 1, model)
 	prompt(model, at * CFrame.new(0, 3.5, 4), Vector3.new(8, 2, 2), "SellPrompt", "Sell mushrooms", "Mr. Porcini")
 	model.Parent = parent
@@ -946,7 +1016,8 @@ local function buildBridge(models, parent, bridge)
 	local at = CFrame.lookAt((from + to) / 2, to) * CFrame.Angles(0, math.rad(90), 0)
 	local model = create(models, "Bridge", at, { Parent = parent })
 	-- Rovná neviditelná deska, aby se po mostě chodilo hladce.
-	part(model, { Name = "Floor", Size = Vector3.new(WorldMap.BridgeLength + 1, 1, 7.6), CFrame = at * CFrame.new(0, -0.5, 0), Transparency = 1 })
+	local floor = part(model, { Name = "Floor", Size = Vector3.new(WorldMap.BridgeLength + 1, 1, 7.6), CFrame = at * CFrame.new(0, -0.5, 0), Transparency = 1 })
+	CollectionService:AddTag(floor, "BridgeFloor") -- po něm běží šipky cesty (Ui/Guide)
 end
 
 -- Text namalovaný na desce cedule, z obou stran.
@@ -1122,6 +1193,7 @@ function WorldBuilder.Build()
 	buildCreatures(models)
 	buildIcons(models)
 	buildMushrooms(models)
+	buildBackpacks(models)
 	buildVillage(models, places, random)
 	for _, stand in ipairs(WorldMap.Stands) do
 		buildStand(models, places, stand)

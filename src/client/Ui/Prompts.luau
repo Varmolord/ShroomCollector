@@ -5,7 +5,9 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
-local Items = require(game:GetService("ReplicatedStorage"):WaitForChild("Modules"):WaitForChild("Items"))
+local Modules = game:GetService("ReplicatedStorage"):WaitForChild("Modules")
+local Sale = require(Modules:WaitForChild("Sale"))
+local Traders = require(Modules:WaitForChild("Traders"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local Prompts = {}
@@ -15,18 +17,23 @@ local GAMEPAD = { ButtonX = "X", ButtonY = "Y", ButtonA = "A", ButtonB = "B" }
 
 local state = nil
 
-function Prompts.Update(newState)
-	state = newState
+-- Co by hráč u tohohle stánku právě teď prodal.
+local function saleAt(prompt)
+	local stand = prompt:FindFirstAncestor("SellStand")
+	local zone = stand and stand:GetAttribute("Zone") or Traders.Village
+	return Sale.Of(state and state.Inventory or {}, state and state.Quest, "Mushrooms", zone)
 end
 
-local function sellValue()
-	local value = 0
-	for id, entry in pairs(state and state.Inventory or {}) do
-		if Items.IsMushroom(id) then
-			value += entry.Value
-		end
+-- Kdo nemá co prodat, tomu se prodej vůbec nenabízí.
+local function refreshStands()
+	for _, prompt in ipairs(CollectionService:GetTagged("SellPrompt")) do
+		prompt.Enabled = saleAt(prompt).Count > 0
 	end
-	return math.floor(value * (state and state.SellMultiplier or 1) + 0.5)
+end
+
+function Prompts.Update(newState)
+	state = newState
+	refreshStands()
 end
 
 function Prompts.Draw(prompt, inputType)
@@ -51,13 +58,18 @@ function Prompts.Draw(prompt, inputType)
 	end
 	Theme.Label({ Text = caption, TextColor3 = Theme.Ink, TextSize = #caption > 1 and 17 or 25, Center = true, Size = UDim2.new(1, 0, 1, -5), ZIndex = 3, Parent = key })
 	Theme.Label({ Name = "Action", LayoutOrder = 2, Text = prompt.ActionText, TextSize = 21, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Parent = pill })
-	if CollectionService:HasTag(prompt, "SellPrompt") and sellValue() > 0 then
-		Theme.Pill({ LayoutOrder = 3, Parent = pill }, { Icon = "Coin", Text = Theme.Number(sellValue()), TextSize = 21, Height = 40, Color = Theme.Coin })
+	if CollectionService:HasTag(prompt, "SellPrompt") then
+		local value = math.floor(saleAt(prompt).Value * (state and state.SellMultiplier or 1) + 0.5)
+		Theme.Pill({ LayoutOrder = 3, Parent = pill }, { Icon = "Coin", Text = Theme.Number(value), TextSize = 21, Height = 40, Color = Theme.Coin })
 	end
 	return gui, pill, fill
 end
 
 function Prompts.Start()
+	CollectionService:GetInstanceAddedSignal("SellPrompt"):Connect(function()
+		task.defer(refreshStands)
+	end)
+	refreshStands()
 	-- Všechny nápovědy ve hře se přepnou na vlastní vzhled, i ty, které se teprve objeví.
 	local function restyle(item)
 		if item:IsA("ProximityPrompt") then

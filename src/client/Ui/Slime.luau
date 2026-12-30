@@ -1,5 +1,6 @@
 -- Šnečí sliz: zelená stopa za každým, kdo právě klouže, a odpočet pro místního hráče.
 local Players = game:GetService("Players")
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
 
 local Slime = {}
 
@@ -43,6 +44,7 @@ function Slime.Start(onTick)
 				end
 				if left > 0 and root and not trails[player] then
 					trails[player] = createTrail(root)
+					Sounds.At("SlimeUse", root.Position)
 				end
 				if player == Players.LocalPlayer then
 					onTick(math.max(0, left))

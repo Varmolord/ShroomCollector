@@ -1,4 +1,7 @@
 import { T, R, seed, mesh, at, G, lathe, ico, box, cyl, limb, shroom, mat } from './lib.js';
+import { SHROOMS } from './shrooms.js';
+// Skutečná houba ze hry, zvětšená na výšku k.
+export const good = (id, k, x, y, z, ry = 0) => { const m = SHROOMS['Mush' + id](), b = new T.Box3().setFromObject(m).getSize(new T.Vector3()); m.scale.setScalar(k / Math.max(b.y, b.x * .85)); return at(G(m), x, y, z, 0, ry); };
 // Kloub: díly uvnitř se při exportu oddělí, aby se jimi dalo ve hře hýbat (viz NpcRigs.luau).
 const J = (name, ...c) => { const g = G(...c); g.userData.joint = name; return g; };
 const WOOD = '#8a5f3f', DARK = '#5f4230', LIGHT = '#c99a66', CREAM = '#f1e3c6', MOSS = '#6f8f3c', BRASS = '#d9a441';
@@ -50,18 +53,34 @@ export function stall() { seed(5); const g = new T.Group();
   g.add(limb([-6.2, 8.5, 3.9], [6.2, 8.6, 3.9], .22, .2, WOOD), limb([-6.2, 10.6, -2.1], [6.2, 10.5, -2.1], .22, .2, WOOD));
   const n = 9, w = 13 / n; for (let i = 0; i < n; i++) { const c = i % 2 ? CREAM : '#3f7d55', x = -6.5 + w * (i + .5); g.add(at(box(w, .14, 7.1, c, .05), x, 9.75, 1.1, .3), ); const f = mesh(new T.CylinderGeometry(w / 2, w / 2, .13, 8, 1, false, 0, Math.PI), c); g.add(at(f, x, 8.63, 4.55, Math.PI / 2 , Math.PI / 2, 0)); }
   // visící cedule s mincí
-  const sg = new T.Group(); sg.add(at(box(5, 1.9, .3, '#9a6c48', .06), 0, 0, 0), at(box(5.3, .2, .42, DARK, .03), 0, .98, 0), at(box(5.3, .2, .42, DARK, .03), 0, -.98, 0), at(cyl(.62, .62, .2, 10, '#ffc94a', 0, { metalness: .3, roughness: .4 }), 1.45, 0, .2, Math.PI / 2), at(shroom(.36, '#c8442f', CREAM, 0, true), -1.45, -.72, .3), at(box(.95, .18, .16, CREAM, 0), -.05, 0, .2), at(box(.42, .16, .16, CREAM, 0), .3, .14, .2, 0, 0, -.75), at(box(.42, .16, .16, CREAM, 0), .3, -.14, .2, 0, 0, .75));
+  const sg = new T.Group(); sg.add(at(box(5, 1.9, .3, '#9a6c48', .06), 0, 0, 0), at(box(5.3, .2, .42, DARK, .03), 0, .98, 0), at(box(5.3, .2, .42, DARK, .03), 0, -.98, 0), at(cyl(.62, .62, .2, 10, '#ffc94a', 0, { metalness: .3, roughness: .4 }), 1.45, 0, .2, Math.PI / 2), good('Red', 1.5, -1.45, -.72, .25), at(box(.95, .18, .16, CREAM, 0), -.05, 0, .2), at(box(.42, .16, .16, CREAM, 0), .3, .14, .2, 0, 0, -.75), at(box(.42, .16, .16, CREAM, 0), .3, -.14, .2, 0, 0, .75));
   g.add(at(sg, 0, 11.6, 1.2, -.06), limb([-1.9, 9.6, 1.1], [-1.9, 11.2, 1.1], .13, .13, DARK), limb([1.9, 9.6, 1.1], [1.9, 11.2, 1.1], .13, .13, DARK));
   // lucerny
   for (const x of [-4.5, 4.5]) { g.add(limb([x, 8.4, 3.95], [x, 7.3, 4], .05, .05, '#3b3230'), at(cyl(.2, .55, .35, 6, '#3b3230', 0), x, 7.2, 4), at(cyl(.4, .36, .75, 6, '#ffd37a', 0, { emissive: '#ffae3d', emissiveIntensity: 1.6 }), x, 6.68, 4), at(cyl(.48, .48, .14, 6, '#3b3230', 0), x, 6.25, 4)); const l = new T.PointLight('#ffb35c', 14, 12); l.position.set(x, 6.4, 5); g.add(l); }
-  // zboží na pultu
-  const tray = (x, cols) => { g.add(at(box(2.3, .5, 1.6, LIGHT, .04), x, 3, 3.5)); cols.forEach((c, i) => g.add(at(shroom(.26, c, CREAM, R(-.2, .2), i % 2 == 0), x - .7 + (i % 3) * .7, 3.15, 3.15 + Math.floor(i / 3) * .7, 0, R(0, 6)))); };
-  tray(-4.1, ['#c8442f', '#c8442f', '#c49a6c', '#c8442f', '#c49a6c', '#c8442f']); tray(4.2, ['#5cc4e0', '#ffc428', '#5cc4e0', '#f29ac0', '#5cc4e0', '#ffc428']);
+  // houby na pultu, prkénko a hrnec jsou zvlášť (bench), aby s nimi Mr. Porcini mohl pracovat
   // bedny, sud, pytel mincí
   const crate = (x, z, r, k = 1) => { const c = G(at(box(2.2, 2, 2.2, WOOD, .04), 0, 1, 0)); for (const y of [.25, 1.75]) c.add(at(box(2.34, .34, 2.34, LIGHT, .03), 0, y, 0)); c.scale.setScalar(k); return at(c, x, 0, z, 0, r); };
-  g.add(crate(7.6, 2.4, .35), crate(7.9, 4.9, -.3, .75)); for (let i = 0; i < 4; i++) g.add(at(shroom(.42, ['#7a2ca0', '#c8442f', '#e8893a', '#c49a6c'][i], CREAM, R(-.3, .3)), 7.1 + (i % 2) * .9, 1.8, 1.9 + Math.floor(i / 2) * .9, 0, i));
-  g.add(at(lathe([[0, 0], [1, 0], [1.3, 1.1], [1.05, 2.3], [0, 2.3]], 9, WOOD, .04), -7.5, 0, 3.2)); for (const y of [.55, 1.75]) g.add(at(mesh(new T.TorusGeometry(1.2, .1, 4, 9), '#4b4446'), -7.5, y, 3.2, Math.PI / 2)); g.add(at(shroom(.7, '#e8893a', CREAM, .12), -7.5, 2.1, 3.2));
+  g.add(crate(7.6, 2.4, .35), crate(7.9, 4.9, -.3, .75)); for (let i = 0; i < 4; i++) g.add(good(['Red', 'Moss', 'Button', 'Red'][i], 1.5, 7.1 + (i % 2) * .95, 1.9, 1.95 + Math.floor(i / 2) * .95, i));
+  g.add(at(lathe([[0, 0], [1, 0], [1.3, 1.1], [1.05, 2.3], [0, 2.3]], 9, WOOD, .04), -7.5, 0, 3.2)); for (const y of [.55, 1.75]) g.add(at(mesh(new T.TorusGeometry(1.2, .1, 4, 9), '#4b4446'), -7.5, y, 3.2, Math.PI / 2)); g.add(good('Honey', 2.7, -7.5, 2.2, 3.2));
   g.add(at(lathe([[0, 0], [.9, 0], [1.05, .7], [.45, 1.5], [.65, 1.85]], 8, '#b99566', .08), -5.9, 0, 5.6)); for (let i = 0; i < 6; i++) g.add(at(cyl(.3, .3, .1, 9, '#ffc94a', 0, { metalness: .4, roughness: .35 }), -5.2 + R(-.5, .9), -.42 + i * .02, 6.4 + R(-.5, .5), R(-.3, .3), 0, R(-.3, .3)));
+  return g; }
+
+// Pracovní pult Mr. Porciniho. Každý kloub stojí na svém místě, hýbe s ním Ui/Porcini.luau (stejná čísla má v HOME).
+export function bench() { seed(601); const g = new T.Group(), IRON = '#4b4a52', C = Math.cos, S = Math.sin;
+  [['Red', 1.45], ['Honey', 1.25], ['Morel', 1.6], ['Button', 1.05], ['Moss', 1.3], ['Golden', 1.7]].forEach(([id, k], i) => g.add(J('Good' + (i + 1), good(id, k, [-4.8, -3.85, -2.9, 2.95, 3.95, 4.9][i], 2.76, 3.3, i * .7))));
+  g.add(J('Board', at(box(1.6, .16, 1.25, '#e0b67c', .02), -1.2, 2.84, 3.4), at(box(1.62, .1, .16, '#b98a5e', .01), -1.2, 2.84, 2.85)));
+  g.add(J('Knife', at(box(.09, .34, 1, '#dfe5ea', .01, { metalness: .4, roughness: .4 }), -.15, 2.94, 3.65), at(box(.15, .24, .62, '#5e3726', .01), -.15, 2.94, 2.85)));
+  g.add(J('Fresh', good('Morel', 1.3, -1.2, 2.92, 3.4)));
+  for (let i = 0; i < 6; i++) g.add(J('Piece' + i, at(cyl(.2, .2, .1, 7, i % 2 ? '#e9d3a4' : '#b98452', .02), 0, 0, 0)));
+  // kamínka s hrncem
+  g.add(at(cyl(.82, .95, .42, 8, '#8b8f92', .05), 1.6, 2.96, 3.35)); for (let i = 0; i < 5; i++) { const a = i * 1.257 + .5; g.add(at(mesh(new T.ConeGeometry(.15, .34, 5), i % 2 ? '#ffb52e' : '#ff7a2e', { emissive: '#ff8a2e', emissiveIntensity: 1.2 }), 1.6 + C(a) * .72, 3.24, 3.35 + S(a) * .72)); }
+  g.add(J('Pot', at(lathe([[0, 0], [.7, 0], [.95, .35], [.9, .85], [.98, .95], [.84, .95], [.78, .6], [0, .6]], 11, IRON, .02), 1.6, 3.26, 3.35), ...[-1, 1].map(d => at(mesh(new T.TorusGeometry(.2, .06, 4, 8), IRON), 1.6 + d * 1.02, 3.95, 3.35)), at(cyl(.8, .8, .06, 11, '#d98a4e', 0), 1.6, 4.02, 3.35)));
+  g.add(J('Lid', at(lathe([[0, .3], [.45, .24], [.98, 0], [.96, -.06], [0, -.02]], 11, '#6d6c78', .02), 1.6, 4.26, 3.35), at(ico(.17, '#d9a441', 0, 1), 1.6, 4.64, 3.35)));
+  g.add(J('Ladle', limb([0, 0, 0], [0, 1.75, 0], .07, .06, '#a9713f', 5, .01), at(mesh(new T.SphereGeometry(.26, 8, 5, 0, Math.PI * 2, 1.4, 1.75), '#a9713f'), 0, .02, .1)));
+  g.add(J('Bowl', at(lathe([[0, 0], [.3, 0], [.6, .42], [.52, .42], [.45, .3], [0, .3]], 10, '#3f7d55', .01), 0, 0, 0), at(cyl(.5, .5, .05, 10, '#d98a4e', 0), 0, .36, 0)));
+  g.add(J('Cloth', at(box(.75, .1, .6, '#c8442f', .07), 0, 0, 0), at(box(.75, .11, .16, CREAM, .05), 0, 0, .1)));
+  for (let i = 0; i < 5; i++) g.add(J('Steam' + i, at(ico(.3, '#ffffff', .1, 1, { transparent: true, opacity: .5 }), 0, 0, 0)));
+  for (let i = 0; i < 5; i++) g.add(J('Shine' + i, at(ico(.13, '#ffe27a', 0, 0, { emissive: '#ffd75e', emissiveIntensity: 1.2 }), 0, 0, 0)));
   return g; }
 
 // ---- Shelby: šnek, který nosí krámek na ulitě (čelem k +Z) ----

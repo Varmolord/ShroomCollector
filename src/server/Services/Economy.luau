@@ -9,6 +9,9 @@ local Gamepasses = require(Modules:WaitForChild("Gamepasses"))
 local Items = require(Modules:WaitForChild("Items"))
 local Progression = require(Modules:WaitForChild("Progression"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
+local Quests = require(Modules:WaitForChild("Quests"))
+local Sale = require(Modules:WaitForChild("Sale"))
+local Traders = require(Modules:WaitForChild("Traders"))
 local TraderGoods = require(Modules:WaitForChild("TraderGoods"))
 local Upgrades = require(Modules:WaitForChild("Upgrades"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
@@ -21,6 +24,12 @@ local dirty = {}
 local listeners = {}
 local rarityPass = {}
 local lastPopup = {}
+local flushed = {}
+
+-- Zavolá se vždy, když se hráči něco změnilo (batoh na zádech).
+function Economy.OnFlush(listener)
+	table.insert(flushed, listener)
+end
 
 -- Události pro úkoly: "Collect", "Boss", "Enemy", "Discover" a "Earn".
 function Economy.OnEvent(listener)
@@ -77,6 +86,10 @@ function Economy.Snapshot(player)
 	if not data then
 		return nil
 	end
+	local quest = data.Quests.Active
+	if quest then
+		quest.Progress = Quests.Progress(quest, data.Inventory)
+	end
 	return {
 		Coins = data.Coins,
 		XP = data.XP,
@@ -108,6 +121,9 @@ function Economy.Flush()
 			end
 			player:SetAttribute("SpeedBonus", Progression.SpeedBonus(data.Upgrades))
 			Remotes.State:FireClient(player, Economy.Snapshot(player))
+			for _, listener in ipairs(flushed) do
+				listener(player)
+			end
 		end
 	end
 end
@@ -194,14 +210,16 @@ function Economy.Collect(player, mushroomId, value, ignoreCapacity)
 	data.Inventory[mushroomId] = entry
 	data.Stats.Collected += 1
 
-	-- Do ShroomDexu patří jen houby, ne lesní plody a žaludy.
-	if Items.IsMushroom(mushroomId) and not data.Dex[mushroomId] then
+	-- Dex: všechno, co hráč poprvé sebere.
+	if not data.Dex[mushroomId] then
 		data.Dex[mushroomId] = true
 		local coins, xp = Progression.DiscoveryReward(mushroom.RarityLevel, mushroom.Level)
 		Economy.AddCoins(player, coins)
 		Economy.AddXP(player, xp)
 		Remotes.NotifyNewMushroom:FireClient(player, mushroomId, coins, xp)
-		Economy.Emit(player, "Discover", nil, 1)
+		if Items.IsMushroom(mushroomId) then
+			Economy.Emit(player, "Discover", nil, 1)
+		end
 	end
 
 	local xpRange = mushroom.RewardData.XP
@@ -211,46 +229,73 @@ function Economy.Collect(player, mushroomId, value, ignoreCapacity)
 	return true
 end
 
--- Kdo co vykupuje: "Mushrooms" pan Porcini na stánku, "Goods" (ovoce, bobule, žaludy) šnek Shelby.
-local BUYERS = {
-	Mushrooms = { Unit = "mushroom", Nothing = "Mr. Porcini only buys mushrooms. Shelby the snail trades fruit and nuts" },
-	Goods = { Unit = "item", Nothing = "Shelby only buys fruit, berries and nuts. Take mushrooms to Mr. Porcini" },
-}
-
--- Shelbyho ztracené věci se s ostatními neprodávají, aby je hráč nestřelil omylem.
-local function wants(kind, id)
-	if kind == "Mushrooms" then
-		return Items.IsMushroom(id)
+-- Vezme z batohu kusy jedné věci i s jejich podílem na ceně.
+local function take(data, id, count)
+	local entry = data.Inventory[id]
+	if count >= entry.Count then
+		data.Inventory[id] = nil
+		return
 	end
-	return not Items.IsMushroom(id) and not Items.Get(id).Lost
+	entry.Value = math.floor(entry.Value * (entry.Count - count) / entry.Count + 0.5)
+	entry.Count -= count
 end
 
-function Economy.SellAll(player, kind)
+-- Barkley si vezme, co k úkolu ještě chybí. Vrací počet kusů.
+function Economy.Deliver(player)
 	local data = PlayerData.Get(player)
-	local buyer = BUYERS[kind]
-	if not data or not buyer then
+	local quest = data and data.Quests.Active
+	local count = quest and Quests.Reserved(quest, data.Inventory) or 0
+	if count > 0 then
+		take(data, quest.Target, count)
+		quest.Delivered = (quest.Delivered or 0) + count
+		quest.Progress = Quests.Progress(quest, data.Inventory)
+		dirty[player] = true
+	end
+	return count
+end
+
+-- Proč kupec nic nekoupil.
+local function refusal(data, kind, zoneId, sale)
+	if sale.Kept > 0 then
+		return "Those are for Barkley's quest"
+	elseif not next(data.Inventory) then
+		return "Your backpack is empty. Go pick something in the forest"
+	elseif kind == "Goods" then
+		return "Shelby only buys fruit, berries and nuts"
+	elseif zoneId ~= Traders.Village then
+		return Traders.List[zoneId].Name .. " only buys mushrooms from " .. Traders.ZoneName(zoneId)
+	end
+	return "Mr. Porcini only buys mushrooms. Shelby the snail trades fruit and nuts"
+end
+
+-- kind: "Mushrooms" kupuje obchodník zóny zoneId (bez ní Mr. Porcini), "Goods" (ovoce, bobule, žaludy) šnek Shelby.
+function Economy.SellAll(player, kind, zoneId)
+	local data = PlayerData.Get(player)
+	if not data or (kind ~= "Mushrooms" and kind ~= "Goods") then
 		return 0
 	end
-	local count, value = 0, 0
-	for id, entry in pairs(data.Inventory) do
-		if wants(kind, id) then
-			count += entry.Count
-			value += entry.Value
-		end
-	end
-	if count == 0 then
-		warnPopup(player, next(data.Inventory) and buyer.Nothing or "Your backpack is empty. Go pick something in the forest")
+	zoneId = Traders.List[zoneId] and zoneId or Traders.Village
+	local sale = Sale.Of(data.Inventory, data.Quests.Active, kind, zoneId)
+	if sale.Count == 0 then
+		warnPopup(player, refusal(data, kind, zoneId, sale))
 		return 0
 	end
-	local coins = math.floor(value * Progression.SellMultiplier(data.Upgrades, data.Level) + 0.5)
-	for id in pairs(table.clone(data.Inventory)) do
-		if wants(kind, id) then
-			data.Inventory[id] = nil
-		end
+	local multiplier = Progression.SellMultiplier(data.Upgrades, data.Level)
+	local coins = math.floor(sale.Value * multiplier + 0.5)
+	for _, line in ipairs(sale.Lines) do
+		take(data, line.Id, line.Count)
 	end
 	Economy.AddCoins(player, coins)
 	Economy.Emit(player, "Earn", nil, coins)
-	Economy.Popup(player, "Sold " .. count .. " " .. buyer.Unit .. (count == 1 and "" or "s") .. " for " .. coins .. " coins", "good")
+	local unit = kind == "Mushrooms" and "mushroom" or "item"
+	Economy.Popup(player, "Sold " .. sale.Count .. " " .. unit .. (sale.Count == 1 and "" or "s") .. " for " .. coins .. " coins", "good")
+	local missed = math.floor(sale.Missed * multiplier + 0.5)
+	if missed > 0 then
+		Economy.Popup(player, "Traders in the zones would have paid " .. missed .. " more", "info")
+	end
+	if sale.Kept > 0 then
+		Economy.Popup(player, "Kept " .. sale.Kept .. " for Barkley's quest", "info")
+	end
 	return coins
 end
 

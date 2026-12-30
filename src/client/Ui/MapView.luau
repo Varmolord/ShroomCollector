@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local WorldMap = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("WorldMap"))
+local Guide = require(script.Parent:WaitForChild("Guide"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -110,6 +111,11 @@ end
 
 -- Tečka hráče a hlava Shelbyho, které se po mapě hýbou.
 function MapView.Follow(map)
+	-- Právě ukazovaná trasa.
+	for index = 1, #(Guide.Points or {}), 3 do
+		local spot = dot(map, Guide.Points[index].X, Guide.Points[index].Z, 1, Theme.Coin, 5)
+		spot.Size = UDim2.fromOffset(7, 7)
+	end
 	local you = Theme.New("Frame", { Name = "You", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Theme.White, BorderSizePixel = 0, ZIndex = 8, Visible = false, Parent = map }, {
 		Theme.Corner(10),
 		Theme.Stroke(Theme.Sets.Red.Main, 5, true),

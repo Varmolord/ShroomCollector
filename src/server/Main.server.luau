@@ -7,6 +7,7 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Gamepasses = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Gamepasses"))
 local Services = script.Parent:WaitForChild("Services")
 local AuraService = require(Services:WaitForChild("AuraService"))
+local BackpackService = require(Services:WaitForChild("BackpackService"))
 local Economy = require(Services:WaitForChild("Economy"))
 local EnemyService = require(Services:WaitForChild("EnemyService"))
 local ForageService = require(Services:WaitForChild("ForageService"))
@@ -52,8 +53,6 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 	lastAction[player] = now
 	if action == "buy" then
 		return Economy.Buy(player, argument)
-	elseif action == "travel" then
-		return ZoneGuard.Travel(player, argument)
 	elseif action == "quest" then
 		return QuestService.Respond(player)
 	elseif action == "sellGoods" then
@@ -87,6 +86,7 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 PlayerData.Start()
+BackpackService.Start()
 SellStand.Start()
 QuestService.Start()
 ForageService.Start()

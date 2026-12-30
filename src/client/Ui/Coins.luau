@@ -1,6 +1,7 @@
 -- Mince, měšce a pytle: dopadnou na pult (nebo na zem), chvíli leží a odletí k hráči.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
 
 local Coins = {}
 
@@ -100,6 +101,10 @@ function Coins.Update()
 					entry.Model.Parent = folder
 				end
 				entry.Model:PivotTo(pose)
+				if not entry.Landed and t >= entry.Item.Start + FALL_SECONDS then
+					entry.Landed = true
+					Sounds.At(entry.Item.Kind == "Coin" and "CoinDrop" or "SackDrop", pose.Position, Sounds.Vary())
+				end
 			else
 				if entry.Model then
 					entry.Model:Destroy()

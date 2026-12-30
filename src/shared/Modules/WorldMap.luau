@@ -276,7 +276,7 @@ end
 
 -- Cesty vedou z vesnice do každé zóny a do tábora s úkoly.
 WorldMap.Paths = {}
-WorldMap.Stands = { { X = 26, Z = -6, Height = 0, Yaw = 90 } }
+WorldMap.Stands = { { Zone = "Forest", X = 26, Z = -6, Height = 0, Yaw = 90 } }
 for _, zone in ipairs(WorldMap.Zones) do
 	local distance = length(zone.X, zone.Z)
 	zone.Distance = distance
@@ -287,6 +287,7 @@ for _, zone in ipairs(WorldMap.Zones) do
 		table.insert(WorldMap.Paths, { Name = zone.Name, DirX = zone.DirX, DirZ = zone.DirZ, Stop = stop, Height = zone.Elevation, Phase = zone.Level })
 		-- Stánek stojí kousek za vstupem, čelem k cestě.
 		table.insert(WorldMap.Stands, {
+			Zone = zone.Id,
 			X = zone.DirX * (stop + 12) - zone.DirZ * 24,
 			Z = zone.DirZ * (stop + 12) + zone.DirX * 24,
 			Height = zone.Elevation,
@@ -452,7 +453,7 @@ function WorldMap.Height(x, z)
 	local pathDistance, pathHeight = WorldMap.Path(x, z)
 	height = lerp(height, pathHeight, smooth(1 - (pathDistance - 6) / 24))
 	for _, stand in ipairs(WorldMap.Stands) do
-		height = lerp(height, stand.Height, smooth(1 - (length(x - stand.X, z - stand.Z) - 14) / 14))
+		height = lerp(height, stand.Height, smooth(1 - (length(x - stand.X, z - stand.Z) - 17) / 14))
 	end
 	local camp = WorldMap.QuestCamp
 	height = lerp(height, camp.Height, smooth(1 - (length(x - camp.X, z - camp.Z) - 20) / 18))
@@ -495,7 +496,7 @@ function WorldMap.IsClear(x, z, space)
 		return false
 	end
 	for _, stand in ipairs(WorldMap.Stands) do
-		if length(x - stand.X, z - stand.Z) < 15 + space then
+		if length(x - stand.X, z - stand.Z) < 18 + space then
 			return false
 		end
 	end

@@ -3,6 +3,7 @@ local TweenService = game:GetService("TweenService")
 
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
 
 local Theme = {}
 
@@ -183,12 +184,14 @@ function Theme.Button(properties, set, content, onActivated)
 		end)
 		button.MouseEnter:Connect(function()
 			press(-2)
+			Sounds.Play("UiHover")
 		end)
 		button.MouseLeave:Connect(function()
 			press(0)
 		end)
 		button.Activated:Connect(function()
 			Motion.Bump(face, 0.08)
+			Sounds.Play("UiClick", Sounds.Vary(0.05))
 			onActivated()
 		end)
 	end

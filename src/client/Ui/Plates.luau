@@ -5,6 +5,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local MushroomData = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("MushroomData"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local Traders = require(ReplicatedStorage.Modules:WaitForChild("Traders"))
+
 local Plates = {}
 
 local New = Theme.New
@@ -37,7 +40,7 @@ end
 
 -- Jmenovka postavy: jméno a pod ním barevný štítek, čím se zabývá.
 function Plates.Person(adornee, info)
-	local gui, column = Plates.Create(adornee, 280, 74, PERSON_DISTANCE)
+	local gui, column = Plates.Create(adornee, 360, 74, PERSON_DISTANCE)
 	Plates.Title(column, info.Name, 27)
 	local set = Theme.Sets[info.Set]
 	Theme.Pill({ LayoutOrder = 2, Parent = column }, { Icon = info.Icon, Text = info.Role, TextSize = 17, Height = 32, Back = set.Main, Outline = 2, Border = true })
@@ -72,6 +75,7 @@ local function createMushroom(model, area)
 		local function rage()
 			if model:GetAttribute("Rage") then
 				title.Text, title.TextColor3 = data.Name .. " is furious!", Theme.Sets.Crimson.Light
+				Sounds.At("BossRage", area.Position)
 			end
 		end
 		model:GetAttributeChangedSignal("Rage"):Connect(rage)
@@ -91,11 +95,10 @@ local function createMushroom(model, area)
 		end
 	end
 
-	local tags = New("Frame", { Name = "Tags", LayoutOrder = 4, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 28), Parent = column }, { Theme.List("Horizontal", 5, "Center", "Center") })
+	local tags = New("Frame", { Name = "Tags", LayoutOrder = 4, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = column }, { Theme.List("Horizontal", 5, "Center", "Center") })
 	if data.Rarity == "Epic" or data.Rarity == "Legendary" then
 		Theme.Pill({ LayoutOrder = 1, Parent = tags }, { Text = data.Rarity, TextSize = 15, Height = 26, Back = Theme.Rarity[data.Rarity].Main, Outline = 2, Border = true })
 	end
-	Theme.Pill({ LayoutOrder = 2, Parent = tags }, { Icon = "Coin", Text = Theme.Number(model:GetAttribute("Value") or 0), TextSize = 16, Height = 26, Color = Theme.Coin })
 	refresh()
 	gui.Parent = anchor
 	return anchor
@@ -105,22 +108,29 @@ function Plates.Start()
 	local people, shown = {}, {}
 
 	local function addPerson(model)
+		local zone = model:GetAttribute("Zone")
+		local trader = zone and Traders.List[zone]
 		local info, origin = PEOPLE[model.Name], model:GetAttribute("Origin")
+		if trader then
+			info = { Name = trader.Name, Role = "Buys " .. Traders.ZoneName(zone) .. " mushrooms", Icon = "Coin", Set = trader.Set, Height = trader.Height }
+		end
 		if not info or not origin or people[model] then
 			return
 		end
 		people[model] = pin(origin * Vector3.new(0, info.Height * (model:GetAttribute("Scale") or 1), 0))
 		Plates.Person(people[model], info)
 	end
-	CollectionService:GetInstanceAddedSignal("Npc"):Connect(addPerson)
-	CollectionService:GetInstanceRemovedSignal("Npc"):Connect(function(model)
-		if people[model] then
-			people[model]:Destroy()
-			people[model] = nil
+	for _, tag in ipairs({ "Npc", "ZoneTrader" }) do
+		CollectionService:GetInstanceAddedSignal(tag):Connect(addPerson)
+		CollectionService:GetInstanceRemovedSignal(tag):Connect(function(model)
+			if people[model] then
+				people[model]:Destroy()
+				people[model] = nil
+			end
+		end)
+		for _, model in ipairs(CollectionService:GetTagged(tag)) do
+			addPerson(model)
 		end
-	end)
-	for _, model in ipairs(CollectionService:GetTagged("Npc")) do
-		addPerson(model)
 	end
 
 	-- Svět postavený starší verzí má u stánků ještě původní velké nápisy.

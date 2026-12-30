@@ -6,6 +6,7 @@ local TweenService = game:GetService("TweenService")
 
 local BossAttacks = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("BossAttacks"))
 local Shrooms = require(script.Parent:WaitForChild("Shrooms"))
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
 
 local BossFx = {}
 
@@ -121,6 +122,10 @@ function BossFx.Play(info)
 	if info.Model then
 		Shrooms.Attack(info.Model, attack.Kind, attack.Wait, info.Look)
 	end
+	Sounds.At("BossWarn", info.Points[1], 1.1 / attack.Wait)
+	if attack.Kind == "Throw" then
+		task.delay(attack.Wait * RELEASE, Sounds.At, "BossThrow", info.Points[1], Sounds.Vary())
+	end
 	for _, point in ipairs(info.Points) do
 		warn(point, attack.Radius, attack.Wait)
 	end
@@ -139,6 +144,7 @@ function BossFx.Play(info)
 		end
 		for _, point in ipairs(info.Points) do
 			burst(point, attack.Radius, style.Color)
+			Sounds.At(attack.Kind == "Slam" and "BossSlam" or "BossSplash", point, Sounds.Vary())
 			if attack.Puddle then
 				puddle(point, attack.Radius, style.Color, attack.Puddle)
 			end

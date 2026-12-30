@@ -20,6 +20,12 @@ NpcRigs.QuestMaster = {
 	Item = v(2.95, 4.75, 2.35),
 }
 
+-- Sahra sedí na létajícím koberci, má proto paže výš.
+NpcRigs.Canyon = {
+	R = { Shoulder = v(0.85, 4.95, 0.2), Elbow = v(1.75, 4.15, 0.9), Hand = v(1.9, 4.6, 2), Pole = v(0.8, -1, 0.1) },
+	L = { Shoulder = v(-0.85, 4.95, 0.2), Elbow = v(-1.75, 4.15, 0.9), Hand = v(-1.9, 4.6, 2), Pole = v(-0.8, -1, 0.1) },
+}
+
 -- Otočení, které převede směr a na směr b.
 local function rotationBetween(a, b)
 	a, b = a.Unit, b.Unit

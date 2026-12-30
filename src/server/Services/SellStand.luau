@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local WorldMap = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("WorldMap"))
+local Traders = require(ReplicatedStorage.Modules:WaitForChild("Traders"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
 
 local SellStand = {}
@@ -90,9 +91,10 @@ function SellStand.Start()
 	if #prompts > 0 then
 		for _, prompt in ipairs(prompts) do
 			local stand = prompt:FindFirstAncestor("SellStand")
-			local npc = stand and stand:FindFirstChild("Merchant")
+			local zoneId = stand and stand:GetAttribute("Zone") or Traders.Village
+			local npc = stand and (stand:FindFirstChild("Trader" .. zoneId) or stand:FindFirstChild("Merchant"))
 			prompt.Triggered:Connect(function(player)
-				local coins = Economy.SellAll(player, "Mushrooms")
+				local coins = Economy.SellAll(player, "Mushrooms", zoneId)
 				if coins > 0 and npc then
 					Remotes.Effect:FireAllClients("Sold", { Npc = npc, Coins = coins, By = player })
 				end
@@ -109,7 +111,7 @@ function SellStand.Start()
 		local height = hit and hit.Position.Y or stand.Height
 		local model = build(CFrame.new(stand.X, height, stand.Z) * CFrame.Angles(0, math.rad(stand.Yaw), 0))
 		model:FindFirstChildWhichIsA("ProximityPrompt", true).Triggered:Connect(function(player)
-			Economy.SellAll(player, "Mushrooms")
+			Economy.SellAll(player, "Mushrooms", stand.Zone)
 		end)
 	end
 end

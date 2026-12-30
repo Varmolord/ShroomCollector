@@ -4,9 +4,11 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Items = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Items"))
+local Backpacks = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Backpacks"))
 local Auras = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Auras"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local Hud = {}
@@ -58,6 +60,12 @@ function Hud.Create(gui, onButton, action)
 		end
 	end
 
+	-- Hlasitost: vše, bez hudby, ticho.
+	local soundButton
+	soundButton = Theme.Button({ Name = "Sound", Position = UDim2.fromOffset(0, 312), Size = UDim2.fromOffset(108, 36), Parent = column }, Theme.Sets.Grey, { Text = Sounds.Modes[Sounds.Mode], TextSize = 16, Radius = 12, Lip = 4 }, function()
+		soundButton:FindFirstChild("Caption", true).Text = Sounds.NextMode()
+	end)
+
 	-- Dole uprostřed: batoh a level.
 	local width = touch and 440 or 580
 	local bottom = New("Frame", { Name = "Status", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(width, 90), BackgroundTransparency = 1, Parent = gui }, { New("UIScale", { Name = "Scale" }) })
@@ -84,6 +92,7 @@ function Hud.Create(gui, onButton, action)
 	end
 
 	-- Úkol vpravo, pod seznamem hráčů.
+	local onQuestToggle = nil
 	local quest = New("Frame", {
 		Name = "Quest",
 		AnchorPoint = Vector2.new(1, 0),
@@ -135,7 +144,18 @@ function Hud.Create(gui, onButton, action)
 		end
 	end
 
-	local seen, questKey = nil, nil
+	local seen, questKey, questStage = nil, nil, nil
+
+	-- Úkol jde schovat, zůstane po něm jen Barkleyho hlava s počítadlem. Kliknutím na ni se zase rozbalí.
+	Theme.Button({ Name = "Hide", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 8), Size = UDim2.fromOffset(32, 30), ZIndex = 4, Parent = quest }, Theme.Sets.Grey, { Text = "-", TextSize = 22, Radius = 10, Lip = 4 }, function()
+		onQuestToggle(true)
+	end)
+	local questTab, questTabFace = Theme.Button({ Name = "QuestTab", AnchorPoint = Vector2.new(1, 0), Position = quest.Position, Size = UDim2.fromOffset(92, 92), Visible = false, Parent = gui }, Theme.Sets.Panel, { Radius = 24, Lip = 7 }, function()
+		onQuestToggle(false)
+	end)
+	New("UIScale", { Name = "Scale", Parent = questTab })
+	Icons.SpinOnHover(questTab, Icons.Model("QuestMaster", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -12), Size = UDim2.fromOffset(76, 76), Parent = questTabFace }))
+	local questMini = Theme.Label({ Name = "Count", Text = "", TextSize = 18, Outline = 2.5, Center = true, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -9), Size = UDim2.new(1, 0, 0, 22), ZIndex = 3, Parent = questTabFace })
 	local function countDex(state)
 		local count = 0
 		for _ in pairs(state.Dex) do
@@ -144,7 +164,22 @@ function Hud.Create(gui, onButton, action)
 		return count
 	end
 
-	local hud = {}
+	local hud = { QuestHidden = false }
+	local pack = nil
+
+	local function showQuest()
+		quest.Visible = hud.HasQuest == true and not hud.QuestHidden
+		questTab.Visible = hud.HasQuest == true and hud.QuestHidden
+	end
+	onQuestToggle = function(hidden)
+		hud.QuestHidden = hidden
+		showQuest()
+		if hidden then
+			Motion.PopIn(questTab)
+		else
+			Motion.PopIn(quest)
+		end
+	end
 
 	function hud.Update(state)
 		local change = state.Coins - target
@@ -167,6 +202,15 @@ function Hud.Create(gui, onButton, action)
 		level.TextSize = state.Level >= 100 and 24 or 30
 		levelText.Text = Theme.Number(state.XP) .. " / " .. Theme.Number(state.XPNeeded) .. " XP"
 		Theme.Fill(levelFill, state.XP / state.XPNeeded)
+
+		-- Ikona batohu je ten, který má hráč na zádech.
+		local wearing = Backpacks.For(state.Upgrades or {}).Model
+		if wearing ~= pack then
+			pack = wearing
+			local place = bagIcon.Position
+			bagIcon:Destroy()
+			bagIcon = Icons.Model(pack, { Position = place, Size = UDim2.fromOffset(54, 54), ZIndex = 4, Parent = bagBar })
+		end
 
 		local full = state.Count >= state.Capacity
 		bagText.Text = full and "Backpack full" or (state.Count .. " / " .. state.Capacity)
@@ -191,13 +235,22 @@ function Hud.Create(gui, onButton, action)
 		hud.UpdateSlime()
 
 		local info = state.Quest
-		quest.Visible = info ~= nil
+		hud.HasQuest = info ~= nil
+		showQuest()
 		if info then
 			local done = info.Progress >= info.Goal
 			questTitle.Text = done and "Quest complete!" or "Barkley's quest"
 			questName.Text = done and "Return to Barkley" or Hud.QuestName(info)
 			questCount.Text = Theme.Number(info.Progress) .. " / " .. Theme.Number(info.Goal)
 			Theme.Fill(questFill, info.Progress / info.Goal)
+			questMini.Text = done and "Done!" or questCount.Text
+			-- Nový nebo splněný úkol se sám ukáže, i když ho má hráč schovaný.
+			local stage = info.Kind .. tostring(info.Target) .. info.Goal .. tostring(done)
+			if questStage and stage ~= questStage then
+				hud.QuestHidden = false
+				showQuest()
+			end
+			questStage = stage
 			local key = info.Kind .. tostring(info.Target)
 			if key ~= questKey then
 				questKey = key
@@ -225,6 +278,7 @@ function Hud.Create(gui, onButton, action)
 		Icons.Mushroom(id, { LayoutOrder = 1, Size = UDim2.fromOffset(38, 38), Parent = pill })
 		Theme.Label({ LayoutOrder = 3, Text = status.Text, TextSize = 16, Outline = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Parent = pill })
 		Motion.PopIn(auraPill)
+		Sounds.Play(bad and "AuraBad" or "AuraGood")
 	end
 
 	-- Začal prodej: peněženka počká, až mince od obchodníka doletí.
@@ -256,6 +310,7 @@ function Hud.Create(gui, onButton, action)
 			local icon = Icons.Model("Coin", { Size = UDim2.fromOffset(54, 54), ZIndex = 41 })
 			Motion.Fly(overlay, icon, from + Vector2.new(math.random(-24, 24), math.random(-24, 24)), purseCoin, 0.55 + math.random() * 0.2, (index - 1) * 0.05, function()
 				Motion.Bump(purseCoin, 0.22)
+				Sounds.Play("CoinTick", 0.94 + math.min(0.35, current.Shown * 0.35))
 				if sale ~= current then
 					return
 				end

@@ -2,6 +2,8 @@
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
+
 local Motion = {}
 
 local OPEN = TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
@@ -31,6 +33,7 @@ function Motion.Open(window)
 		return
 	end
 	window:SetAttribute("Open", true)
+	Sounds.Play("UiOpen")
 	window.Visible = true
 	local rest = window:GetAttribute("RestPosition")
 	if not rest then
@@ -49,6 +52,7 @@ function Motion.Close(window)
 		return
 	end
 	window:SetAttribute("Open", false)
+	Sounds.Play("UiClose")
 	local base = window:GetAttribute("BaseScale") or 1
 	tween(window.Scale, CLOSE, { Scale = base * 0.75 })
 	tween(window, CLOSE, { Position = window:GetAttribute("RestPosition") + UDim2.fromOffset(0, 40) })

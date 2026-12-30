@@ -32,6 +32,7 @@ local GOODS = { Blueberry = "IconBerries", Acorn = "Acorn" }
 -- Odkud se model fotí: natočení do strany, náklon a kolik místa zabere.
 local VIEWS = {
 	Merchant = { 0.3, 0.08, 1 }, QuestMaster = { 0.3, 0.08, 1 }, Trader = { 0.6, 0.12, 1 }, ArrowSign = { 0.35, 0.1, 1 }, Stall = { 0.5, 0.2, 1 },
+	PackSatchel = { 0.5, 0.2, 1 }, PackLeaf = { 0.5, 0.2, 1 }, PackCap = { 0.5, 0.2, 1 }, PackBasket = { 0.5, 0.35, 1 }, PackExplorer = { 0.5, 0.2, 1 }, PackRoyal = { 0.5, 0.2, 1 },
 	IconTag = { 0.45, 0.18, 1 }, Coin = { 0.35, 0.12, 1 }, CoinSack = { 0.3, 0.25, 1 }, CoinPouch = { 0.3, 0.25, 1 },
 }
 
@@ -213,11 +214,22 @@ end
 function Icons.Item(id, properties, hidden)
 	if Items.IsMushroom(id) then
 		return Icons.Mushroom(id, properties, hidden)
-	elseif GOODS[id] then
-		return Icons.Model(GOODS[id], properties)
 	end
-	local frame = show("Fruit", FruitModels.Create(id), properties)
-	frame:SetAttribute("Fruit", id)
+	local source = GOODS[id] and template(GOODS[id])
+	local model = GOODS[id] and (source and source:Clone()) or not GOODS[id] and FruitModels.Create(id) or nil
+	for _, part in ipairs(hidden and model and model:GetDescendants() or {}) do
+		if part:IsA("BasePart") then
+			part.Color, part.Material = HIDDEN, Enum.Material.SmoothPlastic
+		end
+	end
+	local frame = show(GOODS[id] or "Fruit", model, properties)
+	if not GOODS[id] then
+		frame:SetAttribute("Fruit", id)
+	end
+	if hidden then
+		frame:SetAttribute("Hidden", true)
+		frame.Ambient, frame.LightColor = rgb(200, 200, 200), rgb(60, 60, 60)
+	end
 	return frame
 end
 

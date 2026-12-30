@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local Payout = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Payout"))
 local Coins = require(script.Parent:WaitForChild("Coins"))
 local Plates = require(script.Parent:WaitForChild("Plates"))
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
 
 local Trader = {}
 
@@ -198,6 +199,7 @@ local function update(dt)
 	local moving, greeting = body:GetAttribute("Moving"), body:GetAttribute("Greeting")
 	if greeting and not trader.Greeting and not trader.Action then
 		play(Actions.Greet)
+		Sounds.At("ShelbyHello", trader.CFrame.Position)
 	end
 	trader.Greeting = greeting
 	if not trader.Action and now > trader.NextIdle then
@@ -266,6 +268,7 @@ end
 function Trader.Thank()
 	if trader then
 		play(Actions.Greet)
+		Sounds.At("ShelbyHello", trader.CFrame.Position)
 	end
 end
 
@@ -280,6 +283,7 @@ function Trader.Start()
 		Plates.Person(pin, { Name = "Shelby", Role = "Fruit and nut trader", Icon = "IconBerries", Set = "Teal" })
 		body:GetAttributeChangedSignal("Shake"):Connect(function()
 			if trader and trader.CFrame then
+				Sounds.At("TreeShake", trader.CFrame.Position + v(0, 3, 0), 1.3, 0.6)
 				play(Actions.ShakePack)
 			end
 		end)

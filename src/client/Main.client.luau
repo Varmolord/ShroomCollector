@@ -12,6 +12,7 @@ local Celebrate = require(Ui:WaitForChild("Celebrate"))
 local Coins = require(Ui:WaitForChild("Coins"))
 local Creatures = require(Ui:WaitForChild("Creatures"))
 local Effects = require(Ui:WaitForChild("Effects"))
+local Guide = require(Ui:WaitForChild("Guide"))
 local Hud = require(Ui:WaitForChild("Hud"))
 local Motion = require(Ui:WaitForChild("Motion"))
 local Npcs = require(Ui:WaitForChild("Npcs"))
@@ -21,11 +22,13 @@ local Prompts = require(Ui:WaitForChild("Prompts"))
 local QuestDialog = require(Ui:WaitForChild("QuestDialog"))
 local Shrooms = require(Ui:WaitForChild("Shrooms"))
 local Slime = require(Ui:WaitForChild("Slime"))
+local Sounds = require(Ui:WaitForChild("Sounds"))
 local Theme = require(Ui:WaitForChild("Theme"))
 local Trader = require(Ui:WaitForChild("Trader"))
 local TraderShop = require(Ui:WaitForChild("TraderShop"))
 local Trees = require(Ui:WaitForChild("Trees"))
 local ZoneBanner = require(Ui:WaitForChild("ZoneBanner"))
+local ZoneTraders = require(Ui:WaitForChild("ZoneTraders"))
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "ShroomUI"
@@ -34,6 +37,10 @@ gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
 local function action(name, argument)
+	if name == "travel" then
+		Guide.Go(argument) -- cestu ukáže, dojít tam musí hráč sám
+		return
+	end
 	task.spawn(function()
 		Remotes.Action:InvokeServer(name, argument)
 	end)
@@ -84,6 +91,7 @@ local shop = TraderShop.Create(gui, action, onToggle("Trader"))
 closers.Trader = shop.Close
 local openQuest, closeQuest = QuestDialog.Create(gui, action, onToggle("Quest"))
 closers.Quest = closeQuest
+Guide.Create(gui)
 local updateBanner = ZoneBanner.Create(gui)
 local popup = Effects.CreatePopups(gui)
 local celebrate = Celebrate.Create(gui, action)
@@ -132,8 +140,11 @@ Remotes.Quest.OnClientEvent:Connect(function(info)
 	Npcs.PlayQuest(info.Mode)
 	openQuest(info)
 end)
+Sounds.Start()
+Guide.Start()
 Effects.StartRainbow()
 Npcs.Start()
+ZoneTraders.Start()
 Creatures.Start()
 Trader.Start()
 Ambience.Start()

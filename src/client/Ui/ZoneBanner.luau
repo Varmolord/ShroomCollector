@@ -5,6 +5,7 @@ local TweenService = game:GetService("TweenService")
 
 local WorldMap = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("WorldMap"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
 
 local ZoneBanner = {}
 
@@ -63,6 +64,7 @@ function ZoneBanner.Create(gui)
 			subtitle.Text = "Pick mushrooms and sell them at the stand"
 		end
 		shown += 1
+		Sounds.Play("ZoneEnter")
 		local id = shown
 		fade(0)
 		task.delay(SHOW_SECONDS, function()

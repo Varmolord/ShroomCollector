@@ -148,7 +148,8 @@ local function newWorld()
 			end,
 		},
 		CollectionService = { AddTag = function() end, GetTagged = function() return {} end, HasTag = function(_, item, tag) return item.Tag == tag end },
-		SoundService = {},
+		SoundService = { GetAttribute = function() end },
+		ContentProvider = {},
 		UserInputService = { TouchEnabled = false, InputBegan = signal() },
 		ProximityPromptService = {},
 		TweenService = {
@@ -255,6 +256,7 @@ local function newWorld()
 end
 
 local S = "src/server/Services/"
+local V0 = roblox.Vector3.new
 
 ---------------------------------------------------------------- ukládání
 do
@@ -468,7 +470,14 @@ do
 		Inventory = { Red = { Count = 17, Value = 200 }, Iced = { Count = 1, Value = 70 }, Blueberry = { Count = 1, Value = 12 }, Acorn = { Count = 1, Value = 20 } },
 		Dex = { Red = true, Iced = true }, Upgrades = { Speed = 12 }, RarityPass = false,
 	}
+	state.Quest = { Kind = "Collect", Target = "Red", Goal = 20, Progress = 17 }
 	hud.Update(state)
+	check("úkol je vidět", gui.Quest.Visible and not gui.QuestTab.Visible)
+	activated[gui.Quest:FindFirstChild("Hide", true)].Fire()
+	hud.Update(state)
+	check("úkol jde schovat", not gui.Quest.Visible and gui.QuestTab.Visible)
+	activated[gui.QuestTab].Fire()
+	check("úkol jde zase ukázat", gui.Quest.Visible and not gui.QuestTab.Visible)
 	update(state)
 	local Motion = w.load("src/client/Ui/Motion.luau")
 	local function window(name) return gui:FindFirstChild("Panel" .. name) end
@@ -551,7 +560,21 @@ do
 	end
 	check("postup nepřeteče", data.Quests.Active.Progress == 10)
 	local coins = data.Coins
+	-- Co hráč prodá, to Barkley nedostane. Věci k úkolu se ale omylem neprodají.
+	local kept = data.Inventory.Button.Count
+	E.SellAll(p, "Mushrooms")
+	check("prodej nechá věci pro Barkleyho", kept == 12 and data.Inventory.Button.Count == 10 and data.Inventory.Red == nil)
+	data.Inventory.Button.Count = 4
+	E.Snapshot(p)
+	check("bez věcí v batohu postup klesne", data.Quests.Active.Progress == 4)
+	check("odevzdání po částech", Q.Respond(p) and data.Inventory.Button == nil and data.Quests.Active.Delivered == 4 and data.Quests.Active.Progress == 4)
+	check("s prázdnýma rukama odměna není", not Q.Respond(p) and data.Quests.Active ~= nil)
+	for _ = 1, 8 do
+		E.Collect(p, "Button", 5)
+	end
+	coins = data.Coins
 	check("odměna", Q.Respond(p) and data.Coins > coins and data.Quests.Story == 2 and data.Quests.Active == nil)
+	check("Barkley si vezme jen, co chybělo", data.Inventory.Button.Count == 2)
 	local after = data.Coins
 	Q.Respond(p) -- přijme další nabídku, ne druhou odměnu
 	check("odměna jen jednou", data.Coins == after and data.Quests.Active.Kind == "Earn")
@@ -561,7 +584,7 @@ do
 	for _ in data.Dex do dexBefore += 1 end
 	data.Inventory = {}
 	check("borůvky jdou do batohu", E.Collect(p, "Blueberry", 12) and data.Inventory.Blueberry.Count == 1)
-	check("borůvky nejsou v ShroomDexu", data.Dex.Blueberry == nil)
+	check("borůvky jsou v Dexu v kategorii ovoce", data.Dex.Blueberry == true and Items.Category("Blueberry") == "Fruit" and Items.Category("King") == "Bosses" and Items.Category("LostKey") == "Lost")
 	E.Collect(p, "Red", 10)
 	check("Porcini kupuje jen houby", E.SellAll(p, "Mushrooms") >= 10 and data.Inventory.Red == nil and data.Inventory.Blueberry.Count == 1)
 	check("Porcini borůvky nechce", E.SellAll(p, "Mushrooms") == 0 and data.Inventory.Blueberry.Count == 1)
@@ -638,6 +661,131 @@ do
 				end
 			end
 		end
+	end
+
+	-- Obchodníci zón: každý pohyb se dá spočítat, nic neuletí a žádní dva se nehýbou stejně.
+	do
+		local Zones, Traders, Manifest = w.load("src/client/Ui/ZoneTraders.luau"), w.load("src/shared/Modules/Traders.luau"), w.load("src/tools/ModelManifest.luau")
+		local Map2, Data2 = w.load("src/shared/Modules/WorldMap.luau"), w.load("src/shared/Modules/MushroomData.luau")
+		local prints = {}
+		for _, stand in Map2.Stands do
+			check("stánek má obchodníka: " .. stand.Zone, Traders.List[stand.Zone] ~= nil)
+			if stand.Zone ~= "Forest" then
+				local known = {}
+				for _, info in Manifest["Trader" .. stand.Zone].Parts do known[info.Joint or "Body"] = true end
+				for _, info in Manifest["Market" .. stand.Zone].Parts do known[info.Joint or "Body"] = true end
+				for _, phase in { "Idle", "Greet", "Trade" } do
+					local print_ = ""
+					for step = 0, 30 do
+						local joints, body = Zones.Solve(stand.Zone, 5 + step / 10, step / 10, phase, phase == "Idle" and 0 or 1, 0)
+						for name, joint in joints do
+							if not known[name] then check("kloub je na modelu: " .. stand.Zone .. " " .. name, false) end
+							if joint.CFrame.Position.Magnitude > 60 or joint.CFrame.X ~= joint.CFrame.X then check("kloub neuletí: " .. stand.Zone .. " " .. name .. " " .. phase, false) end
+						end
+						local names, sum = {}, 0
+						for name in joints do table.insert(names, name) end
+						table.sort(names)
+						for index, name in names do
+							local at = joints[name].CFrame.Position
+							sum += index * (at.X + at.Y * 2 + at.Z * 3)
+						end
+						print_ ..= string.format("%.1f %.1f ", body.CFrame.Position.Y, sum)
+					end
+					check("pohyb je jedinečný: " .. stand.Zone .. " " .. phase, prints[print_] == nil)
+					prints[print_] = true
+				end
+			end
+		end
+		check("místní platí plnou cenu, Porcini za cizí míň", Traders.Rate("Blossom", "Heart") == 1 and Traders.Rate("Forest", "Heart") == 0.7 and Traders.Rate("Frost", "Heart") == nil and Traders.Rate("Forest", "Red") == 1)
+		for id in Data2 do
+			check("každou houbu někdo koupí za plnou cenu: " .. id, #Traders.Best(id) > 0)
+		end
+
+		-- Mr. Porcini: odpracuje několik dní, nic neupustí a houby jsou vždy na některém z míst.
+		local Porcini = w.load("src/client/Ui/Porcini.luau")
+		local work = Porcini.new()
+		local worst, orders, busy, finished, missed = 0, {}, 0, 0, {}
+		local was, miss = false, { R = 0, L = 0 }
+		-- Měří se ve chvíli, kdy věc bere nebo pokládá.
+		for _, name in { "Take", "Release" } do
+			local original = Porcini[name]
+			Porcini[name] = function(self, first, second, ...)
+				local side = name == "Take" and first or self.Items[first].Held
+				if self == work and side and miss[side] > 0.5 then
+					local key = name .. " " .. (name == "Take" and second or first) .. " " .. side
+					missed[key] = math.max(missed[key] or 0, miss[side])
+				end
+				worst = self == work and side and math.max(worst, miss[side]) or worst
+				return original(self, first, second, ...)
+			end
+		end
+		for frame = 1, 60 * 420 do
+			work:Update(1 / 60, false)
+			local body = work:Body()
+			local hands = {}
+			for _, side in { "R", "L" } do
+				local target = work:HandTarget(side, Rigs.Merchant[side].Hand, body)
+				local _, _, hand = Rigs.SolveArm(Rigs.Merchant[side], target)
+				hands[side] = body * hand + Porcini.Origin
+				miss[side] = (hand - target).Magnitude
+			end
+			for name, joint in work:Joints(hands) do
+				if joint.CFrame.Position.Magnitude > 60 then check("věc na pultu neuletí: " .. name, false) end
+			end
+			busy += work.Busy and 1 or 0
+			if was and not work.Busy then
+				finished += 1
+				orders[table.concat(work.Order)] = true
+				for slot, index in work.Order do
+					check("houba stojí na svém místě", (work.Items["Good" .. index].Position - Porcini.SLOTS[slot]).Magnitude < 0.01)
+				end
+			end
+			was = work.Busy
+		end
+		for key, value in missed do print("nedosáhl:", key, value) end
+		local kinds = 0
+		for _ in orders do kinds += 1 end
+		print(string.format("Porcini: prací %d, pořadí %d, v práci %.0f %%, ruka mine nejvýš o %.2f", finished, kinds, busy / 252, worst))
+		check("Porcini stihne všechny práce a střídá pořadí", finished >= 9 and kinds >= 3)
+		check("Porcini na věci dosáhne", worst < 0.9)
+		-- Zákazník ho vyruší uprostřed přenášení.
+		local other = Porcini.new()
+		other.Next, other.Wait = 2, 0
+		for _ = 1, 150 do other:Update(1 / 60, false); other:Joints({ R = V0(2, 4, 2), L = V0(-2, 4, 2) }) end
+		other:Interrupt()
+		for _ = 1, 200 do other:Update(1 / 60, true) end
+		for _ = 1, 60 * 60 do other:Update(1 / 60, false); other:Joints({ R = V0(2, 4, 2), L = V0(-2, 4, 2) }) end
+		for slot, index in other.Order do
+			check("po vyrušení práci dokončí", (other.Items["Good" .. index].Position - Porcini.SLOTS[slot]).Magnitude < 0.01)
+		end
+	end
+
+	-- Cesta místo teleportu: vede od hráče do cíle bez velkých mezer.
+	do
+		local Route2, Map2 = w.load("src/shared/Modules/Route.luau"), w.load("src/shared/Modules/WorldMap.luau")
+		for _, zone in Map2.Zones do
+			if zone.Distance > 0 then
+				for _, from in { { 0, 0 }, { 200, -150 }, { -300, 260 }, { Map2.Zones[2].X, Map2.Zones[2].Z } } do
+					local points = Route2.Create(from[1], from[2], zone.Id)
+					local gap = 0
+					for index = 2, #points do
+						gap = math.max(gap, math.sqrt((points[index].X - points[index - 1].X) ^ 2 + (points[index].Z - points[index - 1].Z) ^ 2))
+					end
+					local last = points[#points]
+					check("cesta vede do zóny " .. zone.Id, Map2.ZoneAt(last.X, last.Z) == zone and gap < 9)
+				end
+			end
+		end
+		local home = Route2.Create(0, -500, "Village")
+		check("cesta vede i do vesnice", math.sqrt(home[#home].X ^ 2 + home[#home].Z ^ 2) < 40)
+		check("neznámé místo cestu nemá", Route2.Create(0, 0, "Hack") == nil)
+		local _, away, left = Route2.Locate(home, 0, -500)
+		check("zbývající vzdálenost", away < 1 and left > 400 and left < 800)
+		local Packs, Manifest = w.load("src/shared/Modules/Backpacks.luau"), w.load("src/tools/ModelManifest.luau")
+		for level = 0, 20 do
+			check("batoh má model", Manifest[Packs.For({ Backpack = level }).Model] ~= nil)
+		end
+		check("batohy rostou", Packs.For({}).Model == "PackSatchel" and Packs.For({ Backpack = 20 }).Model == "PackRoyal" and Packs.Next({ Backpack = 20 }) == nil)
 	end
 
 	-- Výplata: čím víc hráč vydělá, tím víc toho na pultu přistane, a nic nepřečnívá.
@@ -745,6 +893,26 @@ do
 		check("zlatý dotek zvedne cenu", data.Inventory.Red.Value == 125)
 		p:SetAttribute("Aura", nil)
 		check("zakývání houby skončí", ShroomsUi.Wobble(0.1, 0) ~= nil and ShroomsUi.Wobble(5, 0) == nil)
+		-- Každý zvuk, který hra pouští, v souboru opravdu je.
+		local Bank = w.load("src/shared/Modules/SoundBank.luau")
+		local used = 0
+		for _, file in fs.readDir("src/client/Ui") do
+			local text = fs.readFile("src/client/Ui/" .. file)
+			for _, pattern in { 'Sounds%.At%("(%w+)"', 'Sounds%.Play%("(%w+)"', 'self%.Play%("(%w+)"', '{ [%d%.]+, "(%w+)"', 'CATCH %- 0%.02, "(%w+)"' } do
+				for name in text:gmatch(pattern) do
+					used += 1
+					check("zvuk existuje: " .. name, Bank[name] ~= nil)
+				end
+			end
+		end
+		check("zvuky se opravdu používají", used > 60)
+		local Voices, SoundsUi = w.load("src/shared/Modules/MushroomVoices.luau"), w.load("src/client/Ui/Sounds.luau")
+		for id in Data do
+			check("houba má hlas: " .. id, Bank[Voices[id]] ~= nil)
+		end
+		for _, zone in w.load("src/shared/Modules/WorldMap.luau").Zones do
+			check("zóna má pozadí: " .. zone.Id, Bank[SoundsUi.Background[zone.Id][1]].Loop == true)
+		end
 		-- Souboj s bossem.
 		local BA, BF = w.load("src/shared/Modules/BossAttacks.luau"), w.load(S .. "BossFight.luau")
 		for id, info in Data do
@@ -849,13 +1017,16 @@ do
 			if key == "GetChildren" then return function() return storage:GetChildren() end end
 		end,
 	})
-	w.modulePaths = { WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau" }
+	w.modulePaths = { WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau" }
 	local replicated, modulesFolder, mapModule = Instance.new("Folder"), Instance.new("Folder"), Instance.new("ModuleScript")
 	modulesFolder.Name, mapModule.Name = "Modules", "WorldMap"
 	mapModule.Parent, modulesFolder.Parent = modulesFolder, replicated
 	local fruitModule = Instance.new("ModuleScript")
 	fruitModule.Name = "FruitModels"
 	fruitModule.Parent = modulesFolder
+	local traderModule = Instance.new("ModuleScript")
+	traderModule.Name = "Traders"
+	traderModule.Parent = modulesFolder
 	w.services.ReplicatedStorage = replicated
 	local chunks, water, badSize = 0, 0, 0
 	local terrain = {

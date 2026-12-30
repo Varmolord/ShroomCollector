@@ -4,14 +4,17 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Items = require(Modules:WaitForChild("Items"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
 
 local Celebrate = {}
 
 local New = Theme.New
+local HEADLINES = { Mushrooms = "New mushroom!", Bosses = "First boss trophy!", Fruit = "New find!", Lost = "Something lost..." }
 local FOUND_SECONDS, LEVEL_SECONDS, ZONE_SECONDS = 5, 2.6, 12
 
 function Celebrate.Create(gui, action)
@@ -44,15 +47,15 @@ function Celebrate.Create(gui, action)
 	local draw = {}
 
 	function draw.Found(info)
-		local data = MushroomData[info.Id]
+		local data = Items.Get(info.Id)
 		local set = Theme.Rarity[data.Rarity]
 		local frame = stage()
 		local card = Theme.Block({ Position = UDim2.fromOffset(100, 92), Size = UDim2.fromOffset(500, 372), Parent = frame }, set, 38, 12, 5)
-		Icons.Mushroom(info.Id, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(264, 264), Parent = card })
+		Icons.Item(info.Id, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(264, 264), Parent = card })
 		Theme.Label({ Text = data.Name, TextSize = 38, Outline = 3.5, Center = true, Position = UDim2.fromOffset(0, 268), Size = UDim2.new(1, 0, 0, 44), Parent = card })
 		Theme.Label({ Text = data.Rarity, TextSize = 23, Outline = 2.5, Center = true, Position = UDim2.fromOffset(0, 314), Size = UDim2.new(1, 0, 0, 28), Parent = card })
 		local ribbon = Theme.Block({ Position = UDim2.fromOffset(40, 14), Size = UDim2.fromOffset(620, 82), ZIndex = 2, Parent = frame }, Theme.Sets.Red, 36, 9, 5)
-		Theme.Label({ Text = "New mushroom!", TextSize = 42, Outline = 3.5, Center = true, Size = UDim2.new(1, 0, 1, -8), Parent = ribbon })
+		Theme.Label({ Text = HEADLINES[Items.Category(info.Id)], TextSize = 42, Outline = 3.5, Center = true, Size = UDim2.new(1, 0, 1, -8), Parent = ribbon })
 		local rewards = row(frame, 484, 54)
 		Theme.Pill({ LayoutOrder = 1, Parent = rewards }, { Icon = "Coin", Text = "+" .. Theme.Number(info.Coins), TextSize = 25, Height = 52, Color = Theme.Coin })
 		Theme.Pill({ LayoutOrder = 2, Parent = rewards }, { Icon = "IconStar", Text = "+" .. Theme.Number(info.XP) .. " XP", TextSize = 25, Height = 52 })
@@ -78,7 +81,7 @@ function Celebrate.Create(gui, action)
 		Theme.Label({ Text = "Mushrooms worth " .. zone.ValueMultiplier .. "x", TextSize = 19, TextColor3 = Theme.Coin, Position = UDim2.fromOffset(126, 78), Size = UDim2.new(1, -140, 0, 24), Parent = card })
 		local buttons = row(frame, 568, 70)
 		Theme.Button({ Name = "Later", LayoutOrder = 1, Size = UDim2.fromOffset(180, 66), Parent = buttons }, Theme.Sets.Grey, { Text = "Later", TextSize = 26, Radius = 20 }, dismiss)
-		Theme.Button({ Name = "Travel", LayoutOrder = 2, Size = UDim2.fromOffset(240, 66), Parent = buttons }, Theme.Sets.Green, { Text = "Travel there", TextSize = 28, Radius = 20 }, function()
+		Theme.Button({ Name = "Travel", LayoutOrder = 2, Size = UDim2.fromOffset(240, 66), Parent = buttons }, Theme.Sets.Green, { Text = "Show the way", TextSize = 28, Radius = 20 }, function()
 			action("travel", zone.Id)
 			dismiss()
 		end)
@@ -99,6 +102,7 @@ function Celebrate.Create(gui, action)
 				end
 				local frame, seconds = draw[info.Kind](info)
 				backdrop.Visible = true
+				Sounds.Play(info.Kind == "Level" and "LevelUp" or "NewMushroom")
 				local target = frame.Scale.Scale
 				frame.Scale.Scale = target * 0.6
 				TweenService:Create(frame.Scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = target }):Play()
@@ -116,7 +120,7 @@ function Celebrate.Create(gui, action)
 	local level = nil
 	return {
 		Found = function(id, coins, xp)
-			if MushroomData[id] then
+			if Items.Get(id) then
 				table.insert(queue, { Kind = "Found", Id = id, Coins = coins, XP = xp })
 				run()
 			end

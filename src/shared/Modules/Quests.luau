@@ -5,7 +5,7 @@ local Progression = require(script.Parent:WaitForChild("Progression"))
 
 local Quests = {}
 
--- Kind: Collect (sesbírej druh), Enemy (zažeň nepřítele), Boss (poraž bosse), Earn (vydělej prodejem), Discover (objev druhy do ShroomDexu).
+-- Kind: Collect (přines druh v batohu, jde to i po částech), Enemy (zažeň nepřítele), Boss (poraž bosse), Earn (vydělej prodejem), Discover (objev druhy do ShroomDexu).
 Quests.Story = {
 	{ Kind = "Collect", Target = "Button", Goal = 10, Level = 1, Text = "Oh, a new face! My roots are stiff, so I can't pick mushrooms myself. Would you bring me some Button shrooms?" },
 	{ Kind = "Earn", Goal = 300, Level = 1, Text = "Mr. Porcini in the village pays well. Sell him what you find and show me you can earn a living here." },
@@ -33,7 +33,7 @@ local REPEATABLE_TEXT = {
 -- Krátké zadání pro obrazovku, třeba "Collect 10x Moss shroom".
 function Quests.Describe(quest)
 	if quest.Kind == "Collect" then
-		return "Collect " .. quest.Goal .. "x " .. Items.Get(quest.Target).Name
+		return "Bring " .. quest.Goal .. "x " .. Items.Get(quest.Target).Name
 	elseif quest.Kind == "Enemy" then
 		return "Chase off " .. quest.Goal .. "x " .. quest.Target
 	elseif quest.Kind == "Boss" then
@@ -48,6 +48,24 @@ function Quests.Reward(level, share)
 	local coins = math.floor(200 * level ^ 1.6 * share / 10 + 0.5) * 10
 	local xp = math.floor(Progression.XPForLevel(level) * 0.4 * share / 5 + 0.5) * 5
 	return coins, xp
+end
+
+-- Sbírací úkoly počítají, co má hráč právě v batohu, a k tomu, co už Barkleymu odevzdal.
+function Quests.InBag(quest, inventory)
+	local entry = quest.Kind == "Collect" and inventory[quest.Target]
+	return entry and entry.Count or 0
+end
+
+function Quests.Progress(quest, inventory)
+	if quest.Kind ~= "Collect" then
+		return quest.Progress
+	end
+	return math.min(quest.Goal, (quest.Delivered or 0) + Quests.InBag(quest, inventory))
+end
+
+-- Kolik kusů z batohu patří k úkolu. Ty se u obchodníků neprodají.
+function Quests.Reserved(quest, inventory)
+	return math.min(Quests.InBag(quest, inventory), math.max(0, quest.Goal - (quest.Delivered or 0)))
 end
 
 local function create(source, story, share)

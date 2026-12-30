@@ -4,6 +4,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Voices = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("MushroomVoices"))
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
+
 local Shrooms = {}
 
 local ACTIVE_DISTANCE = 75
@@ -277,6 +280,11 @@ function Shrooms.Start()
 				local close = distance < BUMP_DISTANCE + entry.Scale * 1.5 and moving
 				if close and not entry.Close then
 					entry.Wobble, entry.Side = now, math.atan2(look.X, look.Z)
+					local voice = Voices[model:GetAttribute("MushroomId")]
+					if voice then
+						-- Velké houby zní hlouběji.
+						Sounds.At(voice, entry.Origin.Position, math.clamp(1.25 - entry.Scale * 0.12, 0.75, 1.25) * Sounds.Vary(), 0.8)
+					end
 				end
 				entry.Close = close
 				body = entry.Wobble and Shrooms.Wobble(now - entry.Wobble, entry.Side)

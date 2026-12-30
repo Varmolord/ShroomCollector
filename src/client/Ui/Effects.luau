@@ -3,7 +3,6 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
 local BossFx = require(script.Parent:WaitForChild("BossFx"))
@@ -12,6 +11,8 @@ local Creatures = require(script.Parent:WaitForChild("Creatures"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local Npcs = require(script.Parent:WaitForChild("Npcs"))
 local Shrooms = require(script.Parent:WaitForChild("Shrooms"))
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local Voices = require(ReplicatedStorage.Modules:WaitForChild("MushroomVoices"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local Trader = require(script.Parent:WaitForChild("Trader"))
 local Trees = require(script.Parent:WaitForChild("Trees"))
@@ -47,6 +48,7 @@ function Effects.CreatePopups(gui)
 
 	return function(text, kind)
 		counter += 1
+		Sounds.Play(kind == "warn" and "UiError" or "UiPopup")
 		local label = Theme.Label({
 			LayoutOrder = counter,
 			Text = text,
@@ -132,6 +134,7 @@ function Effects.Play(kind, info)
 		if not Shrooms.Hit(info.Model) then
 			shake(info.Model)
 		end
+		Sounds.At(info.Crit and "Crit" or "Hit", info.Model.PrimaryPart.Position, Sounds.Vary(0.12))
 		local sparks = info.Model.PrimaryPart:FindFirstChild("Click")
 		if sparks then
 			sparks:Emit(math.min(info.Damage, 15))
@@ -145,6 +148,8 @@ function Effects.Play(kind, info)
 			)
 		end
 	elseif kind == "EnemyHit" then
+		Sounds.At(info.Crit and "Crit" or "Hit", info.Position, 1.25 * Sounds.Vary(0.1))
+		Sounds.At("Squirrel", info.Position, Sounds.Vary(0.1))
 		if info.By == Players.LocalPlayer then
 			floatText(
 				info.Position,
@@ -154,9 +159,11 @@ function Effects.Play(kind, info)
 			)
 		end
 	elseif kind == "Hurt" then
+		Sounds.Play("Hurt", Sounds.Vary(0.1))
 		floatText(info.Position, "-" .. info.Damage, Theme.Red, 28)
 	elseif kind == "Throw" then
 		Creatures.Throw(info)
+		Sounds.At("BossThrow", info.From, 1.6, 0.5)
 	elseif kind == "Sold" then
 		if info.By == Players.LocalPlayer and Effects.Hud then
 			Effects.Hud.StartSale(Payout.Plan(info.Coins), info.Coins)
@@ -170,18 +177,25 @@ function Effects.Play(kind, info)
 		Trees.Fall(info)
 	elseif kind == "BossAttack" then
 		BossFx.Play(info)
+	elseif kind == "NewPack" then
+		Sounds.Play("PackNew")
 	elseif kind == "BossDown" then
+		Sounds.At("BossDown", info.Origin.Position)
 		Shrooms.Down(info)
 	elseif kind == "Bought" then
 		Trader.Thank()
+		if info.By == Players.LocalPlayer then
+			Sounds.Play("UiBuy")
+		end
 	elseif kind == "Collect" then
 		if info.Id and Effects.Hud then
 			Effects.Hud.ItemCollected(info.Id, info.Position)
 		end
-		floatText(info.Position, "+1  (" .. info.Value .. " coins)", Theme.White, 24)
-		local sound = ReplicatedStorage.Assets.Sounds:FindFirstChild("Collect")
-		if sound then
-			SoundService:PlayLocalSound(sound)
+		-- Cenu záměrně neukazujeme, hráč si nemá houby vybírat podle peněz.
+		floatText(info.Position, "+1", Theme.White, 26)
+		Sounds.Play("Pick", Sounds.Vary(0.1))
+		if info.Id and Voices[info.Id] then
+			Sounds.At(Voices[info.Id], info.Position, 1.1 * Sounds.Vary())
 		end
 	end
 end

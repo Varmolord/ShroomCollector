@@ -73,6 +73,22 @@ Všechno je v `src/client/Ui`, stavebnice (barvy, tlačítka, okna) v `Theme.lua
 Ikony jsou 3D modely z `ReplicatedStorage.Icons`, které připraví `WorldBuilder`. Žádné obrázky se nenahrávají.
 Jmenovky ve světě kreslí `Plates.luau`, nápovědy u klávesy E `Prompts.luau`.
 
+### Zvuky
+
+Všechny zvuky vyrábí `assets/source/sounds.py` do jediného souboru `assets/ShroomSounds.ogg`. Hra si z něj pouští výřezy podle `SoundBank.luau`.
+Soubor je potřeba jednou nahrát na Roblox (create.roblox.com, Development Items, Audio) a jeho číslo zapsat v Command Baru:
+
+```lua
+game.SoundService:SetAttribute("Pack", 1234567890)
+```
+
+Když se zvuky vygenerují znovu, posunou se jejich pozice a soubor se musí nahrát znovu.
+
+### Obchodníci
+
+Kdo co kupuje a za kolik je v `Traders.luau`, co se z batohu prodá počítá `Sale.luau`. Pohyby obchodníků zón jsou v `Ui/ZoneTraders.luau`, práce Mr. Porciniho u pultu v `Ui/Porcini.luau`, modely v `assets/source/traders.js` a `stall.js`.
+Batohy na zádech: `Backpacks.luau`, `BackpackService.luau` a `assets/source/packs.js`. Cestu po kliknutí na Travel hledá `Route.luau` a kreslí `Ui/Guide.luau`.
+
 ### Houby a bossové
 
 Každý z 37 druhů má vlastní model v `assets/source/shrooms.js` (ve hře `ReplicatedStorage.Mushrooms`), hodnoty v `MushroomData.luau` a místo výskytu ve `WorldMap.luau`.

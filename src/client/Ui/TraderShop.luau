@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Items = require(Modules:WaitForChild("Items"))
 local Progression = require(Modules:WaitForChild("Progression"))
+local Sale = require(Modules:WaitForChild("Sale"))
 local TraderGoods = require(Modules:WaitForChild("TraderGoods"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
@@ -40,11 +41,10 @@ function TraderShop.Create(gui, action, onToggle)
 		for _, id in ipairs(Items.LostOrder) do
 			lost = lost or (state.Inventory[id] and id)
 		end
-		local value = 0
+		local value = Sale.Of(state.Inventory, state.Quest, "Goods").Value
 		for index, id in ipairs(Items.GoodsOrder) do
 			local entry = state.Inventory[id]
 			if entry and not Items.Get(id).Lost then
-				value += entry.Value
 				local slot = Theme.Block({ Name = id, LayoutOrder = index, Parent = slots }, Theme.Rarity[Items.Get(id).Rarity], 18, 6)
 				Icons.Item(id, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, -3, 0, 3), Size = UDim2.fromOffset(56, 56), Parent = slot })
 				Theme.Label({ Text = "x" .. entry.Count, TextSize = 20, Outline = 2.5, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -6, 1, -5), Size = UDim2.fromOffset(60, 22), Parent = slot })
@@ -80,14 +80,12 @@ function TraderShop.Create(gui, action, onToggle)
 			Parent = panel,
 		})
 		local coins = math.floor(value * state.SellMultiplier + 0.5)
-		Theme.Button({ Name = "SellAll", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 62), Parent = panel }, value > 0 and Theme.Sets.Gold or Theme.Sets.Grey, {
-			Text = value > 0 and ("Sell all " .. Theme.Number(coins)) or "Nothing to sell",
-			Icon = value > 0 and "Coin" or nil,
-			TextSize = 23,
-		}, value > 0 and function()
-			action("sellGoods")
-			close()
-		end or nil)
+		if value > 0 then
+			Theme.Button({ Name = "SellAll", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 62), Parent = panel }, Theme.Sets.Gold, { Text = "Sell all " .. Theme.Number(coins), Icon = "Coin", TextSize = 23 }, function()
+				action("sellGoods")
+				close()
+			end)
+		end
 	end
 
 	local owned = nil

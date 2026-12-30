@@ -6,6 +6,7 @@ local RunService = game:GetService("RunService")
 local FruitModels = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("FruitModels"))
 local Plates = require(script.Parent:WaitForChild("Plates"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
 
 local Trees = {}
 
@@ -47,6 +48,7 @@ local function add(model)
 		fill.Size = UDim2.fromScale(math.clamp(progress, 0, 1), 1)
 	end)
 	model:GetAttributeChangedSignal("Shakes"):Connect(function()
+		Sounds.At("TreeShake", base + Vector3.new(0, 8, 0), Sounds.Vary())
 		local entry = shaking[model]
 		if entry then
 			entry.Start = os.clock()
@@ -111,6 +113,10 @@ function Trees.Start()
 				table.remove(falling, index)
 			else
 				local position
+				if elapsed >= item.Duration and not item.Landed then
+					item.Landed = true
+					Sounds.At("FruitLand", item.To, Sounds.Vary(0.15))
+				end
 				if elapsed < item.Duration then
 					-- Volný pád: do strany rovnoměrně, dolů se zrychlením.
 					local t = elapsed / item.Duration

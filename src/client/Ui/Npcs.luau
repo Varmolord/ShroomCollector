@@ -7,6 +7,10 @@ local RunService = game:GetService("RunService")
 local NpcRigs = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("NpcRigs"))
 local Payout = require(ReplicatedStorage.Modules:WaitForChild("Payout"))
 local Coins = require(script.Parent:WaitForChild("Coins"))
+local Porcini = require(script.Parent:WaitForChild("Porcini"))
+local Puppet = require(script.Parent:WaitForChild("Puppet"))
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local ZoneTraders = require(script.Parent:WaitForChild("ZoneTraders"))
 
 local Npcs = {}
 
@@ -149,7 +153,16 @@ local function add(model)
 	if not rig or not origin or npcs[model] then
 		return
 	end
+	-- Mr. Porcini má na pultu houby a kuchyň, se kterými pracuje.
+	local bench = model.Name == "Merchant" and model.Parent and model.Parent:FindFirstChild("Bench")
+	local stand = origin * CFrame.new(-Porcini.Origin)
 	npcs[model] = {
+		Bench = bench,
+		BenchParts = {},
+		Stand = stand,
+		Work = bench and Porcini.new(function(name, point)
+			Sounds.At(name, stand * point, Sounds.Vary(0.1))
+		end),
 		Rig = rig,
 		Origin = origin,
 		Scale = model:GetAttribute("Scale") or 1,
@@ -208,18 +221,21 @@ function Npcs.Joints(rig, pose, body, hatSway)
 	}
 end
 
-local function update(model, npc, now, distanceToPlayer)
+local function update(model, npc, now, dt, distanceToPlayer)
 	local rig = npc.Rig
 	if distanceToPlayer < GREET_DISTANCE and not npc.Near then
 		npc.Near = true
-		if now > npc.NextGreet and not npc.Action then
+		if now > npc.NextGreet and not npc.Action and not (npc.Work and npc.Work.Busy) then
 			npc.NextGreet = now + GREET_COOLDOWN
 			play(npc, "Wave")
+			Sounds.At(model.Name == "Merchant" and "PorciniHello" or "BarkleyHello", npc.Origin.Position + v(0, 4, 0))
 		end
 	elseif distanceToPlayer > GREET_DISTANCE + 8 then
 		npc.Near = false
 	end
-	if not npc.Action and now > npc.NextIdle then
+	if npc.Work and npc.Work.Busy then
+		npc.NextIdle = now + 2
+	elseif not npc.Action and now > npc.NextIdle then
 		play(npc, npc.Idle[math.random(#npc.Idle)])
 	end
 
@@ -238,8 +254,28 @@ local function update(model, npc, now, distanceToPlayer)
 
 	-- Tělo dýchá a naklání se od paty, ruce, klobouk i oči jedou s ním.
 	local body = CFrame.new(0, breath * 0.04 + pose.Lift, 0) * CFrame.Angles(0, 0, math.sin(now * 0.8 + npc.Seed) * 0.012) * pose.Body
+	if npc.Work then
+		-- Během obsluhy zákazníka práce počká.
+		npc.Work:Update(dt, npc.Paying and npc.Action ~= nil)
+		if not npc.Action then
+			npc.Paying = false
+		end
+		body = npc.Work:Body() * body
+		pose.R, pose.L = npc.Work:HandTarget("R", pose.R, body), npc.Work:HandTarget("L", pose.L, body)
+		pose.HideItem = pose.HideItem or npc.Work.Busy
+	end
 	local hatSway = CFrame.Angles(breath * 0.012, 0, math.sin(now * 1.1 + npc.Seed) * 0.015)
 	local joints = Npcs.Joints(rig, pose, body, hatSway)
+
+	if npc.Work then
+		local hands = {}
+		for _, side in ipairs({ "R", "L" }) do
+			local _, _, hand = NpcRigs.SolveArm(rig[side], pose[side])
+			hands[side] = body * hand + Porcini.Origin
+		end
+		Puppet.Collect(npc.Bench, npc.Stand, npc.BenchParts)
+		Puppet.Apply(npc.BenchParts, npc.Stand, npc.Work:Joints(hands), nil, {})
+	end
 
 	if now > npc.NextBlink + BLINK_SECONDS then
 		npc.NextBlink = now + 1.5 + math.random() * 4
@@ -284,9 +320,16 @@ function Npcs.Payment(plan)
 end
 
 function Npcs.PayOut(info)
+	if ZoneTraders.PayOut(info) then
+		return
+	end
 	local npc = info.Npc and npcs[info.Npc]
 	if not npc then
 		return
+	end
+	if npc.Work then
+		npc.Work:Interrupt()
+		npc.Paying = true
 	end
 	local plan = Payout.Plan(info.Coins)
 	npc.Action, npc.ActionStart = Npcs.Payment(plan), os.clock()
@@ -312,7 +355,7 @@ function Npcs.Start()
 		add(model)
 	end
 
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt)
 		local now = os.clock()
 		local camera = workspace.CurrentCamera.CFrame.Position
 		local character = Players.LocalPlayer.Character
@@ -320,7 +363,7 @@ function Npcs.Start()
 		for model, npc in pairs(npcs) do
 			if (npc.Origin.Position - camera).Magnitude < ACTIVE_DISTANCE then
 				collectParts(model, npc)
-				update(model, npc, now, root and (root.Position - npc.Origin.Position).Magnitude or math.huge)
+				update(model, npc, now, dt, root and (root.Position - npc.Origin.Position).Magnitude or math.huge)
 			end
 		end
 	end)

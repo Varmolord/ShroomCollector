@@ -8,6 +8,9 @@ local Gamepasses = require(Modules:WaitForChild("Gamepasses"))
 local Items = require(Modules:WaitForChild("Items"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
 local Upgrades = require(Modules:WaitForChild("Upgrades"))
+local Backpacks = require(Modules:WaitForChild("Backpacks"))
+local Sale = require(Modules:WaitForChild("Sale"))
+local Traders = require(Modules:WaitForChild("Traders"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local MapView = require(script.Parent:WaitForChild("MapView"))
@@ -20,7 +23,7 @@ local New = Theme.New
 local LAYOUT = {
 	Bag = { Title = "Backpack", Icon = "IconPack", Set = Theme.Sets.Red, Width = 960, Height = 540 },
 	Shop = { Title = "Upgrades", Icon = "Stall", Set = Theme.Sets.Gold, Width = 980, Height = 552 },
-	Dex = { Title = "ShroomDex", Icon = "IconBook", Set = Theme.Sets.Blue, Width = 960, Height = 540 },
+	Dex = { Title = "Dex", Icon = "IconBook", Set = Theme.Sets.Blue, Width = 960, Height = 540 },
 	Map = { Title = "Travel", Icon = "ArrowSign", Set = Theme.Sets.Green, Width = 980, Height = 564 },
 }
 local UPGRADE_ICONS = { Click = "IconGlove", Backpack = "IconPack", Merchant = "IconTag", Speed = "IconBoot", Luck = "IconClover" }
@@ -48,6 +51,21 @@ local places = { { Id = "Village", Name = "Village", Level = 1, X = 0, Z = 0, Co
 for _, zone in ipairs(WorldMap.Zones) do
 	if zone.Distance > 0 then -- les začíná hned za vesnicí
 		table.insert(places, zone)
+	end
+end
+
+-- Dex: kategorie všeho, co se dá sebrat.
+local CATEGORIES = {
+	{ Id = "Mushrooms", Name = "Mushrooms", Icon = "ShroomA", Set = "Red", Items = {} },
+	{ Id = "Bosses", Name = "Bosses", Icon = "IconGlove", Set = "Crimson", Items = {} },
+	{ Id = "Fruit", Name = "Fruit & nuts", Icon = "IconBerries", Set = "Green", Items = {} },
+	{ Id = "Lost", Name = "Lost things", Icon = "Trader", Set = "Teal", Items = {} },
+}
+for _, id in ipairs(bagOrder) do
+	for _, category in ipairs(CATEGORIES) do
+		if category.Id == Items.Category(id) then
+			table.insert(category.Items, id)
+		end
 	end
 end
 
@@ -80,7 +98,7 @@ end
 local function detail(body, set)
 	local frame = New("Frame", { Name = "Detail", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, 268, 1, 0), BackgroundColor3 = Theme.PanelDark, BorderSizePixel = 0, Parent = body }, {
 		Theme.Corner(24),
-		Theme.List("Vertical", 12, "Center"),
+		Theme.List("Vertical", 9, "Center"),
 		Theme.Padding(18, 18),
 	})
 	local picture = Theme.Block({ LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 160), Parent = frame }, set, 18, 8)
@@ -103,7 +121,8 @@ function render.Bag(body, side, state, _, view)
 	Theme.Pill({ Name = "Count", Parent = side }, { Text = state.Count .. " / " .. state.Capacity, TextSize = 24, Height = 46, Color = state.Count >= state.Capacity and Theme.Sets.Red.Light or Theme.White })
 	local top = New("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -78), Parent = body })
 	local tiles = grid(top, 586, 5, 106)
-	local mushrooms, goods, shown = 0, 0, 0
+	local mushrooms = Sale.Of(state.Inventory, state.Quest, "Mushrooms").Value
+	local goods, shown = Sale.Of(state.Inventory, state.Quest, "Goods").Value, 0
 	if not state.Inventory[view.Bag] then
 		view.Bag = nil
 	end
@@ -112,11 +131,6 @@ function render.Bag(body, side, state, _, view)
 		if entry then
 			shown += 1
 			view.Bag = view.Bag or id
-			if Items.IsMushroom(id) then
-				mushrooms += entry.Value
-			elseif not Items.Get(id).Lost then
-				goods += entry.Value
-			end
 			local tile, face = Theme.Tile({ Name = id, LayoutOrder = index, Parent = tiles }, Theme.Rarity[Items.Get(id).Rarity], id == view.Bag, function()
 				view.Select("Bag", id)
 			end)
@@ -153,6 +167,13 @@ function render.Bag(body, side, state, _, view)
 		end
 		Theme.Pill({ LayoutOrder = 4, Parent = frame }, { Icon = "Coin", Text = Theme.Number(math.floor(entry.Value * state.SellMultiplier + 0.5)), TextSize = 30, Height = 48, Color = Theme.Coin, Back = Theme.PanelDark })
 		Theme.Label({ LayoutOrder = 5, Text = entry.Count == 1 and "for one" or ("for all " .. entry.Count), TextSize = 17, TextColor3 = Theme.Muted, Center = true, Size = UDim2.new(1, 0, 0, 20), Parent = frame })
+		-- Kdo dá nejvíc, případně že je věc slíbená Barkleymu.
+		if state.Quest and state.Quest.Target == selected and state.Quest.Kind == "Collect" then
+			line(frame, 6, "QuestMaster", "Barkley is waiting")
+		elseif Items.IsMushroom(selected) then
+			local buyer = Traders.Best(selected)[1] or Traders.Village
+			line(frame, 6, buyer == Traders.Village and "Merchant" or "Trader" .. buyer, "Sell to " .. Traders.List[buyer].Name)
+		end
 	else
 		Theme.Text({ Text = "Nothing here yet. Walk into the forest and touch a mushroom to pick it.", TextSize = 18, Center = true, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 130), Size = UDim2.fromOffset(248, 120), Parent = top })
 	end
@@ -182,7 +203,14 @@ function render.Shop(body, side, state, action, view)
 		local upgrade = Upgrades.List[id]
 		local level = state.Upgrades[id] or 0
 		local cost = Upgrades.Cost(id, level)
-		local block, picture = card(index, Theme.Sets.Card, UPGRADE_ICONS[id], upgrade.Name, upgrade.Description)
+		local icon, text = UPGRADE_ICONS[id], upgrade.Description
+		if id == "Backpack" then
+			-- Ukáže další model, který hráč dostane na záda.
+			local coming = Backpacks.Next(state.Upgrades)
+			icon = (coming or Backpacks.For(state.Upgrades)).Model
+			text = coming and ("+10 space. Level " .. coming.Level .. ": " .. coming.Name) or text
+		end
+		local block, picture = card(index, Theme.Sets.Card, icon, upgrade.Name, text)
 		local _, fill, label = Theme.Bar({ Position = UDim2.fromOffset(14, 108), Size = UDim2.new(1, -28, 0, 26), Parent = block }, Theme.Gold, Color3.fromRGB(255, 228, 138), 17)
 		fill.Size = UDim2.fromScale(level > 0 and math.max(level / upgrade.MaxLevel, 0.08) or 0, 1)
 		label.Text = level .. " / " .. upgrade.MaxLevel
@@ -219,32 +247,59 @@ function render.Shop(body, side, state, action, view)
 end
 
 function render.Dex(body, side, state, _, view)
-	local tiles = grid(body, 586, 5, 104)
-	local found = 0
-	for index, id in ipairs(order) do
-		local known = state.Dex[id] == true
-		if known then
-			found += 1
+	view.Category = view.Category or "Mushrooms"
+	local current, total, all = CATEGORIES[1], 0, 0
+	for index, category in ipairs(CATEGORIES) do
+		local found = 0
+		for _, id in ipairs(category.Items) do
+			found += state.Dex[id] and 1 or 0
 		end
-		view.Dex = view.Dex or id
-		local tile, face = Theme.Tile({ Name = id, LayoutOrder = index, Parent = tiles }, known and Theme.Rarity[MushroomData[id].Rarity] or Theme.Sets.Card, id == view.Dex, function()
+		total += found
+		all += #category.Items
+		local chosen = category.Id == view.Category
+		if chosen then
+			current = category
+		end
+		local tab, face = Theme.Tile({ Name = "Tab" .. category.Id, Position = UDim2.fromOffset((index - 1) * 149, 0), Size = UDim2.fromOffset(139, 58), Parent = body }, chosen and Theme.Sets[category.Set] or Theme.Sets.Card, chosen, function()
+			view.Dex = nil
+			view.Select("Category", category.Id)
+		end)
+		Icons.SpinOnHover(tab, Icons.Model(category.Icon, { Position = UDim2.fromOffset(4, 6), Size = UDim2.fromOffset(38, 38), Parent = face }))
+		Theme.Label({ Text = category.Name, TextSize = 15, Outline = 2, Position = UDim2.fromOffset(44, 7), Size = UDim2.new(1, -46, 0, 20), Parent = face })
+		Theme.Label({ Text = found .. " / " .. #category.Items, TextSize = 15, Outline = 2, TextColor3 = Theme.Coin, Position = UDim2.fromOffset(44, 26), Size = UDim2.new(1, -46, 0, 20), Parent = face })
+	end
+	Theme.Pill({ Name = "Found", Parent = side }, { Text = total .. " / " .. all .. " found", TextSize = 24, Height = 46 })
+
+	local list = New("Frame", { Name = "List", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 76), Size = UDim2.new(1, 0, 1, -76), Parent = body })
+	local tiles = grid(list, 586, 5, 104)
+	if not table.find(current.Items, view.Dex) then
+		view.Dex = current.Items[1]
+	end
+	for index, id in ipairs(current.Items) do
+		local known = state.Dex[id] == true
+		local tile, face = Theme.Tile({ Name = id, LayoutOrder = index, Parent = tiles }, known and Theme.Rarity[Items.Get(id).Rarity] or Theme.Sets.Card, id == view.Dex, function()
 			view.Select("Dex", id)
 		end)
 		view.Enter(face, id == view.Dex)
-		Icons.SpinOnHover(tile, Icons.Mushroom(id, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(84, 84), Parent = face }, not known))
+		Icons.SpinOnHover(tile, Icons.Item(id, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(84, 84), Parent = face }, not known))
 	end
-	Theme.Pill({ Name = "Found", Parent = side }, { Text = found .. " / " .. #order .. " found", TextSize = 24, Height = 46 })
 
 	local id = view.Dex
-	local data, known = MushroomData[id], state.Dex[id] == true
+	local data, known = Items.Get(id), state.Dex[id] == true
 	local set = known and Theme.Rarity[data.Rarity] or Theme.Sets.Card
 	local frame, picture = detail(body, set)
-	Icons.SpinAlways(Icons.Mushroom(id, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(146, 146), Parent = picture }, not known))
+	Icons.SpinAlways(Icons.Item(id, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(146, 146), Parent = picture }, not known))
 	Theme.Label({ LayoutOrder = 2, Text = known and data.Name or "Undiscovered", TextSize = 25, Center = true, Size = UDim2.new(1, 0, 0, 30), Parent = frame })
 	chip(frame, 3, known and data.Rarity or "???", set)
-	line(frame, 4, "Coin", known and (Theme.Number(data.MinValue) .. " to " .. Theme.Number(data.MaxValue)) or "???")
-	line(frame, 5, "IconStar", "From level " .. data.Level)
-	line(frame, 6, "ArrowSign", homes[id] or "Somewhere")
+	if Items.IsMushroom(id) then
+		line(frame, 4, "ArrowSign", homes[id] or "Somewhere")
+		line(frame, 5, "IconStar", "From level " .. data.Level)
+		local buyer = Traders.Best(id)[1] or Traders.Village
+		line(frame, 6, buyer == Traders.Village and "Merchant" or "Trader" .. buyer, "Sell to " .. Traders.List[buyer].Name)
+	else
+		line(frame, 4, "ArrowSign", data.Source)
+		line(frame, 5, "Trader", data.Lost and "Shelby wants it back" or "Sell to Shelby")
+	end
 end
 
 function render.Map(body, _, state, action, view)
@@ -273,6 +328,9 @@ function render.Map(body, _, state, action, view)
 		local row = New("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -6), Parent = face }, { Theme.List("Horizontal", 3, "Center", "Center") })
 		if not open then
 			Icons.Model("IconLock", { LayoutOrder = 1, Size = UDim2.fromOffset(26, 26), Parent = row })
+		else
+			-- Hlava obchodníka, který v zóně vykupuje.
+			Icons.Model(Traders.List[info.Id] and "Trader" .. info.Id or "Merchant", { LayoutOrder = 1, Size = UDim2.fromOffset(28, 28), Parent = row })
 		end
 		Theme.Label({ LayoutOrder = 2, Text = open and info.Name or ("Level " .. info.Level), TextSize = 16, Outline = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Parent = row })
 	end
@@ -281,18 +339,20 @@ function render.Map(body, _, state, action, view)
 	local panel = New("Frame", { Name = "Detail", Position = UDim2.fromOffset(526, 0), Size = UDim2.new(1, -526, 1, 0), BackgroundColor3 = Theme.PanelDark, BorderSizePixel = 0, Parent = body }, { Theme.Corner(24), Theme.Padding(24, 22) })
 	local open = state.Level >= place.Level
 	Theme.Label({ Text = place.Name, TextSize = 31, Size = UDim2.new(1, 0, 0, 38), Parent = panel })
-	local rows = New("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 50), Size = UDim2.new(1, 0, 0, 70), Parent = panel }, { Theme.List("Vertical", 8) })
+	local rows = New("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 50), Size = UDim2.new(1, 0, 0, 108), Parent = panel }, { Theme.List("Vertical", 8) })
 	line(rows, 1, "IconStar", place.Id == "Village" and "Sell, upgrade and rest" or ("Level " .. place.Level))
 	if place.ValueMultiplier > 1 then
 		line(rows, 2, "Coin", "Mushrooms worth " .. place.ValueMultiplier .. "x")
 	end
-	Theme.Label({ Text = "Grows here", TextSize = 18, TextColor3 = Theme.Muted, Position = UDim2.fromOffset(0, 134), Size = UDim2.new(1, 0, 0, 24), Parent = panel })
-	local growing = New("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 166), Size = UDim2.new(1, 0, 0, 160), Parent = panel }, {
-		New("UIGridLayout", { CellSize = UDim2.fromOffset(66, 66), CellPadding = UDim2.fromOffset(9, 9), SortOrder = Enum.SortOrder.LayoutOrder }),
+	local trader = Traders.List[place.Id]
+	line(rows, 3, trader and "Trader" .. place.Id or "Merchant", trader and (trader.Name .. " buys them at full price") or "Mr. Porcini buys every mushroom")
+	Theme.Label({ Text = "Grows here", TextSize = 18, TextColor3 = Theme.Muted, Position = UDim2.fromOffset(0, 166), Size = UDim2.new(1, 0, 0, 24), Parent = panel })
+	local growing = New("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 196), Size = UDim2.new(1, 0, 0, 160), Parent = panel }, {
+		New("UIGridLayout", { CellSize = UDim2.fromOffset(58, 58), CellPadding = UDim2.fromOffset(9, 9), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
 	for index, entry in ipairs(place.Mushrooms) do
 		local slot = New("Frame", { LayoutOrder = index, BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Parent = growing }, { Theme.Corner(16) })
-		Icons.Mushroom(entry.id, { Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(58, 58), Parent = slot }, not state.Dex[entry.id])
+		Icons.Mushroom(entry.id, { Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(52, 52), Parent = slot }, not state.Dex[entry.id])
 	end
 	local area = { Name = "Travel", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 68), Parent = panel }
 	if open then

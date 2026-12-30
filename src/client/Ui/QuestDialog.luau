@@ -6,6 +6,7 @@ local WorldMap = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild(
 local Hud = require(script.Parent:WaitForChild("Hud"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
+local Sounds = require(script.Parent:WaitForChild("Sounds"))
 
 local QuestDialog = {}
 
@@ -87,6 +88,9 @@ function QuestDialog.Create(gui, action, onToggle)
 					return
 				end
 				text.MaxVisibleGraphemes = count
+				if count % 6 == 1 then
+					Sounds.Play("TalkBarkley", Sounds.Vary(0.12))
+				end
 				task.wait(0.025)
 			end
 			text.MaxVisibleGraphemes = -1
@@ -99,11 +103,17 @@ function QuestDialog.Create(gui, action, onToggle)
 		Theme.Label({ LayoutOrder = 1, Text = "Reward", TextSize = 18, TextColor3 = Theme.Muted, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Parent = rewards })
 		Theme.Pill({ LayoutOrder = 2, Parent = rewards }, { Icon = "Coin", Text = Theme.Number(info.Coins), TextSize = 22, Height = 46, Color = Theme.Coin })
 		Theme.Pill({ LayoutOrder = 3, Parent = rewards }, { Icon = "IconStar", Text = Theme.Number(info.XP) .. " XP", TextSize = 22, Height = 46 })
-		if mode ~= "progress" then
+		-- Rozpracovaný sběr jde odevzdávat po částech.
+		local handing = mode == "progress" and (info.Ready or 0) > 0
+		if handing then
+			text.Text = "Oh, you have some with you! I can take those now, so your backpack gets lighter."
+		end
+		if mode ~= "progress" or handing then
 			Theme.Button({ Name = "Later", LayoutOrder = 1, Size = UDim2.fromOffset(150, 66), Parent = buttons }, Theme.Sets.Grey, { Text = "Later", TextSize = 26, Radius = 20 }, close)
 		end
-		Theme.Button({ Name = "Confirm", LayoutOrder = 2, Size = UDim2.fromOffset(220, 66), Parent = buttons }, Theme.Sets.Green, { Text = BUTTONS[mode], TextSize = 28, Radius = 20 }, function()
-			if mode == "offer" or mode == "claim" then
+		Theme.Button({ Name = "Confirm", LayoutOrder = 2, Size = UDim2.fromOffset(220, 66), Parent = buttons }, Theme.Sets.Green, { Text = handing and ("Hand over " .. info.Ready) or BUTTONS[mode], TextSize = handing and 24 or 28, Radius = 20 }, function()
+			if mode == "offer" or mode == "claim" or handing then
+				Sounds.Play(mode == "claim" and "QuestDone" or "QuestAccept")
 				action("quest")
 			end
 			close()

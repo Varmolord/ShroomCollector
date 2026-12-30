@@ -9,6 +9,7 @@ Items.LostOrder = { "LostWatch", "LostKey", "LostMug" } -- co může Shelbymu vy
 Items.Goods = {
 	Blueberry = {
 		Name = "Blueberries",
+		Source = "Blueberry bushes",
 		Level = 1,
 		Rarity = "Forest fruit",
 		RarityColor = Color3.fromRGB(52, 74, 150),
@@ -22,6 +23,7 @@ Items.Goods = {
 	},
 	Acorn = {
 		Name = "Acorn",
+		Source = "Dropped by squirrels",
 		Level = 1,
 		Rarity = "Squirrel loot",
 		RarityColor = Color3.fromRGB(138, 84, 40),
@@ -35,6 +37,7 @@ Items.Goods = {
 	},
 	Plum = {
 		Name = "Plum",
+		Source = "Plum trees",
 		Tree = "Plum tree",
 		Level = 1,
 		Rarity = "Tree fruit",
@@ -49,6 +52,7 @@ Items.Goods = {
 	},
 	Apple = {
 		Name = "Apple",
+		Source = "Apple trees",
 		Tree = "Apple tree",
 		Level = 1,
 		Rarity = "Tree fruit",
@@ -63,6 +67,7 @@ Items.Goods = {
 	},
 	Pear = {
 		Name = "Pear",
+		Source = "Pear trees",
 		Tree = "Pear tree",
 		Level = 1,
 		Rarity = "Tree fruit",
@@ -77,6 +82,7 @@ Items.Goods = {
 	},
 	Walnut = {
 		Name = "Walnut",
+		Source = "Walnut trees",
 		Tree = "Walnut tree",
 		Level = 1,
 		Rarity = "Tree fruit",
@@ -91,6 +97,7 @@ Items.Goods = {
 	},
 	Cherry = {
 		Name = "Cherries",
+		Source = "Cherry trees",
 		Tree = "Cherry tree",
 		Level = 1,
 		Rarity = "Tree fruit",
@@ -105,6 +112,7 @@ Items.Goods = {
 	},
 	LostWatch = {
 		Name = "Pocket watch",
+		Source = "Falls out of Shelby's pack",
 		Lost = true, -- ztracená věc: Shelby za vrácení odmění víc, než kolik by zaplatil
 		Thanks = "My pocket watch! I was already late. For everything.",
 		Level = 1,
@@ -120,6 +128,7 @@ Items.Goods = {
 	},
 	LostKey = {
 		Name = "Old key",
+		Source = "Falls out of Shelby's pack",
 		Lost = true, -- ztracená věc: Shelby za vrácení odmění víc, než kolik by zaplatil
 		Thanks = "My key! Do not ask what it opens. I forgot.",
 		Level = 1,
@@ -135,6 +144,7 @@ Items.Goods = {
 	},
 	LostMug = {
 		Name = "Tea mug",
+		Source = "Falls out of Shelby's pack",
 		Lost = true, -- ztracená věc: Shelby za vrácení odmění víc, než kolik by zaplatil
 		Thanks = "My favourite mug! Tea tastes wrong without it.",
 		Level = 1,
@@ -149,6 +159,15 @@ Items.Goods = {
 		StemColor = Color3.fromRGB(28, 43, 42),
 	},
 }
+
+-- Kategorie v Dexu. Bossové jsou houby s životy.
+function Items.Category(id)
+	local mushroom = MushroomData[id]
+	if mushroom then
+		return mushroom.MinHP and "Bosses" or "Mushrooms"
+	end
+	return Items.Goods[id].Lost and "Lost" or "Fruit"
+end
 
 function Items.IsMushroom(id)
 	return MushroomData[id] ~= nil
