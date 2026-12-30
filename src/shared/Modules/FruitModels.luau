@@ -32,6 +32,32 @@ local SHAPES = {
 	},
 }
 
+-- Věci, které vypadly Shelbymu z batohu. Pátá hodnota je natočení, válec má osu podél X.
+local FRONT, UP = Vector3.new(0, 90, 0), Vector3.new(0, 0, 90)
+SHAPES.LostWatch = {
+	{ "Cylinder", Vector3.new(0.3, 1.5, 1.5), Vector3.new(0, 0, 0), rgb(217, 134, 10), FRONT },
+	{ "Cylinder", Vector3.new(0.36, 1.18, 1.18), Vector3.new(0, 0, 0), rgb(255, 246, 226), FRONT },
+	{ "Block", Vector3.new(0.1, 0.46, 0.44), Vector3.new(0, 0.18, 0), rgb(28, 43, 42) },
+	{ "Block", Vector3.new(0.36, 0.1, 0.44), Vector3.new(0.14, 0, 0), rgb(200, 68, 47) },
+	{ "Cylinder", Vector3.new(0.3, 0.3, 0.3), Vector3.new(0, 0.86, 0), rgb(255, 198, 46), UP },
+	{ "Ball", Vector3.new(0.4, 0.4, 0.4), Vector3.new(0, 1.12, 0), rgb(217, 134, 10) },
+}
+SHAPES.LostKey = {
+	{ "Cylinder", Vector3.new(0.26, 0.95, 0.95), Vector3.new(0, 0.62, 0), rgb(214, 158, 60), FRONT },
+	{ "Cylinder", Vector3.new(0.32, 0.45, 0.45), Vector3.new(0, 0.62, 0), rgb(28, 43, 42), FRONT },
+	{ "Cylinder", Vector3.new(1.3, 0.26, 0.26), Vector3.new(0, -0.4, 0), rgb(214, 158, 60), UP },
+	{ "Block", Vector3.new(0.42, 0.2, 0.22), Vector3.new(0.26, -0.92, 0), rgb(214, 158, 60) },
+	{ "Block", Vector3.new(0.32, 0.18, 0.22), Vector3.new(0.22, -0.58, 0), rgb(214, 158, 60) },
+}
+SHAPES.LostMug = {
+	{ "Cylinder", Vector3.new(1.15, 1.15, 1.15), Vector3.new(0, 0, 0), rgb(232, 85, 59), UP },
+	{ "Cylinder", Vector3.new(0.1, 0.95, 0.95), Vector3.new(0, 0.56, 0), rgb(122, 74, 44), UP },
+	{ "Cylinder", Vector3.new(0.2, 1.18, 1.18), Vector3.new(0, -0.2, 0), rgb(255, 246, 226), UP },
+	{ "Block", Vector3.new(0.4, 0.14, 0.2), Vector3.new(0.7, 0.26, 0), rgb(232, 85, 59) },
+	{ "Block", Vector3.new(0.4, 0.14, 0.2), Vector3.new(0.7, -0.26, 0), rgb(232, 85, 59) },
+	{ "Block", Vector3.new(0.14, 0.62, 0.2), Vector3.new(0.88, 0, 0), rgb(232, 85, 59) },
+}
+
 local BASE_SCALE = 1.45 -- o něco větší než ve skutečnosti, aby bylo ovoce na stromě dobře vidět
 
 function FruitModels.Has(id)
@@ -46,7 +72,8 @@ function FruitModels.Create(id, scale)
 		local item = Instance.new("Part")
 		item.Shape = Enum.PartType[shape[1]]
 		item.Size = shape[2] * scale
-		item.CFrame = CFrame.new(shape[3] * scale)
+		local turn = shape[5] or Vector3.zero -- natočení ve stupních
+		item.CFrame = CFrame.new(shape[3] * scale) * CFrame.Angles(math.rad(turn.X), math.rad(turn.Y), math.rad(turn.Z))
 		item.Color = shape[4]
 		item.Material = Enum.Material.SmoothPlastic
 		item.TopSurface = Enum.SurfaceType.Smooth

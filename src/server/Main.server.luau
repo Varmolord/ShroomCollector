@@ -55,6 +55,14 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return ZoneGuard.Travel(player, argument)
 	elseif action == "quest" then
 		return QuestService.Respond(player)
+	elseif action == "sellGoods" then
+		return TraderService.Sell(player) > 0
+	elseif action == "buyGood" then
+		return TraderService.Buy(player, argument)
+	elseif action == "returnLost" or action == "sellLost" then
+		return TraderService.SettleLost(player, argument, action == "returnLost")
+	elseif action == "slime" then
+		return Economy.UseSlime(player)
 	end
 	return false
 end

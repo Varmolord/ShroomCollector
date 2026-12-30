@@ -1,0 +1,141 @@
+-- Oslavy přes celou obrazovku: nový druh houby a nový level. Zavřou se tlačítkem, nebo samy.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local Modules = ReplicatedStorage:WaitForChild("Modules")
+local MushroomData = require(Modules:WaitForChild("MushroomData"))
+local WorldMap = require(Modules:WaitForChild("WorldMap"))
+local Icons = require(script.Parent:WaitForChild("Icons"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
+
+local Celebrate = {}
+
+local New = Theme.New
+local FOUND_SECONDS, LEVEL_SECONDS, ZONE_SECONDS = 5, 2.6, 12
+
+function Celebrate.Create(gui, action)
+	local queue, showing, dismiss = {}, false, nil
+
+	-- Paprsky sahají za okraj obrazovky a pomalu se otáčejí.
+	local backdrop = New("Frame", { Name = "Backdrop", Position = UDim2.fromOffset(0, -100), Size = UDim2.new(1, 0, 1, 200), BackgroundColor3 = Color3.fromRGB(12, 28, 26), BackgroundTransparency = 0.45, BorderSizePixel = 0, ClipsDescendants = true, Visible = false, ZIndex = 30, Parent = gui })
+	local rays = {}
+	for index = 0, 5 do
+		rays[index] = New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.46), Size = UDim2.new(3, 0, 0, 150), Rotation = index * 30, BackgroundColor3 = Theme.Coin, BackgroundTransparency = 0.82, BorderSizePixel = 0, Parent = backdrop })
+	end
+	RunService.Heartbeat:Connect(function()
+		if backdrop.Visible then
+			for index, ray in pairs(rays) do
+				ray.Rotation = index * 30 + os.clock() * 8 % 180
+			end
+		end
+	end)
+
+	local function stage()
+		return New("Frame", { Name = "Celebration", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(700, 640), BackgroundTransparency = 1, ZIndex = 31, Parent = gui }, {
+			New("UIScale", { Name = "Scale", Scale = gui:GetAttribute("PanelScale") or 1 }),
+		})
+	end
+
+	local function row(parent, y, height)
+		return New("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, 0, 0, height), Parent = parent }, { Theme.List("Horizontal", 14, "Center", "Center") })
+	end
+
+	local draw = {}
+
+	function draw.Found(info)
+		local data = MushroomData[info.Id]
+		local set = Theme.Rarity[data.Rarity]
+		local frame = stage()
+		local card = Theme.Block({ Position = UDim2.fromOffset(100, 92), Size = UDim2.fromOffset(500, 372), Parent = frame }, set, 38, 12, 5)
+		Icons.Mushroom(info.Id, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(264, 264), Parent = card })
+		Theme.Label({ Text = data.Name, TextSize = 38, Outline = 3.5, Center = true, Position = UDim2.fromOffset(0, 268), Size = UDim2.new(1, 0, 0, 44), Parent = card })
+		Theme.Label({ Text = data.Rarity, TextSize = 23, Outline = 2.5, Center = true, Position = UDim2.fromOffset(0, 314), Size = UDim2.new(1, 0, 0, 28), Parent = card })
+		local ribbon = Theme.Block({ Position = UDim2.fromOffset(40, 14), Size = UDim2.fromOffset(620, 82), ZIndex = 2, Parent = frame }, Theme.Sets.Red, 36, 9, 5)
+		Theme.Label({ Text = "New mushroom!", TextSize = 42, Outline = 3.5, Center = true, Size = UDim2.new(1, 0, 1, -8), Parent = ribbon })
+		local rewards = row(frame, 484, 54)
+		Theme.Pill({ LayoutOrder = 1, Parent = rewards }, { Icon = "Coin", Text = "+" .. Theme.Number(info.Coins), TextSize = 25, Height = 52, Color = Theme.Coin })
+		Theme.Pill({ LayoutOrder = 2, Parent = rewards }, { Icon = "IconStar", Text = "+" .. Theme.Number(info.XP) .. " XP", TextSize = 25, Height = 52 })
+		Theme.Button({ Name = "Nice", LayoutOrder = 1, Size = UDim2.fromOffset(200, 68), Parent = row(frame, 556, 70) }, Theme.Sets.Green, { Text = "Nice!", TextSize = 28, Radius = 20 }, dismiss)
+		return frame, FOUND_SECONDS
+	end
+
+	function draw.Level(info)
+		local frame = stage()
+		Icons.Model("IconStar", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -8), Size = UDim2.fromOffset(370, 370), Parent = frame })
+		Theme.Label({ Text = tostring(info.Level), TextSize = 118, Outline = 6, Center = true, Position = UDim2.fromOffset(0, 118), Size = UDim2.new(1, 0, 0, 130), ZIndex = 2, Parent = frame })
+		Theme.Label({ Text = "Level up!", TextSize = 64, TextColor3 = Theme.Coin, Outline = 5, Center = true, Position = UDim2.fromOffset(0, 326), Size = UDim2.new(1, 0, 0, 76), ZIndex = 2, Parent = frame })
+		local zone = info.Zone
+		if not zone then
+			return frame, LEVEL_SECONDS
+		end
+		local card = Theme.Block({ Position = UDim2.fromOffset(90, 424), Size = UDim2.fromOffset(520, 128), Parent = frame }, Theme.Sets.Panel, 28, 8, 4)
+		local best = zone.Mushrooms[1].id
+		local slot = Theme.Block({ Position = UDim2.fromOffset(18, 16), Size = UDim2.fromOffset(88, 88), Parent = card }, Theme.Rarity[MushroomData[best].Rarity], 22, 7)
+		Icons.Mushroom(best, { Position = UDim2.fromOffset(6, 2), Size = UDim2.fromOffset(76, 76), Parent = slot })
+		Theme.Label({ Text = "New zone unlocked", TextSize = 18, TextColor3 = Theme.Teal, Position = UDim2.fromOffset(126, 14), Size = UDim2.new(1, -140, 0, 24), Parent = card })
+		Theme.Label({ Text = zone.Name, TextSize = 32, Position = UDim2.fromOffset(126, 38), Size = UDim2.new(1, -140, 0, 38), Parent = card })
+		Theme.Label({ Text = "Mushrooms worth " .. zone.ValueMultiplier .. "x", TextSize = 19, TextColor3 = Theme.Coin, Position = UDim2.fromOffset(126, 78), Size = UDim2.new(1, -140, 0, 24), Parent = card })
+		local buttons = row(frame, 568, 70)
+		Theme.Button({ Name = "Later", LayoutOrder = 1, Size = UDim2.fromOffset(180, 66), Parent = buttons }, Theme.Sets.Grey, { Text = "Later", TextSize = 26, Radius = 20 }, dismiss)
+		Theme.Button({ Name = "Travel", LayoutOrder = 2, Size = UDim2.fromOffset(240, 66), Parent = buttons }, Theme.Sets.Green, { Text = "Travel there", TextSize = 28, Radius = 20 }, function()
+			action("travel", zone.Id)
+			dismiss()
+		end)
+		return frame, ZONE_SECONDS
+	end
+
+	local function run()
+		if showing then
+			return
+		end
+		showing = true
+		task.spawn(function()
+			while #queue > 0 do
+				local info = table.remove(queue, 1)
+				local done = false
+				dismiss = function()
+					done = true
+				end
+				local frame, seconds = draw[info.Kind](info)
+				backdrop.Visible = true
+				local target = frame.Scale.Scale
+				frame.Scale.Scale = target * 0.6
+				TweenService:Create(frame.Scale, TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = target }):Play()
+				local waited = 0
+				while not done and waited < seconds do
+					waited += task.wait(0.1)
+				end
+				frame:Destroy()
+				backdrop.Visible = false
+			end
+			showing = false
+		end)
+	end
+
+	local level = nil
+	return {
+		Found = function(id, coins, xp)
+			if MushroomData[id] then
+				table.insert(queue, { Kind = "Found", Id = id, Coins = coins, XP = xp })
+				run()
+			end
+		end,
+		-- Porovná level s minulým stavem a oslaví postup.
+		Update = function(state)
+			if level and state.Level > level then
+				local opened = nil
+				for _, zone in ipairs(WorldMap.Zones) do
+					if zone.Level > level and zone.Level <= state.Level then
+						opened = zone
+					end
+				end
+				table.insert(queue, { Kind = "Level", Level = state.Level, Zone = opened })
+				run()
+			end
+			level = state.Level
+		end,
+	}
+end
+
+return Celebrate

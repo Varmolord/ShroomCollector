@@ -5,10 +5,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Items = require(Modules:WaitForChild("Items"))
 local TraderRoute = require(Modules:WaitForChild("TraderRoute"))
 local Payout = require(Modules:WaitForChild("Payout"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
+local ForageService = require(script.Parent:WaitForChild("ForageService"))
 
 local TraderService = {}
 
@@ -16,10 +18,13 @@ local TICK = 0.1
 local SPEED = 5
 local NOTICE_DISTANCE = 16 -- na tuhle dálku se zastaví a otočí k hráči
 local LEAVE_DISTANCE = 22
-local MAX_WAIT = 30 -- aby ho jeden hráč nedržel na místě napořád
+local MAX_WAIT = 90 -- aby ho jeden hráč nedržel na místě napořád
 local PATIENCE = 20 -- jak dlouho pak jde dál, i když u něj někdo stojí
 local REST_SECONDS = 12
 local TRADE_DISTANCE = 26
+local SHAKE_EVERY = { 18, 40 } -- po kolika sekundách si natřese batoh
+local LOST_CHANCE = 0.22 -- jak často mu při tom něco vypadne
+local LOST_SECONDS = 180
 
 function TraderService.NewState(points)
 	local first = points[1]
@@ -81,14 +86,67 @@ local function nearestPlayer(state)
 	return best
 end
 
-function TraderService.Trade(player, body, state)
+local current = nil -- { Body, State } šneka, který právě chodí po mapě
+
+local function isNear(player)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if not root or (root.Position - body.Position).Magnitude > TRADE_DISTANCE then
+	return current ~= nil and root ~= nil and (root.Position - current.Body.Position).Magnitude <= TRADE_DISTANCE
+end
+
+function TraderService.Buy(player, id)
+	if not isNear(player) or not Economy.BuyGood(player, id) then
+		return false
+	end
+	Remotes.Effect:FireAllClients("Bought", { By = player })
+	return true
+end
+
+-- Hráč mu vrátil (nebo prodal) věc, která mu vypadla.
+function TraderService.SettleLost(player, id, giveBack)
+	if not isNear(player) then
+		return false
+	end
+	local coins = Economy.SettleLost(player, id, giveBack)
+	if coins == 0 then
+		return false
+	end
+	current.State.Busy = Payout.Plan(coins).Duration
+	Remotes.Effect:FireAllClients("Sold", { Trader = true, Coins = coins, By = player })
+	return true
+end
+
+-- Občas si natřese batoh a někdy z něj něco vypadne. Vrátí, co a kam spadne, nebo nil.
+function TraderService.RollLost(state, chance, pick, side)
+	if chance >= LOST_CHANCE then
+		return nil
+	end
+	local id = Items.LostOrder[math.clamp(math.ceil(pick * #Items.LostOrder), 1, #Items.LostOrder)]
+	local turn = side < 0.5 and 1 or -1
+	-- Vedle a kousek za ním, aby to hned nezašlápl.
+	return id, state.X - state.FaceX * 3 + state.FaceZ * 5 * turn, state.Z - state.FaceZ * 3 - state.FaceX * 5 * turn
+end
+
+local function shakePack(body, state)
+	body:SetAttribute("Shake", (body:GetAttribute("Shake") or 0) + 1)
+	local id, x, z = TraderService.RollLost(state, math.random(), math.random(), math.random())
+	if not id then
+		return
+	end
+	task.delay(0.9, function()
+		local ground = Vector3.new(x, TraderRoute.Height(x, z), z)
+		Remotes.Effect:FireAllClients("FruitFall", { Item = id, From = body.Position + Vector3.new(0, 5, 0), To = ground, Duration = 0.7 })
+		task.wait(0.7)
+		ForageService.Drop(id, ground, LOST_SECONDS)
+	end)
+end
+
+function TraderService.Sell(player)
+	if not isNear(player) then
 		return 0
 	end
 	local coins = Economy.SellAll(player, "Goods")
 	if coins > 0 then
-		state.Busy = Payout.Plan(coins).Duration
+		current.State.Busy = Payout.Plan(coins).Duration
 		Remotes.Effect:FireAllClients("Sold", { Trader = true, Coins = coins, By = player })
 	end
 	return coins
@@ -112,16 +170,17 @@ function TraderService.Run()
 	body.Parent = model
 	model.PrimaryPart = body
 	local prompt = Instance.new("ProximityPrompt")
-	prompt.ActionText = "Sell fruit and nuts"
+	prompt.ActionText = "Trade"
 	prompt.ObjectText = "Shelby"
 	prompt.HoldDuration = 0.2
 	prompt.MaxActivationDistance = 14
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = body
 	prompt.Triggered:Connect(function(player)
-		TraderService.Trade(player, body, state)
+		Remotes.Effect:FireClient(player, "OpenTrader")
 	end)
 
+	current = { Body = body, State = state }
 	local function place()
 		-- Tělo leží na zemi, čelo modelu je +Z.
 		local position = Vector3.new(state.X, TraderRoute.Height(state.X, state.Z), state.Z)
@@ -134,10 +193,17 @@ function TraderService.Run()
 	CollectionService:AddTag(body, "Trader")
 	model.Parent = workspace
 
+	local nextShake = os.clock() + SHAKE_EVERY[1]
 	while true do
 		task.wait(TICK)
-		TraderService.Step(state, points, TICK, nearestPlayer(state))
+		local near = nearestPlayer(state)
+		TraderService.Step(state, points, TICK, near)
 		place()
+		-- Třepe se jen tam, kde to někdo uvidí.
+		if os.clock() > nextShake and state.Busy == 0 and near and near.Distance < 90 then
+			nextShake = os.clock() + SHAKE_EVERY[1] + math.random() * (SHAKE_EVERY[2] - SHAKE_EVERY[1])
+			shakePack(body, state)
+		end
 	end
 end
 

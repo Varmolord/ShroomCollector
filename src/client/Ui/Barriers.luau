@@ -28,6 +28,7 @@ local function createSign(folder, zone)
 	anchor.Parent = folder
 
 	local label = Theme.Label({
+		Name = "Level",
 		Text = "Level " .. zone.Level,
 		Font = Theme.Title,
 		TextColor3 = Theme.White,

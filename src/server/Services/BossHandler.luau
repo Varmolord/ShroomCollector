@@ -12,26 +12,6 @@ local BossHandler = {}
 local MIN_CLICK_INTERVAL = 0.07 -- brzda proti autoclickerům
 local MIN_SHARE = 0.1
 
-local function updateGui(model)
-	local gui = model:FindFirstChild("HPGui", true)
-	if not gui then
-		return
-	end
-	local hp, maxHp = model:GetAttribute("HP"), model:GetAttribute("MaxHP")
-	local bar = gui:FindFirstChild("Bar", true)
-	if bar then
-		bar.Size = UDim2.new(math.clamp(hp / maxHp, 0, 1), 0, 1, 0)
-	end
-	local hpLabel = gui:FindFirstChild("HPLabel", true)
-	if hpLabel then
-		hpLabel.Text = hp .. " / " .. maxHp
-	end
-	local rewardLabel = gui:FindFirstChild("RewardLabel", true)
-	if rewardLabel then
-		rewardLabel.Text = model:GetAttribute("Value") .. " coins"
-	end
-end
-
 -- Rozdělí odměnu podle poškození. Vrací vítěze a tabulku mincí pro ostatní.
 function BossHandler.SplitReward(damageByPlayer, maxHp, value)
 	local winner, best = nil, 0
@@ -56,8 +36,6 @@ function BossHandler.Setup(model, mushroomId, detector, mayInteract, onDefeated)
 	local lastClick = {}
 	local defeated = false
 
-	updateGui(model)
-
 	detector.MouseClick:Connect(function(player)
 		local now = os.clock()
 		if defeated or now - (lastClick[player] or 0) < MIN_CLICK_INTERVAL then
@@ -78,9 +56,7 @@ function BossHandler.Setup(model, mushroomId, detector, mayInteract, onDefeated)
 		hp -= damage
 		damageByPlayer[player] = (damageByPlayer[player] or 0) + damage
 		model:SetAttribute("HP", hp)
-		updateGui(model)
-
-		local clickSound = area:FindFirstChild("ClickSound")
+			local clickSound = area:FindFirstChild("ClickSound")
 		if clickSound then
 			clickSound:Play()
 		end

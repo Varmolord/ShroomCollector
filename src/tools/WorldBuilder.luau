@@ -738,30 +738,6 @@ local function part(parent, properties)
 	return item
 end
 
-local function billboard(adornee, lines, size, height, distance)
-	local gui = Instance.new("BillboardGui")
-	gui.Size = UDim2.fromScale(size.X, size.Y)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
-	gui.MaxDistance = distance
-	gui.Adornee = adornee
-	for index, text in ipairs(lines) do
-		local label = Instance.new("TextLabel")
-		label.BackgroundTransparency = 1
-		label.Position = UDim2.fromScale(0, index == 1 and 0 or 0.6)
-		label.Size = UDim2.fromScale(1, #lines == 1 and 1 or (index == 1 and 0.6 or 0.4))
-		label.Font = Enum.Font.FredokaOne
-		label.Text = text
-		label.TextScaled = true
-		label.TextColor3 = Color3.new(1, 1, 1)
-		local stroke = Instance.new("UIStroke")
-		stroke.Color = rgb(61, 43, 38)
-		stroke.Thickness = 2
-		stroke.Parent = label
-		label.Parent = gui
-	end
-	gui.Parent = adornee
-end
-
 local function prompt(parent, cframe, size, tag, action, object)
 	local anchor = part(parent, { Name = "Prompt", Size = size, CFrame = cframe, Transparency = 1, CanCollide = false, CanQuery = false })
 	local item = Instance.new("ProximityPrompt")
@@ -807,7 +783,30 @@ local function buildCreatures(models)
 		model.PrimaryPart = base
 		for _, item in ipairs(model:GetChildren()) do
 			item.CanQuery = false
+			item.CanCollide = false
+			item.CanTouch = false
 		end
+	end
+	folder.Parent = ReplicatedStorage
+end
+
+-- Modely, které UI ukazuje jako 3D ikony (Ui/Icons).
+local ICONS = { "ShroomA", "ShroomB", "Coin", "CoinPouch", "CoinSack", "Acorn", "Squirrel", "Merchant", "QuestMaster", "Trader", "Stall", "ArrowSign" }
+local function buildIcons(models)
+	local old = ReplicatedStorage:FindFirstChild("Icons")
+	if old then
+		old:Destroy()
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "Icons"
+	local names = table.clone(ICONS)
+	for name in pairs(Manifest) do
+		if name:sub(1, 4) == "Icon" then
+			table.insert(names, name)
+		end
+	end
+	for _, name in ipairs(names) do
+		create(models, name, CFrame.new(), { Parent = folder })
 	end
 	folder.Parent = ReplicatedStorage
 end
@@ -882,8 +881,7 @@ local function buildStand(models, parent, stand)
 	create(models, "Stall", at, { Parent = model })
 	part(model, { Name = "Step", Size = Vector3.new(6, 1.2, 4), CFrame = at * CFrame.new(0, 0.6, -0.4), Color = rgb(138, 95, 63) })
 	createNpc(models, "Merchant", at * CFrame.new(0, 1.15, -0.2), 1, model)
-	local anchor = prompt(model, at * CFrame.new(0, 3.5, 4), Vector3.new(8, 2, 2), "SellPrompt", "Sell mushrooms", "Mr. Porcini")
-	billboard(anchor, { "Mr. Porcini", "Mushroom merchant" }, Vector2.new(11, 3.2), 11.5, 90)
+	prompt(model, at * CFrame.new(0, 3.5, 4), Vector3.new(8, 2, 2), "SellPrompt", "Sell mushrooms", "Mr. Porcini")
 	model.Parent = parent
 end
 
@@ -898,8 +896,7 @@ local function buildCamp(models, parent)
 	createNpc(models, "QuestMaster", at, 1.15, model)
 	create(models, "Lantern", at * CFrame.new(-13, 0, 4), { Parent = model })
 	create(models, "Lantern", at * CFrame.new(12, 0, 0), { Parent = model })
-	local anchor = prompt(model, at * CFrame.new(0, 3.5, 3), Vector3.new(4, 4, 2), "QuestPrompt", "Talk", "Barkley")
-	billboard(anchor, { "Barkley", "Quests" }, Vector2.new(9, 3), 7, 130)
+	prompt(model, at * CFrame.new(0, 3.5, 3), Vector3.new(4, 4, 2), "QuestPrompt", "Talk", "Barkley")
 	model.Parent = parent
 end
 
@@ -1083,6 +1080,7 @@ function WorldBuilder.Build()
 	places.Name = "Places"
 	places.Parent = world
 	buildCreatures(models)
+	buildIcons(models)
 	buildVillage(models, places, random)
 	for _, stand in ipairs(WorldMap.Stands) do
 		buildStand(models, places, stand)

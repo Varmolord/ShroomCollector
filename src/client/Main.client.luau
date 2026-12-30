@@ -6,13 +6,21 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Ui = script.Parent:WaitForChild("Ui")
 local Ambience = require(Ui:WaitForChild("Ambience"))
 local Barriers = require(Ui:WaitForChild("Barriers"))
+local Celebrate = require(Ui:WaitForChild("Celebrate"))
+local Coins = require(Ui:WaitForChild("Coins"))
 local Creatures = require(Ui:WaitForChild("Creatures"))
 local Effects = require(Ui:WaitForChild("Effects"))
 local Hud = require(Ui:WaitForChild("Hud"))
+local Motion = require(Ui:WaitForChild("Motion"))
 local Npcs = require(Ui:WaitForChild("Npcs"))
 local Panels = require(Ui:WaitForChild("Panels"))
+local Plates = require(Ui:WaitForChild("Plates"))
+local Prompts = require(Ui:WaitForChild("Prompts"))
 local QuestDialog = require(Ui:WaitForChild("QuestDialog"))
+local Slime = require(Ui:WaitForChild("Slime"))
+local Theme = require(Ui:WaitForChild("Theme"))
 local Trader = require(Ui:WaitForChild("Trader"))
+local TraderShop = require(Ui:WaitForChild("TraderShop"))
 local Trees = require(Ui:WaitForChild("Trees"))
 local ZoneBanner = require(Ui:WaitForChild("ZoneBanner"))
 
@@ -28,33 +36,95 @@ local function action(name, argument)
 	end)
 end
 
-local togglePanel, updatePanel = Panels.Create(gui, action)
-local updateHud = Hud.Create(gui, togglePanel)
+-- Ztmavení pod okny. Sahá i pod horní lištu Robloxu.
+local dim = Theme.New("Frame", {
+	Name = "Dim",
+	Position = UDim2.fromOffset(0, -100),
+	Size = UDim2.new(1, 0, 1, 200),
+	BackgroundColor3 = Color3.fromRGB(12, 28, 26),
+	BackgroundTransparency = 1,
+	BorderSizePixel = 0,
+	Visible = false,
+	ZIndex = 9,
+	Parent = gui,
+})
+
+-- Otevřené může být jen jedno okno. Každé hlásí, že se otevřelo (jméno), nebo zavřelo (nil).
+local open = nil
+local closers = {}
+local function onToggle(source)
+	return function(name)
+		if name then
+			local before = open
+			open = source
+			if before and before ~= source then
+				closers[before]()
+			end
+		elseif open == source then
+			open = nil
+		end
+		Motion.Dim(dim, open ~= nil and open ~= "Quest")
+		gui.Status.Visible = open ~= "Quest"
+	end
+end
+
+local hud
+local togglePanel, updatePanel
+togglePanel, updatePanel, closers.Panels = Panels.Create(gui, action, onToggle("Panels"))
+hud = Hud.Create(gui, function(name)
+	if name == "Dex" then
+		hud.SeenDex()
+	end
+	togglePanel(name)
+end, action)
+local shop = TraderShop.Create(gui, action, onToggle("Trader"))
+closers.Trader = shop.Close
+local openQuest, closeQuest = QuestDialog.Create(gui, action, onToggle("Quest"))
+closers.Quest = closeQuest
 local updateBanner = ZoneBanner.Create(gui)
 local popup = Effects.CreatePopups(gui)
+local celebrate = Celebrate.Create(gui, action)
+Effects.Hud = hud
+Coins.Arrived = function(player, kind, position)
+	if player == Players.LocalPlayer then
+		hud.CoinArrived(kind, position)
+	end
+end
 
--- Na malých displejích se celé UI zmenší, na velkých mírně zvětší.
+-- Na malých displejích se UI zmenší, na velkých mírně zvětší. Okna se navíc musí vejít na výšku celá.
+local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true }
 local function rescale()
 	local size = workspace.CurrentCamera.ViewportSize
-	local scale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.65, 1.3)
+	local hudScale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.65, 1.3)
+	local panelScale = math.clamp(math.min(size.X / 1120, (size.Y - 58) / 680), 0.4, 1.4)
+	gui:SetAttribute("PanelScale", panelScale)
 	for _, item in ipairs(gui:GetChildren()) do
-		item.Scale.Scale = scale
+		Motion.SetScale(item, WINDOWS[item.Name] and panelScale or hudScale)
 	end
 end
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
 rescale()
 
 local function onState(state)
-	updateHud(state)
+	hud.Update(state)
 	updatePanel(state)
+	shop.Update(state)
 	updateBanner(state)
+	celebrate.Update(state)
+	Prompts.Update(state)
 	Barriers.Update(state.Level)
 end
 
 Remotes.State.OnClientEvent:Connect(onState)
 Remotes.Popup.OnClientEvent:Connect(popup)
-Remotes.Effect.OnClientEvent:Connect(Effects.Play)
-local openQuest = QuestDialog.Create(gui, action)
+Remotes.NotifyNewMushroom.OnClientEvent:Connect(celebrate.Found)
+Remotes.Effect.OnClientEvent:Connect(function(kind, info)
+	if kind == "OpenTrader" then
+		shop.Open()
+	else
+		Effects.Play(kind, info)
+	end
+end)
 Remotes.Quest.OnClientEvent:Connect(function(info)
 	Npcs.PlayQuest(info.Mode)
 	openQuest(info)
@@ -65,7 +135,9 @@ Creatures.Start()
 Trader.Start()
 Ambience.Start()
 Trees.Start()
-rescale()
+Plates.Start()
+Prompts.Start()
+Slime.Start(hud.UpdateSlime)
 
 local initial = Remotes.Action:InvokeServer("ready")
 if initial then

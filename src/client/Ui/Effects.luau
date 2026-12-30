@@ -6,7 +6,9 @@ local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 
+local Payout = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Payout"))
 local Creatures = require(script.Parent:WaitForChild("Creatures"))
+local Motion = require(script.Parent:WaitForChild("Motion"))
 local Npcs = require(script.Parent:WaitForChild("Npcs"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local Trader = require(script.Parent:WaitForChild("Trader"))
@@ -14,15 +16,17 @@ local Trees = require(script.Parent:WaitForChild("Trees"))
 
 local Effects = {}
 
+Effects.Hud = nil -- nastaví Main, aby mince a houby mohly doletět na obrazovku
+
 local MAX_POPUPS = 4
 local POPUP_SECONDS = 3
-local COLORS = { good = Theme.Green, warn = Theme.Red, info = Theme.Ink }
+local COLORS = { good = Theme.Sets.Green.Main, warn = Theme.Sets.Red.Main, info = Theme.Ink }
 
 function Effects.CreatePopups(gui)
 	local stack = Theme.New("Frame", {
 		Name = "Popups",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.fromScale(0.5, 0.86),
+		Position = UDim2.new(0.5, 0, 1, -124),
 		Size = UDim2.fromOffset(520, 200),
 		BackgroundTransparency = 1,
 		ZIndex = 20,
@@ -47,7 +51,7 @@ function Effects.CreatePopups(gui)
 			Font = Theme.Title,
 			TextSize = 20,
 			TextColor3 = Theme.White,
-			TextTruncate = Enum.TextTruncate.None,
+			Outline = 2,
 			BackgroundTransparency = 0,
 			BackgroundColor3 = COLORS[kind] or Theme.Ink,
 			AutomaticSize = Enum.AutomaticSize.X,
@@ -55,7 +59,9 @@ function Effects.CreatePopups(gui)
 			ZIndex = 20,
 			Parent = stack,
 		})
-		Theme.Corner(12).Parent = label
+		Theme.Corner(19).Parent = label
+		Theme.Stroke(Theme.Ink, 3, true).Parent = label
+		Motion.PopIn(label)
 		Theme.Padding(16, 0).Parent = label
 		table.insert(active, label)
 		if #active > MAX_POPUPS then
@@ -148,6 +154,9 @@ function Effects.Play(kind, info)
 	elseif kind == "Throw" then
 		Creatures.Throw(info)
 	elseif kind == "Sold" then
+		if info.By == Players.LocalPlayer and Effects.Hud then
+			Effects.Hud.StartSale(Payout.Plan(info.Coins), info.Coins)
+		end
 		if info.Trader then
 			Trader.PayOut(info)
 		else
@@ -155,7 +164,12 @@ function Effects.Play(kind, info)
 		end
 	elseif kind == "FruitFall" then
 		Trees.Fall(info)
+	elseif kind == "Bought" then
+		Trader.Thank()
 	elseif kind == "Collect" then
+		if info.Id and Effects.Hud then
+			Effects.Hud.ItemCollected(info.Id, info.Position)
+		end
 		floatText(info.Position, "+1  (" .. info.Value .. " coins)", Theme.White, 24)
 		local sound = ReplicatedStorage.Assets.Sounds:FindFirstChild("Collect")
 		if sound then

@@ -14,8 +14,9 @@ local running = nil
 
 local function update()
 	local bonus = player:GetAttribute("SpeedBonus") or 0
+	local slide = 1 + (player:GetAttribute("SlimeBoost") or 0) -- šnečí sliz
 	local shouldRun = held and humanoid.MoveDirection.Magnitude > 0
-	humanoid.WalkSpeed = (shouldRun and Configuration.RunSpeed or Configuration.WalkSpeed) + bonus
+	humanoid.WalkSpeed = ((shouldRun and Configuration.RunSpeed or Configuration.WalkSpeed) + bonus) * slide
 	if shouldRun ~= running then
 		running = shouldRun
 		TweenService:Create(
@@ -35,4 +36,5 @@ ContextActionService:SetTitle(ACTION, "Run")
 
 humanoid:GetPropertyChangedSignal("MoveDirection"):Connect(update)
 player:GetAttributeChangedSignal("SpeedBonus"):Connect(update)
+player:GetAttributeChangedSignal("SlimeBoost"):Connect(update)
 update()

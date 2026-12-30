@@ -40,20 +40,13 @@ function GatherHandler.Advance(progress, playerCount, maxPlayers, dt)
 end
 
 function GatherHandler.Setup(model, mushroomId, data, groundPosition, groundAt, mayInteract, onDefeated)
-	local gui = model:FindFirstChild("PlayerGui", true)
-	local countLabel = gui and gui:FindFirstChild("PlayerCount", true)
-	local timerLabel = gui and gui:FindFirstChild("Timer", true)
-	local rewardLabel = gui and gui:FindFirstChild("RewardLabel", true)
-	local bar = gui and gui:FindFirstChild("Bar", true)
 	local value = model:GetAttribute("Value")
 	local radius = data.GatherRadius
 	local progress = 0
 	local presence = {}
 
 	createRing(model, groundPosition, radius, data.RarityColor, groundAt)
-	if rewardLabel then
-		rewardLabel.Text = value .. " coins"
-	end
+	model:SetAttribute("GatherSeconds", data.GatherSeconds)
 
 	local function playersInside()
 		local inside = {}
@@ -83,17 +76,11 @@ function GatherHandler.Setup(model, mushroomId, data, groundPosition, groundAt, 
 			end
 			presence = seen
 
-			if countLabel then
-				countLabel.Text = #inside .. (#inside == 1 and " player" or " players")
-			end
-			if bar then
-				bar.Size = UDim2.new(math.clamp(progress / data.GatherSeconds, 0, 1), 0, 1, 0)
-			end
-			if timerLabel then
-				timerLabel.Visible = #inside > 0
-				local speed = math.max(1, math.min(#inside, data.MaxPlayers))
-				timerLabel.Text = math.max(0, math.ceil((data.GatherSeconds - progress) / speed)) .. "s"
-			end
+			-- Cedulku nad houbou podle toho kreslí klient (Ui/Plates).
+			local speed = math.max(1, math.min(#inside, data.MaxPlayers))
+			model:SetAttribute("Pickers", #inside)
+			model:SetAttribute("Progress", math.clamp(progress / data.GatherSeconds, 0, 1))
+			model:SetAttribute("SecondsLeft", math.max(0, math.ceil((data.GatherSeconds - progress) / speed)))
 
 			if progress >= data.GatherSeconds then
 				local winners = {}

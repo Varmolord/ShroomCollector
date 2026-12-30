@@ -47,8 +47,39 @@ end)
 roblox.implementProperty("NumberValue", "Changed", function()
 	return signal()
 end)
+local guiSignals = {}
+for class, names in { GuiObject = { "MouseEnter", "MouseLeave", "InputBegan" }, GuiButton = { "MouseButton1Down", "MouseButton1Up" }, Instance = { "Destroying" } } do
+	for _, name in names do
+		roblox.implementProperty(class, name, function(item)
+			guiSignals[item] = guiSignals[item] or {}
+			guiSignals[item][name] = guiSignals[item][name] or signal()
+			return guiSignals[item][name]
+		end)
+	end
+end
 
 ---------------------------------------------------------------- falešné prostředí Robloxu
+-- Modely pro ikony, jako by je připravil WorldBuilder.
+local icons = nil
+local function iconFolder()
+	if not icons then
+		icons = roblox.Instance.new("Folder")
+		local Manifest = luau.load(fs.readFile("src/tools/ModelManifest.luau"), { environment = { Vector3 = roblox.Vector3 } })()
+		for name, asset in Manifest do
+			local model = roblox.Instance.new("Model")
+			model.Name = name
+			for _, info in asset.Parts do
+				local part = roblox.Instance.new("Part")
+				part.Size, part.CFrame, part.Color = info.Size, roblox.CFrame.new(info.Center), roblox.Color3.fromHex(info.Color)
+				part:SetAttribute("Joint", info.Joint or "Body")
+				part.Parent = model
+			end
+			model.Parent = icons
+		end
+	end
+	return icons
+end
+
 local function newWorld()
 	local world = { sent = {}, storage = {}, clock = 1000, kicked = {}, failStore = false, studio = false }
 	local loaded = {}
@@ -109,15 +140,17 @@ local function newWorld()
 				return world.studio
 			end,
 			Heartbeat = signal(),
+			RenderStepped = signal(),
 		},
 		MarketplaceService = {
 			UserOwnsGamePassAsync = function()
 				return world.ownsPass == true
 			end,
 		},
-		CollectionService = { AddTag = function() end, GetTagged = function() return {} end },
+		CollectionService = { AddTag = function() end, GetTagged = function() return {} end, HasTag = function(_, item, tag) return item.Tag == tag end },
 		SoundService = {},
-		UserInputService = { TouchEnabled = false },
+		UserInputService = { TouchEnabled = false, InputBegan = signal() },
+		ProximityPromptService = {},
 		TweenService = {
 			Create = function(_, item, _, goal)
 				return {
@@ -139,17 +172,22 @@ local function newWorld()
 						return children and children[name] or { module = folder .. "/" .. name .. ".luau" }
 					end
 				end
+				if key == "FindFirstChild" then
+					return function(_, name)
+						return children and children[name]
+					end
+				end
 				return children and children[key]
 			end,
 		})
 	end
-	services.ReplicatedStorage = node("src/shared", { Modules = node("src/shared/Modules"), Remotes = remotes })
+	services.ReplicatedStorage = node("src/shared", { Icons = iconFolder(), Modules = node("src/shared/Modules"), Remotes = remotes })
 
 	local env = {}
 	for _, name in { "Instance", "Vector2", "Vector3", "CFrame", "Color3", "UDim", "UDim2", "Enum", "TweenInfo", "BrickColor" } do
 		env[name] = roblox[name]
 	end
-	env.TweenInfo = { new = function() end }
+	env.TweenInfo = { new = function(seconds) return { Time = seconds or 1 } end }
 	env.game = {
 		GetService = function(_, name)
 			return services[name] or error("no service " .. name)
@@ -158,7 +196,7 @@ local function newWorld()
 			world.onClose = fn
 		end,
 	}
-	env.workspace = {}
+	env.workspace = { GetServerTimeNow = function() return world.clock end }
 	local fakeParams = { new = function() return {} end }
 	env.RaycastParams, env.OverlapParams = fakeParams, fakeParams
 	env.warn = function() end
@@ -203,7 +241,9 @@ local function newWorld()
 			Players.inGame[player] = nil
 		end
 		function player:FindFirstChild() end
-		function player:SetAttribute() end
+		local attributes = {}
+		function player:SetAttribute(name, value) attributes[name] = value end
+		function player:GetAttribute(name) return attributes[name] end
 		Players.inGame[player] = true
 		table.insert(Players.list, player)
 		return player
@@ -422,32 +462,62 @@ do
 	local toggle, update = Panels.Create(gui, function(_, id)
 		bought = id
 	end)
-	local updateHud = Hud.Create(gui, toggle)
+	local hud = Hud.Create(gui, toggle, function() end)
 	local state = {
 		Coins = 1234567, XP = 30, XPNeeded = 100, Level = 3, Count = 20, Capacity = 20, SellMultiplier = 1.2,
 		Inventory = { Red = { Count = 17, Value = 200 }, Iced = { Count = 1, Value = 70 }, Blueberry = { Count = 1, Value = 12 }, Acorn = { Count = 1, Value = 20 } },
 		Dex = { Red = true, Iced = true }, Upgrades = { Speed = 12 }, RarityPass = false,
 	}
-	updateHud(state)
+	hud.Update(state)
 	update(state)
-	local window = gui:FindFirstChild("Panel")
+	local Motion = w.load("src/client/Ui/Motion.luau")
+	local function window(name) return gui:FindFirstChild("Panel" .. name) end
 	for _, name in { "Bag", "Shop", "Dex", "Map" } do
 		toggle(name)
-		check("panel " .. name, window.Visible and #window:GetDescendants() > 20)
+		check("panel " .. name, Motion.IsOpen(window(name)) and #window(name).Body:GetDescendants() > 20)
 	end
+	check("otevřené je jen jedno okno", not Motion.IsOpen(window("Bag")) and not Motion.IsOpen(window("Shop")))
 	toggle("Shop")
-	activated[window:FindFirstChild("Click", true)].Fire()
+	activated[window("Shop"):FindFirstChild("Click", true)].Fire()
 	check("tlačítko nákupu", bought == "Click")
+	toggle("Dex")
+	activated[window("Dex"):FindFirstChild("Void", true)].Fire()
+	check("neobjevená houba se neprozradí", window("Dex").Body.Detail:FindFirstChildWhichIsA("TextLabel").Text == "Undiscovered")
 	toggle("Map")
-	check("les není v cestování dvakrát", window:FindFirstChild("Forest", true) == nil)
-	activated[window:FindFirstChild("Village", true)].Fire()
+	check("les není v cestování dvakrát", window("Map"):FindFirstChild("Forest", true) == nil)
+	activated[window("Map"):FindFirstChild("Volcano", true)].Fire()
+	check("do zamčené zóny se cestovat nedá", window("Map"):FindFirstChild("Travel", true) == nil and window("Map"):FindFirstChild("Locked", true) ~= nil)
+	activated[window("Map"):FindFirstChild("Village", true)].Fire()
+	activated[window("Map"):FindFirstChild("Travel", true)].Fire()
 	check("cestování do vesnice", bought == "Village")
-	check("zamčená zóna nemá aktivní tlačítko", activated[window:FindFirstChild("Volcano", true)] == nil)
-	toggle("Map")
-	check("panel se zavře", not window.Visible)
+	check("po cestě se mapa zavře", not Motion.IsOpen(window("Map")))
 	state.Inventory, state.RarityPass = {}, true
 	update(state)
 	toggle("Bag")
+	-- Prodej: peněženka čeká na mince a nakonec ukazuje přesně to, co server.
+	local Payout = w.load("src/shared/Modules/Payout.luau")
+	hud.StartSale(Payout.Plan(900), 900)
+	state.Coins += 900
+	hud.Update(state)
+	check("mince v letu", gui.Flights ~= nil)
+	-- Shelbyho obchod.
+	local goods = {}
+	local shop = w.load("src/client/Ui/TraderShop.luau").Create(gui, function(name, id) goods[name] = id or true end)
+	state.Inventory = { Blueberry = { Count = 3, Value = 40 }, Red = { Count = 1, Value = 9 } }
+	state.Owned, state.Slime, state.Coins = {}, 0, 5000
+	shop.Update(state)
+	shop.Open()
+	local stall = gui.TraderShop
+	activated[stall:FindFirstChild("TrailPack", true)].Fire()
+	check("nákup batohu", goods.buyGood == "TrailPack")
+	check("prut zatím není v prodeji", activated[stall:FindFirstChild("WillowRod", true)] == nil)
+	check("houby u Shelbyho nejsou", stall:FindFirstChild("Red", true) == nil and stall:FindFirstChild("Blueberry", true) ~= nil)
+	activated[stall:FindFirstChild("SellAll", true)].Fire()
+	check("prodej plodů", goods.sellGoods == true and not Motion.IsOpen(stall))
+	local openQuest = w.load("src/client/Ui/QuestDialog.luau").Create(gui, function(name) goods.quest = name end)
+	openQuest({ Mode = "offer", Text = "Hello", Task = "Collect 10x Red shroom", Kind = "Collect", Target = "Red", Progress = 0, Goal = 10, Coins = 5, XP = 5 })
+	activated[gui.QuestDialog:FindFirstChild("Confirm", true)].Fire()
+	check("přijetí úkolu v dialogu", goods.quest == "quest" and not Motion.IsOpen(gui.QuestDialog))
 	check("formát čísel", Theme.Number(1234567) == "1.2M" and Theme.Number(12500) == "12,500" and Theme.Number(999) == "999")
 	w.load("src/client/Ui/Effects.luau").CreatePopups(gui)("Test", "good")
 end
@@ -497,6 +567,39 @@ do
 	check("Porcini borůvky nechce", E.SellAll(p, "Mushrooms") == 0 and data.Inventory.Blueberry.Count == 1)
 	E.Collect(p, "Red", 10)
 	check("Shelby kupuje jen plody", E.SellAll(p, "Goods") >= 12 and data.Inventory.Blueberry == nil and data.Inventory.Red.Count == 1)
+	do
+		local TS = w.load(S .. "TraderService.luau")
+		data.Coins, data.Owned, data.Slime = 3000, {}, 0
+		check("na dálku se u Shelbyho nenakoupí", not TS.Buy(p, "TrailPack") and TS.Sell(p) == 0 and data.Coins == 3000)
+		local Progression = w.load("src/shared/Modules/Progression.luau")
+		local before = Progression.BackpackSize(data.Upgrades, data.Owned)
+		check("koupě batohu", E.BuyGood(p, "TrailPack") and data.Coins == 500 and Progression.BackpackSize(data.Upgrades, data.Owned) == before + 15)
+		check("batoh jen jednou", not E.BuyGood(p, "TrailPack") and data.Coins == 500)
+		check("prut zatím koupit nejde", not E.BuyGood(p, "WillowRod"))
+		check("neplatné zboží", not E.BuyGood(p, "Hack") and not E.BuyGood(p, nil) and not E.BuyGood(p, {}))
+		check("sliz", E.BuyGood(p, "Slime") and E.BuyGood(p, "Slime") and data.Slime == 2 and data.Coins == 320)
+		check("sliz zrychlí a nejde použít dvakrát", E.UseSlime(p) and p:GetAttribute("SlimeBoost") == 0.3 and not E.UseSlime(p) and data.Slime == 1)
+	end
+	do
+		local TS = w.load(S .. "TraderService.luau")
+		data.Inventory, data.Slime, data.Coins, data.Level, data.XP = {}, 0, 0, 1, 0
+		local Fruits = w.load("src/shared/Modules/FruitModels.luau")
+		check("při většině třepání nic nevypadne", TS.RollLost({ X = 0, Z = 0, FaceX = 1, FaceZ = 0 }, 0.5, 0.5, 0) == nil)
+		for _, pick in { 0, 0.4, 1 } do
+			local id, x, z = TS.RollLost({ X = 0, Z = 0, FaceX = 1, FaceZ = 0 }, 0.1, pick, 0)
+			check("ztracená věc má model a leží vedle", Fruits.Has(id) and Items.Get(id).Lost and math.sqrt(x * x + z * z) > 4)
+		end
+		E.Collect(p, "LostWatch", 100)
+		data.Coins = 0
+		check("ztracená věc se neprodá omylem", E.SellAll(p, "Goods") == 0 and E.SellAll(p, "Mushrooms") == 0 and data.Inventory.LostWatch.Count == 1)
+		check("vrácení odmění", E.SettleLost(p, "LostWatch", true) == 200 and data.Coins == 200 and data.Slime == 1 and data.Inventory.LostWatch == nil)
+		check("vrátit jde jen jednou", E.SettleLost(p, "LostWatch", true) == 0 and data.Coins == 200)
+		E.Collect(p, "LostKey", 100)
+		check("drzý prodej vynese míň", E.SettleLost(p, "LostKey", false) == 100 and data.Slime == 1)
+		E.Collect(p, "Blueberry", 10)
+		check("obyčejné věci vrátit nejdou", E.SettleLost(p, "Blueberry", true) == 0 and E.SettleLost(p, nil, true) == 0 and E.SettleLost(p, {}, true) == 0)
+		data.Inventory = { Red = { Count = 1, Value = 10 } }
+	end
 	check("neznámý kupec nic nekoupí", E.SellAll(p) == 0 and data.Inventory.Red.Count == 1)
 	E.SellAll(p, "Mushrooms")
 
@@ -584,7 +687,7 @@ do
 	local x = state.X
 	TS.Step(state, points, 0.1, { X = state.X, Z = state.Z + 10, Distance = 10 })
 	check("u hráče zastaví a otočí se", not state.Moving and state.Greeting and state.X == x and state.FaceZ > 0.99)
-	for _ = 1, 310 do TS.Step(state, points, 0.1, { X = state.X, Z = state.Z + 10, Distance = 10 }) end
+	for _ = 1, 910 do TS.Step(state, points, 0.1, { X = state.X, Z = state.Z + 10, Distance = 10 }) end
 	check("nečeká věčně", state.Ignore > 0 and state.Moving)
 	local TraderUi = w.load("src/client/Ui/Trader.luau")
 	for name, info in TraderUi.Actions do
@@ -625,18 +728,18 @@ do
 	local gui = roblox.Instance.new("ScreenGui")
 	local answered = nil
 	local open = w.load("src/client/Ui/QuestDialog.luau").Create(gui, function(name) answered = name end)
-	open({ Mode = "offer", Text = "Test", Task = "Collect 10x Red shroom", Progress = 0, Goal = 10, Coins = 100, XP = 50 })
+	open({ Mode = "offer", Text = "Test", Task = "Collect 10x Red shroom", Kind = "Collect", Target = "Red", Progress = 0, Goal = 10, Coins = 100, XP = 50 })
 	local dialog = gui:FindFirstChild("QuestDialog")
 	check("dialog se otevře", dialog.Visible)
 	for button, event in activated do
 		local alive, matches = pcall(function()
-			return button:IsDescendantOf(dialog) and button.Text == "Accept"
+			return button:IsDescendantOf(dialog) and button.Name == "Confirm"
 		end)
 		if alive and matches then
 			event.Fire()
 		end
 	end
-	check("přijetí v dialogu", answered == "quest" and not dialog.Visible)
+	check("přijetí v dialogu", answered == "quest" and not dialog:GetAttribute("Open"))
 end
 
 ---------------------------------------------------------------- stavitel světa

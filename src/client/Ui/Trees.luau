@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local FruitModels = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("FruitModels"))
+local Plates = require(script.Parent:WaitForChild("Plates"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local Trees = {}
@@ -18,33 +19,13 @@ local falling = {}
 local folder = nil
 
 local function createBar(model, base)
-	local fill = Theme.New("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Theme.Gold, BorderSizePixel = 0 }, { Theme.Corner(5) })
 	local anchor = Theme.New("Attachment", { Parent = workspace.Terrain })
 	anchor.WorldPosition = base + Vector3.new(0, 7.5, 0)
-	local gui = Theme.New("BillboardGui", {
-		Size = UDim2.fromOffset(150, 40),
-		MaxDistance = 45,
-		AlwaysOnTop = true,
-		Enabled = false,
-		Adornee = anchor,
-		Parent = anchor,
-	}, {
-		Theme.Label({
-			Text = "Shake it!",
-			Font = Theme.Title,
-			TextSize = 18,
-			TextColor3 = Theme.White,
-			TextXAlignment = Enum.TextXAlignment.Center,
-			Size = UDim2.new(1, 0, 0, 22),
-		}),
-		Theme.New("Frame", {
-			Position = UDim2.fromOffset(10, 25),
-			Size = UDim2.new(1, -20, 0, 11),
-			BackgroundColor3 = Theme.Ink,
-			BorderSizePixel = 0,
-		}, { Theme.Corner(5), fill }),
-	})
-	Theme.Stroke(Theme.Ink, 2).Parent = gui:FindFirstChildOfClass("TextLabel")
+	local gui, column = Plates.Create(anchor, 220, 66, 45)
+	Plates.Title(column, "Shake it!", 21)
+	local _, fill = Theme.Bar({ LayoutOrder = 2, Size = UDim2.fromOffset(150, 22), Parent = column }, Theme.Gold, Color3.fromRGB(255, 228, 138), 14)
+	gui.Enabled = false
+	gui.Parent = anchor
 	model.Destroying:Connect(function()
 		anchor:Destroy()
 	end)

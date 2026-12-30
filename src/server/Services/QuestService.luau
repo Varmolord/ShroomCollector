@@ -36,6 +36,8 @@ local function send(player, mode, quest)
 		Mode = mode,
 		Text = quest.Text,
 		Task = Quests.Describe(quest),
+		Kind = quest.Kind,
+		Target = quest.Target,
 		Progress = quest.Progress,
 		Goal = quest.Goal,
 		Coins = quest.Coins,

@@ -660,4 +660,119 @@ return {
 			{ Color = "#7d5a43", Center = Vector3.new(-2.563, 2.921, 2.608), Size = Vector3.new(0.883, 0.872, 0.887), Joint = "ForeL" },
 		},
 	},
+	IconStar = {
+		Origin = Vector3.new(70, 0, 1020),
+		Parts = {
+			{ Color = "#ffd23b", Center = Vector3.new(0, 0.179, 0), Size = Vector3.new(3.556, 3.382, 1) },
+		},
+	},
+	IconPack = {
+		Origin = Vector3.new(140, 0, 1020),
+		Parts = {
+			{ Color = "#c8502e", Center = Vector3.new(0, 0, 0), Size = Vector3.new(3.64, 3.94, 1.7) },
+			{ Color = "#e0683c", Center = Vector3.new(0, 1.15, 0.05), Size = Vector3.new(3.74, 2.14, 2) },
+			{ Color = "#a83f24", Center = Vector3.new(0, -0.5, 0.45), Size = Vector3.new(4.7, 2.6, 1.9) },
+			{ Color = "#f0c36a", Center = Vector3.new(0, 0.35, 1.15), Size = Vector3.new(0.628, 1.228, 0.3) },
+			{ Color = "#6b3a28", Center = Vector3.new(0, 2.1, -0.1), Size = Vector3.new(1.26, 0.51, 0.4) },
+			{ Color = "#7fbf4a", Center = Vector3.new(0.9, 1.9, 0.5), Size = Vector3.new(1.17, 0.45, 0.9) },
+		},
+	},
+	IconBook = {
+		Origin = Vector3.new(210, 0, 1020),
+		Parts = {
+			{ Color = "#2b79c4", Center = Vector3.new(0, 0, 0), Size = Vector3.new(3.26, 4.06, 1.45) },
+			{ Color = "#fff3d8", Center = Vector3.new(0.12, 0, 0.25), Size = Vector3.new(2.864, 3.664, 1.3) },
+			{ Color = "#1f5d9c", Center = Vector3.new(-1.5, 0, 0), Size = Vector3.new(0.56, 4.06, 1.4) },
+			{ Color = "#e8483a", Center = Vector3.new(0.15, 0.45, 0.75), Size = Vector3.new(2, 1.24, 0.5) },
+			{ Color = "#ffffff", Center = Vector3.new(0.166, 0.559, 1), Size = Vector3.new(1.073, 0.423, 0.102) },
+		},
+	},
+	IconGlove = {
+		Origin = Vector3.new(280, 0, 1020),
+		Parts = {
+			{ Color = "#e0453a", Center = Vector3.new(0, 0.4, 0), Size = Vector3.new(3.36, 3.2, 2.88) },
+			{ Color = "#c93327", Center = Vector3.new(-1.35, 0.1, 0.55), Size = Vector3.new(1.2, 1.725, 1.2) },
+			{ Color = "#fff3d8", Center = Vector3.new(0, -1.6, 0), Size = Vector3.new(2.5, 1.35, 1.7) },
+			{ Color = "#ffc62e", Center = Vector3.new(0, -1.15, 0), Size = Vector3.new(2.36, 0.46, 1.8) },
+		},
+	},
+	IconBoot = {
+		Origin = Vector3.new(350, 0, 1020),
+		Parts = {
+			{ Color = "#a5673a", Center = Vector3.new(-0.6, 0.8, 0), Size = Vector3.new(1.9, 2.9, 1.4) },
+			{ Color = "#b97745", Center = Vector3.new(0.2, -0.6, 0), Size = Vector3.new(3.66, 1.76, 1.5) },
+			{ Color = "#4c3226", Center = Vector3.new(0.2, -1.3, 0), Size = Vector3.new(3.492, 0.592, 1.6) },
+			{ Color = "#fff3d8", Center = Vector3.new(-0.6, 2, 0), Size = Vector3.new(2.07, 0.92, 1.65) },
+			{ Color = "#ffe08a", Center = Vector3.new(-1.796, 0.618, 0.7), Size = Vector3.new(1.507, 1.539, 0.2) },
+		},
+	},
+	IconClover = {
+		Origin = Vector3.new(0, 0, 1090),
+		Parts = {
+			{ Color = "#5cbf46", Center = Vector3.new(0, 0.5, 0), Size = Vector3.new(3.639, 3.639, 0.624) },
+			{ Color = "#4dab3a", Center = Vector3.new(0, 0.5, 0), Size = Vector3.new(3.639, 3.639, 0.624) },
+			{ Color = "#3c8a30", Center = Vector3.new(0.35, -1.4, -0.1), Size = Vector3.new(0.859, 2.085, 0.3) },
+		},
+	},
+	IconTag = {
+		Origin = Vector3.new(70, 0, 1090),
+		Parts = {
+			{ Color = "#d9860a", Center = Vector3.new(0, 0, 0), Size = Vector3.new(3, 3, 0.42) },
+			{ Color = "#ffbf1f", Center = Vector3.new(0, 0, 0), Size = Vector3.new(2.4, 2.4, 0.5) },
+			{ Color = "#fff3d8", Center = Vector3.new(0, 0, 0.3), Size = Vector3.new(1.596, 1.596, 0.4) },
+		},
+	},
+	IconLock = {
+		Origin = Vector3.new(140, 0, 1090),
+		Parts = {
+			{ Color = "#b9c3c6", Center = Vector3.new(0, 1.25, 0), Size = Vector3.new(2.2, 1.1, 0.433) },
+			{ Color = "#ffc62e", Center = Vector3.new(0, -0.5, 0), Size = Vector3.new(3, 2.5, 1.1) },
+			{ Color = "#5a3a10", Center = Vector3.new(0, -0.577, 0.55), Size = Vector3.new(0.624, 1.094, 0.3) },
+		},
+	},
+	IconBerries = {
+		Origin = Vector3.new(210, 0, 1090),
+		Parts = {
+			{ Color = "#4c62d0", Center = Vector3.new(-0.8, -0.4, 0.2), Size = Vector3.new(2, 2, 2) },
+			{ Color = "#3f54bd", Center = Vector3.new(0.9, -0.5, 0), Size = Vector3.new(2, 2, 2) },
+			{ Color = "#5a72e0", Center = Vector3.new(0.1, 0.7, 0.5), Size = Vector3.new(2, 2, 2) },
+			{ Color = "#4fa04a", Center = Vector3.new(-0.6, 1.6, 0), Size = Vector3.new(2.4, 0.4, 1.12) },
+			{ Color = "#62b85a", Center = Vector3.new(0.9, 1.5, -0.2), Size = Vector3.new(1.82, 0.35, 0.84) },
+		},
+	},
+	IconSlime = {
+		Origin = Vector3.new(280, 0, 1090),
+		Parts = {
+			{ Color = "#bfe9dc", Center = Vector3.new(0, -0.3, 0), Size = Vector3.new(2.568, 2.1, 2.7) },
+			{ Color = "#7ed957", Center = Vector3.new(0.489, -0.162, 0.27), Size = Vector3.new(3.222, 2.855, 2.46) },
+			{ Color = "#8a5f3f", Center = Vector3.new(0, 0.95, 0), Size = Vector3.new(2.092, 0.3, 2.2) },
+			{ Color = "#a9784a", Center = Vector3.new(0, 1.15, 0), Size = Vector3.new(2.378, 0.25, 2.5) },
+			{ Color = "#b6f58f", Center = Vector3.new(-0.115, -0.385, 1.064), Size = Vector3.new(1.61, 1.21, 0.364) },
+		},
+	},
+	IconRod = {
+		Origin = Vector3.new(350, 0, 1090),
+		Parts = {
+			{ Color = "#6b4a30", Center = Vector3.new(-1.617, -1.566, 0), Size = Vector3.new(1.115, 1.18, 0.54) },
+			{ Color = "#b98a52", Center = Vector3.new(-0.361, -0.11, 0), Size = Vector3.new(2.101, 2.373, 0.34) },
+			{ Color = "#d9b27c", Center = Vector3.new(1.144, 1.443, 0), Size = Vector3.new(1.209, 1.033, 0.22) },
+			{ Color = "#c8442f", Center = Vector3.new(-0.965, -0.824, 0), Size = Vector3.new(0.477, 0.472, 0.48) },
+			{ Color = "#4b5a5e", Center = Vector3.new(-0.75, -1.1, 0.2), Size = Vector3.new(0.819, 0.84, 0.35) },
+			{ Color = "#ffc62e", Center = Vector3.new(-0.75, -1.1, 0.2), Size = Vector3.new(0.39, 0.4, 0.5) },
+			{ Color = "#ffffff", Center = Vector3.new(1.75, 0.15, 0), Size = Vector3.new(0.68, 3.501, 0.68) },
+			{ Color = "#e23b3b", Center = Vector3.new(1.75, -0.6, 0), Size = Vector3.new(0.72, 0.72, 0.72) },
+			{ Color = "#8fa0a5", Center = Vector3.new(1.603, -1.67, 0), Size = Vector3.new(0.349, 0.248, 0.14) },
+		},
+	},
+	IconBigPack = {
+		Origin = Vector3.new(0, 0, 1160),
+		Parts = {
+			{ Color = "#3b8f86", Center = Vector3.new(0, 0, 0), Size = Vector3.new(3.92, 4.22, 1.9) },
+			{ Color = "#4fb3a5", Center = Vector3.new(0, 1.25, 0.05), Size = Vector3.new(4.02, 2.22, 2.2) },
+			{ Color = "#2a6d67", Center = Vector3.new(0, -0.5, 0.5), Size = Vector3.new(5.08, 2.78, 2.1) },
+			{ Color = "#ffc62e", Center = Vector3.new(0, 0.4, 1.25), Size = Vector3.new(0.628, 1.228, 0.3) },
+			{ Color = "#e8893a", Center = Vector3.new(0, 2.35, 0), Size = Vector3.new(3.5, 1.046, 1.1) },
+			{ Color = "#f3dfb2", Center = Vector3.new(0, 2.35, 0), Size = Vector3.new(2.05, 1.141, 1.2) },
+		},
+	},
 }

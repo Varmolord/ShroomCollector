@@ -3,10 +3,13 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WorldMap = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("WorldMap"))
+local Hud = require(script.Parent:WaitForChild("Hud"))
+local Motion = require(script.Parent:WaitForChild("Motion"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local QuestDialog = {}
 
+local New = Theme.New
 local CLOSE_DISTANCE = 45
 local TEXTS = {
 	claim = "You did it! I knew I could count on you. Here, you've earned this.",
@@ -14,77 +17,39 @@ local TEXTS = {
 }
 local BUTTONS = { offer = "Accept", claim = "Take reward", progress = "Okay" }
 
-function QuestDialog.Create(gui, action)
-	local mode = nil
+function QuestDialog.Create(gui, action, onToggle)
+	local mode, speech = nil, 0
 
-	local window = Theme.New("Frame", {
+	local window = New("Frame", {
 		Name = "QuestDialog",
 		AnchorPoint = Vector2.new(0.5, 1),
-		Position = UDim2.new(0.5, 0, 1, -24),
-		Size = UDim2.fromOffset(600, 216),
-		BackgroundColor3 = Theme.Cream,
+		Position = UDim2.new(0.5, 0, 1, -18),
+		Size = UDim2.fromOffset(900, 276),
+		BackgroundTransparency = 1,
 		Visible = false,
 		Active = true,
 		ZIndex = 15,
 		Parent = gui,
-	}, {
-		Theme.Corner(18),
-		Theme.Stroke(Theme.Ink, 3, true),
-		Theme.Padding(20, 16),
-		Theme.New("UIScale", { Name = "Scale" }),
-	})
-	Theme.Label({ Text = "Barkley", Font = Theme.Title, TextSize = 26, Size = UDim2.new(1, 0, 0, 30), Parent = window })
-	local text = Theme.Label({
-		TextSize = 17,
-		TextWrapped = true,
-		TextTruncate = Enum.TextTruncate.None,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		Position = UDim2.fromOffset(0, 36),
-		Size = UDim2.new(1, 0, 0, 62),
-		Parent = window,
-	})
-	local task_ = Theme.Label({
-		Font = Theme.Title,
-		TextSize = 20,
-		Position = UDim2.fromOffset(0, 102),
-		Size = UDim2.new(1, 0, 0, 26),
-		Parent = window,
-	})
-	local reward = Theme.Label({
-		TextSize = 16,
-		TextColor3 = Theme.InkSoft,
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.fromScale(0, 1),
-		Size = UDim2.new(1, -300, 0, 46),
-		Parent = window,
-	})
-	local confirm = Theme.Button({
-		Text = "Accept",
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.fromScale(1, 1),
-		Size = UDim2.fromOffset(150, 46),
-		Parent = window,
-	}, Theme.Green)
-	local later = Theme.Button({
-		Text = "Later",
-		AnchorPoint = Vector2.new(1, 1),
-		Position = UDim2.new(1, -162, 1, 0),
-		Size = UDim2.fromOffset(110, 46),
-		Parent = window,
-	}, Theme.InkSoft)
+	}, { New("UIScale", { Name = "Scale" }) })
+	local base = Theme.Block({ Name = "Base", Position = UDim2.fromOffset(0, 28), Size = UDim2.new(1, 0, 0, 208), Parent = window }, Theme.Sets.Panel, 32, 8, 4)
+	local tag = Theme.Block({ Name = "Tag", Position = UDim2.fromOffset(34, 0), Size = UDim2.fromOffset(156, 54), ZIndex = 3, Parent = window }, Theme.Sets.Teal, 20, 6, 4)
+	Theme.Label({ Text = "Barkley", TextSize = 30, Outline = 3, Center = true, Size = UDim2.new(1, 0, 1, -6), Parent = tag })
+	local text = Theme.Text({ Name = "Text", Text = "", TextSize = 20, TextColor3 = Theme.White, Position = UDim2.fromOffset(34, 38), Size = UDim2.new(1, -68, 0, 64), Parent = base })
+	local slot = Theme.Block({ Name = "Target", Position = UDim2.fromOffset(32, 112), Size = UDim2.fromOffset(62, 62), Parent = base }, Theme.Sets.Blue, 18, 6)
+	local task_ = Theme.Label({ Name = "Task", Text = "", TextSize = 21, TextWrapped = true, Position = UDim2.fromOffset(108, 110), Size = UDim2.fromOffset(230, 64), Parent = base })
+	local rewards = New("Frame", { Name = "Rewards", BackgroundTransparency = 1, Position = UDim2.fromOffset(346, 118), Size = UDim2.fromOffset(500, 48), Parent = base }, { Theme.List("Horizontal", 10, "Left", "Center") })
+	local buttons = New("Frame", { Name = "Buttons", BackgroundTransparency = 1, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -26, 1, 0), Size = UDim2.fromOffset(460, 68), ZIndex = 3, Parent = window }, { Theme.List("Horizontal", 14, "Right", "Center") })
 
 	local function close()
-		window.Visible = false
-		mode = nil
-	end
-
-	confirm.Activated:Connect(function()
-		if mode == "offer" or mode == "claim" then
-			action("quest")
+		if not Motion.IsOpen(window) then
+			return
 		end
-		close()
-	end)
-	later.Activated:Connect(close)
+		Motion.Close(window)
+		mode = nil
+		if onToggle then
+			onToggle(nil)
+		end
+	end
 
 	-- Když hráč odejde, rozhovor se zavře sám.
 	task.spawn(function()
@@ -101,15 +66,53 @@ function QuestDialog.Create(gui, action)
 		end
 	end)
 
+	local function clear(holder)
+		for _, child in ipairs(holder:GetChildren()) do
+			if child:IsA("GuiObject") and child.Name ~= "Light" and child.Name ~= "Main" then
+				child:Destroy()
+			end
+		end
+	end
+
 	return function(info)
 		mode = info.Mode
+		-- Text se vypisuje postupně, jako když mluví.
 		text.Text = TEXTS[mode] or info.Text
-		task_.Text = info.Task .. (mode == "offer" and "" or "  (" .. Theme.Number(info.Progress) .. " / " .. Theme.Number(info.Goal) .. ")")
-		reward.Text = "Reward: " .. Theme.Number(info.Coins) .. " coins, " .. Theme.Number(info.XP) .. " XP"
-		confirm.Text = BUTTONS[mode]
-		later.Visible = mode ~= "progress"
-		window.Visible = true
-	end
+		text.MaxVisibleGraphemes = 0
+		speech += 1
+		local id = speech
+		task.spawn(function()
+			for count = 1, #text.Text, 2 do
+				if speech ~= id then
+					return
+				end
+				text.MaxVisibleGraphemes = count
+				task.wait(0.025)
+			end
+			text.MaxVisibleGraphemes = -1
+		end)
+		task_.Text = info.Task .. (mode == "offer" and "" or " (" .. Theme.Number(info.Progress) .. " / " .. Theme.Number(info.Goal) .. ")")
+		clear(slot)
+		clear(rewards)
+		clear(buttons)
+		Hud.QuestIcon(info, { Position = UDim2.fromOffset(4, 1), Size = UDim2.fromOffset(54, 54), Parent = slot })
+		Theme.Label({ LayoutOrder = 1, Text = "Reward", TextSize = 18, TextColor3 = Theme.Muted, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Parent = rewards })
+		Theme.Pill({ LayoutOrder = 2, Parent = rewards }, { Icon = "Coin", Text = Theme.Number(info.Coins), TextSize = 22, Height = 46, Color = Theme.Coin })
+		Theme.Pill({ LayoutOrder = 3, Parent = rewards }, { Icon = "IconStar", Text = Theme.Number(info.XP) .. " XP", TextSize = 22, Height = 46 })
+		if mode ~= "progress" then
+			Theme.Button({ Name = "Later", LayoutOrder = 1, Size = UDim2.fromOffset(150, 66), Parent = buttons }, Theme.Sets.Grey, { Text = "Later", TextSize = 26, Radius = 20 }, close)
+		end
+		Theme.Button({ Name = "Confirm", LayoutOrder = 2, Size = UDim2.fromOffset(220, 66), Parent = buttons }, Theme.Sets.Green, { Text = BUTTONS[mode], TextSize = 28, Radius = 20 }, function()
+			if mode == "offer" or mode == "claim" then
+				action("quest")
+			end
+			close()
+		end)
+		Motion.Open(window)
+		if onToggle then
+			onToggle("Quest")
+		end
+	end, close
 end
 
 return QuestDialog

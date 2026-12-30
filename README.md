@@ -64,6 +64,15 @@ Pohyby obchodníka a Barkleyho jsou v `src/client/Ui/Npcs.luau`, klouby v `src/s
 
 Kolik mincí, měšců a pytlů se při výplatě objeví, určuje tabulka `Payout.Tiers` v `src/shared/Modules/Payout.luau`.
 
+U Shelbyho se dá i nakupovat, zboží je v `src/shared/Modules/TraderGoods.luau`. Prut má `Soon = true`, dokud nebude hotové rybaření.
+Shelby si občas natřese batoh a může mu z něj něco vypadnout. Šance a časy jsou nahoře v `TraderService.luau`, věci v `Items.LostOrder`.
+
+### UI
+
+Všechno je v `src/client/Ui`, stavebnice (barvy, tlačítka, okna) v `Theme.luau`, pohyb v `Motion.luau`.
+Ikony jsou 3D modely z `ReplicatedStorage.Icons`, které připraví `WorldBuilder`. Žádné obrázky se nenahrávají.
+Jmenovky ve světě kreslí `Plates.luau`, nápovědy u klávesy E `Prompts.luau`.
+
 ## Nepřátelé a lesní plody
 
 Vlastnosti veverky (HP, rychlost, poškození, dohled) jsou v `src/shared/Modules/EnemyData.luau`, chování v

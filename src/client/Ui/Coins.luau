@@ -4,6 +4,9 @@ local RunService = game:GetService("RunService")
 
 local Coins = {}
 
+-- Zavolá se, když mince nebo pytel doletí k hráči: Coins.Arrived(player, kind, position).
+Coins.Arrived = nil
+
 local FALL_SECONDS = 0.3
 local FLY_SECONDS = 0.45
 local FALLBACK = { Coin = Vector3.new(1, 1, 0.16), CoinPouch = Vector3.new(1.2, 1.2, 1.2), CoinSack = Vector3.new(1.8, 1.8, 1.8) }
@@ -18,6 +21,12 @@ local function create(item)
 	if template then
 		local model = template:Clone()
 		model:ScaleTo(item.Scale)
+		-- Je to jen efekt: hráč tím projde a nic ho neodstrčí.
+		for _, part in ipairs(model:GetDescendants()) do
+			if part:IsA("BasePart") then
+				part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.Massless = true, false, false, false, true
+			end
+		end
 		return model
 	end
 	-- Než se naimportují nové modely, poslouží jednoduchý zlatý díl.
@@ -94,6 +103,9 @@ function Coins.Update()
 			else
 				if entry.Model then
 					entry.Model:Destroy()
+				end
+				if Coins.Arrived and root then
+					Coins.Arrived(entry.Player, entry.Item.Kind, root.Position)
 				end
 				table.remove(active, index)
 			end

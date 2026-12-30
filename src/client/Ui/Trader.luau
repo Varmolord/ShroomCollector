@@ -6,12 +6,13 @@ local RunService = game:GetService("RunService")
 
 local Payout = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Payout"))
 local Coins = require(script.Parent:WaitForChild("Coins"))
-local Theme = require(script.Parent:WaitForChild("Theme"))
+local Plates = require(script.Parent:WaitForChild("Plates"))
 
 local Trader = {}
 
 local ACTIVE_DISTANCE = 170
 local BLINK_SECONDS = 0.14
+local NAME_HEIGHT = 8.2
 local NECK = Vector3.new(0, 1, 2)
 local PACK = Vector3.new(0, 1.1, -0.9)
 
@@ -87,7 +88,7 @@ Actions.Yawn = {
 }
 
 Trader.Actions = Actions
-local IDLE = { "LookAround", "LookAround", "Peek", "ShakePack", "Yawn" }
+local IDLE = { "LookAround", "LookAround", "Peek", "Yawn" } -- třepání batohem řídí server, může při něm něco vypadnout
 
 -- Obchod: otočí se k batohu, hrabe v něm, vysype peníze před sebe a spokojeně pokývne.
 function Trader.Payment(plan)
@@ -122,34 +123,6 @@ function Trader.Joints(pose)
 end
 
 ---------------------------------------------------------------- model
-local function createNameplate(adornee)
-	Theme.New("BillboardGui", {
-		Size = UDim2.fromScale(9, 2.8),
-		StudsOffsetWorldSpace = v(0, 5.6, 0),
-		MaxDistance = 90,
-		Adornee = adornee,
-		Parent = adornee,
-	}, {
-		Theme.New("TextLabel", {
-			BackgroundTransparency = 1,
-			Size = UDim2.fromScale(1, 0.6),
-			Font = Theme.Title,
-			Text = "Shelby",
-			TextScaled = true,
-			TextColor3 = Theme.White,
-		}, { Theme.Stroke(Theme.Ink, 2) }),
-		Theme.New("TextLabel", {
-			BackgroundTransparency = 1,
-			Position = UDim2.fromScale(0, 0.6),
-			Size = UDim2.fromScale(1, 0.4),
-			Font = Theme.Title,
-			Text = "Fruit and nut trader",
-			TextScaled = true,
-			TextColor3 = Theme.Gold,
-		}, { Theme.Stroke(Theme.Ink, 2) }),
-	})
-end
-
 local function build(body)
 	local creatures = ReplicatedStorage:FindFirstChild("Creatures") or ReplicatedStorage:WaitForChild("Creatures", 10)
 	local template = creatures and creatures:FindFirstChild("Trader")
@@ -175,6 +148,12 @@ local function build(body)
 			part.Parent = model
 		end
 	end
+	-- Hráč jím projde, aby ho chodící šnek nemohl odtlačit.
+	for _, part in ipairs(model:GetDescendants()) do
+		if part:IsA("BasePart") then
+			part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.Massless = true, false, false, false, true
+		end
+	end
 	model.Name = "Shelby"
 	local parts = {}
 	for _, item in ipairs(model:GetChildren()) do
@@ -183,7 +162,6 @@ local function build(body)
 		end
 	end
 	model.Parent = workspace
-	createNameplate(body)
 	return parts, model
 end
 
@@ -215,6 +193,7 @@ local function update(dt)
 	position = v(position.X, current.Position.Y + (groundUnder(v(position.X, goal.Position.Y, position.Z)) - current.Position.Y) * (1 - math.exp(-dt * 8)), position.Z)
 	local rotation = current.Rotation:Lerp(goal.Rotation, 1 - math.exp(-dt * 3))
 	trader.CFrame = CFrame.new(position) * rotation
+	trader.Pin.WorldPosition = position + v(0, NAME_HEIGHT, 0)
 
 	local moving, greeting = body:GetAttribute("Moving"), body:GetAttribute("Greeting")
 	if greeting and not trader.Greeting and not trader.Action then
@@ -283,13 +262,32 @@ function Trader.PayOut(info)
 	Coins.Drop(plan, base, v(1.8, 4, -6), info.By)
 end
 
+-- Poděkování za nákup: mrkne a pokývne.
+function Trader.Thank()
+	if trader then
+		play(Actions.Greet)
+	end
+end
+
 function Trader.Start()
 	local function add(body)
 		local parts, model = build(body)
+		-- Jmenovka visí na připínáčku nad batohem, který se hýbe plynule s modelem.
+		local pin = Instance.new("Attachment")
+		pin.Name = "ShelbyPin"
+		pin.Parent = workspace.Terrain
+		pin.WorldPosition = body.Position + v(0, NAME_HEIGHT, 0)
+		Plates.Person(pin, { Name = "Shelby", Role = "Fruit and nut trader", Icon = "IconBerries", Set = "Teal" })
+		body:GetAttributeChangedSignal("Shake"):Connect(function()
+			if trader and trader.CFrame then
+				play(Actions.ShakePack)
+			end
+		end)
 		trader = {
 			Body = body,
 			Parts = parts,
 			Model = model,
+			Pin = pin,
 			Walk = 0,
 			Look = 0,
 			NextIdle = os.clock() + 4,

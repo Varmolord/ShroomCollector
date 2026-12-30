@@ -8,6 +8,7 @@ local Gamepasses = require(Modules:WaitForChild("Gamepasses"))
 local Items = require(Modules:WaitForChild("Items"))
 local Progression = require(Modules:WaitForChild("Progression"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
+local TraderGoods = require(Modules:WaitForChild("TraderGoods"))
 local Upgrades = require(Modules:WaitForChild("Upgrades"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
@@ -84,10 +85,12 @@ function Economy.Snapshot(player)
 		Dex = data.Dex,
 		Upgrades = data.Upgrades,
 		Count = Economy.BackpackCount(data),
-		Capacity = Progression.BackpackSize(data.Upgrades),
+		Capacity = Progression.BackpackSize(data.Upgrades, data.Owned),
 		SellMultiplier = Progression.SellMultiplier(data.Upgrades, data.Level),
 		RarityPass = Economy.HasRarityPass(player),
 		Quest = data.Quests.Active,
+		Owned = data.Owned,
+		Slime = data.Slime,
 	}
 end
 
@@ -134,18 +137,10 @@ function Economy.AddXP(player, amount)
 		return
 	end
 	data.XP += amount
-	local before = data.Level
+	-- Postup oslaví klient (Ui/Celebrate).
 	while data.XP >= Progression.XPForLevel(data.Level) do
 		data.XP -= Progression.XPForLevel(data.Level)
 		data.Level += 1
-	end
-	if data.Level > before then
-		Economy.Popup(player, "Level up! You are now level " .. data.Level, "good")
-		for _, zone in ipairs(WorldMap.Zones) do
-			if zone.Level > before and zone.Level <= data.Level then
-				Economy.Popup(player, zone.Name .. " is now open!", "good")
-			end
-		end
 	end
 	dirty[player] = true
 end
@@ -184,7 +179,7 @@ function Economy.Collect(player, mushroomId, value, ignoreCapacity)
 	if not data or not mushroom or not Economy.MeetsLevel(player, mushroomId) then
 		return false
 	end
-	if not ignoreCapacity and Economy.BackpackCount(data) >= Progression.BackpackSize(data.Upgrades) then
+	if not ignoreCapacity and Economy.BackpackCount(data) >= Progression.BackpackSize(data.Upgrades, data.Owned) then
 		warnPopup(player, "Your backpack is full. Sell your harvest at the stand")
 		return false
 	end
@@ -218,6 +213,14 @@ local BUYERS = {
 	Goods = { Unit = "item", Nothing = "Shelby only buys fruit, berries and nuts. Take mushrooms to Mr. Porcini" },
 }
 
+-- Shelbyho ztracené věci se s ostatními neprodávají, aby je hráč nestřelil omylem.
+local function wants(kind, id)
+	if kind == "Mushrooms" then
+		return Items.IsMushroom(id)
+	end
+	return not Items.IsMushroom(id) and not Items.Get(id).Lost
+end
+
 function Economy.SellAll(player, kind)
 	local data = PlayerData.Get(player)
 	local buyer = BUYERS[kind]
@@ -226,7 +229,7 @@ function Economy.SellAll(player, kind)
 	end
 	local count, value = 0, 0
 	for id, entry in pairs(data.Inventory) do
-		if Items.IsMushroom(id) == (kind == "Mushrooms") then
+		if wants(kind, id) then
 			count += entry.Count
 			value += entry.Value
 		end
@@ -237,7 +240,7 @@ function Economy.SellAll(player, kind)
 	end
 	local coins = math.floor(value * Progression.SellMultiplier(data.Upgrades, data.Level) + 0.5)
 	for id in pairs(table.clone(data.Inventory)) do
-		if Items.IsMushroom(id) == (kind == "Mushrooms") then
+		if wants(kind, id) then
 			data.Inventory[id] = nil
 		end
 	end
@@ -263,6 +266,72 @@ function Economy.Buy(player, upgradeId)
 	end
 	data.Coins -= cost
 	data.Upgrades[upgradeId] = level + 1
+	dirty[player] = true
+	return true
+end
+
+-- Nákup u šneka Shelbyho. Vzdálenost hlídá TraderService.
+function Economy.BuyGood(player, id)
+	local data = PlayerData.Get(player)
+	local item = type(id) == "string" and TraderGoods.Get(id)
+	if not data or not item or not TraderGoods.Status(item, data) then
+		return false
+	end
+	if data.Coins < item.Cost then
+		warnPopup(player, "You need " .. (item.Cost - data.Coins) .. " more coins")
+		return false
+	end
+	data.Coins -= item.Cost
+	if item.Stack then
+		data.Slime += 1
+	else
+		data.Owned[id] = true
+	end
+	dirty[player] = true
+	return true
+end
+
+-- Shelbyho ztracená věc: vrácení vynese dvojnásobek mincí a sklenici slizu, drzý prodej jen její cenu.
+function Economy.SettleLost(player, id, giveBack)
+	local data = PlayerData.Get(player)
+	local item = type(id) == "string" and Items.Goods[id]
+	local entry = data and item and item.Lost and data.Inventory[id]
+	if not entry then
+		return 0
+	end
+	local value = entry.Value
+	data.Inventory[id] = nil
+	local coins = math.floor(value * Progression.LostScale(data.Level) * (giveBack and 2 or 1) + 0.5)
+	if giveBack then
+		data.Slime = math.min(TraderGoods.MaxSlime, data.Slime + entry.Count)
+		Economy.Popup(player, "Shelby: " .. item.Thanks, "good")
+	else
+		Economy.Popup(player, "Shelby: Funny, I used to have one just like that...", "info")
+	end
+	Economy.AddCoins(player, coins)
+	Economy.Emit(player, "Earn", nil, coins)
+	return coins
+end
+
+local slimeUntil = setmetatable({}, { __mode = "k" })
+
+-- Otevře skleničku slizu: na minutu zrychlí chůzi i běh.
+function Economy.UseSlime(player)
+	local data = PlayerData.Get(player)
+	local now = workspace:GetServerTimeNow()
+	if not data or data.Slime <= 0 or (slimeUntil[player] or 0) > now then
+		return false
+	end
+	data.Slime -= 1
+	local ending = now + TraderGoods.SlimeSeconds
+	slimeUntil[player] = ending
+	player:SetAttribute("SlimeUntil", ending)
+	player:SetAttribute("SlimeBoost", TraderGoods.SlimeBoost)
+	task.delay(TraderGoods.SlimeSeconds, function()
+		if slimeUntil[player] == ending then
+			player:SetAttribute("SlimeBoost", 0)
+		end
+	end)
 	dirty[player] = true
 	return true
 end

@@ -1,150 +1,300 @@
--- Mince, level, batoh a tlačítka panelů vlevo na obrazovce.
+-- Mince, tlačítka oken, level, batoh, úkol a sklenička slizu na obrazovce.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
-local Quests = require(game:GetService("ReplicatedStorage"):WaitForChild("Modules"):WaitForChild("Quests"))
+local Items = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Items"))
+local Icons = require(script.Parent:WaitForChild("Icons"))
+local Motion = require(script.Parent:WaitForChild("Motion"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local Hud = {}
 
-local WIDTH = 264
+local New = Theme.New
+local BUTTONS = {
+	{ "Bag", "Red", "IconPack", 76, -8 },
+	{ "Shop", "Gold", "Stall", 88, -13 },
+	{ "Dex", "Blue", "IconBook", 74, -9 },
+	{ "Map", "Green", "ArrowSign", 88, -16 },
+}
+-- Kolik mincí na obrazovce vyletí z jedné mince, měšce a pytle, a jakou část výdělku nesou.
+local BURST = { Coin = 1, CoinPouch = 4, CoinSack = 7 }
+local WEIGHT = { Coin = 1, CoinPouch = 10, CoinSack = 30 }
+local GOLD_LIGHT = Color3.fromRGB(255, 228, 138)
 
-local function row(parent, order, height)
-	return Theme.New("Frame", {
-		LayoutOrder = order,
-		Size = UDim2.new(1, 0, 0, height),
-		BackgroundColor3 = Theme.Cream,
-		Parent = parent,
-	}, { Theme.Corner(12), Theme.Stroke(Theme.Ink, 2, true), Theme.Padding(12, 0) })
-end
-
-local function progressBar(parent, color)
-	local back = Theme.New("Frame", {
-		AnchorPoint = Vector2.new(0, 1),
-		Position = UDim2.new(0, 0, 1, -8),
-		Size = UDim2.new(1, 0, 0, 8),
-		BackgroundColor3 = Theme.CreamDark,
-		BorderSizePixel = 0,
-		Parent = parent,
-	}, { Theme.Corner(4) })
-	return Theme.New("Frame", {
-		Size = UDim2.fromScale(0, 1),
-		BackgroundColor3 = color,
-		BorderSizePixel = 0,
-		Parent = back,
-	}, { Theme.Corner(4) })
-end
-
-local function headline(parent, left)
-	local name = Theme.Label({ Text = left, Font = Theme.Title, TextSize = 18, Size = UDim2.new(0.5, 0, 0, 30), Parent = parent })
-	local value = Theme.Label({
-		Text = "",
-		Position = UDim2.fromScale(0.4, 0),
-		Size = UDim2.new(0.6, 0, 0, 30),
-		TextSize = 14,
-		TextColor3 = Theme.InkSoft,
-		TextXAlignment = Enum.TextXAlignment.Right,
-		Parent = parent,
-	})
-	return name, value
-end
-
-function Hud.Create(gui, onButton)
+function Hud.Create(gui, onButton, action)
 	local touch = UserInputService.TouchEnabled
-	local column = Theme.New("Frame", {
+	-- Na dotyku musí zůstat volné místo pro palce, proto je sloupec úplně nahoře.
+	local column = New("Frame", {
 		Name = "Hud",
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 14, touch and 0.36 or 0.55, 0),
-		Size = UDim2.fromOffset(WIDTH, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Position = touch and UDim2.fromOffset(16, 4) or UDim2.new(0, 20, 0.5, -200),
+		Size = UDim2.fromOffset(236, 300),
 		BackgroundTransparency = 1,
 		Parent = gui,
-	}, {
-		Theme.New("UIListLayout", { Padding = UDim.new(0, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
-		Theme.New("UIScale", { Name = "Scale" }),
+	}, { New("UIScale", { Name = "Scale" }) })
+
+	local purse = New("Frame", { Name = "Purse", Position = UDim2.fromOffset(24, 4), Size = UDim2.fromOffset(208, 50), BackgroundColor3 = Theme.Ink, BorderSizePixel = 0, Parent = column }, {
+		Theme.Corner(25),
+		New("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -8) }, { Theme.Corner(21), Theme.Stroke(Theme.Track, 2.5, true) }),
 	})
+	local purseCoin = Icons.Model("Coin", { Position = UDim2.fromOffset(-26, -9), Size = UDim2.fromOffset(68, 68), ZIndex = 3, Parent = purse })
+	local coins = Theme.Label({ Name = "Coins", Text = "0", TextSize = 30, TextColor3 = Theme.Coin, Position = UDim2.fromOffset(50, 0), Size = UDim2.new(1, -56, 1, 0), ZIndex = 3, Parent = purse })
 
-	local coinRow = row(column, 1, 44)
-	Theme.New("Frame", {
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.fromScale(0, 0.5),
-		Size = UDim2.fromOffset(24, 24),
-		BackgroundColor3 = Theme.Gold,
-		Parent = coinRow,
-	}, { Theme.Corner(12), Theme.Stroke(Color3.fromRGB(176, 118, 24), 2, true) })
-	local coins = Theme.Label({
-		Text = "0",
-		Font = Theme.Title,
-		TextSize = 26,
-		Position = UDim2.fromOffset(36, 0),
-		Size = UDim2.new(1, -36, 1, 0),
-		Parent = coinRow,
-	})
-
-	local levelRow = row(column, 2, 48)
-	local level, xp = headline(levelRow, "Level 1")
-	local xpBar = progressBar(levelRow, Theme.Blue)
-
-	local bagRow = row(column, 3, 48)
-	local _, bag = headline(bagRow, "Backpack")
-	local bagBar = progressBar(bagRow, Theme.Green)
-
-	local questRow = row(column, 5, 48)
-	questRow.Visible = false
-	local questName, questCount = headline(questRow, "")
-	questName.Size = UDim2.new(0.72, 0, 0, 30)
-	questName.TextSize = 15
-	questCount.Position = UDim2.fromScale(0.7, 0)
-	questCount.Size = UDim2.new(0.3, 0, 0, 30)
-	local questBar = progressBar(questRow, Theme.Gold)
-
-	local buttons = Theme.New("Frame", {
-		LayoutOrder = 4,
-		Size = UDim2.new(1, 0, 0, 48),
-		BackgroundTransparency = 1,
-		Parent = column,
-	}, {
-		Theme.New("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 7), SortOrder = Enum.SortOrder.LayoutOrder }),
-	})
-	for order, info in ipairs({ { "Bag", Theme.Green }, { "Shop", Theme.Red }, { "Dex", Theme.Blue }, { "Map", Theme.Purple } }) do
-		local button = Theme.Button({
-			Name = info[1],
-			LayoutOrder = order,
-			Text = info[1],
-			Size = UDim2.new(0, (WIDTH - 21) / 4, 1, 0),
-			Parent = buttons,
-		}, info[2])
-		button.Activated:Connect(function()
+	local badge, badgeText = nil, nil
+	for index, info in ipairs(BUTTONS) do
+		local x, y = (index - 1) % 2 * 122, 76 + math.floor((index - 1) / 2) * 118
+		local button, face = Theme.Button({ Name = info[1], Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(108, 104), Parent = column }, Theme.Sets[info[2]], { Radius = 22, Lip = 9 }, function()
 			onButton(info[1])
+		end)
+		Icons.SpinOnHover(button, Icons.Model(info[3], { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, info[5]), Size = UDim2.fromOffset(info[4], info[4]), ZIndex = 2, Parent = face }))
+		Theme.Label({ Text = info[1], TextSize = 24, Outline = 2.8, Center = true, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -8), Size = UDim2.new(1, 0, 0, 28), ZIndex = 3, Parent = face })
+		if info[1] == "Dex" then
+			badge = New("Frame", { Name = "New", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -4, 0, 4), Size = UDim2.fromOffset(30, 30), BackgroundColor3 = Theme.Sets.Crimson.Main, BorderSizePixel = 0, Visible = false, ZIndex = 4, Parent = face }, {
+				Theme.Corner(15),
+				Theme.Stroke(Theme.Ink, 3, true),
+			})
+			badgeText = Theme.Label({ Text = "", TextSize = 18, Center = true, Size = UDim2.fromScale(1, 1), Parent = badge })
+		end
+	end
+
+	-- Dole uprostřed: batoh a level.
+	local width = touch and 440 or 580
+	local bottom = New("Frame", { Name = "Status", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(width, 90), BackgroundTransparency = 1, Parent = gui }, { New("UIScale", { Name = "Scale" }) })
+	local bagBar, bagFill, bagText = Theme.Bar({ Name = "Bag", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.fromOffset(262, 34), Parent = bottom }, Theme.Red, Theme.Sets.Red.Light, 20)
+	local bagIcon = Icons.Model("IconPack", { Position = UDim2.fromOffset(-28, -11), Size = UDim2.fromOffset(54, 54), ZIndex = 4, Parent = bagBar })
+	local levelBar, levelFill, levelText = Theme.Bar({ Name = "Level", Position = UDim2.fromOffset(0, 44), Size = UDim2.fromOffset(width, 44), Parent = bottom }, Theme.Gold, GOLD_LIGHT, 21)
+	local star = Icons.Model("IconStar", { Position = UDim2.fromOffset(-32, -27), Size = UDim2.fromOffset(94, 94), ZIndex = 4, Parent = levelBar })
+	local level = Theme.Label({ Name = "Number", Text = "1", TextSize = 30, Outline = 3, Center = true, Position = UDim2.fromOffset(-32, 2), Size = UDim2.fromOffset(94, 42), ZIndex = 5, Parent = levelBar })
+
+	-- Šnečí sliz: kolik skleniček zbývá, nebo jak dlouho ještě klouže.
+	local slime, slimeFace = Theme.Button({ Name = "Slime", Position = UDim2.new(1, 20, 0, 6), Size = UDim2.fromOffset(82, 82), Visible = false, Parent = bottom }, Theme.Sets.Teal, { Radius = 22, Lip = 7 }, function()
+		action("slime")
+	end)
+	local jar = Icons.Model("IconSlime", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -5), Size = UDim2.fromOffset(66, 66), Parent = slimeFace })
+	Icons.SpinOnHover(slime, jar)
+	local slimeText = Theme.Label({ Text = "", TextSize = 22, Outline = 2.5, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -6), Size = UDim2.fromOffset(70, 26), ZIndex = 3, Parent = slimeFace })
+	if not touch then
+		Theme.Label({ Text = "G", TextSize = 18, Outline = 2.5, Position = UDim2.fromOffset(9, 4), Size = UDim2.fromOffset(20, 22), ZIndex = 3, Parent = slimeFace })
+		UserInputService.InputBegan:Connect(function(input, processed)
+			if not processed and input.KeyCode == Enum.KeyCode.G and slime.Visible then
+				action("slime")
+			end
 		end)
 	end
 
-	local tweenInfo = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	local shownCoins = Instance.new("NumberValue")
-	shownCoins.Changed:Connect(function(value)
-		coins.Text = Theme.Number(value)
-	end)
+	-- Úkol vpravo, pod seznamem hráčů.
+	local quest = New("Frame", {
+		Name = "Quest",
+		AnchorPoint = Vector2.new(1, 0),
+		Position = touch and UDim2.new(1, -16, 0, 40) or UDim2.new(1, -20, 0.36, 0),
+		Size = UDim2.fromOffset(268, 112),
+		BackgroundColor3 = Theme.Ink,
+		BorderSizePixel = 0,
+		Visible = false,
+		Parent = gui,
+	}, {
+		New("UIScale", { Name = "Scale" }),
+		Theme.Corner(22),
+		New("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -8) }, { Theme.Corner(18), Theme.Stroke(Theme.Track, 2.5, true) }),
+	})
+	Icons.Model("QuestMaster", { Position = UDim2.fromOffset(-32, -34), Size = UDim2.fromOffset(94, 94), ZIndex = 3, Parent = quest })
+	local questTitle = Theme.Label({ Text = "Barkley's quest", TextSize = 18, TextColor3 = Theme.Teal, Position = UDim2.fromOffset(72, 12), Size = UDim2.new(1, -80, 0, 24), ZIndex = 3, Parent = quest })
+	local questIcon = New("Frame", { Name = "Target", BackgroundTransparency = 1, Position = UDim2.fromOffset(12, 48), Size = UDim2.fromOffset(52, 52), ZIndex = 3, Parent = quest })
+	local questName = Theme.Label({ Name = "Task", Text = "", TextSize = 18, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(72, 44), Size = UDim2.new(1, -86, 0, 24), ZIndex = 3, Parent = quest })
+	local questBar, questFill, questCount = Theme.Bar({ Position = UDim2.fromOffset(72, 72), Size = UDim2.new(1, -90, 0, 24), ZIndex = 3, Parent = quest }, Color3.fromRGB(53, 194, 176), Theme.Teal, 16)
+	questBar.BackgroundColor3 = Theme.Track
 
-	return function(state)
-		TweenService:Create(shownCoins, tweenInfo, { Value = state.Coins }):Play()
-		level.Text = "Level " .. state.Level
-		xp.Text = Theme.Number(state.XP) .. " / " .. Theme.Number(state.XPNeeded) .. " XP"
-		TweenService:Create(xpBar, tweenInfo, { Size = UDim2.fromScale(math.clamp(state.XP / state.XPNeeded, 0, 1), 1) }):Play()
+	---------------------------------------------------------------- mince
+	-- target = skutečný stav, wallet = co peněženka právě ukazuje. Při prodeji se čeká, až mince doletí.
+	local overlay = New("Frame", { Name = "Flights", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 40, Parent = gui })
+	local wallet = Instance.new("NumberValue")
+	local target, started, sale = 0, false, nil
+	wallet.Changed:Connect(function(value)
+		coins.Text = Theme.Number(value + 0.5)
+	end)
+	local function count(value, seconds, style)
+		TweenService:Create(wallet, TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Value = value }):Play()
+	end
+	local function floatGain(text, color)
+		local label = Theme.Label({ Name = "Gain", Text = text, TextSize = 28, TextColor3 = color, Outline = 3, Position = UDim2.fromOffset(74, 56), Size = UDim2.fromOffset(200, 32), ZIndex = 9, Parent = column })
+		TweenService:Create(label, TweenInfo.new(1.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromOffset(74, 26), TextTransparency = 1 }):Play()
+		TweenService:Create(label.UIStroke, TweenInfo.new(1.3), { Transparency = 1 }):Play()
+		task.delay(1.3, function()
+			label:Destroy()
+		end)
+	end
+
+	local function finishSale()
+		if sale then
+			floatGain("+" .. Theme.Number(sale.Coins), Theme.Coin)
+			Motion.Bump(purseCoin, 0.45)
+			sale = nil
+			-- Zbytek se dotočí čím dál rychleji.
+			TweenService:Create(wallet, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Value = target }):Play()
+		end
+	end
+
+	local seen, questKey = nil, nil
+	local function countDex(state)
+		local count = 0
+		for _ in pairs(state.Dex) do
+			count += 1
+		end
+		return count
+	end
+
+	local hud = {}
+
+	function hud.Update(state)
+		local change = state.Coins - target
+		target = state.Coins
+		if not started then
+			started = true
+			wallet.Value = target
+			coins.Text = Theme.Number(target)
+		elseif not sale and change ~= 0 then
+			count(target, change < 0 and 0.35 or 0.6)
+			if change < 0 then
+				-- Nákup: peníze z peněženky ubudou a mince se zavrtí.
+				floatGain("-" .. Theme.Number(-change), Theme.Sets.Red.Light)
+				Motion.Shake(purseCoin)
+			else
+				Motion.Bump(purseCoin, 0.2)
+			end
+		end
+		level.Text = tostring(state.Level)
+		level.TextSize = state.Level >= 100 and 24 or 30
+		levelText.Text = Theme.Number(state.XP) .. " / " .. Theme.Number(state.XPNeeded) .. " XP"
+		Theme.Fill(levelFill, state.XP / state.XPNeeded)
 
 		local full = state.Count >= state.Capacity
-		bag.Text = state.Count .. " / " .. state.Capacity
-		bag.TextColor3 = full and Theme.Red or Theme.InkSoft
-		local quest = state.Quest
-		questRow.Visible = quest ~= nil
-		if quest then
-			local done = quest.Progress >= quest.Goal
-			questName.Text = done and "Return to Barkley" or Quests.Describe(quest)
-			questCount.Text = Theme.Number(quest.Progress) .. " / " .. Theme.Number(quest.Goal)
-			TweenService:Create(questBar, tweenInfo, { Size = UDim2.fromScale(math.clamp(quest.Progress / quest.Goal, 0, 1), 1) }):Play()
+		bagText.Text = full and "Backpack full" or (state.Count .. " / " .. state.Capacity)
+		bagFill.BackgroundColor3 = full and Theme.Sets.Crimson.Main or Theme.Red
+		Theme.Fill(bagFill, state.Count / state.Capacity)
+		if hud.Count and state.Count ~= hud.Count then
+			Motion.Bump(bagIcon, state.Count > hud.Count and 0.3 or 0.15)
 		end
-		bagBar.BackgroundColor3 = full and Theme.Red or Theme.Green
-		TweenService:Create(bagBar, tweenInfo, { Size = UDim2.fromScale(math.clamp(state.Count / state.Capacity, 0, 1), 1) }):Play()
+		hud.Count = state.Count
+		if hud.Level and state.Level > hud.Level then
+			Motion.Bump(star, 0.6)
+			Motion.Bump(level, 0.6)
+		end
+		hud.Level = state.Level
+
+		hud.Dex = countDex(state)
+		seen = seen or hud.Dex
+		badge.Visible = hud.Dex > seen
+		badgeText.Text = tostring(hud.Dex - seen)
+
+		hud.Slime = state.Slime or 0
+		hud.UpdateSlime()
+
+		local info = state.Quest
+		quest.Visible = info ~= nil
+		if info then
+			local done = info.Progress >= info.Goal
+			questTitle.Text = done and "Quest complete!" or "Barkley's quest"
+			questName.Text = done and "Return to Barkley" or Hud.QuestName(info)
+			questCount.Text = Theme.Number(info.Progress) .. " / " .. Theme.Number(info.Goal)
+			Theme.Fill(questFill, info.Progress / info.Goal)
+			local key = info.Kind .. tostring(info.Target)
+			if key ~= questKey then
+				questKey = key
+				questIcon:ClearAllChildren()
+				Hud.QuestIcon(info, { Size = UDim2.fromScale(1, 1), Parent = questIcon })
+			end
+		end
 	end
+
+	-- Začal prodej: peněženka počká, až mince od obchodníka doletí.
+	function hud.StartSale(plan, gained)
+		local total = 0
+		for _, item in ipairs(plan.Items) do
+			total += WEIGHT[item.Kind]
+		end
+		sale = { Coins = gained, Total = total, Left = #plan.Items, Base = wallet.Value }
+		sale.Shown = 0
+		local current = sale
+		task.delay(plan.Duration + 2.5, function()
+			if sale == current then
+				finishSale()
+			end
+		end)
+	end
+
+	-- Mince (nebo pytel) doletěla k postavě, dál pokračuje po obrazovce do peněženky.
+	function hud.CoinArrived(kind, position)
+		local current = sale
+		if not current then
+			return
+		end
+		local point, visible = workspace.CurrentCamera:WorldToScreenPoint(position)
+		local from = visible and Vector2.new(point.X, point.Y) or overlay.AbsoluteSize / 2
+		local burst = BURST[kind]
+		for index = 1, burst do
+			local icon = Icons.Model("Coin", { Size = UDim2.fromOffset(54, 54), ZIndex = 41 })
+			Motion.Fly(overlay, icon, from + Vector2.new(math.random(-24, 24), math.random(-24, 24)), purseCoin, 0.55 + math.random() * 0.2, (index - 1) * 0.05, function()
+				Motion.Bump(purseCoin, 0.22)
+				if sale ~= current then
+					return
+				end
+				current.Shown += WEIGHT[kind] / burst / current.Total
+				count(current.Base + current.Coins * math.min(1, current.Shown), 0.18)
+				if index == burst then
+					current.Left -= 1
+					if current.Left <= 0 then
+						finishSale()
+					end
+				end
+			end)
+		end
+	end
+
+	-- Sebraná houba nebo ovoce odletí do batohu.
+	function hud.ItemCollected(id, position)
+		local point, visible = workspace.CurrentCamera:WorldToScreenPoint(position)
+		if visible and Icons.Exists(id) then
+			Motion.Fly(overlay, Icons.Item(id, { Size = UDim2.fromOffset(70, 70), ZIndex = 41 }), Vector2.new(point.X, point.Y), bagIcon, 0.6, 0, function()
+				Motion.Bump(bagIcon, 0.35)
+			end)
+		end
+	end
+
+	-- Hráč si ShroomDex prohlédl, odznak s novinkami zmizí.
+	function hud.SeenDex()
+		seen = hud.Dex or seen
+		badge.Visible = false
+	end
+
+	function hud.UpdateSlime(secondsLeft)
+		hud.SlimeLeft = secondsLeft or hud.SlimeLeft or 0
+		slime.Visible = hud.Slime > 0 or hud.SlimeLeft > 0
+		slimeText.Text = hud.SlimeLeft > 0 and (math.ceil(hud.SlimeLeft) .. "s") or ("x" .. hud.Slime)
+	end
+
+	return hud
+end
+
+-- Krátký název úkolu, počet ukazuje pruh pod ním.
+function Hud.QuestName(quest)
+	if quest.Kind == "Collect" or quest.Kind == "Boss" then
+		return Items.Get(quest.Target).Name
+	elseif quest.Kind == "Enemy" then
+		return quest.Target .. "s chased off"
+	end
+	return quest.Kind == "Earn" and "Coins from selling" or "Mushrooms found"
+end
+
+-- Obrázek k úkolu podle toho, co se má udělat.
+function Hud.QuestIcon(quest, properties)
+	if quest.Kind == "Collect" then
+		return Icons.Item(quest.Target, properties)
+	elseif quest.Kind == "Boss" then
+		return Icons.Mushroom(quest.Target, properties)
+	elseif quest.Kind == "Enemy" then
+		return Icons.Model(quest.Target, properties)
+	end
+	return Icons.Model(quest.Kind == "Earn" and "CoinPouch" or "IconBook", properties)
 end
 
 return Hud

@@ -3,7 +3,8 @@ local MushroomData = require(script.Parent:WaitForChild("MushroomData"))
 
 local Items = {}
 
-Items.GoodsOrder = { "Blueberry", "Acorn", "Plum", "Apple", "Pear", "Walnut", "Cherry" }
+Items.GoodsOrder = { "Blueberry", "Acorn", "Plum", "Apple", "Pear", "Walnut", "Cherry", "LostWatch", "LostKey", "LostMug" }
+Items.LostOrder = { "LostWatch", "LostKey", "LostMug" } -- co může Shelbymu vypadnout z batohu
 
 Items.Goods = {
 	Blueberry = {
@@ -101,6 +102,51 @@ Items.Goods = {
 		Round = true,
 		CapColor = Color3.fromRGB(200, 28, 56),
 		StemColor = Color3.fromRGB(92, 66, 46),
+	},
+	LostWatch = {
+		Name = "Pocket watch",
+		Lost = true, -- ztracená věc: Shelby za vrácení odmění víc, než kolik by zaplatil
+		Thanks = "My pocket watch! I was already late. For everything.",
+		Level = 1,
+		Rarity = "Shelby's lost item",
+		RarityColor = Color3.fromRGB(47, 156, 146),
+		RarityLevel = 1,
+		MinValue = 90,
+		MaxValue = 160,
+		RewardData = { XP = { Min = 5, Max = 10 } },
+		Round = true,
+		CapColor = Color3.fromRGB(255, 198, 46),
+		StemColor = Color3.fromRGB(28, 43, 42),
+	},
+	LostKey = {
+		Name = "Old key",
+		Lost = true, -- ztracená věc: Shelby za vrácení odmění víc, než kolik by zaplatil
+		Thanks = "My key! Do not ask what it opens. I forgot.",
+		Level = 1,
+		Rarity = "Shelby's lost item",
+		RarityColor = Color3.fromRGB(47, 156, 146),
+		RarityLevel = 1,
+		MinValue = 60,
+		MaxValue = 120,
+		RewardData = { XP = { Min = 5, Max = 10 } },
+		Round = true,
+		CapColor = Color3.fromRGB(176, 188, 192),
+		StemColor = Color3.fromRGB(28, 43, 42),
+	},
+	LostMug = {
+		Name = "Tea mug",
+		Lost = true, -- ztracená věc: Shelby za vrácení odmění víc, než kolik by zaplatil
+		Thanks = "My favourite mug! Tea tastes wrong without it.",
+		Level = 1,
+		Rarity = "Shelby's lost item",
+		RarityColor = Color3.fromRGB(47, 156, 146),
+		RarityLevel = 1,
+		MinValue = 50,
+		MaxValue = 100,
+		RewardData = { XP = { Min = 5, Max = 10 } },
+		Round = true,
+		CapColor = Color3.fromRGB(232, 85, 59),
+		StemColor = Color3.fromRGB(28, 43, 42),
 	},
 }
 

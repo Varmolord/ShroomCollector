@@ -1,0 +1,215 @@
+-- 3D ikony ve ViewportFrame. Modely připraví WorldBuilder do ReplicatedStorage.Icons, nic se nenahrává jako obrázek.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Modules = ReplicatedStorage:WaitForChild("Modules")
+local FruitModels = require(Modules:WaitForChild("FruitModels"))
+local Items = require(Modules:WaitForChild("Items"))
+local MushroomData = require(Modules:WaitForChild("MushroomData"))
+
+local Icons = {}
+
+local RunService = game:GetService("RunService")
+
+local FIELD_OF_VIEW = 20
+local HIDDEN = Color3.fromRGB(26, 53, 47)
+local STEM, CAP, DOTS = "EFE3CB", "D8583A", "FFF4E0" -- barvy předlohy houby v balíčku modelů
+
+local SPIN_DELAY = 0.18 -- jak dlouho musí být myš na místě, než se věc roztočí
+local SPIN_SPEED = 3.2 -- radiánů za sekundu
+
+local rgb = Color3.fromRGB
+
+local cameras = setmetatable({}, { __mode = "k" }) -- [ViewportFrame] = odkud se model fotí
+local spinning = {}
+-- Klobouk jen tam, kde by herní barva na ikoně moc svítila, a tečky, které se od klobouku mají lišit.
+local CAPS = { Red = rgb(224, 52, 44), Iced = rgb(42, 166, 238), Click = rgb(47, 168, 74), Sun = rgb(255, 210, 31), Rainbow = rgb(255, 122, 184) }
+local SPOTS = {
+	Rainbow = rgb(255, 225, 74), Snowcap = rgb(169, 212, 242), Star = rgb(255, 247, 194), Void = rgb(182, 156, 255),
+	Lava = rgb(255, 210, 59), Ash = rgb(255, 138, 74), Golden = rgb(255, 246, 208), Toxic = rgb(92, 72, 120),
+	King = rgb(255, 210, 59), Bog = rgb(169, 176, 96), Sun = rgb(255, 157, 46),
+}
+local GOODS = { Blueberry = "IconBerries", Acorn = "Acorn" }
+-- Odkud se model fotí: natočení do strany, náklon a kolik místa zabere.
+local VIEWS = {
+	Merchant = { 0.3, 0.08, 1 }, QuestMaster = { 0.3, 0.08, 1 }, Trader = { 0.6, 0.12, 1 }, ArrowSign = { 0.35, 0.1, 1 }, Stall = { 0.5, 0.2, 1 },
+	IconTag = { 0.45, 0.18, 1 }, Coin = { 0.35, 0.12, 1 }, CoinSack = { 0.3, 0.25, 1 }, CoinPouch = { 0.3, 0.25, 1 },
+}
+
+local function template(name)
+	local folder = ReplicatedStorage:FindFirstChild("Icons")
+	return folder and folder:FindFirstChild(name)
+end
+
+local function fit(camera, model, view)
+	local low, high = Vector3.new(math.huge, math.huge, math.huge), Vector3.new(-math.huge, -math.huge, -math.huge)
+	for _, part in ipairs(model:GetDescendants()) do
+		if part:IsA("BasePart") then
+			low = low:Min(part.CFrame.Position - part.Size / 2)
+			high = high:Max(part.CFrame.Position + part.Size / 2)
+		end
+	end
+	local center, size = (low + high) / 2, high - low
+	local yaw, pitch = view[1], view[2]
+	local width = size.X * math.cos(yaw) + size.Z * math.abs(math.sin(yaw))
+	local height = size.Y * math.cos(pitch) + size.Z * math.sin(pitch)
+	local distance = math.max(width, height) / 2 / math.tan(math.rad(FIELD_OF_VIEW / 2)) / (view[3] * 0.9) + math.max(size.X, size.Z) / 2
+	camera.FieldOfView = FIELD_OF_VIEW
+	return { Camera = camera, Center = center, Distance = distance, Yaw = yaw, Pitch = pitch, Angle = 0, Speed = 0 }
+end
+
+local function aim(shot)
+	local yaw, pitch = shot.Yaw + shot.Angle, shot.Pitch
+	local direction = Vector3.new(math.sin(yaw) * math.cos(pitch), math.sin(pitch), math.cos(yaw) * math.cos(pitch))
+	shot.Camera.CFrame = CFrame.lookAt(shot.Center + direction * shot.Distance, shot.Center)
+end
+
+local function turn(dt)
+	for frame, shot in pairs(spinning) do
+		if not frame.Parent then
+			spinning[frame] = nil
+			continue
+		end
+		local wanted = shot.Always or (shot.Hover and os.clock() - shot.Hover > SPIN_DELAY)
+		if wanted then
+			shot.Speed += ((shot.Always and SPIN_SPEED * 0.28 or SPIN_SPEED) - shot.Speed) * math.min(1, dt * 5)
+			shot.Angle += shot.Speed * dt
+		else
+			-- Dotočí se zpátky čelem.
+			local rest = math.round(shot.Angle / (math.pi * 2)) * math.pi * 2
+			shot.Speed = 0
+			shot.Angle += (rest - shot.Angle) * math.min(1, dt * 9)
+			if not shot.Hover and math.abs(rest - shot.Angle) < 0.01 then
+				shot.Angle = 0
+				spinning[frame] = nil
+			end
+		end
+		aim(shot)
+	end
+end
+
+local started = false
+local function spin(frame)
+	local shot = cameras[frame]
+	if shot then
+		spinning[frame] = shot
+		if not started then
+			started = true
+			RunService.RenderStepped:Connect(turn)
+		end
+	end
+	return shot
+end
+
+-- Když nad tlačítkem zůstane myš, model na ikoně se začne točit.
+function Icons.SpinOnHover(button, frame)
+	button.MouseEnter:Connect(function()
+		local shot = spin(frame)
+		if shot then
+			shot.Hover = os.clock()
+		end
+	end)
+	button.MouseLeave:Connect(function()
+		local shot = cameras[frame]
+		if shot then
+			shot.Hover = nil
+		end
+	end)
+	return frame
+end
+
+-- Pomalu se otáčí pořád, třeba vybraná věc v detailu.
+function Icons.SpinAlways(frame)
+	local shot = spin(frame)
+	if shot then
+		shot.Always = true
+	end
+	return frame
+end
+
+local function show(name, model, properties)
+	local frame = Instance.new("ViewportFrame")
+	frame.Name = "Icon"
+	frame.BackgroundTransparency = 1
+	frame.Ambient = rgb(168, 172, 160)
+	frame.LightColor = rgb(255, 240, 214)
+	frame.LightDirection = Vector3.new(0.6, -1, -0.8)
+	frame:SetAttribute("Icon", name)
+	for key, value in pairs(properties) do
+		if key ~= "Parent" then
+			frame[key] = value
+		end
+	end
+	if model then
+		local camera = Instance.new("Camera")
+		cameras[frame] = fit(camera, model, VIEWS[name] or { 0.45, 0.18, 1 })
+		aim(cameras[frame])
+		camera.Parent = frame
+		frame.CurrentCamera = camera
+		model.Parent = frame
+	end
+	frame.Parent = properties.Parent
+	return frame
+end
+
+-- Víčka šneka jsou v klidu schovaná.
+local function clean(model)
+	for _, part in ipairs(model:GetDescendants()) do
+		local joint = part:GetAttribute("Joint")
+		if joint == "LidL" or joint == "LidR" then
+			part:Destroy()
+		end
+	end
+	return model
+end
+
+function Icons.Model(name, properties)
+	local source = template(name)
+	return show(name, source and clean(source:Clone()), properties)
+end
+
+function Icons.Mushroom(id, properties, hidden)
+	local data = MushroomData[id]
+	local source = template(#id % 2 == 0 and "ShroomA" or "ShroomB")
+	local model = source and source:Clone()
+	if model then
+		for _, part in ipairs(model:GetDescendants()) do
+			if part:IsA("BasePart") then
+				local color = part.Color:ToHex():upper()
+				if hidden then
+					part.Color = HIDDEN
+				elseif color == CAP then
+					part.Color = CAPS[id] or data.CapColor
+				elseif color == STEM then
+					part.Color = data.StemColor
+				elseif color == DOTS then
+					part.Color = SPOTS[id] or part.Color
+				end
+			end
+		end
+	end
+	local frame = show("Shroom", model, properties)
+	frame:SetAttribute("Mushroom", id)
+	if hidden then
+		frame:SetAttribute("Hidden", true)
+		frame.Ambient, frame.LightColor = rgb(200, 200, 200), rgb(60, 60, 60)
+	end
+	return frame
+end
+
+function Icons.Exists(id)
+	return Items.Get(id) ~= nil and ReplicatedStorage:FindFirstChild("Icons") ~= nil
+end
+
+-- Cokoli, co může být v batohu.
+function Icons.Item(id, properties, hidden)
+	if Items.IsMushroom(id) then
+		return Icons.Mushroom(id, properties, hidden)
+	elseif GOODS[id] then
+		return Icons.Model(GOODS[id], properties)
+	end
+	local frame = show("Fruit", FruitModels.Create(id), properties)
+	frame:SetAttribute("Fruit", id)
+	return frame
+end
+
+return Icons

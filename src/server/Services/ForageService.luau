@@ -24,7 +24,7 @@ local function roll(id)
 end
 
 local function showCollect(player, position, id, value)
-	Remotes.Effect:FireClient(player, "Collect", { Position = position, Value = value, Color = Items.Get(id).CapColor })
+	Remotes.Effect:FireClient(player, "Collect", { Position = position, Value = value, Id = id })
 end
 
 local function setupBush(bush)
@@ -58,7 +58,7 @@ local function setupBush(bush)
 end
 
 -- Položí na zem předmět, který sebere první hráč, co na něj šlápne.
-function ForageService.Drop(id, position)
+function ForageService.Drop(id, position, seconds)
 	if #drops:GetChildren() >= MAX_DROPS then
 		drops:GetChildren()[1]:Destroy()
 	end
@@ -105,7 +105,7 @@ function ForageService.Drop(id, position)
 		end
 	end)
 	anchor.Parent = drops
-	task.delay(DROP_SECONDS, function()
+	task.delay(seconds or DROP_SECONDS, function()
 		anchor:Destroy()
 	end)
 end

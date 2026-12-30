@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local EnemyData = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("EnemyData"))
+local Plates = require(script.Parent:WaitForChild("Plates"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local Creatures = {}
@@ -41,31 +42,16 @@ local function createModel(name, size, color)
 end
 
 local function createBar(body, data)
-	local fill = Theme.New("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Theme.Red, BorderSizePixel = 0 }, { Theme.Corner(4) })
-	local gui = Theme.New("BillboardGui", {
-		Size = UDim2.fromOffset(110, 32),
-		StudsOffsetWorldSpace = Vector3.new(0, 4, 0),
-		MaxDistance = SHOW_BAR_DISTANCE,
-		Adornee = body,
-		Parent = body,
-	}, {
-		Theme.Label({
-			Text = data.Name,
-			Font = Theme.Title,
-			TextSize = 15,
-			TextColor3 = Theme.White,
-			TextXAlignment = Enum.TextXAlignment.Center,
-			Size = UDim2.new(1, 0, 0, 18),
-		}),
-		Theme.New("Frame", {
-			Position = UDim2.fromOffset(10, 21),
-			Size = UDim2.new(1, -20, 0, 8),
-			BackgroundColor3 = Theme.Ink,
-			BorderSizePixel = 0,
-		}, { Theme.Corner(4), fill }),
-	})
-	Theme.Stroke(Theme.Ink, 2).Parent = gui:FindFirstChildOfClass("TextLabel")
-	return fill
+	local gui, column = Plates.Create(body, 200, 64, SHOW_BAR_DISTANCE)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0)
+	Plates.Title(column, data.Name, 20)
+	local _, fill, label = Theme.Bar({ LayoutOrder = 2, Size = UDim2.fromOffset(120, 22), Parent = column }, Theme.Sets.Crimson.Main, Theme.Sets.Crimson.Light, 14)
+	gui.Parent = body
+	return function()
+		local hp, most = body:GetAttribute("HP") or 0, body:GetAttribute("MaxHP") or 1
+		label.Text = hp .. " / " .. most
+		Theme.Fill(fill, hp / most)
+	end
 end
 
 local function add(body)
@@ -77,10 +63,9 @@ local function add(body)
 	model.Parent = folder
 	local visual = { Model = model, CFrame = body.CFrame, Hop = 0, ActionStart = -1, Kind = nil }
 	visuals[body] = visual
-	local fill = createBar(body, data)
-	body:GetAttributeChangedSignal("HP"):Connect(function()
-		fill.Size = UDim2.fromScale(math.clamp(body:GetAttribute("HP") / body:GetAttribute("MaxHP"), 0, 1), 1)
-	end)
+	local refresh = createBar(body, data)
+	body:GetAttributeChangedSignal("HP"):Connect(refresh)
+	refresh()
 	for _, kind in ipairs({ "Bite", "Throw" }) do
 		body:GetAttributeChangedSignal(kind):Connect(function()
 			visual.ActionStart = os.clock()
