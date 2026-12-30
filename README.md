@@ -16,7 +16,7 @@ Roblox hra o sbírání hub. Kód je v tomhle repu, mapa a modely jsou v souboru
 
 ## Práce na hře
 
-1. Nainstaluj Rojo 7.8.1 a jeho plugin (`rojo plugin install`), potom restartuj Studio.
+1. Ve složce projektu spusť `aftman install` a `rojo plugin install`, potom restartuj Studio.
 2. Stáhni změny: `git pull`
 3. Spusť `rojo serve` ve složce projektu.
 4. Otevři hru ve Studiu a v pluginu Rojo dej **Connect**.
