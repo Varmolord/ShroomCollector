@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Gamepasses = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Gamepasses"))
+local Equipment = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Equipment"))
 local Services = script.Parent:WaitForChild("Services")
 local AuraService = require(Services:WaitForChild("AuraService"))
 local BackpackService = require(Services:WaitForChild("BackpackService"))
@@ -14,6 +15,7 @@ local BubbleTrap = require(Services:WaitForChild("BubbleTrap"))
 local FoodService = require(Services:WaitForChild("FoodService"))
 local CaveService = require(Services:WaitForChild("CaveService"))
 local ChestService = require(Services:WaitForChild("ChestService"))
+local CombatService = require(Services:WaitForChild("CombatService"))
 local DeathService = require(Services:WaitForChild("DeathService"))
 local EquipmentService = require(Services:WaitForChild("EquipmentService"))
 local FishingService = require(Services:WaitForChild("FishingService"))
@@ -52,6 +54,9 @@ local function onPlayerAdded(player)
 	end
 	leaderstats.Parent = player
 
+	if data.GearSerial == 0 then
+		EquipmentService.Give(player, Equipment.Roll({ Base = "WoodSword", Rarity = 1, Level = 1 }), true) -- s něčím se začínat musí
+	end
 	Economy.MarkDirty(player)
 	Economy.CheckGamepasses(player)
 end
@@ -101,6 +106,8 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return MarketService.Purchase(player, argument)
 	elseif action == "wear" then
 		return EquipmentService.Wear(player, argument)
+	elseif action == "outfit" then
+		return GearService.SetOutfit(player, argument)
 	elseif action == "craft" then
 		return EquipmentService.Craft(player, argument)
 	elseif action == "fuse" then
@@ -155,6 +162,7 @@ LootService.Start()
 EquipmentService.Start()
 CaveService.Start()
 DeathService.Start()
+CombatService.Start()
 task.spawn(ChestService.Run)
 task.spawn(MushroomSpawner.Run)
 task.spawn(ZoneGuard.Run)

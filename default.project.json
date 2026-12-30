@@ -29,6 +29,9 @@
         },
         "Quest": {
           "$className": "RemoteEvent"
+        },
+        "Fight": {
+          "$className": "RemoteEvent"
         }
       }
     },

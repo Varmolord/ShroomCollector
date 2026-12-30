@@ -1,5 +1,8 @@
 -- Výroba u kováře Brama. Items = co se bere z batohu, Supplies = zásoby (sliz všechno drží pohromadě).
 -- Rarita a staty hotového kusu se losují, výroba má ale o něco větší štěstí než náhodný nález.
+local Equipment = require(script.Parent:WaitForChild("Equipment"))
+local Weapons = require(script.Parent:WaitForChild("Weapons"))
+
 local Recipes = {}
 
 Recipes.Luck = 2
@@ -23,6 +26,29 @@ Recipes.List = {
 	{ Base = "GrandPack", Coins = 30000, Items = { { "Tower", 10 }, { "Pomegranate", 6 } }, Supplies = { { "Slime", 6 }, { "Rope", 10 }, { "Gem", 1 } } },
 	{ Base = "StarCharm", Coins = 38000, Items = { { "Obsidian", 10 }, { "Emberberry", 8 } }, Supplies = { { "Slime", 6 }, { "Rope", 4 }, { "Gem", 2 } } },
 }
+
+-- Zbraně: podle druhu a úrovně. Suroviny odpovídají biomu, kde je hráč na dané úrovni.
+local FORGE = {
+	{ Sword = { "Button", "Acorn" }, Hammer = { "Morel", "Walnut" }, Spear = { "Red", "Acorn" }, Bow = { "Moss", "Apple" }, Staff = { "Puffball", "Blueberry" }, Shield = { "Button", "Walnut" }, Coins = 160, Counts = { 6, 3 }, Supplies = { { "Slime", 1 }, { "Nails", 2 } } },
+	{ Sword = { "Cactus", "PricklyPear" }, Hammer = { "Crystal", "Fig" }, Spear = { "Coral", "SeaGrape" }, Bow = { "Candy", "Glowberry" }, Staff = { "Crystal", "Orange" }, Shield = { "Coral", "Coconut" }, Coins = 2400, Counts = { 9, 5 }, Supplies = { { "Slime", 3 }, { "Nails", 6 }, { "Rope", 2 } } },
+	{ Sword = { "Shield", "Grapes" }, Hammer = { "Obsidian", "Emberberry" }, Spear = { "Squire", "Peach" }, Bow = { "Tower", "Rosehip" }, Staff = { "Obsidian", "Pomegranate" }, Shield = { "Shield", "Peach" }, Coins = 21000, Counts = { 12, 8 }, Supplies = { { "Slime", 5 }, { "Nails", 12 }, { "Gem", 1 } } },
+}
+local tiers = {}
+for _, info in ipairs(Weapons.Bases) do
+	tiers[info[2]] = (tiers[info[2]] or 0) + 1
+	local tier = FORGE[tiers[info[2]]]
+	table.insert(Recipes.List, { Base = info[1], Coins = tier.Coins, Items = { { tier[info[2]][1], tier.Counts[1] }, { tier[info[2]][2], tier.Counts[2] } }, Supplies = tier.Supplies })
+end
+-- Zbraně napřed, vždycky od nejslabších.
+table.sort(Recipes.List, function(a, b)
+	local first, second = Equipment.Bases[a.Base], Equipment.Bases[b.Base]
+	if first.Level ~= second.Level then
+		return first.Level < second.Level
+	elseif (first.Type ~= nil) ~= (second.Type ~= nil) then
+		return first.Type ~= nil
+	end
+	return a.Base < b.Base
+end)
 
 function Recipes.Get(base)
 	for _, recipe in ipairs(Recipes.List) do

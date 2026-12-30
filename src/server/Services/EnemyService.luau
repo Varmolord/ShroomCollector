@@ -6,11 +6,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Caves = require(Modules:WaitForChild("Caves"))
+local DungeonBosses = require(Modules:WaitForChild("DungeonBosses"))
 local EnemyData = require(Modules:WaitForChild("EnemyData"))
-local Progression = require(Modules:WaitForChild("Progression"))
 local Spawning = require(Modules:WaitForChild("Spawning"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local CombatService = require(script.Parent:WaitForChild("CombatService"))
+local DungeonBoss = require(script.Parent:WaitForChild("DungeonBoss"))
 local AuraService = require(script.Parent:WaitForChild("AuraService"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
 local ForageService = require(script.Parent:WaitForChild("ForageService"))
@@ -31,8 +33,8 @@ local VILLAGE_SAFE = 40 -- kolik studů za vesnicí a kolem tábora je klid
 local CAMP_SAFE = 55
 local STAND_SAFE = 42
 local ROOF = 600 -- výš už jsou jen vnitřky domů
-local CLICK_DISTANCE = 26
-local MIN_CLICK_INTERVAL = 0.07
+local PUSH_SECONDS = 0.18
+local STRIKE_SECONDS = 0.42 -- jak dlouho se nepřítel napřahuje, za tu dobu se dá uskočit
 
 local enemies = {}
 local folder = nil
@@ -111,9 +113,11 @@ local function groundFor(cave, x, z, margin)
 end
 
 local function hurt(target, damage)
-	-- TakeDamage respektuje ochranu po oživení.
-	target.Humanoid:TakeDamage(damage)
-	Remotes.Effect:FireClient(target.Player, "Hurt", { Position = target.Root.Position, Damage = damage })
+	local dealt = CombatService.Hurt(target.Player, target.Humanoid, damage)
+	if dealt > 0 then
+		Remotes.Effect:FireClient(target.Player, "Hurt", { Position = target.Root.Position, Damage = dealt })
+	end
+	return dealt
 end
 
 local function throw(enemy, target)
@@ -143,6 +147,7 @@ end
 
 local function defeat(enemy)
 	enemy.Dead = true
+	enemy.Forget()
 	local data = enemy.Data
 	for player in pairs(enemy.Attackers) do
 		if PlayerData.Get(player) then
@@ -155,7 +160,7 @@ local function defeat(enemy)
 			if data.Guardian then
 				local owner = PlayerData.Get(player)
 				Economy.AddCoins(player, 120 + owner.Level * 45)
-				EquipmentService.Give(player, Equipment.Roll({ Level = owner.Level, Luck = 2, Least = 2 }))
+				EquipmentService.Give(player, Equipment.Roll({ Level = owner.Level, Luck = 3, Least = 3 }))
 				Economy.Popup(player, "The way to the treasure is free!", "good")
 			end
 		end
@@ -204,31 +209,32 @@ local function spawn(kind, position, cave)
 		Attackers = {},
 	}
 
-	local detector = Instance.new("ClickDetector")
-	detector.MaxActivationDistance = CLICK_DISTANCE
-	detector.Parent = body
-	local lastClick = {}
-	detector.MouseClick:Connect(function(player)
-		local now = os.clock()
-		local playerData = PlayerData.Get(player)
-		if enemy.Dead or not playerData or now - (lastClick[player] or 0) < MIN_CLICK_INTERVAL then
-			return
-		end
-		lastClick[player] = now
-		local damage = Progression.ClickDamage(playerData.Upgrades, playerData)
-		local crit = math.random() < Progression.Crit(playerData)
-		if crit then
-			damage *= Progression.CritMultiplier
-		end
-		local hp = body:GetAttribute("HP") - damage
-		body:SetAttribute("HP", math.max(0, hp))
-		enemy.Attackers[player] = true
-		enemy.Provoked = player
-		Remotes.Effect:FireAllClients("EnemyHit", { Kind = kind, Position = body.Position, Damage = damage, Crit = crit, By = player })
-		if hp <= 0 then
-			defeat(enemy)
-		end
-	end)
+	enemy.Forget = CombatService.Add({
+		Body = body,
+		Radius = math.min(body.Size.X, body.Size.Z) / 2,
+		Level = data.Level,
+		Hit = function(player, damage, crit, info)
+			if enemy.Dead then
+				return 0
+			end
+			if enemy.Resting then
+				damage = math.floor(damage * DungeonBosses.RestDamage + 0.5)
+			end
+			damage = math.min(damage, body:GetAttribute("HP"))
+			local hp = body:GetAttribute("HP") - damage
+			body:SetAttribute("HP", hp)
+			enemy.Attackers[player] = true
+			enemy.Provoked = player
+			-- Rána nepřítele odhodí, strážce ustojí skoro všechno.
+			local push = info.Push * (data.Guardian and 0.15 or 1)
+			enemy.Pushed = { Direction = info.Direction, Speed = push / PUSH_SECONDS, Until = os.clock() + PUSH_SECONDS }
+			Remotes.Effect:FireAllClients("EnemyHit", { Kind = kind, Body = body, Position = body.Position, Damage = damage, Crit = crit, By = player })
+			if hp <= 0 then
+				defeat(enemy)
+			end
+			return damage
+		end,
+	})
 
 	CollectionService:AddTag(body, "Enemy")
 	body.Parent = folder
@@ -265,7 +271,17 @@ local function nearestTarget(enemy, targets)
 	return best, best and bestDistance
 end
 
+-- Tělo se postaví tam, kde nepřítel právě je. Lift = o kolik je bosse při skoku nad zemí.
+local function settle(enemy)
+	local at = enemy.Position + Vector3.new(0, enemy.Body.Size.Y / 2 + (enemy.Lift or 0), 0)
+	enemy.Body.CFrame = CFrame.lookAt(at, at + enemy.Facing)
+end
+
 local function update(enemy, targets)
+	if enemy.Guards then
+		settle(enemy) -- o tom, co dělá, rozhoduje DungeonBoss
+		return
+	end
 	local now = os.clock()
 	local data = enemy.Data
 	local target, distance = nearestTarget(enemy, targets)
@@ -274,9 +290,26 @@ local function update(enemy, targets)
 	if enemy.Returning and homeDistance > 10 then
 		homeDistance = math.huge -- jakmile se otočí domů, dojde až tam
 	end
+	-- Napřažená rána dopadne jen na toho, kdo zůstal v dosahu.
+	if enemy.Strike and now >= enemy.Strike.At then
+		local victim = enemy.Strike.Target
+		enemy.Strike = nil
+		if victim.Root.Parent and victim.Humanoid.Health > 0 and (victim.Root.Position - enemy.Position).Magnitude < data.BiteRange * 1.25 and hurt(victim, data.BiteDamage) > 0 and data.Effect then
+			AuraService.Give(victim.Player, data.Effect)
+		end
+	end
+	local pushed = enemy.Pushed
+	if pushed and now < pushed.Until then
+		local facing = enemy.Facing
+		move(enemy, enemy.Position + flat(pushed.Direction) * 20, pushed.Speed)
+		enemy.Facing = facing
+	end
 	local action = EnemyService.Decide(data, distance, homeDistance, safe, now >= enemy.NextBite, now >= enemy.NextThrow)
 	enemy.Returning = action == "return"
 
+	if enemy.Strike or pushed and now < pushed.Until then
+		action = "wait"
+	end
 	if action == "return" then
 		if not move(enemy, enemy.Home, data.ChaseSpeed) then
 			enemy.Home = enemy.Position
@@ -295,10 +328,7 @@ local function update(enemy, targets)
 		if action == "bite" then
 			enemy.NextBite = now + data.BiteCooldown
 			enemy.Body:SetAttribute("Bite", (enemy.Body:GetAttribute("Bite") or 0) + 1)
-			hurt(target, data.BiteDamage)
-			if data.Effect then
-				AuraService.Give(target.Player, data.Effect)
-			end
+			enemy.Strike = { Target = target, At = now + STRIKE_SECONDS }
 		elseif action == "throw" then
 			enemy.NextThrow = now + data.ThrowCooldown
 			enemy.Body:SetAttribute("Throw", (enemy.Body:GetAttribute("Throw") or 0) + 1)
@@ -307,8 +337,7 @@ local function update(enemy, targets)
 			move(enemy, target.Root.Position, data.ChaseSpeed)
 		end
 	end
-	local at = enemy.Position + Vector3.new(0, enemy.Body.Size.Y / 2, 0)
-	enemy.Body.CFrame = CFrame.lookAt(at, at + enemy.Facing)
+	settle(enemy)
 end
 
 function EnemyService.GuardianAlive(cave)
@@ -332,6 +361,16 @@ local function spawnInCave(target, now)
 	if not guardians[id] and now >= (guardianAt[id] or 0) then
 		guardians[id] = spawn(cave.Guardian.Kind, Caves.Hall(id, cave.Guardian.Hall), id)
 		guardians[id].Guards = true
+		task.spawn(DungeonBoss.Run, guardians[id], {
+			Targets = getTargets,
+			Hurt = hurt,
+			Slow = function(victim, seconds)
+				victim.Player:SetAttribute("Webbed", workspace:GetServerTimeNow() + seconds)
+			end,
+			Summon = function(kind, position)
+				spawn(kind, position, id)
+			end,
+		})
 	end
 	if now < (nextFor[target.Player] or 0) then
 		return
@@ -411,6 +450,7 @@ function EnemyService.Run()
 			end
 			if enemy.Dead or not near then
 				if not enemy.Dead then
+					enemy.Forget()
 					if enemy.Guards then
 						guardians[enemy.Cave] = nil
 					end

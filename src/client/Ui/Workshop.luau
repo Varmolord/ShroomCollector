@@ -139,7 +139,7 @@ function render.Fuse(body, state, view, action, refresh)
 		Theme.Label({ Text = "You will get", TextSize = 16, TextColor3 = Theme.Muted, Center = true, Position = UDim2.fromOffset(0, 206), Size = UDim2.new(1, 0, 0, 20), Parent = detail })
 		Theme.Pill({ AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 232), Parent = detail }, { Text = name, TextSize = 24, Height = 42, Back = Theme.Rarity[name].Main, Outline = 2.5 })
 	else
-		hint(detail, #list > 0 and "Pick the first piece on the left." or "You have nothing to glue yet. Shelby, chests and bosses all have gear.", 220)
+		hint(detail, #list > 0 and "Pick the first piece on the left." or "You have nothing to glue yet. Shelby, chests and elites all have gear.", 220)
 	end
 	local slime = New("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -88), Size = UDim2.new(1, 0, 0, 36), Parent = detail }, { Theme.List("Horizontal", 8, "Center", "Center") })
 	GearView.Supply(slime, "Slime", (state.Slime or 0) .. " / " .. Recipes.FuseSlime, 36)
@@ -200,7 +200,7 @@ function render.Enchant(body, state, view, action, refresh)
 	detail.Size = UDim2.new(0, 366, 1, 0)
 	local item = view.Magic and state.Gears[view.Magic]
 	if not item then
-		hint(detail, "Bring me a piece of gear and I will make it better. Shelby, chests and bosses all have some.")
+		hint(detail, "Bring me a piece of gear and I will make it better. Shelby, chests and elites all have some.")
 		return
 	end
 	header(detail, item)

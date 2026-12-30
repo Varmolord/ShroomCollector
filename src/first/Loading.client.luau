@@ -19,7 +19,10 @@ local TIPS = {
 	"Bring warm clothes to the Frost, or stay near a campfire.",
 	"Shelby gets new goods every ten minutes.",
 	"Some mushrooms fight back. Read the hint above them.",
-	"Share a boss with others. Everybody gets a part of the reward.",
+	"Bosses live in dungeons. Their attacks always come in the same order, so learn it.",
+	"Red shapes on the ground show where the next hit lands. Dodge with Q.",
+	"A tired boss takes much more damage. Save your energy for that moment.",
+	"Elites share their reward between everybody who fought them.",
 }
 local STEPS = { "Waking up the forest...", "Planting mushrooms...", "Opening the market...", "Almost there..." }
 

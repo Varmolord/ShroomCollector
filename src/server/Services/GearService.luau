@@ -99,7 +99,7 @@ local function update(player)
 	states[player] = state
 	local position = root.Position
 	local zone = WorldMap.ZoneAt(position.X, position.Z)
-	wear(character, GearService.Choose(data.Owned, zone.Id, player:GetAttribute("Chased")))
+	wear(character, data.Outfit ~= "" and data.Owned[Gear.Key(data.Outfit)] and data.Outfit or data.Outfit == "" and GearService.Choose(data.Owned, zone.Id, player:GetAttribute("Chased")) or nil)
 
 	if humanoid.Health <= 0 then
 		state.Comfort = 100
@@ -121,6 +121,17 @@ local function update(player)
 	player:SetAttribute("Climate", state.Kind)
 	player:SetAttribute("Comfort", math.floor(state.Comfort + 0.5))
 	player:SetAttribute("ClimateSlow", info and state.Comfort < Climate.SlowBelow and Climate.Slow or 0)
+end
+
+-- id = co má mít hráč pořád na hlavě, "" = podle počasí, "None" = nic. Ochrana platí, i když ta věc není vidět.
+function GearService.SetOutfit(player, id)
+	local data = PlayerData.Get(player)
+	if not data or type(id) ~= "string" or id ~= "" and id ~= "None" and not (Gear.Get(id) and data.Owned[Gear.Key(id)]) then
+		return false
+	end
+	data.Outfit = id
+	Economy.MarkDirty(player)
+	return true
 end
 
 function GearService.Buy(player, id)

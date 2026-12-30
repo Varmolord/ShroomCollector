@@ -16,7 +16,7 @@ Quests.Story = {
 	{ Kind = "Collect", Target = "Blueberry", Goal = 8, Level = 1, Text = "The blueberry bushes are full this year. Bring me a few handfuls before the squirrels get them." },
 	{ Kind = "Enemy", Target = "Squirrel", Goal = 3, Level = 2, Text = "Speaking of squirrels. They bite, they throw acorns, and one of them nested in my hat. Chase a few of them off, please." },
 	{ Kind = "Collect", Target = "Moss", Goal = 10, Level = 2, Text = "Moss shrooms keep my bark warm in the evening. I could use a few." },
-	{ Kind = "Boss", Target = "Click", Goal = 2, Level = 3, Text = "The big green ones are stubborn. Keep hitting them until they give up." },
+	{ Kind = "Boss", Target = "Click", Goal = 2, Level = 3, Text = "The big green ones are stubborn. Bring a weapon and step out of the red circles." },
 	{ Kind = "Collect", Target = "Snowcap", Goal = 15, Level = 3, Text = "Follow the path to Frost Ridge. The Snowcaps there taste like winter." },
 	{ Kind = "Discover", Goal = 8, Level = 4, Text = "I have stood here for three hundred years and still haven't seen everything. Fill your ShroomDex for me." },
 	{ Kind = "Collect", Target = "Cactus", Goal = 25, Level = 6, Text = "Mushrooms with spikes? In a desert? You have to bring me some, I won't believe it otherwise." },

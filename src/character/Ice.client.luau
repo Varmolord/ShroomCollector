@@ -15,6 +15,10 @@ local glide = nil
 
 RunService.Heartbeat:Connect(function(dt)
 	local slow = Caves.Slow(root.Position)
+	-- Pavučina od bosse drží ještě chvíli po zásahu.
+	if (player:GetAttribute("Webbed") or 0) > workspace:GetServerTimeNow() then
+		slow = Caves.WebSlow
+	end
 	if player:GetAttribute("WebSlow") ~= slow then
 		player:SetAttribute("WebSlow", slow)
 	end

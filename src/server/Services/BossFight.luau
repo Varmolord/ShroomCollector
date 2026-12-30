@@ -4,13 +4,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local BossAttacks = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("BossAttacks"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local AuraService = require(script.Parent:WaitForChild("AuraService"))
+local CombatService = require(script.Parent:WaitForChild("CombatService"))
 local BubbleTrap = require(script.Parent:WaitForChild("BubbleTrap"))
 
 local BossFight = {}
 
 local FIRST_PAUSE = 1.6
 local PUDDLE_TICK = 0.5
-local PUDDLE_DAMAGE = 4
+local PUDDLE_DAMAGE = 6
 local WAVE_STEP = 0.05
 local WAVE_GRACE = 0.2 -- o kolik dřív nebo později se ještě uzná výskok, vyrovná to zpoždění sítě
 
@@ -57,7 +58,10 @@ function BossFight.Points(attack, center, targets, ground, random)
 end
 
 local function hurt(target, damage, mushroomId)
-	target.Humanoid:TakeDamage(damage) -- respektuje ochranu po oživení
+	damage = CombatService.Hurt(target.Player, target.Humanoid, damage)
+	if damage <= 0 then
+		return -- uskočil
+	end
 	Remotes.Effect:FireClient(target.Player, "Hurt", { Position = target.Root.Position, Damage = damage })
 	AuraService.Give(target.Player, mushroomId)
 end

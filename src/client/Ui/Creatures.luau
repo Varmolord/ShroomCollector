@@ -132,7 +132,7 @@ end
 local function createBar(body, data)
 	local gui, column = Plates.Create(body, 200, 64, SHOW_BAR_DISTANCE)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, body.Size.Y / 2 + 0.7, 0)
-	Plates.Title(column, data.Name, 20)
+	Plates.Title(column, "Lv " .. data.Level .. "  " .. data.Name, 20)
 	local _, fill, label = Theme.Bar({ LayoutOrder = 2, Size = UDim2.fromOffset(120, 22), Parent = column }, Theme.Sets.Crimson.Main, Theme.Sets.Crimson.Light, 14)
 	gui.Parent = body
 	return function()
@@ -157,9 +157,16 @@ local function add(body)
 	visual.Low = body.Size.Y / 2
 	visual.Squirrel = visual.Rig and visual.Rig.Groups.Rump ~= nil
 	visuals[body] = visual
-	local refresh = createBar(body, data)
-	body:GetAttributeChangedSignal("HP"):Connect(refresh)
-	refresh()
+	if data.Guardian then
+		-- Boss má pruh nahoře na obrazovce (Ui/Danger), pohyby mu diktuje server.
+		body:GetAttributeChangedSignal("Act"):Connect(function()
+			visual.Act = { Kind = body:GetAttribute("ActKind"), Seconds = math.max(0.2, body:GetAttribute("ActSeconds") or 0.8), Start = os.clock() }
+		end)
+	else
+		local refresh = createBar(body, data)
+		body:GetAttributeChangedSignal("HP"):Connect(refresh)
+		refresh()
+	end
 	for _, kind in ipairs({ "Bite", "Throw" }) do
 		body:GetAttributeChangedSignal(kind):Connect(function()
 			visual.ActionStart = os.clock()
@@ -173,6 +180,24 @@ local function remove(body)
 		visuals[body].Model:Destroy()
 		visuals[body] = nil
 	end
+end
+
+-- Pohyb bosse: po dobu varování se napřahuje (záporná síla), pak prudce udeří a vrátí se. Vrací sílu rány a hodu.
+function Creatures.ActPower(kind, t, seconds)
+	local power
+	if t < seconds then
+		local ready = math.min(1, t / seconds * 1.6)
+		power = -0.55 * ready * ready * (3 - 2 * ready)
+	else
+		local after = t - seconds
+		power = after < 0.1 and -0.55 + 1.55 * after / 0.1 or math.max(0, 1 - (after - 0.1) / 0.45)
+	end
+	if kind == "Throw" then
+		return 0, math.abs(power)
+	elseif kind == "Roar" then
+		return -math.abs(math.sin(math.min(1, t / seconds) * math.pi)) * 0.7, 0
+	end
+	return power, 0
 end
 
 local function animate(body, visual, dt)
@@ -191,8 +216,14 @@ local function animate(body, visual, dt)
 		visual.Hop += speed * dt * 0.9 / math.max(0.5, visual.Scale)
 		local progress = (t - visual.ActionStart) / 0.7
 		local power = progress < 1 and math.sin(progress ^ 0.7 * math.pi) or 0
-		local joints = visual.Beast(t, visual.Hop, visual.Pace, visual.Kind == "Bite" and power or 0, visual.Kind == "Throw" and power or 0)
-		local base = visual.CFrame * CFrame.new(0, -visual.Low + visual.Hover, visual.Kind == "Bite" and -power * 1.5 or 0) * HALF_TURN
+		local swing, throw = visual.Kind == "Bite" and power or 0, visual.Kind == "Throw" and power or 0
+		if visual.Act then
+			swing, throw = Creatures.ActPower(visual.Act.Kind, t - visual.Act.Start, visual.Act.Seconds)
+		elseif body:GetAttribute("Resting") then
+			swing = 0.28 + math.sin(t * 5) * 0.06 -- vyčerpaně lapá po dechu
+		end
+		local joints = visual.Beast(t, visual.Hop, visual.Pace, swing, throw)
+		local base = visual.CFrame * CFrame.new(0, -visual.Low + visual.Hover, visual.Kind == "Bite" and not visual.Act and -power * 1.5 or 0) * HALF_TURN
 		visual.Model.PrimaryPart.CFrame = base
 		for _, info in ipairs(visual.Rig.Parts) do
 			local joint = joints[info.Joint] or joints.Base or joints.Body

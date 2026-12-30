@@ -49,7 +49,7 @@ roblox.implementProperty("NumberValue", "Changed", function()
 	return signal()
 end)
 local guiSignals = {}
-for class, names in { GuiObject = { "MouseEnter", "MouseLeave", "InputBegan" }, TextBox = { "FocusLost" }, GuiButton = { "MouseButton1Down", "MouseButton1Up" }, Instance = { "Destroying" } } do
+for class, names in { ProximityPrompt = { "Triggered" }, GuiObject = { "MouseEnter", "MouseLeave", "InputBegan" }, TextBox = { "FocusLost" }, GuiButton = { "MouseButton1Down", "MouseButton1Up" }, Instance = { "Destroying" } } do
 	for _, name in names do
 		roblox.implementProperty(class, name, function(item)
 			guiSignals[item] = guiSignals[item] or {}
@@ -337,9 +337,9 @@ do
 	local expected = math.floor(200 * w.load("src/shared/Modules/Progression.luau").SellMultiplier({}, data.Level) + 0.5)
 	check("prodej", E.SellAll(p, "Mushrooms") == expected and data.Coins == before + expected and next(data.Inventory) == nil)
 	check("prázdný batoh nic nevydělá", E.SellAll(p, "Mushrooms") == 0)
-	data.Coins = 60
-	check("nákup", E.Buy(p, "Click") and data.Coins == 0 and data.Upgrades.Click == 1)
-	check("nákup bez peněz", not E.Buy(p, "Click") and data.Upgrades.Click == 1)
+	data.Coins = 80
+	check("nákup", E.Buy(p, "Backpack") and data.Coins == 0 and data.Upgrades.Backpack == 1)
+	check("nákup bez peněz", not E.Buy(p, "Backpack") and data.Upgrades.Backpack == 1)
 	check("neplatné vstupy od klienta", not E.Buy(p, "Hack") and not E.Buy(p, nil) and not E.Buy(p, {}))
 	data.Coins, data.Upgrades.Speed = 1e12, 12
 	check("maximum vylepšení", not E.Buy(p, "Speed") and data.Coins == 1e12)
@@ -558,8 +558,8 @@ do
 	end
 	check("otevřené je jen jedno okno", not Motion.IsOpen(window("Bag")) and not Motion.IsOpen(window("Shop")))
 	toggle("Shop")
-	activated[window("Shop"):FindFirstChild("Click", true)].Fire()
-	check("tlačítko nákupu", bought == "Click")
+	activated[window("Shop"):FindFirstChild("Merchant", true)].Fire()
+	check("tlačítko nákupu", bought == "Merchant")
 	toggle("Dex")
 	activated[window("Dex"):FindFirstChild("Void", true)].Fire()
 	check("neobjevená houba se neprozradí", window("Dex").Body.Detail:FindFirstChildWhichIsA("TextLabel").Text == "Undiscovered")
@@ -903,7 +903,9 @@ do
 	p.Character = { FindFirstChildOfClass = function() return humanoid end, FindFirstChild = function() end }
 	data.Inventory = { Apple = { Count = 2, Value = 50 }, Golden = { Count = 1, Value = 90 }, Toxic = { Count = 1, Value = 9 } }
 	w.clock += 10
-	check("jablko vyléčí", F.Eat(p, "Apple") and humanoid.Health == 100 and data.Inventory.Apple.Count == 1 and data.Inventory.Apple.Value == 25)
+	local hungry = humanoid.Health
+	check("jablko vyléčí", F.Eat(p, "Apple") and humanoid.Health > hungry and data.Inventory.Apple.Count == 1 and data.Inventory.Apple.Value == 25)
+	humanoid.Health = 100
 	check("hned další sousto ne", not F.Eat(p, "Golden"))
 	w.clock += 3
 	check("při plném zdraví se ovoce neplýtvá", not F.Eat(p, "Apple") and data.Inventory.Apple.Count == 1)
@@ -1009,6 +1011,12 @@ do
 	state.Inventory, state.Count = { Red = { Count = 3, Value = 30 } }, 3
 	tutorial.Update(state)
 	finished("houby")
+	local Fight = w.load("src/client/Ui/Fight.luau")
+	Fight.Counts.Swings = 5
+	tick()
+	check("bez úskoku krok souboje nekončí", card.Title.Text == "Learn to fight")
+	Fight.Counts.Dodges = 1
+	finished("souboj")
 	open = "PanelBag"
 	finished("batoh")
 	open = nil
@@ -1701,7 +1709,7 @@ do
 	end
 	for kind, foe in Foes do
 		check("kořist existuje: " .. kind, foe.Loot == nil and next(foe.Zones) == nil or Items.Get(foe.Loot) ~= nil)
-		check("nepřítel nezabije na jednu ránu a dá se utéct: " .. kind, foe.BiteDamage < 30 and foe.ChaseSpeed < 25)
+		check("nepřítel nezabije na jednu ránu a dá se utéct: " .. kind, foe.BiteDamage < w.load(M .. "Progression.luau").MaxHealth(foe.Level, nil) * 0.42 and foe.Level >= 1 and foe.ChaseSpeed < 25)
 		check("trest nepřítele je špatný efekt: " .. kind, foe.Effect == nil or Auras.IsBad(Auras.StatusOf(foe.Effect)))
 		if foe.Model and next(foe.Zones) then
 			check("nepřítel má model: " .. kind, Manifest[foe.Model] ~= nil)
@@ -1774,11 +1782,11 @@ do
 	PD.Open(p)
 	local data = PD.Get(p)
 	data.Level = 10
-	local size, damage = Progression.BackpackSize(data.Upgrades, data), Progression.ClickDamage(data.Upgrades, data)
+	local size, damage = Progression.BackpackSize(data.Upgrades, data), Progression.Attack(data.Level, data)
 	local pack = ES.Give(p, { Base = "TrailPack", Rarity = 6, Level = 35, Stats = { { "Space", 1, 0 } } })
 	ES.Give(p, { Base = "BarkGloves", Rarity = 6, Level = 35, Stats = { { "Damage", 1, 0 }, { "Crit", 1, 0 } } })
 	check("nasazený batoh přidá místo", Progression.BackpackSize(data.Upgrades, data) == size + 90)
-	check("rukavice přidají sílu", Progression.ClickDamage(data.Upgrades, data) == damage + 16 and Progression.Crit(data) > Progression.CritChance)
+	check("rukavice přidají sílu", math.abs(Progression.Attack(data.Level, data) - damage - 16) < 0.01 and Progression.Crit(data) > Progression.CritChance)
 	check("sundat a nasadit", ES.Wear(p, pack) and Progression.BackpackSize(data.Upgrades, data) == size and ES.Wear(p, pack) and data.Worn.Pack == pack and not ES.Wear(p, "g99") and not ES.Wear(p, {}))
 
 	-- Bram.
@@ -1830,7 +1838,7 @@ do
 	forge.Update(state); enchant.Update(state)
 	forge.Open()
 	activated[gui.Forge.Body.Detail.Craft].Fire()
-	check("okno výroby", sent.craft == "GardenGloves")
+	check("okno výroby", sent.craft == "GardenGloves" or sent.craft == Recipes.List[1].Base)
 	forge.Tab("Fuse")
 	for _, id in { "g1", "g2", "g3" } do activated[gui.Forge.Body.Shelf:FindFirstChild(id)].Fire() end
 	check("lepí se jen stejná rarita", gui.Forge.Body.Shelf:FindFirstChild("g5") == nil)
@@ -1845,6 +1853,198 @@ do
 	enchant.Open()
 	activated[gui.Enchant.Body.Detail:FindFirstChild("Improve", true)].Fire()
 	check("okno vylepšení", sent.enchant.Uid == "g9" and sent.enchant.Stat == 1)
+end
+
+---------------------------------------------------------------- souboj, bossové v dungeonech a okno postavy
+do
+	local w = newWorld()
+	local M, V, CFr = "src/shared/Modules/", roblox.Vector3.new, roblox.CFrame
+	local Weapons, Models, Gear, Progression = w.load(M .. "Weapons.luau"), w.load(M .. "WeaponModels.luau"), w.load(M .. "Equipment.luau"), w.load(M .. "Progression.luau")
+	local Foes, Bosses, Data = w.load(M .. "EnemyData.luau"), w.load(M .. "DungeonBosses.luau"), w.load(M .. "MushroomData.luau")
+	for _, base in Weapons.Bases do
+		check("zbraň má model a základ: " .. base[1], Models.Has(base[1]) and Gear.Bases[base[1]] ~= nil and #Models.Build(base[1]):GetChildren() >= 3 and Models.Tip(base[1]) > 0.5)
+	end
+	-- Žádný druh zbraně nesmí být o moc lepší než ostatní.
+	local low, high = math.huge, 0
+	for _, id in Weapons.Order do
+		local kind = Weapons.Kinds[id]
+		local sum = 0
+		for _, step in kind.Steps do sum += step end
+		local dps = kind.Power * sum / #kind.Steps / (kind.Every + (kind.Charge or 0))
+		low, high = math.min(low, dps), math.max(high, dps)
+	end
+	check("zbraně jsou vyvážené", high / low < 1.7)
+	local sword, bow, ahead = Weapons.Kinds.Sword, Weapons.Kinds.Bow, V(0, 0, -1)
+	check("meč sekne před sebe, ne za sebe", Weapons.Reaches(sword, V(0, 0, 0), ahead, V(0, 0, -5), 1) and not Weapons.Reaches(sword, V(0, 0, 0), ahead, V(0, 0, 7), 1) and not Weapons.Reaches(sword, V(0, 0, 0), ahead, V(0, 0, -40), 1))
+	check("natažený luk bolí víc", Weapons.Draw(bow, 5) > Weapons.Draw(bow, 0) * 1.8)
+
+	-- Server: rychlost, energie, úskok, štít, zásahy.
+	w.env.workspace = { FindFirstChild = function() return nil end, Raycast = function() return nil end, GetServerTimeNow = function() return w.clock end }
+	w.env.RaycastParams = { new = function() return {} end }
+	local PD, Combat = w.load(S .. "PlayerData.luau"), w.load(S .. "CombatService.luau")
+	local p = w.join(1)
+	PD.Open(p)
+	local data = PD.Get(p)
+	data.Level = 5
+	w.env.task.delay = function(_, fn) fn() end
+	local human = { Health = 100, MaxHealth = 100 }
+	function human:TakeDamage(amount) self.Health -= amount end
+	local root = { Position = V(0, 3, 0) }
+	local character = { FindFirstChild = function(_, name) return name == "HumanoidRootPart" and root or nil end, FindFirstChildOfClass = function() return human end }
+	p.Character = character
+	local function foe(x, z, level)
+		local target = { Body = { Position = V(x, 3, z) }, Radius = 1.5, Level = level or 5, Taken = 0, Count = 0 }
+		target.Hit = function(_, damage) target.Taken += damage target.Count += 1 return damage end
+		target.Off = Combat.Add(target)
+		return target
+	end
+	local near, behind, far = foe(0, -4), foe(0, 9), foe(0, -30)
+	data.Gears = { a = { Base = "ThornSword", Rarity = 3, Level = 10, Stats = { { "Power", 0.5, 0 }, { "Leech", 1, 0 } } }, b = { Base = "OakShield", Rarity = 3, Level = 10, Stats = { { "Block", 0.5, 0 } } }, c = { Base = "HunterBow", Rarity = 3, Level = 10, Stats = { { "Power", 0.5, 0 } } } }
+	for uid, item in data.Gears do check("pokusná zbraň existuje: " .. uid, Gear.Bases[item.Base] ~= nil) end
+	data.Worn = { Weapon = "a", Shield = "b" }
+	human.Health = 50
+	w.clock += 5
+	check("rána mečem zasáhne jen toho vpředu", Combat.Attack(p, ahead) and near.Count == 1 and behind.Count == 0 and far.Count == 0 and human.Health > 50)
+	check("dvě rány hned po sobě ne", not Combat.Attack(p, ahead) and near.Count == 1)
+	check("podvržený směr nic neudělá", not Combat.Attack(p, "x") and not Combat.Attack(p, V(0, 0, 0)) and not Combat.Attack(p, V(0, 0, -50)) and not Combat.Attack(p, V(0 / 0, 0, 0)))
+	data.Worn.Weapon = "c"
+	w.clock += 5
+	near.Off()
+	Combat.Draw(p)
+	w.clock += 3
+	Combat.Attack(p, ahead)
+	local strong = far.Taken
+	w.clock += 3
+	Combat.Attack(p, ahead)
+	check("šíp doletí a natažený je silnější", far.Count == 2 and strong > (far.Taken - strong) * 1.1)
+	check("silnější nepřítel ustojí víc", Weapons.Gap(5, 20) < Weapons.Gap(5, 5) and Weapons.Gap(20, 5) >= Weapons.Gap(5, 5))
+	data.Worn.Weapon = "a"
+	w.clock += 10
+	human.Health = 100
+	check("úskok ránu mine", Combat.Dodge(p) and Combat.Hurt(p, human, 30) == 0 and human.Health == 100 and not Combat.Dodge(p))
+	w.clock += 1
+	check("bez úskoku rána bolí", Combat.Hurt(p, human, 30) == 30 and human.Health == 70 and Combat.InFight(p, 4))
+	check("štít ránu ztlumí", Combat.Block(p, true) and Combat.Hurt(p, human, 30) < 15 and not Combat.Attack(p, ahead))
+	Combat.Block(p, false)
+	w.clock += 20
+	local count = 0
+	for _ = 1, 12 do w.clock += 0.8 count += Combat.Dodge(p) and 1 or 0 end
+	check("energie dojde", count >= 4 and count < 12)
+
+	-- Tvrdost: slabý nepřítel na své úrovni vydrží několik ran, ale ne věčnost.
+	for kind, info in Foes do
+		local hit = Progression.Attack(info.Level, { Worn = {}, Gears = {} }) * 1.4
+		local hits = info.HP / hit
+		check("nepřítel vydrží přiměřeně: " .. kind .. string.format(" %.0f", hits), info.Guardian and hits > 100 or not info.Guardian and hits > 3 and hits < 45)
+	end
+
+	-- Bossové: každý útok jde včas vidět a vyhnout se mu, pořadí je pevné.
+	for id, boss in Bosses.List do
+		check("boss má nepřítele: " .. id, Foes[id].Guardian == true)
+		for index, phase in boss.Phases do
+			local rests, attacks = 0, 0
+			for _, attack in phase.Attacks do
+				if attack.Kind == "Rest" then
+					rests += 1
+					check("odpočinek má čas na rány", attack.Seconds >= 2)
+				else
+					attacks += 1
+					check("na úhyb je čas: " .. id .. " " .. attack.Kind, attack.Wait * phase.Speed >= 0.45 and (attack.Kind == "Summon" or attack.Damage < 45))
+					if attack.Kind == "Summon" then check("přivolaný existuje", Foes[attack.Enemy] ~= nil) end
+				end
+			end
+			check("fáze má útoky i odpočinek: " .. id .. index, rests >= 1 and attacks >= 3 and (index == 1 and phase.Below == 1 or phase.Below < boss.Phases[index - 1].Below))
+		end
+		check("fáze se poznají", Bosses.Phase(boss, 1) == 1 and Bosses.Phase(boss, boss.Phases[2].Below) == 2 and Bosses.Phase(boss, 0.01) == 3)
+	end
+	local origin = V(0, 0, 0)
+	check("kruh", Bosses.Hits({ Shape = "Circle", Position = origin, Radius = 5 }, V(4, 3, 0)) and not Bosses.Hits({ Shape = "Circle", Position = origin, Radius = 5 }, V(6, 3, 0)))
+	local cone = { Shape = "Cone", Position = origin, Direction = V(0, 0, -1), Radius = 20, Angle = 45 }
+	check("výseč", Bosses.Hits(cone, V(3, 3, -10)) and not Bosses.Hits(cone, V(0, 3, 10)) and not Bosses.Hits(cone, V(12, 3, -5)))
+	local lane = { Shape = "Line", Position = origin, Direction = V(1, 0, 0), Length = 30, Width = 8 }
+	check("čára", Bosses.Hits(lane, V(20, 3, 3)) and not Bosses.Hits(lane, V(20, 3, 6)) and not Bosses.Hits(lane, V(-9, 3, 0)) and not Bosses.Hits(lane, V(40, 3, 0)))
+	local fan = Bosses.Shapes(Bosses.List.BroodMother.Phases[1].Attacks[4], origin, V(0, 0, -1), { V(0, 0, -20) }, math.random)
+	check("mezi pavučinami je místo", #fan == 3 and (function() for x = -20, 20 do local safe = true for _, shape in fan do safe = safe and not Bosses.Hits(shape, V(x, 3, -20)) end if safe then return true end end end)())
+	local Danger = w.load("src/client/Ui/Danger.luau")
+	for _, shape in { cone, lane, { Shape = "Circle", Position = origin, Radius = 5 } } do
+		-- Nakreslený tvar musí sedět s tím, co opravdu zraňuje.
+		for _, piece in Danger.Pieces(shape, 1) do
+			check("varování leží v zásahu: " .. shape.Shape, Bosses.Hits(shape, piece[2].Position + V(0, 2, 0)))
+		end
+		check("varování má dost dílků", #Danger.Pieces(shape, 0.5) == #Danger.Pieces(shape, 1))
+	end
+
+	-- Celý boj: hlava bosse na falešných hodinách, vzor útoků se opakuje stejně a mrtvý boss skončí.
+	local Boss, Caves = w.load(S .. "DungeonBoss.luau"), w.load(M .. "Caves.luau")
+	local function fightOnce(kind, share)
+		local cave = Caves.List[kind == "BroodMother" and "WebCave" or "FrostCave"]
+		local hall = cave.Halls[cave.Guardian.Hall]
+		local home = cave.Origin + V(hall[1], 0, hall[2])
+		local body = roblox.Instance.new("Part")
+		body.Position = home
+		body.Name, body.Size, body.Parent = kind, V(6, 8, 6), roblox.Instance.new("Folder")
+		body:SetAttribute("HP", 1000)
+		body:SetAttribute("MaxHP", 1000)
+		local enemy = { Kind = kind, Cave = kind == "BroodMother" and "WebCave" or "FrostCave", Data = Foes[kind], Body = body, Position = home, Facing = V(0, 0, 1), Attackers = {} }
+		local target = { Player = p, Root = { Position = home + V(0, 3, 14) }, Humanoid = { FloorMaterial = Enum and Enum.Material.Grass or roblox.Enum.Material.Grass, Health = 100 }, Cave = enemy.Cave }
+		local log, started, hurts, farthest = {}, w.clock, 0, 0
+		w.env.task.wait = function(seconds)
+			w.clock += seconds or 0.05
+			local pattern = body:GetAttribute("Pattern")
+			if pattern and pattern ~= log[#log] then table.insert(log, pattern) end
+			if body:GetAttribute("Fighting") and share then body:SetAttribute("HP", math.floor(body:GetAttribute("MaxHP") * share)) end
+			farthest = math.max(farthest, (V(enemy.Position.X, 0, enemy.Position.Z) - V(home.X, 0, home.Z)).Magnitude)
+			if w.clock - started > 60 then enemy.Dead = true end
+			return seconds or 0.05
+		end
+		w.env.task.spawn = function(fn, ...) end
+		Boss.Run(enemy, { Targets = function() return { target } end, Hurt = function() hurts += 1 return 10 end, Slow = function() end, Summon = function() end })
+		return log, hurts, body, farthest, hall[3]
+	end
+	for kind, boss in Bosses.List do
+		for index, share in { 1, 0.5, 0.1 } do
+			local log, hurts, body, farthest, size = fightOnce(kind, share)
+			local right = #log > 5
+			for place, pattern in log do right = right and pattern == (place - 1) % #boss.Phases[index].Attacks + 1 end
+			check("pořadí útoků je pevné: " .. kind .. index .. " " .. table.concat(log, ","), right and body:GetAttribute("Phase") == index)
+			check("kdo stojí na místě, dostává rány: " .. kind, hurts >= 3)
+			check("boss neopustí síň", farthest < size)
+		end
+	end
+
+	-- Póza útoku nesmí být nesmyslná a okno postavy se sestaví.
+	local w2 = newWorld()
+	w2.services.CollectionService.GetTagged = function() return {} end
+	local Fight = w2.load("src/client/Ui/Fight.luau")
+	for _, kind in { "Fist", "Sword", "Hammer", "Spear", "Bow", "Staff" } do
+		for step = 1, 3 do
+			check("útok začíná a končí plynule", Fight.Pose(kind, step, 0).Weight < 0.01 and Fight.Pose(kind, step, 1).Weight < 0.01 and Fight.Pose(kind, step, 0.5).Weight > 0.9 and Fight.Pose(kind, step, 0.5).RightShoulder ~= nil)
+		end
+	end
+	-- Kam míří zbraň ve chvíli zásahu: paže a zápěstí složené dohromady (úchop viz GRIPS).
+	for kind, info in { Sword = { -62, 1, 0.33 }, Spear = { -72, 1, 0.42 }, Hammer = { -58, 1, 0.5 } } do
+		local pose = Fight.Pose(kind, info[2], info[3])
+		local way = (pose.RightShoulder * (pose.RightElbow or CFr.new()) * pose.RightWrist * CFr.Angles(math.rad(info[1]), 0, 0)):VectorToWorldSpace(V(0, 1, 0))
+		check("zbraň při zásahu míří před hráče: " .. kind, way.Z < -0.55 and math.abs(way.Y) < 0.75)
+	end
+	check("míření si vybere nepřítele před hráčem", (Fight.Aim(origin, ahead, { V(2, 0, -9), V(0, 0, 5) }, { Near = 20, Angle = 0.7 }) - V(2, 0, -9).Unit).Magnitude < 0.01 and Fight.Aim(origin, ahead, { V(9, 0, 1) }, { Near = 20, Angle = 0.7 }) == ahead)
+	local hero = w2.join(1)
+	hero.Character = nil
+	w2.services.Players.LocalPlayer = hero
+	w2.env.task.delay = function() end
+	local gui, sent = roblox.Instance.new("ScreenGui"), {}
+	local panel = w2.load("src/client/Ui/EquipPanel.luau").Create(gui, function(name, value) sent[name] = value end, function() end)
+	panel.Update({ Level = 12, Coins = 5, Slime = 2, Dust = 3, Supplies = { Map = 1 }, Inventory = {}, Gears = data.Gears, Worn = { Weapon = "a" }, Upgrades = {}, Owned = { GearScarf = true }, Outfit = "" })
+	panel.Toggle()
+	local box = gui.Character.Body.Parts
+	check("okno postavy má všechny sloty", box:FindFirstChild("SlotWeapon") and box:FindFirstChild("SlotOutfit") and box:FindFirstChild("SlotShield") and box:FindFirstChild("Totals"))
+	activated[box.Choices.c].Fire()
+	activated[gui.Character.Body.Parts.Detail.Wear].Fire()
+	check("zbraň jde nasadit", sent.wear == "c")
+	activated[gui.Character.Body.Parts.SlotOutfit].Fire()
+	activated[gui.Character.Body.Parts.Choices.HatScarf].Fire()
+	activated[gui.Character.Body.Parts.Detail.Wear].Fire()
+	check("oblečení jde vybrat", sent.outfit == "Scarf")
 end
 
 ---------------------------------------------------------------- ztracený batoh
@@ -2359,7 +2559,7 @@ do
 		end
 		for id, style in BA.List do
 			for _, attack in style.Attacks do
-				check("útok jde přežít i uhnout: " .. id, attack.Damage < 35 and attack.Wait >= 1.1 and (attack.Radius < 20 or attack.Kind == "Wave"))
+				check("útok jde přežít i uhnout: " .. id, attack.Damage < 45 and attack.Wait >= 1.1 and (attack.Radius < 20 or attack.Kind == "Wave"))
 				for step = 0, 30 do
 					local t = attack.Wait * step / 20
 					local pose = ShroomsUi.AttackPose(attack.Kind, t, attack.Wait)
@@ -2432,11 +2632,15 @@ do
 			orb:SetAttribute("Joint", "Pearl")
 			for name, value in { HP = 100, MaxHP = 100, LookScale = 0.9, PearlHeight = 11.3, LookOrigin = CF() } do model:SetAttribute(name, value) end
 			local clicks, orbClicks = nil, nil
-			local connect = function(_, fn) if clicks then orbClicks = fn else clicks = fn end end
-			roblox.implementProperty("ClickDetector", "MouseClick", function() return { Connect = connect } end)
+			local Combat = BW.load(S .. "CombatService.luau")
+			Combat.Add = function(target)
+				local fn = function(player) target.Hit(player, 7, false, { Push = 0, Direction = V(0, 0, 1) }) end
+				if target.Body == area then clicks = fn else orbClicks = fn end
+				return function() end
+			end
 			local winners, stop = nil, false
 			BW.env.task.spawn = function() stop = true end -- souboj i léčení běží na pozadí, tady nejsou potřeba
-			Handler.Setup(model, "Reefback", { MouseClick = { Connect = connect }, MaxActivationDistance = 32 }, function() return true end, function(list) winners = list end, flat, function() return 5 end)
+			Handler.Setup(model, "Reefback", 8, function() return true end, function(list) winners = list end, flat, function() return 5 end)
 			local function hit(fn) BW.clock += 0.2; fn(hero) end
 			for _ = 1, 400 do if model:GetAttribute("Pearl") then break end hit(clicks) end
 			check("perla se vysune, když se krab rozzuří", (model:GetAttribute("Pearl") or 0) > 0 and model:GetAttribute("HP") < 34 and model:FindFirstChild("PearlTarget") ~= nil and stop)

@@ -21,7 +21,6 @@ local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
 local MushroomSpawner = {}
 
-local CLICK_DISTANCE = 32 -- u bosse
 local PICK_DISTANCE = 16
 local HOP_MIN, HOP_MAX = 9, 16 -- jak daleko houba uskočí
 local PLACEMENT_ATTEMPTS = 12
@@ -199,6 +198,18 @@ local function dress(model, mushroomId, spot, turn, variant)
 	look:Destroy()
 end
 
+-- Čím víc hráčů je poblízku, tím víc životů elita dostane.
+local function bossCrowd(spot)
+	local count = 0
+	for _, player in ipairs(Players:GetPlayers()) do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root and flatDistance(root.Position, spot) < 120 then
+			count += 1
+		end
+	end
+	return 1 + 0.6 * math.max(0, count - 1)
+end
+
 local function grow(origin, zone, container, mushroomId, variant)
 	local data = MushroomData[mushroomId]
 	local challenge, tier = Challenges.List[mushroomId], Variants.Get(mushroomId, variant)
@@ -307,10 +318,10 @@ local function grow(origin, zone, container, mushroomId, variant)
 
 	model.Parent = container
 	if data.MinHP and not challenge then
-		local hp = math.floor(MushroomSpawner.Lerp(data.MinHP, data.MaxHP, quality) * tier.HP + 0.5)
+		local hp = math.floor(MushroomSpawner.Lerp(data.MinHP, data.MaxHP, quality) * tier.HP * Progression.BossHealth * bossCrowd(spot) + 0.5)
 		model:SetAttribute("HP", hp)
 		model:SetAttribute("MaxHP", hp)
-		BossHandler.Setup(model, mushroomId, getDetector(CLICK_DISTANCE), mayInteract, finish, groundAt, award)
+		BossHandler.Setup(model, mushroomId, data.Level, mayInteract, finish, groundAt, award)
 	else
 		ChallengeHandler.Setup(model, mushroomId, {
 			Area = area,
@@ -355,9 +366,8 @@ local function grow(origin, zone, container, mushroomId, variant)
 		end
 		-- Zraněný boss uprostřed souboje nezmizí, dá hráčům čas ho dorazit.
 		local hp, most = model:GetAttribute("HP"), model:GetAttribute("MaxHP")
-		if hp and hp < most and not model:GetAttribute("Overtime") then
-			model:SetAttribute("Overtime", true)
-			task.delay(60, expire)
+		if hp and hp < most and os.clock() - (model:GetAttribute("LastHit") or 0) < 40 then
+			task.delay(20, expire)
 			return
 		end
 		despawn(model)

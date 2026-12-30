@@ -89,7 +89,7 @@ function BossBar.Create(gui)
 			end
 			face = Icons.Mushroom(id, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.46), Size = UDim2.fromOffset(104, 104), ZIndex = 4, Parent = medallion }, false, model:GetAttribute("Variant"))
 			title.Text = name
-			rarity.Caption.Text, rarity.BackgroundColor3 = data.Rarity, Theme.Rarity[data.Rarity].Main
+			rarity.Caption.Text, rarity.BackgroundColor3 = "Elite", Theme.Rarity[data.Rarity].Main
 			ghostValue = 1
 			root.Visible = true
 			Motion.PopIn(root)

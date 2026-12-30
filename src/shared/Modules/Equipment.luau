@@ -1,14 +1,15 @@
 -- Výbava s náhodnými vlastnostmi: každý kus má raritu a staty, žádné dva nejsou stejné.
 -- Uložený kus je { Base, Rarity, Level, Stats = { { id, kvalita 0 až 1, kolikrát vylepšeno } } }.
 local Fishing = require(script.Parent:WaitForChild("Fishing"))
+local Weapons = require(script.Parent:WaitForChild("Weapons"))
 
 local Equipment = {}
 
 Equipment.Max = 60 -- kolik kusů se hráči vejde do truhly
 Equipment.MaxPlus = 5 -- kolikrát jde jeden stat vylepšit
 Equipment.PlusStep = 0.12
-Equipment.Kinds = { "Rod", "Pack", "Gloves", "Boots", "Charm" }
-Equipment.KindNames = { Rod = "Fishing rod", Pack = "Backpack", Gloves = "Gloves", Boots = "Boots", Charm = "Charm" }
+Equipment.Kinds = { "Weapon", "Shield", "Gloves", "Boots", "Pack", "Charm", "Rod" }
+Equipment.KindNames = { Weapon = "Weapon", Shield = "Shield", Rod = "Fishing rod", Pack = "Backpack", Gloves = "Gloves", Boots = "Boots", Charm = "Charm" }
 
 -- Weight = jak často padá, Low a High = v jakém rozmezí se losuje kvalita statu, Count = kolik statů, Price = násobek ceny,
 -- Dust = kolik prachu dá rozebraný kus.
@@ -24,21 +25,26 @@ Equipment.Rarities = {
 -- Min a Max platí pro výbavu nejvyšší úrovně, slabší má jen část. Percent = ukazuje se v procentech.
 -- Main = tenhle stat má daný druh výbavy vždycky.
 Equipment.Stats = {
+	Power = { Name = "Power", Word = "Brutal", Kinds = { Weapon = true }, Main = true, Min = 3, Max = 60, Text = "damage of every hit" },
+	Haste = { Name = "Attack speed", Word = "Rapid", Kinds = { Weapon = true }, Min = 0.02, Max = 0.3, Percent = true, Text = "faster attacks" },
+	Leech = { Name = "Life steal", Word = "Thirsty", Kinds = { Weapon = true }, Min = 0.005, Max = 0.08, Percent = true, Text = "heals you for a part of the damage" },
+	Block = { Name = "Block", Word = "Solid", Kinds = { Shield = true }, Main = true, Min = 0.05, Max = 0.4, Percent = true, Text = "stops more damage while blocking" },
+	Energy = { Name = "Energy", Word = "Tireless", Kinds = { Boots = true, Charm = true, Shield = true }, Min = 5, Max = 60, Text = "more energy for dodging and magic" },
 	Control = { Name = "Control", Word = "Steady", Kinds = { Rod = true }, Min = 0.01, Max = 0.09, Percent = true, Text = "wider green zone" },
 	Bite = { Name = "Bite speed", Word = "Quick", Kinds = { Rod = true }, Min = 0.05, Max = 0.7, Percent = true, Text = "fish bite sooner" },
 	FishLuck = { Name = "Fish luck", Word = "Lucky", Kinds = { Rod = true }, Min = 0.05, Max = 1, Percent = true, Text = "more rare fish" },
 	FishValue = { Name = "Fish value", Word = "Golden", Kinds = { Rod = true }, Min = 0.03, Max = 0.5, Percent = true, Text = "fish are worth more" },
 	Space = { Name = "Space", Word = "Roomy", Kinds = { Pack = true }, Main = true, Min = 6, Max = 90, Text = "more room in the bag" },
-	Damage = { Name = "Strength", Word = "Mighty", Kinds = { Gloves = true }, Main = true, Min = 1, Max = 16, Text = "damage to bosses and enemies" },
-	Crit = { Name = "Critical hits", Word = "Sharp", Kinds = { Gloves = true, Charm = true }, Min = 0.01, Max = 0.2, Percent = true, Text = "chance to hit twice as hard" },
+	Damage = { Name = "Strength", Word = "Mighty", Kinds = { Gloves = true }, Main = true, Min = 1, Max = 16, Text = "damage of every hit" },
+	Crit = { Name = "Critical hits", Word = "Sharp", Kinds = { Gloves = true, Charm = true, Weapon = true }, Min = 0.01, Max = 0.2, Percent = true, Text = "chance to hit twice as hard" },
 	Speed = { Name = "Speed", Word = "Swift", Kinds = { Boots = true }, Main = true, Min = 0.6, Max = 5, Decimals = 1, Text = "walking and running" },
 	Jump = { Name = "Jump", Word = "Springy", Kinds = { Boots = true }, Min = 0.05, Max = 0.6, Percent = true, Text = "higher jumps" },
-	Health = { Name = "Health", Word = "Sturdy", Kinds = { Boots = true, Pack = true, Gloves = true }, Min = 5, Max = 90, Text = "more health" },
+	Health = { Name = "Health", Word = "Sturdy", Kinds = { Boots = true, Pack = true, Gloves = true, Shield = true }, Min = 5, Max = 90, Text = "more health" },
 	Luck = { Name = "Luck", Word = "Charmed", Kinds = { Charm = true }, Main = true, Min = 0.5, Max = 8, Decimals = 1, Text = "rare mushrooms grow more often" },
 	XP = { Name = "Wisdom", Word = "Wise", Kinds = { Charm = true, Gloves = true }, Min = 0.02, Max = 0.35, Percent = true, Text = "more XP from everything you pick" },
 	Value = { Name = "Haggling", Word = "Gilded", Kinds = { Charm = true, Pack = true }, Min = 0.02, Max = 0.3, Percent = true, Text = "traders pay more" },
 }
-local STAT_ORDER = { "Control", "Bite", "FishLuck", "FishValue", "Space", "Damage", "Crit", "Speed", "Jump", "Health", "Luck", "XP", "Value" }
+local STAT_ORDER = { "Power", "Haste", "Leech", "Block", "Energy", "Control", "Bite", "FishLuck", "FishValue", "Space", "Damage", "Crit", "Speed", "Jump", "Health", "Luck", "XP", "Value" }
 
 Equipment.Bases = {
 	TrailPack = { Kind = "Pack", Name = "trail pack", Level = 1, Icon = "IconBigPack" },
@@ -57,6 +63,9 @@ Equipment.Bases = {
 for _, rod in ipairs(Fishing.Rods) do
 	Equipment.Bases[rod.Id] = { Kind = "Rod", Name = rod.Name:lower(), Level = rod.Level, Icon = rod.Model }
 end
+for _, info in ipairs(Weapons.Bases) do
+	Equipment.Bases[info[1]] = { Kind = info[2] == "Shield" and "Shield" or "Weapon", Type = info[2], Name = info[3], Level = info[4], Icon = info[1] }
+end
 local order = {}
 for id in pairs(Equipment.Bases) do
 	table.insert(order, id)
@@ -66,11 +75,16 @@ table.sort(order, function(a, b)
 	if first.Kind ~= second.Kind then
 		return first.Kind < second.Kind
 	end
-	return first.Level < second.Level
+	if first.Level ~= second.Level then
+		return first.Level < second.Level
+	end
+	return a < b
 end)
 Equipment.Order = order
 
 ---------------------------------------------------------------- losování
+local PICK = { "Weapon", "Weapon", "Weapon", "Shield", "Gloves", "Boots", "Pack", "Charm", "Rod" }
+
 -- luck 0 = obyčejné šance, každý bod luck zvedá vzácnější rarity. least = nejnižší rarita, která smí padnout.
 function Equipment.RollRarity(luck, random, least)
 	local total, weights = 0, {}
@@ -99,8 +113,14 @@ function Equipment.Pool(level, kind)
 					table.insert(open, id)
 				end
 			end
-			for index = math.max(1, #open - 1), #open do
-				table.insert(result, open[index])
+			-- Zbraní je pět druhů, z každého se nabízí ty dva nejlepší.
+			local kept = {}
+			for index = #open, 1, -1 do
+				local group = Equipment.Bases[open[index]].Type or wanted
+				kept[group] = (kept[group] or 0) + 1
+				if kept[group] <= 2 then
+					table.insert(result, open[index])
+				end
 			end
 		end
 	end
@@ -113,7 +133,9 @@ function Equipment.Roll(info, random)
 	local level = math.max(1, info.Level or 1)
 	local id = info.Base
 	if not id then
-		local pool = Equipment.Pool(level, info.Kind)
+		-- Nejdřív se losuje druh, ať zbraně kvůli svému počtu nepřeváží nad vším ostatním.
+		local kind = info.Kind or PICK[math.min(#PICK, math.floor(random() * #PICK) + 1)]
+		local pool = Equipment.Pool(level, kind)
 		id = pool[math.min(#pool, math.floor(random() * #pool) + 1)]
 	end
 	local base = Equipment.Bases[id]
@@ -227,6 +249,14 @@ function Equipment.Stat(data, id)
 		end
 	end
 	return sum
+end
+
+-- Čím hráč bojuje: druh zbraně (viz Weapons), nebo pěsti. Štít funguje jen k meči.
+function Equipment.Fighting(data)
+	local item = Equipment.Worn(data, "Weapon")
+	local base = item and Equipment.Bases[item.Base]
+	local kind = base and base.Type or "Fist"
+	return kind, item, kind == "Sword" and Equipment.Worn(data, "Shield") or nil
 end
 
 -- Prut v ruce i se staty, ve tvaru, jaký čeká Fishing. Bez prutu nil.

@@ -7,6 +7,7 @@ local FruitModels = require(Modules:WaitForChild("FruitModels"))
 local Items = require(Modules:WaitForChild("Items"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
 local Variants = require(Modules:WaitForChild("Variants"))
+local WeaponModels = require(Modules:WaitForChild("WeaponModels"))
 
 local Icons = {}
 
@@ -194,7 +195,14 @@ end
 
 -- Prut je dlouhý a tenký, na ikonu se položí šikmo a zesílí.
 local function slant(name, model)
-	if name:sub(1, 3) == "Rod" and name ~= "RodFloat" then
+	if WeaponModels.Has(name) and not name:find("Shield") then
+		for _, part in ipairs(model:GetChildren()) do
+			if part:IsA("BasePart") then
+				-- Luk je placatý ve směru výstřelu, na ikoně se ukáže z boku.
+				part.CFrame = CFrame.Angles(0, 0, math.rad(-45)) * CFrame.Angles(0, name:find("Bow") and math.rad(90) or 0, 0) * part.CFrame
+			end
+		end
+	elseif name:sub(1, 3) == "Rod" and name ~= "RodFloat" then
 		for _, part in ipairs(model:GetChildren()) do
 			if part:IsA("BasePart") then
 				part.Size *= Vector3.new(2, 1, 2)
@@ -206,6 +214,9 @@ local function slant(name, model)
 end
 
 function Icons.Model(name, properties)
+	if WeaponModels.Has(name) then
+		return show(name, slant(name, WeaponModels.Build(name)), properties)
+	end
 	local source = template(name)
 	return show(name, source and slant(name, clean(source:Clone())), properties)
 end
@@ -290,8 +301,9 @@ end
 
 -- Kus výbavy, nebo jen jméno jeho základu.
 function Icons.Gear(item, properties)
+	-- Zbraně se fotí čelem, štíty svou lícovou stranou.
 	local base = Equipment.Bases[type(item) == "table" and item.Base or item]
-	local source = template(base.Icon)
+	local source = WeaponModels.Has(base.Icon) and WeaponModels.Build(base.Icon) or template(base.Icon)
 	local frame = show(base.Icon, source and dye(slant(base.Icon, clean(source:Clone())), base.Tint), properties)
 	frame:SetAttribute("GearId", base.Tint and (type(item) == "table" and item.Base or item) or nil)
 	return frame

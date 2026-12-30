@@ -31,6 +31,7 @@ local TEMPLATE = {
 	GearSerial = 0,
 	Supplies = {}, -- [id] = počet (viz Supplies)
 	Chests = {}, -- [truhla nebo kokon] = kdy ji hráč naposledy otevřel
+	Outfit = "", -- co má hráč na hlavě: "" = podle počasí, "None" = nic, jinak id od Nettie
 	Dust = 0, -- čarovný prach z rozebrané výbavy
 	Shelby = { Window = -1, Offers = {} }, -- co Shelby hráči zrovna nabízí
 	Market = {}, -- nabídky na tržišti: { Key, Id, Count, Value, Price }

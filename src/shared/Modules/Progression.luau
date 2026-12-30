@@ -1,16 +1,17 @@
 -- Vzorce pro postup hráče. Sdílí je server (výpočty) i klient (zobrazení).
 local Equipment = require(script.Parent:WaitForChild("Equipment"))
+local Weapons = require(script.Parent:WaitForChild("Weapons"))
 
 local Progression = {}
 
 Progression.BaseBackpack = 20
-Progression.BaseDamage = 1
 Progression.CritChance = 0.05
-Progression.CritMultiplier = 2
 
 -- Rychlost celé hry: jak strmě roste XP na další level a jaký díl ceny obchodníci platí.
 Progression.LevelGrowth = 2.4
 Progression.CoinScale = 0.35
+
+Progression.BossHealth = 3 -- kolikrát víc životů mají elity, než říká MushroomData
 
 -- XP potřebné k přechodu z dané úrovně na další.
 function Progression.XPForLevel(level)
@@ -22,12 +23,21 @@ function Progression.BackpackSize(upgrades, gear)
 	return Progression.BaseBackpack + 10 * (upgrades.Backpack or 0) + math.floor(Equipment.Stat(gear, "Space") + 0.5)
 end
 
-function Progression.ClickDamage(upgrades, gear)
-	return Progression.BaseDamage + (upgrades.Click or 0) + math.floor(Equipment.Stat(gear, "Damage") + 0.5)
+-- Síla jedné rány bez násobků zbraně a šance na kritický zásah.
+function Progression.Attack(level, gear)
+	return Weapons.Strength(level, Equipment.Stat(gear, "Power") + Equipment.Stat(gear, "Damage"))
 end
 
 function Progression.Crit(gear)
 	return Progression.CritChance + Equipment.Stat(gear, "Crit")
+end
+
+function Progression.MaxHealth(level, gear)
+	return math.floor(100 + (level - 1) * 4 + Equipment.Stat(gear, "Health") + 0.5)
+end
+
+function Progression.MaxEnergy(gear)
+	return math.floor(Weapons.Energy.Most + Equipment.Stat(gear, "Energy") + 0.5)
 end
 
 -- Každá úroveň hráče přidává k ceně 2 %, každá úroveň vylepšení 10 %.

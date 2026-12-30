@@ -22,6 +22,7 @@ local New = Theme.New
 -- { okno, barva, ikona, klávesa }
 local BUTTONS = {
 	{ "Bag", "Red", "IconPack", "B" },
+	{ "Character", "Purple", "ThornSword", "C" },
 	{ "Dex", "Blue", "IconBook", "J" },
 	{ "Map", "Green", "ArrowSign", "M" },
 	{ "Settings", "Grey", "IconGear", "P" },
@@ -47,7 +48,9 @@ function Hud.Create(gui, onButton, action)
 	Icons.Mushroom("Red", { Name = "LeftShroom", Position = UDim2.fromOffset(-28, -28), Size = UDim2.fromOffset(62, 66), Rotation = -13, ZIndex = 4, Parent = bar })
 	Icons.Mushroom("Rainbow", { Name = "RightShroom", Position = UDim2.fromOffset(WIDTH - 32, -24), Size = UDim2.fromOffset(54, 60), Rotation = 12, ZIndex = 4, Parent = bar })
 
-	local healthBar, healthFill, healthText = Theme.Bar({ Name = "Health", Position = UDim2.fromOffset(44, 12), Size = UDim2.fromOffset(222, 28), ZIndex = 3, Parent = bar }, Theme.Sets.Crimson.Main, Theme.Sets.Crimson.Light, 17)
+	local healthBar, healthFill, healthText = Theme.Bar({ Name = "Health", Position = UDim2.fromOffset(44, 7), Size = UDim2.fromOffset(222, 23), ZIndex = 3, Parent = bar }, Theme.Sets.Crimson.Main, Theme.Sets.Crimson.Light, 16)
+	-- Energie na úskoky, blok a kouzla.
+	local energyBar, energyFill = Theme.Bar({ Name = "Energy", Position = UDim2.fromOffset(58, 32), Size = UDim2.fromOffset(208, 11), ZIndex = 3, Parent = bar }, Theme.Sets.Gold.Main, Theme.Sets.Gold.Light, 1)
 	local heart = Icons.Model("MiniHeart", { Position = UDim2.fromOffset(-16, -9), Size = UDim2.fromOffset(44, 44), ZIndex = 4, Parent = healthBar })
 	local bagBar, bagFill, bagText = Theme.Bar({ Name = "Pack", Position = UDim2.fromOffset(WIDTH - 266, 12), Size = UDim2.fromOffset(222, 28), ZIndex = 3, Parent = bar }, Theme.Sets.Blue.Main, Theme.Sets.Blue.Light, 17)
 	local PACK_PLACE = { Position = UDim2.new(1, -30, 0, -10), Size = UDim2.fromOffset(46, 46), ZIndex = 4 }
@@ -169,7 +172,7 @@ function Hud.Create(gui, onButton, action)
 		Name = "Hud",
 		AnchorPoint = touch and Vector2.new(0, 0) or Vector2.new(0.5, 1),
 		Position = touch and UDim2.fromOffset(16, 4) or UDim2.fromScale(0.5, 1),
-		Size = touch and UDim2.fromOffset(230, 110) or UDim2.fromOffset(WIDTH, HEIGHT),
+		Size = touch and UDim2.fromOffset(290, 110) or UDim2.fromOffset(WIDTH, HEIGHT),
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}, { New("UIScale", { Name = "Scale" }) })
@@ -185,7 +188,7 @@ function Hud.Create(gui, onButton, action)
 		local place = UDim2.fromOffset((index - 1) * (BUTTON + 10), 54)
 		if not touch then
 			local last = info[1] == "Settings"
-			place = UDim2.fromOffset(last and WIDTH + 18 or (index - 4) * (BUTTON + 9) - 9, HEIGHT - BUTTON - 16)
+			place = UDim2.fromOffset(last and WIDTH + 18 or (index - 5) * (BUTTON + 9) - 9, HEIGHT - BUTTON - 16)
 		end
 		local button, face = Theme.Button({ Name = info[1], Position = place, Size = UDim2.fromOffset(BUTTON, BUTTON), Parent = column }, Theme.Sets[info[2]], { Radius = 13, Lip = 5 }, function()
 			onButton(info[1])
@@ -424,6 +427,14 @@ function Hud.Create(gui, onButton, action)
 				questIcon:ClearAllChildren()
 				Hud.QuestIcon(info, { Size = UDim2.fromScale(1, 1), Parent = questIcon })
 			end
+		end
+	end
+
+	function hud.UpdateEnergy(energy, most)
+		if hud.Energy ~= energy then
+			hud.Energy = energy
+			Theme.Fill(energyFill, energy / most)
+			energyFill.BackgroundTransparency = energy < 28 and 0.4 or 0
 		end
 	end
 

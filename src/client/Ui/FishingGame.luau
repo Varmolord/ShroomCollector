@@ -143,6 +143,9 @@ function FishingGame.Create(gui)
 	end
 
 	-- Má hráč prut v ruce, nebo může hned nahodit?
+	function self.Busy()
+		return phase ~= "Idle"
+	end
 	function self.Ready()
 		return phase ~= "Idle" or spot ~= nil and rod ~= nil
 	end

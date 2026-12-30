@@ -11,6 +11,7 @@ local BossAttacks = require(Modules:WaitForChild("BossAttacks"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
 local Sale = require(Modules:WaitForChild("Sale"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
+local Fight = require(script.Parent:WaitForChild("Fight"))
 local Guide = require(script.Parent:WaitForChild("Guide"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
@@ -82,6 +83,12 @@ Tutorial.Steps = {
 		Progress = function(context) return sellable(context.State), PICKS end,
 	},
 	{
+		Id = "Fight", Icon = "WoodSword", Title = "Learn to fight",
+		Text = "Swing your sword with the left mouse button and dodge with Q. Dodging costs energy, the golden bar.",
+		Touch = "Tap Hit to swing your sword and Dash to dodge. Dodging costs energy, the golden bar.",
+		Progress = function() return math.min(3, Fight.Counts.Swings) + math.min(1, Fight.Counts.Dodges), 4 end,
+	},
+	{
 		Id = "Bag", Icon = "IconPack", Title = "Open your backpack",
 		Text = "Everything you find lands in your bag. Click Bag or press B to see what it is worth.", Touch = "Everything you find lands in your bag. Tap Bag to see what it is worth.",
 		Button = "Bag",
@@ -95,8 +102,8 @@ Tutorial.Steps = {
 	},
 	{
 		Id = "Shop", Icon = "IconGlove", Title = "Visit the shop",
-		Text = "Coins buy upgrades: a bigger bag, stronger clicks, more luck. Go through the door with E and talk to Mabel.",
-		Touch = "Coins buy upgrades: a bigger bag, stronger clicks, more luck. Go through the door and talk to Mabel.",
+		Text = "Coins buy upgrades: a bigger bag, faster boots, more luck. Go through the door with E and talk to Mabel.",
+		Touch = "Coins buy upgrades: a bigger bag, faster boots, more luck. Go through the door and talk to Mabel.",
 		Target = function() local x, z = doorOf("Store") return flat(x, z, 9) end, Label = "Mabel's shop",
 		Progress = function(context) return context.Open == "PanelShop" and 1 or 0, 1 end,
 	},
@@ -310,6 +317,7 @@ function Tutorial.Create(gui, finish)
 		end
 		self.Running, busy, index = true, false, 1
 		context.Walked, context.Earned, last = 0, false, nil
+		Fight.Counts.Swings, Fight.Counts.Dodges = 0, 0
 		card.Visible = true
 		show()
 		task.spawn(function()

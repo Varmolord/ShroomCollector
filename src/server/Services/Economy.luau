@@ -119,6 +119,7 @@ function Economy.Snapshot(player)
 		Worn = data.Worn,
 		Supplies = data.Supplies,
 		Dust = data.Dust,
+		Outfit = data.Outfit,
 		Shelby = data.Shelby,
 		Slots = data.Slots,
 		Loot = data.Loot,
@@ -130,7 +131,7 @@ end
 -- Životy podle výbavy. Kdo byl zdravý, zůstane zdravý i po změně.
 function Economy.ApplyHealth(player, data)
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	local most = 100 + math.floor(Equipment.Stat(data, "Health") + 0.5)
+	local most = Progression.MaxHealth(data.Level, data)
 	if humanoid and humanoid.MaxHealth ~= most then
 		local share = humanoid.Health / math.max(1, humanoid.MaxHealth)
 		humanoid.MaxHealth = most

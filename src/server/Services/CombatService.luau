@@ -1,0 +1,353 @@
+-- Souboj: hráč útočí zbraní směrem, kam míří. Server hlídá rychlost útoků, energii, dosah i to, co hráč dostane zpátky.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Equipment = require(Modules:WaitForChild("Equipment"))
+local Progression = require(Modules:WaitForChild("Progression"))
+local WeaponModels = require(Modules:WaitForChild("WeaponModels"))
+local Weapons = require(Modules:WaitForChild("Weapons"))
+local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local Economy = require(script.Parent:WaitForChild("Economy"))
+local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
+
+local CombatService = {}
+
+local EARLY = 0.85 -- o kolik dřív smí přijít další útok, vyrovná to výkyvy sítě
+local COMBO_SECONDS = 1.6 -- po jaké pauze začíná série ran znovu
+
+local targets = {} -- [cíl] = true. Cíl = { Body, Radius, Level, Hit = function(player, damage, crit, info) }
+local fighters = setmetatable({}, { __mode = "k" })
+
+local function stateOf(player)
+	local state = fighters[player]
+	if not state then
+		state = { Energy = Weapons.Energy.Most, At = 0, NextAttack = 0, NextDodge = 0, Step = 0, Last = 0 }
+		fighters[player] = state
+	end
+	return state
+end
+
+-- Přihlásí něco, co se dá zbraní trefit. Vrací funkci, která to zase odhlásí.
+function CombatService.Add(target)
+	targets[target] = true
+	return function()
+		targets[target] = nil
+	end
+end
+
+---------------------------------------------------------------- energie
+function CombatService.EnergyOf(player)
+	local state, data, now = stateOf(player), PlayerData.Get(player), os.clock()
+	local most = Progression.MaxEnergy(data)
+	state.Energy = math.min(most, state.Energy + (now - state.At) * Weapons.Energy.Regen)
+	state.At = now
+	return state.Energy, most
+end
+
+function CombatService.Spend(player, amount)
+	local energy, most = CombatService.EnergyOf(player)
+	if energy < amount then
+		return false
+	end
+	stateOf(player).Energy = energy - amount
+	-- Klient si doplňování dopočítává sám, stačí mu poslat stav po útratě.
+	player:SetAttribute("Energy", energy - amount)
+	player:SetAttribute("EnergyMost", most)
+	player:SetAttribute("EnergyAt", workspace:GetServerTimeNow())
+	return true
+end
+
+---------------------------------------------------------------- útok
+local function bodyOf(player)
+	local character = player.Character
+	local root = character and character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if root and humanoid and humanoid.Health > 0 then
+		return root, humanoid, character
+	end
+	return nil
+end
+
+-- Kolik která rána udělá. Vrací poškození a jestli byla kritická.
+function CombatService.Damage(data, kind, factor, level, random)
+	local damage = Progression.Attack(data.Level, data) * kind.Power * factor * Weapons.Gap(data.Level, level or data.Level)
+	local crit = (random or math.random)() < Progression.Crit(data)
+	return math.max(1, math.floor(damage * (crit and Weapons.CritMultiplier or 1) + 0.5)), crit
+end
+
+local function strike(player, target, kind, factor, direction)
+	local data = PlayerData.Get(player)
+	if not data or not targets[target] then
+		return
+	end
+	local damage, crit = CombatService.Damage(data, kind, factor, target.Level)
+	local dealt = target.Hit(player, damage, crit, { Push = kind.Push, Direction = direction })
+	local _, humanoid = bodyOf(player)
+	local leech = Equipment.Stat(data, "Leech")
+	if dealt and dealt > 0 and leech > 0 and humanoid then
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + dealt * leech)
+	end
+end
+
+-- Cíle v dosahu sečné nebo bodné zbraně od nejbližšího.
+function CombatService.Near(kind, from, direction, list)
+	local found = {}
+	for target in pairs(list or targets) do
+		local position = target.Body.Position
+		if Weapons.Reaches(kind, from, direction, position, target.Radius) then
+			table.insert(found, { Target = target, Distance = (position - from).Magnitude - target.Radius })
+		end
+	end
+	table.sort(found, function(a, b)
+		return a.Distance < b.Distance
+	end)
+	local result = {}
+	for index = 1, math.min(kind.Targets, #found) do
+		result[index] = found[index].Target
+	end
+	return result
+end
+
+-- První cíl v dráze střely a jak je daleko.
+function CombatService.First(from, direction, range, list)
+	local best, bestDistance = nil, range
+	for target in pairs(list or targets) do
+		local distance = Weapons.Along(from, direction, target.Body.Position, target.Radius + 0.6, range)
+		if distance and distance < bestDistance then
+			best, bestDistance = target, distance
+		end
+	end
+	return best, bestDistance
+end
+
+local function wallAhead(from, direction, range, character)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignored = { character }
+	for _, name in ipairs({ "Enemies", "Mushrooms" }) do
+		local folder = workspace:FindFirstChild(name)
+		if folder then
+			table.insert(ignored, folder)
+		end
+	end
+	params.FilterDescendantsInstances = ignored
+	params.IgnoreWater = true
+	local hit = workspace:Raycast(from, direction * range, params)
+	return hit and hit.Distance or range
+end
+
+local function shoot(player, kind, factor, from, direction, character)
+	local range = wallAhead(from, direction, kind.Range, character)
+	local target, distance = CombatService.First(from, direction, range)
+	local spot = from + direction * distance
+	Remotes.Effect:FireAllClients("Shot", { By = player, Kind = kind.Blast and "Staff" or "Bow", From = from, To = spot, Speed = kind.Speed, Power = factor, Hit = target ~= nil })
+	task.delay(distance / kind.Speed, function()
+		if not kind.Blast then
+			if target then
+				strike(player, target, kind, factor, direction)
+			end
+			return
+		end
+		-- Výbuch zasáhne všechno kolem místa dopadu.
+		local count = 0
+		for other in pairs(table.clone(targets)) do
+			local offset = other.Body.Position - spot
+			if count < kind.Targets and offset.Magnitude - other.Radius <= kind.Blast then
+				count += 1
+				strike(player, other, kind, factor, offset.Magnitude > 0.5 and offset.Unit or direction)
+			end
+		end
+	end)
+end
+
+local function isDirection(value)
+	return typeof(value) == "Vector3" and value.X == value.X and value.Y == value.Y and value.Z == value.Z and value.Magnitude > 0.5 and value.Magnitude < 2
+end
+
+-- Hráč začal natahovat luk.
+function CombatService.Draw(player)
+	stateOf(player).DrawnAt = os.clock()
+end
+
+function CombatService.Attack(player, direction)
+	local data = PlayerData.Get(player)
+	local root, _, character = bodyOf(player)
+	if not data or not root or not isDirection(direction) or player:GetAttribute("Bubble") or player:GetAttribute("Blocking") then
+		return false
+	end
+	local name, item = Equipment.Fighting(data)
+	local kind, state, now = Weapons.Kinds[name], stateOf(player), os.clock()
+	if now < state.NextAttack then
+		return false
+	end
+	if kind.Energy and not CombatService.Spend(player, kind.Energy) then
+		return false
+	end
+	local every = kind.Every / (1 + Equipment.Stat(data, "Haste"))
+	local factor = Weapons.Draw(kind, state.DrawnAt and now - state.DrawnAt or 0)
+	state.DrawnAt = nil
+	state.NextAttack = now + every * EARLY
+	state.Step = now - state.Last < COMBO_SECONDS + every and state.Step % #kind.Steps + 1 or 1
+	state.Last = now
+	direction = direction.Unit
+	Remotes.Effect:FireAllClients("Swing", { By = player, Kind = name, Step = state.Step, Seconds = every, Base = item and item.Base })
+	local step = kind.Steps[state.Step]
+	task.delay(kind.Windup, function()
+		local place, _, body = bodyOf(player)
+		if not place or body ~= character then
+			return
+		end
+		if kind.Speed then
+			shoot(player, kind, factor * step, place.Position + Vector3.new(0, 1.2, 0) + direction * 1.5, direction, character)
+			return
+		end
+		for _, target in ipairs(CombatService.Near(kind, place.Position, direction)) do
+			strike(player, target, kind, step, direction)
+		end
+	end)
+	return true
+end
+
+---------------------------------------------------------------- obrana
+function CombatService.Dodge(player)
+	local state, now = stateOf(player), os.clock()
+	if not bodyOf(player) or now < state.NextDodge or player:GetAttribute("Bubble") or not CombatService.Spend(player, Weapons.Energy.Dodge) then
+		return false
+	end
+	state.NextDodge = now + Weapons.Dodge.Every * EARLY
+	state.SafeUntil = now + Weapons.Dodge.Safe
+	Remotes.Effect:FireAllClients("Dodge", { By = player })
+	return true
+end
+
+function CombatService.Block(player, wanted)
+	local data = PlayerData.Get(player)
+	local _, _, shield = Equipment.Fighting(data)
+	local on = wanted == true and shield ~= nil and bodyOf(player) ~= nil
+	if (player:GetAttribute("Blocking") == true) ~= on then
+		player:SetAttribute("Blocking", on or nil)
+	end
+	return on
+end
+
+-- Zraní hráče. Úskok ránu úplně mine, štít ji ztlumí. Vrací skutečné poškození.
+function CombatService.Hurt(player, humanoid, damage)
+	local data, state, now = PlayerData.Get(player), stateOf(player), os.clock()
+	if not data or now < (state.SafeUntil or 0) then
+		return 0
+	end
+	if player:GetAttribute("Blocking") then
+		if CombatService.Spend(player, Weapons.Block.Energy) then
+			damage *= 1 - math.min(Weapons.Block.Most, Weapons.Block.Base + Equipment.Stat(data, "Block"))
+			Remotes.Effect:FireAllClients("Blocked", { By = player })
+		else
+			CombatService.Block(player, false) -- na další ránu už nezbyly síly
+		end
+	end
+	damage = math.max(1, math.floor(damage + 0.5))
+	state.HurtAt = now
+	humanoid:TakeDamage(damage) -- respektuje ochranu po oživení
+	return damage
+end
+
+-- Dostal hráč v posledních vteřinách ránu, nebo sám útočil?
+function CombatService.InFight(player, seconds)
+	local state, now = stateOf(player), os.clock()
+	return now - (state.HurtAt or -math.huge) < seconds
+end
+
+---------------------------------------------------------------- zbraň v ruce
+-- Jak se zbraň drží: ruka, natočení ve stupních a posun v dlani.
+local GRIPS = {
+	Sword = { "Right", -62, 0 }, Hammer = { "Right", -58, 0 }, Spear = { "Right", -72, 0 }, Staff = { "Right", -14, 0 }, Bow = { "Left", -90, 0 },
+}
+
+local function attach(character, model, part, offset)
+	for _, item in ipairs(model:GetChildren()) do
+		if item:IsA("BasePart") then
+			local weld = Instance.new("Weld")
+			weld.Part0, weld.Part1, weld.C0 = part, item, offset * item.CFrame
+			weld.Parent = item
+			item.Anchored, item.Massless = false, true
+		end
+	end
+	model.PrimaryPart = nil
+	model.Parent = character
+end
+
+local function limb(character, side, modern, old)
+	return character:FindFirstChild(side .. modern) or character:FindFirstChild(side .. " " .. old)
+end
+
+function CombatService.Dress(player)
+	local data, character = PlayerData.Get(player), player.Character
+	if not data or not character or not character.Parent or not character:FindFirstChild("HumanoidRootPart") then
+		return
+	end
+	local name, item, shield = Equipment.Fighting(data)
+	for _, info in ipairs({ { "ShroomWeapon", item, name }, { "ShroomShield", shield, "Shield" } }) do
+		local model, wanted = character:FindFirstChild(info[1]), info[2] and info[2].Base .. info[2].Rarity
+		if (model and model:GetAttribute("Look")) ~= wanted then
+			if model then
+				model:Destroy()
+			end
+			local grip = GRIPS[info[3]]
+			local hand = grip and limb(character, grip[1], "Hand", "Arm") or info[3] == "Shield" and limb(character, "Left", "LowerArm", "Arm")
+			if info[2] and hand then
+				model = WeaponModels.Build(info[2].Base)
+				model.Name = info[1]
+				model:SetAttribute("Look", wanted)
+				model:SetAttribute("Base", info[2].Base)
+				model:SetAttribute("Kind", info[3])
+				model:SetAttribute("Rarity", info[2].Rarity)
+				if grip then
+					local low = hand.Name:find("Arm") and -0.95 or -0.15
+					local offset = CFrame.new(0, low, 0) * CFrame.Angles(math.rad(grip[2]), 0, 0)
+					-- Stopa za čepelí (zapíná ji Ui/Fight).
+					local tip = WeaponModels.Tip(info[2].Base)
+					for place, height in pairs({ TrailTop = tip, TrailLow = tip * 0.35 }) do
+						local old = hand:FindFirstChild(place)
+						if old then
+							old:Destroy()
+						end
+						local point = Instance.new("Attachment")
+						point.Name, point.CFrame, point.Parent = place, offset * CFrame.new(0, height, 0), hand
+					end
+					attach(character, model, hand, offset)
+				else
+					attach(character, model, hand, CFrame.Angles(0, math.rad(90), 0) * CFrame.new(0, -0.1, -0.75))
+				end
+			end
+		end
+	end
+end
+
+function CombatService.Start()
+	Economy.OnFlush(CombatService.Dress)
+	local function follow(player)
+		player.CharacterAppearanceLoaded:Connect(function()
+			player:SetAttribute("Blocking", nil)
+			task.wait(0.2)
+			CombatService.Dress(player)
+		end)
+	end
+	Players.PlayerAdded:Connect(follow)
+	for _, player in ipairs(Players:GetPlayers()) do
+		follow(player)
+	end
+	-- Souboj má vlastní zprávu, aby ho nebrzdila pauza mezi ostatními akcemi.
+	Remotes.Fight.OnServerEvent:Connect(function(player, what, value)
+		if what == "Attack" then
+			CombatService.Attack(player, value)
+		elseif what == "Draw" then
+			CombatService.Draw(player)
+		elseif what == "Dodge" then
+			CombatService.Dodge(player)
+		elseif what == "Block" then
+			CombatService.Block(player, value)
+		end
+	end)
+end
+
+return CombatService

@@ -11,6 +11,8 @@ local FishingFx = require(script.Parent:WaitForChild("FishingFx"))
 local FishingGame = require(script.Parent:WaitForChild("FishingGame"))
 local Payout = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Payout"))
 local Chests = require(script.Parent:WaitForChild("Chests"))
+local Danger = require(script.Parent:WaitForChild("Danger"))
+local Fight = require(script.Parent:WaitForChild("Fight"))
 local Guide = require(script.Parent:WaitForChild("Guide"))
 local Creatures = require(script.Parent:WaitForChild("Creatures"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
@@ -251,6 +253,23 @@ function Effects.Play(kind, info)
 		FishingFx.PayOut(plan, info.By)
 	elseif kind == "Enchanted" then
 		Sounds.Play(info.By == Players.LocalPlayer and "GuideDone" or "Pick", 1.3)
+	elseif kind == "Swing" then
+		Fight.Swing(info)
+	elseif kind == "Shot" then
+		Fight.Shot(info)
+	elseif kind == "Dodge" then
+		Fight.Dodged(info)
+	elseif kind == "Blocked" then
+		Fight.Blocked(info)
+	elseif kind == "Danger" then
+		Danger.Show(info)
+	elseif kind == "DangerRing" then
+		Danger.Ring(info)
+	elseif kind == "DangerHit" then
+		Danger.Hit(info)
+	elseif kind == "BossPhase" then
+		Sounds.At("BossRage", info.Position)
+		Fight.Boom(info.Position, 16, Theme.Sets.Purple.Light)
 	elseif kind == "ChestOpen" then
 		Chests.Opened(info)
 	elseif kind == "CocoonOpen" then

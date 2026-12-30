@@ -1,21 +1,20 @@
--- Klikací boss: hráči mu společně ubírají HP.
+-- Boss: hráči mu zbraněmi společně ubírají životy.
 -- Odměna se rozdělí mezi všechny přesně podle toho, kolik kdo dal poškození.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local BossAttacks = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("BossAttacks"))
-local Progression = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Progression"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local CombatService = require(script.Parent:WaitForChild("CombatService"))
 local BossFight = require(script.Parent:WaitForChild("BossFight"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
 local BossHandler = {}
 
-local MIN_CLICK_INTERVAL = 0.07 -- brzda proti autoclickerům
 local MIN_SHARE = 0.02 -- za jedno náhodné klepnutí odměna není
 local BOARD_SIZE = 5
 local HEAL_TICK = 0.5
-local PEARL_TARGET = 1.7 -- kolikrát je klikací plocha perly větší než perla
+local PEARL_TARGET = 1.7 -- kolikrát je zásahová plocha perly větší než perla
 
 -- Pořadí podle poškození s podílem každého hráče. Podíly dohromady dají 1.
 function BossHandler.Rank(damageByPlayer)
@@ -46,27 +45,16 @@ function BossHandler.Heal(hp, most, rate, dt)
 	return math.min(most, hp + math.max(1, math.floor(most * rate * dt + 0.5)))
 end
 
-function BossHandler.Setup(model, mushroomId, detector, mayInteract, onDefeated, groundAt, award)
+function BossHandler.Setup(model, mushroomId, level, mayInteract, onDefeated, groundAt, award)
 	local area = model.PrimaryPart
 	local damageByPlayer = {}
-	local lastClick = {}
 	local defeated = false
 	local provoke = BossFight.Setup(model, mushroomId, groundAt)
 	local pearl = BossAttacks.List[mushroomId] and BossAttacks.List[mushroomId].Pearl
 
-	-- Jeden zásah hráče do bosse nebo do perly. Vrací poškození a jestli byl kritický, nebo nil, když se nepočítá.
-	local function swing(player)
-		local now = os.clock()
-		if defeated or now - (lastClick[player] or 0) < MIN_CLICK_INTERVAL then
-			return nil
-		end
-		lastClick[player] = now
-		if player:GetAttribute("Bubble") or not mayInteract(player) then
-			return nil
-		end
-		local damage = Progression.ClickDamage(PlayerData.Get(player).Upgrades, PlayerData.Get(player))
-		local crit = math.random() < Progression.Crit(PlayerData.Get(player))
-		return crit and damage * Progression.CritMultiplier or damage, crit
+	-- Smí hráč bosse právě teď zranit?
+	local function allowed(player)
+		return not defeated and not player:GetAttribute("Bubble") and PlayerData.Get(player) ~= nil and mayInteract(player)
 	end
 
 	local function score(player, damage)
@@ -102,27 +90,28 @@ function BossHandler.Setup(model, mushroomId, detector, mayInteract, onDefeated,
 		local most = math.max(5, math.floor(model:GetAttribute("MaxHP") * info.Health + 0.5))
 		model:SetAttribute("PearlMax", most)
 		model:SetAttribute("Pearl", most)
-		local click = Instance.new("ClickDetector")
-		click.MaxActivationDistance = detector.MaxActivationDistance
-		click.MouseClick:Connect(function(player)
-			local left = model:GetAttribute("Pearl") or 0
-			if left <= 0 then
-				return
-			end
-			local damage, crit = swing(player)
-			if not damage then
-				return
-			end
-			damage = math.min(damage, left)
-			score(player, damage)
-			model:SetAttribute("Pearl", left - damage)
-			Remotes.Effect:FireAllClients("Hit", { Model = model, Position = target.Position, Damage = damage, Crit = crit, By = player })
-			if left - damage <= 0 then
-				model:SetAttribute("Stunned", workspace:GetServerTimeNow() + info.Stun)
-				target:Destroy()
-			end
-		end)
-		click.Parent = target
+		local forget
+		forget = CombatService.Add({
+			Body = target,
+			Radius = target.Size.X / 2,
+			Level = level,
+			Hit = function(player, damage, crit)
+				local left = model:GetAttribute("Pearl") or 0
+				if left <= 0 or not allowed(player) then
+					return 0
+				end
+				damage = math.min(damage, left)
+				score(player, damage)
+				model:SetAttribute("Pearl", left - damage)
+				Remotes.Effect:FireAllClients("Hit", { Model = model, Position = target.Position, Damage = damage, Crit = crit, By = player })
+				if left - damage <= 0 then
+					model:SetAttribute("Stunned", workspace:GetServerTimeNow() + info.Stun)
+					target:Destroy()
+				end
+				return damage
+			end,
+		})
+		target.Destroying:Connect(forget)
 		target.Parent = model
 		task.spawn(function()
 			for _ = 1, info.Seconds / HEAL_TICK do
@@ -137,13 +126,14 @@ function BossHandler.Setup(model, mushroomId, detector, mayInteract, onDefeated,
 		end)
 	end
 
-	detector.MouseClick:Connect(function(player)
-		local damage, crit = swing(player)
-		if not damage then
-			return
+	local forgetBoss
+	local function hit(player, damage, crit)
+		if not allowed(player) then
+			return 0
 		end
 		local hp = model:GetAttribute("HP")
 		damage = math.min(damage, hp)
+		model:SetAttribute("LastHit", os.clock())
 		hp -= damage
 		model:SetAttribute("HP", hp)
 		score(player, damage)
@@ -163,9 +153,10 @@ function BossHandler.Setup(model, mushroomId, detector, mayInteract, onDefeated,
 			if pearl and hp / model:GetAttribute("MaxHP") < BossAttacks.RageBelow then
 				raisePearl()
 			end
-			return
+			return damage
 		end
 		defeated = true
+		forgetBoss()
 
 		local present = {}
 		for attacker, dealt in pairs(damageByPlayer) do
@@ -190,7 +181,10 @@ function BossHandler.Setup(model, mushroomId, detector, mayInteract, onDefeated,
 			Remotes.Effect:FireClient(player, "BossResult", result)
 		end
 		onDefeated(winners)
-	end)
+		return damage
+	end
+	forgetBoss = CombatService.Add({ Body = area, Radius = math.max(area.Size.X, area.Size.Z) / 2, Level = level, Hit = hit })
+	model.Destroying:Connect(forgetBoss)
 end
 
 return BossHandler

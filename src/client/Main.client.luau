@@ -22,6 +22,9 @@ local Celebrate = require(Ui:WaitForChild("Celebrate"))
 local Chests = require(Ui:WaitForChild("Chests"))
 local Coins = require(Ui:WaitForChild("Coins"))
 local Creatures = require(Ui:WaitForChild("Creatures"))
+local Danger = require(Ui:WaitForChild("Danger"))
+local EquipPanel = require(Ui:WaitForChild("EquipPanel"))
+local Fight = require(Ui:WaitForChild("Fight"))
 local Effects = require(Ui:WaitForChild("Effects"))
 local Guide = require(Ui:WaitForChild("Guide"))
 local Hud = require(Ui:WaitForChild("Hud"))
@@ -119,6 +122,8 @@ closers.Settings = menu.CloseSettings
 menu.Start()
 local togglePanel, updatePanel
 togglePanel, updatePanel, closers.Panels = Panels.Create(gui, action, onToggle("Panels"))
+local equipPanel = EquipPanel.Create(gui, action, onToggle("Character"))
+closers.Character = equipPanel.Close
 hud = Hud.Create(gui, function(name)
 	if name == "Settings" then
 		menu.OpenSettings()
@@ -126,6 +131,10 @@ hud = Hud.Create(gui, function(name)
 	end
 	if name == "Dex" then
 		hud.SeenDex()
+	end
+	if name == "Character" then
+		equipPanel.Toggle()
+		return
 	end
 	togglePanel(name)
 end, action)
@@ -150,6 +159,11 @@ local popup = Effects.CreatePopups(gui)
 tools = Tools.Create(gui, popup, action)
 local celebrate = Celebrate.Create(gui, action)
 Effects.Hud = hud
+local fight = Fight.Create(gui, function()
+	-- Při otevřeném okně nebo s prutem v ruce se nebojuje.
+	return open ~= nil or not gui.Enabled or fishing.Busy()
+end)
+Danger.Create(gui)
 local bossBar = BossBar.Create(gui)
 Effects.Bosses = bossBar
 Coins.Arrived = function(player, kind, position)
@@ -159,7 +173,7 @@ Coins.Arrived = function(player, kind, position)
 end
 
 -- Na malých displejích se UI zmenší, na velkých mírně zvětší. Okna se navíc musí vejít na výšku celá.
-local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true, Market = true, Forge = true, Enchant = true }
+local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true, Market = true, Forge = true, Enchant = true, Character = true }
 local function rescale()
 	local size = workspace.CurrentCamera.ViewportSize
 	local hudScale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.65, 1.3)
@@ -187,6 +201,8 @@ local function onState(state)
 	market.Update(state)
 	forge.Update(state)
 	enchant.Update(state)
+	equipPanel.Update(state)
+	fight.Update(state)
 	fishing.Update(state)
 	tools.Update(state)
 	Mood.Owned = state.Owned
@@ -236,6 +252,8 @@ Folk.Start()
 Bees.Start()
 ZoneTraders.Start()
 Creatures.Start()
+Fight.Start(fight)
+Danger.Start()
 Trader.Start()
 Ambience.Start()
 task.spawn(Mood.Start)
@@ -256,6 +274,7 @@ task.spawn(function()
 	while true do
 		hud.UpdateEffects(Auras.Effects(player))
 		hud.UpdateRod(fishing.Ready())
+		hud.UpdateEnergy(fight.Energy())
 		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if humanoid then
 			hud.UpdateHealth(humanoid.Health, humanoid.MaxHealth)

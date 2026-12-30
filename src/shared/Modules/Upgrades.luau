@@ -1,16 +1,9 @@
 -- Vylepšení v obchodě. Cena úrovně = BaseCost * Growth ^ (aktuální úroveň).
 local Upgrades = {}
 
-Upgrades.Order = { "Click", "Backpack", "Merchant", "Speed", "Luck" }
+Upgrades.Order = { "Backpack", "Merchant", "Speed", "Luck" }
 
 Upgrades.List = {
-	Click = {
-		Name = "Strong Hands",
-		Description = "+1 damage to boss mushrooms",
-		BaseCost = 60,
-		Growth = 1.45,
-		MaxLevel = 25,
-	},
 	Backpack = {
 		Name = "Bigger Backpack",
 		Description = "+10 backpack space",
