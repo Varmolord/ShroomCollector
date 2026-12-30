@@ -317,7 +317,7 @@ function render.Map(body, _, state, action, view)
 		local pin, face = Theme.Tile({
 			Name = info.Id,
 			AnchorPoint = Vector2.new(0.5, 0.5),
-			Position = MapView.Place(info.X, info.Z, 0.17, 0.07),
+			Position = MapView.Pin(info.Id),
 			Size = UDim2.fromOffset(136, 40),
 			ZIndex = 5,
 			Parent = map,
@@ -332,7 +332,7 @@ function render.Map(body, _, state, action, view)
 			-- Hlava obchodníka, který v zóně vykupuje.
 			Icons.Model(Traders.List[info.Id] and "Trader" .. info.Id or "Merchant", { LayoutOrder = 1, Size = UDim2.fromOffset(28, 28), Parent = row })
 		end
-		Theme.Label({ LayoutOrder = 2, Text = open and info.Name or ("Level " .. info.Level), TextSize = 16, Outline = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Parent = row })
+		Theme.Label({ LayoutOrder = 2, Text = open and info.Name:gsub("^Mushroom ", "") or ("Level " .. info.Level), TextSize = 15, Outline = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Parent = row })
 	end
 	MapView.Follow(map)
 

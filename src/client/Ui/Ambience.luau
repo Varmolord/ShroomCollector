@@ -13,19 +13,11 @@ local SPEED = { 8, 15 }
 local RADIUS = 1.6
 local SPAWN_DISTANCE = 70
 local MAX_DISTANCE = 110
-local VISIBLE_MARGIN = 40
-
-local canyon = nil
-for _, zone in ipairs(WorldMap.Zones) do
-	if zone.Id == "Canyon" then
-		canyon = zone
-	end
-end
 
 local rolling = {}
 
-local function inCanyon(position, margin)
-	return Vector3.new(position.X - canyon.X, 0, position.Z - canyon.Z).Magnitude < canyon.Radius + margin
+local function inCanyon(position)
+	return WorldMap.ZoneAt(position.X, position.Z).Id == "Canyon"
 end
 
 local function getTemplate()
@@ -37,7 +29,7 @@ local function spawn(template, origin, parent)
 	-- Přikutálí se po větru, takže začíná na návětrné straně hráče.
 	local side = Vector3.new(-WIND.Z, 0, WIND.X) * (math.random() - 0.5) * 110
 	local position = origin - WIND * SPAWN_DISTANCE + side
-	if not inCanyon(position, -5) then
+	if not inCanyon(position) then
 		return
 	end
 	local model = template:Clone()
@@ -71,7 +63,7 @@ function Ambience.Start()
 		end
 		local origin = root.Position
 		local now = os.clock()
-		if now >= nextSpawn and #rolling < COUNT and inCanyon(origin, VISIBLE_MARGIN) then
+		if now >= nextSpawn and #rolling < COUNT and inCanyon(origin) then
 			nextSpawn = now + 1.5 + math.random() * 2
 			local template = getTemplate()
 			if template then
@@ -85,7 +77,7 @@ function Ambience.Start()
 			local speed = item.Speed * (0.75 + 0.45 * math.sin(now * 0.9 + item.Phase))
 			item.Position += WIND * speed * dt
 			local hit = workspace:Raycast(item.Position + Vector3.new(0, 60, 0), Vector3.new(0, -160, 0), params)
-			if not hit or not inCanyon(item.Position, 0) or (item.Position - origin).Magnitude > MAX_DISTANCE then
+			if not hit or not inCanyon(item.Position) or (item.Position - origin).Magnitude > MAX_DISTANCE then
 				item.Model:Destroy()
 				table.remove(rolling, index)
 			else

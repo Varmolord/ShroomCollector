@@ -11,26 +11,35 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local MapView = {}
 
-local HALF = 760 -- kolik studů od středu mapa ukazuje
+local HALF = 2360 -- kolik studů od středu kontinentu mapa ukazuje
+local ROWS = 132 -- na kolik řádků se krajina rozdělí
 local rgb = Color3.fromRGB
-local GRASS, GRASS_LIGHT, ROCK, SNOW = rgb(92, 158, 62), rgb(112, 178, 74), rgb(108, 120, 122), rgb(226, 233, 234)
-local WATER, PATH = rgb(92, 178, 192), rgb(186, 134, 88)
+local WATER, SHALLOW, PATH, ICE = rgb(56, 134, 164), rgb(92, 178, 192), rgb(214, 172, 118), rgb(190, 226, 242)
 local GROUND = {
-	Frost = rgb(232, 240, 244), Canyon = rgb(232, 204, 146), Grove = rgb(82, 150, 128), Swamp = rgb(122, 118, 62),
-	Blossom = rgb(240, 200, 214), Volcano = rgb(74, 66, 66), Starfall = rgb(128, 104, 184),
+	Forest = rgb(92, 158, 62), Frost = rgb(232, 240, 244), Canyon = rgb(224, 170, 104), Beach = rgb(240, 220, 162), Grove = rgb(82, 168, 140), Swamp = rgb(122, 128, 66),
+	Blossom = rgb(244, 192, 210), Kingdom = rgb(168, 196, 92), Volcano = rgb(88, 76, 78), Starfall = rgb(136, 116, 196),
 }
 local TREES = {
-	Frost = rgb(96, 150, 132), Canyon = rgb(204, 124, 66), Grove = rgb(186, 110, 208), Swamp = rgb(88, 136, 126),
-	Blossom = rgb(222, 132, 166), Volcano = rgb(48, 42, 44), Starfall = rgb(96, 76, 156),
+	Forest = rgb(48, 112, 50), Frost = rgb(96, 150, 132), Canyon = rgb(188, 104, 56), Beach = rgb(92, 166, 82), Grove = rgb(186, 110, 208), Swamp = rgb(80, 104, 62),
+	Blossom = rgb(222, 132, 166), Kingdom = rgb(108, 158, 66), Volcano = rgb(48, 42, 44), Starfall = rgb(96, 76, 156),
 }
 
-local function share(value)
-	return 0.5 + value / (HALF * 2)
+local function share(value, center)
+	return 0.5 + (value - center) / (HALF * 2)
 end
 
 -- Kde na mapě místo leží. marginX a marginY drží popisky uvnitř rámečku.
 function MapView.Place(x, z, marginX, marginY)
-	return UDim2.fromScale(math.clamp(share(x), marginX or 0, 1 - (marginX or 0)), math.clamp(share(z), marginY or 0, 1 - (marginY or 0)))
+	return UDim2.fromScale(math.clamp(share(x, WorldMap.CenterX), marginX or 0, 1 - (marginX or 0)), math.clamp(share(z, WorldMap.CenterZ), marginY or 0, 1 - (marginY or 0)))
+end
+
+-- Kam na mapě patří cedulky míst (podíl šířky a výšky), aby se nepřekrývaly.
+local PINS = {
+	Village = { 0.475, 0.47 }, Frost = { 0.5, 0.13 }, Canyon = { 0.17, 0.49 }, Beach = { 0.5, 0.83 }, Grove = { 0.78, 0.51 }, Swamp = { 0.8, 0.71 },
+	Blossom = { 0.2, 0.71 }, Kingdom = { 0.7, 0.35 }, Volcano = { 0.84, 0.22 }, Starfall = { 0.2, 0.24 },
+}
+function MapView.Pin(id)
+	return UDim2.fromScale(PINS[id][1], PINS[id][2])
 end
 
 local function dot(parent, x, z, size, color, layer)
@@ -45,47 +54,77 @@ local function dot(parent, x, z, size, color, layer)
 	}, { Theme.New("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
 end
 
+-- Barva krajiny v jednom místě. Svahy odvrácené od světla jsou tmavší, aby byly vidět hory.
+local function colorAt(x, z)
+	local height, water = WorldMap.Height(x, z), WorldMap.WaterLevel
+	if height < water - 0.5 then
+		if WorldMap.IsFrozen(x, z) and height > water - 20 then
+			return ICE
+		end
+		return height > water - 14 and SHALLOW or nil
+	elseif height < water + 3 then
+		return GROUND.Beach
+	end
+	local color = GROUND[WorldMap.ZoneAt(x, z).Id]
+	local slope = WorldMap.Height(x + 24, z + 24) - height
+	if slope < -9 then
+		return color:Lerp(rgb(40, 40, 60), slope < -24 and 0.3 or 0.15)
+	end
+	return color
+end
+
 local function createGround()
-	local ground = Theme.New("Frame", { Name = "Ground", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
-	dot(ground, 0, 0, HALF * 2.02, ROCK, 1)
-	dot(ground, 0, 0, HALF * 1.9, GRASS, 1)
+	local ground = Theme.New("Frame", { Name = "Ground", BackgroundColor3 = WATER, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1) })
+	-- Krajina po řádcích, sousední políčka stejné barvy se spojí do jednoho pruhu.
+	local cell = HALF * 2 / ROWS
+	for row = 0, ROWS - 1 do
+		local z = WorldMap.CenterZ - HALF + (row + 0.5) * cell
+		local from, color = 0, nil
+		for column = 0, ROWS do
+			local here = column < ROWS and colorAt(WorldMap.CenterX - HALF + (column + 0.5) * cell, z) or nil
+			if here ~= color then
+				if color then
+					Theme.New("Frame", {
+						Position = UDim2.fromScale(from / ROWS, row / ROWS),
+						Size = UDim2.new((column - from) / ROWS, 1, 1 / ROWS, 1),
+						BackgroundColor3 = color,
+						BorderSizePixel = 0,
+						Parent = ground,
+					})
+				end
+				from, color = column, here
+			end
+		end
+	end
+	for _, points in ipairs(WorldMap.Roads) do
+		for index = 1, #points - 1 do
+			local a, b = points[index], points[index + 1]
+			local length = math.sqrt((a.X - b.X) ^ 2 + (a.Z - b.Z) ^ 2)
+			Theme.New("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = MapView.Place((a.X + b.X) / 2, (a.Z + b.Z) / 2),
+				Size = UDim2.fromScale((length + 12) / (HALF * 2), 26 / (HALF * 2)),
+				Rotation = math.deg(math.atan2(b.Z - a.Z, b.X - a.X)),
+				BackgroundColor3 = PATH,
+				BorderSizePixel = 0,
+				ZIndex = 4,
+				Parent = ground,
+			})
+		end
+	end
+	dot(ground, 0, 0, 170, PATH, 4)
+	dot(ground, WorldMap.Crater.X, WorldMap.Crater.Z, 120, rgb(255, 138, 42), 4)
 	-- Náhoda s pevným semínkem, aby mapa vypadala pokaždé stejně.
 	local seed = 7
 	local function random()
 		seed = (seed * 16807) % 2147483647
 		return seed / 2147483647
 	end
-	for _ = 1, 34 do
-		local angle = random() * math.pi * 2
-		dot(ground, math.cos(angle) * HALF * 0.99, math.sin(angle) * HALF * 0.99, 60 + random() * 70, random() < 0.5 and SNOW or ROCK, 1)
-	end
-	for _, zone in ipairs(WorldMap.Zones) do
-		if zone.Distance > 0 then
-			dot(ground, zone.X, zone.Z, zone.Radius * 2, GROUND[zone.Id] or zone.Color, 2)
-		end
-	end
-	-- Voda a cesty se kreslí jako řada koleček.
-	for x = -HALF + 20, HALF - 20, 13 do
-		for z = -HALF + 20, HALF - 20, 13 do
-			if x * x + z * z < (HALF * 0.9) ^ 2 and WorldMap.Height(x, z) < WorldMap.WaterLevel - 1 then
-				dot(ground, x, z, 27, WATER, 3)
-			end
-		end
-	end
-	for _, path in ipairs(WorldMap.Paths) do
-		for along = 30, path.Stop + 10, 13 do
-			local x, z = WorldMap.PathPoint(path, along)
-			dot(ground, x, z, 15, PATH, 4)
-		end
-	end
-	dot(ground, 0, 0, 92, PATH, 4)
-	for _ = 1, 230 do
-		local angle, distance = random() * math.pi * 2, math.sqrt(random()) * HALF * 0.9
-		local x, z = math.cos(angle) * distance, math.sin(angle) * distance
-		if WorldMap.IsClear(x, z, 8) and WorldMap.Height(x, z) > WorldMap.WaterLevel + 2 then
-			local zone = WorldMap.ZoneAt(x, z)
-			local color = zone and TREES[zone.Id] or (random() < 0.5 and rgb(52, 116, 52) or GRASS_LIGHT)
-			dot(ground, x, z, 26 + random() * 26, color, 5)
+	for _ = 1, 900 do
+		local x, z = WorldMap.CenterX + (random() * 2 - 1) * HALF, WorldMap.CenterZ + (random() * 2 - 1) * HALF
+		local id = WorldMap.ZoneAt(x, z).Id
+		if (id == "Forest" or random() < 0.45) and WorldMap.Path(x, z) > 38 and x * x + z * z > 150 ^ 2 and WorldMap.Height(x, z) > WorldMap.WaterLevel + 4 then
+			dot(ground, x, z, 44 + random() * 40, TREES[id]:Lerp(rgb(255, 255, 255), random() * 0.16), 5)
 		end
 	end
 	return ground
@@ -94,7 +133,7 @@ end
 local ground = nil
 
 function MapView.Create(properties)
-	local values = { Name = "Map", BackgroundColor3 = SNOW, BorderSizePixel = 0, ClipsDescendants = false }
+	local values = { Name = "Map", BackgroundColor3 = WATER, BorderSizePixel = 0, ClipsDescendants = false }
 	for name, value in pairs(properties) do
 		if name ~= "Parent" then
 			values[name] = value

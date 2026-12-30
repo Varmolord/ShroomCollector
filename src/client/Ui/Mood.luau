@@ -1,0 +1,70 @@
+-- Nálada krajiny: střídání dne a noci a vzduch, který má v každé zóně jinou barvu a hustotu.
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Modules = ReplicatedStorage:WaitForChild("Modules")
+local DayCycle = require(Modules:WaitForChild("DayCycle"))
+local WorldMap = require(Modules:WaitForChild("WorldMap"))
+
+local Mood = {}
+
+local rgb = Color3.fromRGB
+local STEP = 0.1
+local FOLLOW = 0.05 -- jak rychle se vzduch po přechodu do jiné zóny změní
+
+-- Air = barva vzduchu, Far = barva dálky, Density = hustota mlhy, Shade = barva stínů.
+Mood.Zones = {
+	Forest = { Air = rgb(150, 206, 178), Far = rgb(70, 128, 112), Density = 0.42, Haze = 2.2, Shade = rgb(112, 140, 122) },
+	Frost = { Air = rgb(222, 238, 250), Far = rgb(150, 188, 220), Density = 0.44, Haze = 2.6, Shade = rgb(142, 160, 184) },
+	Canyon = { Air = rgb(255, 224, 176), Far = rgb(222, 150, 96), Density = 0.3, Haze = 1.8, Shade = rgb(160, 136, 116) },
+	Beach = { Air = rgb(206, 238, 250), Far = rgb(120, 190, 220), Density = 0.24, Haze = 1, Shade = rgb(150, 156, 156) },
+	Grove = { Air = rgb(206, 188, 240), Far = rgb(132, 120, 200), Density = 0.36, Haze = 1.9, Shade = rgb(136, 128, 160) },
+	Swamp = { Air = rgb(166, 178, 128), Far = rgb(94, 108, 66), Density = 0.5, Haze = 3, Shade = rgb(112, 122, 94) },
+	Blossom = { Air = rgb(255, 220, 232), Far = rgb(232, 160, 190), Density = 0.3, Haze = 1.6, Shade = rgb(160, 138, 146) },
+	Kingdom = { Air = rgb(220, 232, 214), Far = rgb(150, 178, 190), Density = 0.26, Haze = 1.2, Shade = rgb(142, 146, 138) },
+	Volcano = { Air = rgb(208, 142, 116), Far = rgb(112, 52, 42), Density = 0.46, Haze = 2.8, Shade = rgb(142, 104, 98) },
+	Starfall = { Air = rgb(176, 160, 240), Far = rgb(84, 70, 160), Density = 0.36, Haze = 1.9, Shade = rgb(120, 112, 162) },
+}
+local NIGHT_AIR, NIGHT_FAR, NIGHT_SHADE = rgb(40, 92, 104), rgb(14, 40, 58), rgb(58, 88, 100)
+
+-- Hodnoty osvětlení pro zónu a míru noci (0 až 1).
+function Mood.Mix(zoneId, night)
+	local zone = Mood.Zones[zoneId] or Mood.Zones.Forest
+	return {
+		Air = zone.Air:Lerp(NIGHT_AIR, night * 0.8),
+		Far = zone.Far:Lerp(NIGHT_FAR, night * 0.85),
+		Shade = zone.Shade:Lerp(NIGHT_SHADE, night * 0.75),
+		Density = zone.Density + night * 0.04,
+		Haze = zone.Haze * (1 - night * 0.35),
+	}
+end
+
+function Mood.Start()
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere") or Instance.new("Atmosphere")
+	atmosphere.Offset = 0.15
+	atmosphere.Glare = 0.2
+	atmosphere.Parent = Lighting
+	local now = nil
+	while true do
+		local clock = DayCycle.Clock(workspace:GetServerTimeNow())
+		local character = Players.LocalPlayer.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local zone = root and WorldMap.ZoneAt(root.Position.X, root.Position.Z)
+		local goal = Mood.Mix(zone and zone.Id or "Forest", DayCycle.Night(clock))
+		if not now then
+			now = goal
+		end
+		for name, value in pairs(goal) do
+			now[name] = type(value) == "number" and now[name] + (value - now[name]) * FOLLOW or now[name]:Lerp(value, FOLLOW)
+		end
+		Lighting.ClockTime = clock
+		Lighting.OutdoorAmbient = now.Shade
+		Lighting.Ambient = now.Shade:Lerp(Color3.new(), 0.25)
+		atmosphere.Color, atmosphere.Decay = now.Air, now.Far
+		atmosphere.Density, atmosphere.Haze = now.Density, now.Haze
+		task.wait(STEP)
+	end
+end
+
+return Mood

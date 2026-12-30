@@ -107,7 +107,7 @@ function SellStand.Start()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("Baseplate") }
 	for _, stand in ipairs(WorldMap.Stands) do
-		local hit = workspace:Raycast(Vector3.new(stand.X, 300, stand.Z), Vector3.new(0, -500, 0), params)
+		local hit = workspace:Raycast(Vector3.new(stand.X, 420, stand.Z), Vector3.new(0, -600, 0), params)
 		local height = hit and hit.Position.Y or stand.Height
 		local model = build(CFrame.new(stand.X, height, stand.Z) * CFrame.Angles(0, math.rad(stand.Yaw), 0))
 		model:FindFirstChildWhichIsA("ProximityPrompt", true).Triggered:Connect(function(player)

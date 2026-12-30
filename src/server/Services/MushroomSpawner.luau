@@ -23,10 +23,10 @@ local NEARBY_TARGET = 22 -- kolik hub má mít hráč kolem sebe
 local COOLDOWN = 2
 local FAST_COOLDOWN = 0.4 -- když je kolem hráče prázdno, třeba po příchodu do zóny
 local FAST_BELOW = 8
-local ZONE_LIMIT = 70
+local ZONE_LIMIT = 170
 local CLEANUP_DISTANCE = 170
 local MIN_FLATNESS = 0.75 -- na strmých svazích houby nerostou
-local VISIBLE_MARGIN = 60 -- houby rostou i za bariérou, když hráč stojí u ní a dívá se dovnitř
+local LOOK_AROUND = 55 -- houby rostou i za hranicí zóny, když hráč stojí u ní a dívá se dovnitř
 local TICK = 0.2
 
 -- Vylosuje houbu podle šancí v configu. Druhy, které už mají v zóně maximum, přeskočí.
@@ -65,7 +65,7 @@ local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Include
 
 local function groundAt(x, z)
-	local hit = workspace:Raycast(Vector3.new(x, 300, z), Vector3.new(0, -500, 0), groundParams)
+	local hit = workspace:Raycast(Vector3.new(x, 420, z), Vector3.new(0, -600, 0), groundParams)
 	if hit and hit.Material ~= Enum.Material.Water then
 		return hit.Position, hit.Normal
 	end
@@ -393,7 +393,6 @@ function MushroomSpawner.Run()
 		container.Parent = root
 		containers[zone.Id] = container
 	end
-	addContainer(WorldMap.Wilds)
 	for _, zone in ipairs(WorldMap.Zones) do
 		addContainer(zone)
 	end
@@ -409,8 +408,8 @@ function MushroomSpawner.Run()
 			cleanup(containers, players)
 		end
 		for _, info in ipairs(players) do
-			local x, z = info.Position.X, info.Position.Z
-			local zone = WorldMap.ZoneNear(x, z, VISIBLE_MARGIN) or WorldMap.GrowingAreaAt(x, z)
+			local angle = math.random() * math.pi * 2
+			local zone = WorldMap.ZoneAt(info.Position.X + math.cos(angle) * LOOK_AROUND, info.Position.Z + math.sin(angle) * LOOK_AROUND)
 			if zone and now >= (nextSpawn[info.Player] or 0) then
 				nextSpawn[info.Player] = now + spawnFor(info, zone, containers[zone.Id])
 			end

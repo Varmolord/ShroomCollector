@@ -18,6 +18,8 @@ local FADE = 1.2 -- jak rychle se prolíná prostředí mezi zónami
 -- Co je slyšet v pozadí zón. Pitch mění výšku, aby se jeden zvuk hodil na víc míst.
 local BACKGROUND = {
 	Forest = { "AmbForest", 1 }, Wilds = { "AmbForest", 1 }, Frost = { "AmbWind", 1.12 }, Canyon = { "AmbWind", 0.82 }, Grove = { "AmbMagic", 1.12 },
+	Kingdom = { "AmbForest", 1.08 },
+	Beach = { "AmbWind", 0.72 }, -- vítr zní níž, jako příboj
 	Swamp = { "AmbSwamp", 1 }, Blossom = { "AmbForest", 1.12 }, Volcano = { "AmbVolcano", 1 }, Starfall = { "AmbMagic", 0.84 },
 }
 Sounds.Background = BACKGROUND

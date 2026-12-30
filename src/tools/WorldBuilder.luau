@@ -12,6 +12,7 @@ local Modules = ReplicatedStorage.Modules:Clone()
 local WorldMap = require(Modules.WorldMap)
 local FruitModels = require(Modules.FruitModels)
 local Traders = require(Modules.Traders)
+local TraderRoute = require(Modules.TraderRoute)
 local Manifest = require(ServerStorage.ModelManifest:Clone())
 
 local WorldBuilder = {}
@@ -21,7 +22,7 @@ local rgb = Color3.fromRGB
 
 ---------------------------------------------------------------- modely z importu
 -- Kolize, které kopírují tvar: dá se vejít dovnitř nebo projít skrz.
-local PRECISE = { Cabin = true, Wagon = true, Ruin = true, Well = true, Roots = true, Uprooted = true, Fence = true }
+local PRECISE = { GiantOakA = true, GiantOakB = true, GiantOakHollow = true, GiantBeechA = true, GiantBeechB = true, GiantSpruceA = true, GiantSpruceB = true, GiantShroom = true, Arch = true, Cabin = true, Wagon = true, Ruin = true, Well = true, Roots = true, Uprooted = true, Fence = true }
 
 local function near(a, b)
 	return math.abs(a - b) <= 0.02 * math.max(a, b)
@@ -185,9 +186,9 @@ end
 
 ---------------------------------------------------------------- umístění modelu
 local MOSS, SNOW, STONE = "#6f8f3c", "#f2f8fc", "#8b8f92"
-local WALK_THROUGH = { Daisies = true, Tulips = true, Bells = true, Broadleaf = true, Tuft = true, DryTuft = true, GlowBloom = true, DryBush = true, Tumbleweed = true, Skull = true, Twigs = true, Pebbles = true, Pinecones = true, BerryBush = true, Acorn = true, Squirrel = true, Fern = true, Bush = true, Reeds = true, Lily = true, Bridge = true }
-local NO_SHADOW = { Daisies = true, Tulips = true, Bells = true, Broadleaf = true, Tuft = true, DryTuft = true, GlowBloom = true, Twigs = true, Pebbles = true, Pinecones = true, Fern = true, Bush = true, Reeds = true, Lily = true, RockB = true }
-local GLOW = { ["#8ff0e0"] = 9, ["#ffd37a"] = 18, ["#ff9a3d"] = 22 }
+local WALK_THROUGH = { ShellPile = true, GlowCaps = true, Daisies = true, Tulips = true, Bells = true, Broadleaf = true, Tuft = true, DryTuft = true, GlowBloom = true, DryBush = true, Tumbleweed = true, Skull = true, Twigs = true, Pebbles = true, Pinecones = true, BerryBush = true, Acorn = true, Squirrel = true, Fern = true, Bush = true, Reeds = true, Lily = true, Bridge = true }
+local NO_SHADOW = { ShellPile = true, GlowCaps = true, Daisies = true, Tulips = true, Bells = true, Broadleaf = true, Tuft = true, DryTuft = true, GlowBloom = true, Twigs = true, Pebbles = true, Pinecones = true, Fern = true, Bush = true, Reeds = true, Lily = true, RockB = true }
+local GLOW = { ["#8ff0e0"] = 9, ["#ffd37a"] = 18, ["#ff9a3d"] = 22, ["#74e6ff"] = 13 }
 
 -- Leaves = tři odstíny listí, Bark = kůra, ostatní klíče jsou konkrétní barvy modelu.
 -- Zóny bez Leaves nechávají stromům jejich přirozené barvy.
@@ -201,6 +202,8 @@ local PALETTES = {
 		[MOSS] = rgb(88, 168, 160),
 	},
 	Swamp = {},
+	Beach = { [MOSS] = rgb(196, 190, 140), [STONE] = rgb(204, 190, 164) },
+	Kingdom = { Leaves = { rgb(112, 172, 74), rgb(134, 190, 84), rgb(94, 154, 66) } },
 	Blossom = { Leaves = { rgb(244, 160, 192), rgb(250, 190, 212), rgb(226, 128, 168) }, [MOSS] = rgb(236, 150, 184) },
 	Volcano = { Bark = rgb(52, 46, 48), [MOSS] = rgb(88, 78, 76), [STONE] = rgb(66, 60, 64), ["#c99a66"] = rgb(104, 70, 56) },
 	Starfall = {
@@ -211,6 +214,8 @@ local PALETTES = {
 	},
 }
 local CAPS = { rgb(216, 88, 58), rgb(232, 137, 58), rgb(217, 79, 126), rgb(196, 62, 48), rgb(127, 91, 184) }
+local BIG_CAPS = { rgb(201, 53, 43), rgb(201, 53, 43), rgb(217, 106, 44), rgb(184, 58, 90) }
+local GLOWS = { rgb(95, 216, 255), rgb(116, 255, 208), rgb(197, 107, 255), rgb(255, 111, 208) }
 local PETALS = { rgb(232, 90, 110), rgb(250, 246, 236), rgb(246, 196, 70), rgb(120, 110, 214), rgb(238, 140, 190), rgb(240, 128, 60) }
 local CRYSTALS = { rgb(120, 214, 232), rgb(196, 120, 232), rgb(246, 134, 178) }
 
@@ -270,7 +275,7 @@ end
 
 ---------------------------------------------------------------- terén
 local RESOLUTION = 4
-local BOTTOM, TOP = -40, 168
+local BOTTOM = -48
 local CHUNK = 64
 
 local COLORS = {
@@ -287,6 +292,9 @@ local COLORS = {
 	[M.CrackedLava] = rgb(255, 104, 28),
 	[M.Slate] = rgb(104, 94, 156),
 	[M.Limestone] = rgb(142, 138, 122),
+	[M.Glacier] = rgb(150, 178, 200),
+	[M.Ice] = rgb(176, 224, 242),
+	[M.Asphalt] = rgb(48, 43, 48),
 }
 local ZONE_GROUND = {
 	Forest = M.Grass,
@@ -294,53 +302,81 @@ local ZONE_GROUND = {
 	Canyon = M.Sand,
 	Grove = M.LeafyGrass,
 	Swamp = M.Mud,
+	Beach = M.Sand,
+	Kingdom = M.Grass,
 	Blossom = M.Salt,
 	Volcano = M.Basalt,
 	Starfall = M.Slate,
 }
-local ZONE_CLIFF = { Canyon = M.Sandstone, Volcano = M.Basalt, Starfall = M.Slate }
+local ZONE_CLIFF = { Frost = M.Glacier, Beach = M.Sandstone, Canyon = M.Sandstone, Volcano = M.Basalt, Starfall = M.Slate }
+
+local CRATER = 58
+-- Čtyři proudy lávy stékají klikatě z kráteru.
+local STREAMS = { 0.4, 1.9, 2.9, 4.6 }
+local function isLava(x, z)
+	local dx, dz = x - WorldMap.Crater.X, z - WorldMap.Crater.Z
+	local distance = math.sqrt(dx * dx + dz * dz)
+	if distance < CRATER then
+		return true
+	elseif distance > 330 then
+		return false
+	end
+	local angle = math.atan2(dz, dx) + math.noise(distance / 50, 3.3) * 0.5
+	for _, stream in ipairs(STREAMS) do
+		local off = (angle - stream + math.pi) % (math.pi * 2) - math.pi
+		if math.abs(off) * distance < 8 - distance / 70 then
+			return true
+		end
+	end
+	return false
+end
 
 function WorldBuilder.SurfaceMaterial(x, z, height, slope)
-	local radius = math.sqrt(x * x + z * z)
-	if WorldMap.RiverInfluence(x, z) > 0.4 then
+	local river = WorldMap.RiverInfluence(x, z)
+	if river > 0.4 then
 		return M.Limestone
 	end
-	if WorldMap.LakeInfluence(x, z) > 0.25 then
-		return M.Sand
+	-- Hranice krajin se roztřepí, aby na zemi nebyla vidět rovná čára.
+	local zone = WorldMap.ZoneAt(x + math.noise(x / 24, z / 24, 2.5) * 34, z + math.noise(x / 24, z / 24, 9.5) * 34)
+	if height < WorldMap.WaterLevel + 2.2 and river < 0.05 then
+		return (zone.Id == "Swamp" and M.Mud) or (zone.Id == "Volcano" and M.Basalt) or M.Sand
 	end
+	local radius = math.sqrt(x * x + z * z)
 	if WorldMap.Path(x, z) + math.noise(x / 7, z / 7, 4.5) * 3 < 5 or radius < 27 + math.noise(x / 10, z / 10, 6.5) * 8 then
 		return M.Ground
 	end
-	if radius > WorldMap.EdgeStart + 20 then
-		return height > 85 and M.Snow or M.Rock
+	if zone.Id == "Volcano" then
+		if isLava(x, z) then
+			return M.CrackedLava
+		end
+		return height > 150 and M.Asphalt or M.Basalt
 	end
-	local zone, strength = WorldMap.Influence(x, z)
-	if zone and zone.Id == "Volcano" and Vector3.new(x - zone.X, 0, z - zone.Z).Magnitude < 17 then
-		return M.CrackedLava
-	end
-	local blended = zone and strength + math.noise(x / 9, z / 9, 2.5) * 0.35 > 0.5
 	if slope > 1.1 then
-		return blended and ZONE_CLIFF[zone.Id] or M.Rock
+		return ZONE_CLIFF[zone.Id] or M.Rock
 	end
-	if blended and zone.Id ~= "Forest" then
+	if zone.Id ~= "Forest" and zone.Id ~= "Kingdom" then
 		return ZONE_GROUND[zone.Id]
 	end
 	-- Holá hlína mezi stromy, ať není celý les jednolitě zelený.
-	return math.noise(x / 26, z / 26, 8.5) > 0.2 and M.Ground or M.Grass
+	return zone.Id == "Forest" and math.noise(x / 26, z / 26, 8.5) > 0.2 and M.Ground or M.Grass
 end
 
 local function fillTerrain(terrain)
-	local half = WorldMap.HalfSize
-	local levels = (TOP - BOTTOM) / RESOLUTION
-	for startX = -half, half - 1, CHUNK * RESOLUTION do
-		for startZ = -half, half - 1, CHUNK * RESOLUTION do
-			local heights = {}
+	local size = CHUNK * RESOLUTION
+	local firstX, firstZ = math.floor(WorldMap.MinX / RESOLUTION) * RESOLUTION, math.floor(WorldMap.MinZ / RESOLUTION) * RESOLUTION
+	for startX = firstX, WorldMap.MinX + WorldMap.Size - 1, size do
+		for startZ = firstZ, WorldMap.MinZ + WorldMap.Size - 1, size do
+			local heights, highest = {}, WorldMap.WaterLevel
 			for ix = 0, CHUNK + 1 do
 				heights[ix] = {}
 				for iz = 0, CHUNK + 1 do
-					heights[ix][iz] = WorldMap.Height(startX + (ix - 0.5) * RESOLUTION, startZ + (iz - 0.5) * RESOLUTION)
+					local height = WorldMap.Height(startX + (ix - 0.5) * RESOLUTION, startZ + (iz - 0.5) * RESOLUTION)
+					heights[ix][iz] = height
+					highest = math.max(highest, height)
 				end
 			end
+			-- Nad nejvyšším kopcem v kusu už nic není, zapisuje se jen potřebná výška.
+			local levels = math.ceil((highest - BOTTOM) / RESOLUTION) + 1
 
 			local materials, occupancy = {}, {}
 			for ix = 1, CHUNK do
@@ -356,25 +392,28 @@ local function fillTerrain(terrain)
 						math.abs(heights[ix][iz + 1] - heights[ix][iz - 1])
 					) / (2 * RESOLUTION)
 					local surface = WorldBuilder.SurfaceMaterial(x, z, height, slope)
-					for iy = 1, levels do
+					-- Jezera a řeky v horách jsou zamrzlé a kloužou.
+					local frozen = height < WorldMap.WaterLevel and WorldMap.IsFrozen(x, z)
+					local top = math.min(levels, math.max(math.ceil((height - BOTTOM) / RESOLUTION), math.ceil((WorldMap.WaterLevel - BOTTOM) / RESOLUTION)))
+					for iy = 1, top do
 						local bottom = BOTTOM + (iy - 1) * RESOLUTION
 						local fill = math.clamp((height - bottom) / RESOLUTION, 0, 1)
 						if fill > 0 then
 							materials[ix][iy][iz] = height - bottom > 12 and M.Rock or surface
 							occupancy[ix][iy][iz] = fill
 						elseif bottom < WorldMap.WaterLevel then
-							materials[ix][iy][iz] = M.Water
+							materials[ix][iy][iz] = frozen and bottom + RESOLUTION >= WorldMap.WaterLevel and M.Ice or M.Water
 							occupancy[ix][iy][iz] = 1
 						end
 					end
 				end
 			end
 
-			local size = CHUNK * RESOLUTION
-			local region = Region3.new(Vector3.new(startX, BOTTOM, startZ), Vector3.new(startX + size, TOP, startZ + size))
+			local region = Region3.new(Vector3.new(startX, BOTTOM, startZ), Vector3.new(startX + size, BOTTOM + levels * RESOLUTION, startZ + size))
 			terrain:WriteVoxels(region, RESOLUTION, materials, occupancy)
 			task.wait()
 		end
+		print(string.format("[WorldBuilder] Terrain %d %%", math.min(100, (startX + size - firstX) / WorldMap.Size * 100)))
 	end
 end
 
@@ -382,9 +421,24 @@ end
 -- Radius = kolik místa kolem sebe potřebuje, Scale = rozsah velikostí.
 -- Stromy jsou schválně vždy vyšší než nejvyšší houba, hlídá to i test.
 WorldBuilder.Assets = {
+	-- Obři z Mosswoodu. Radius je kmen s kořeny, koruny se nad hlavou můžou prolínat.
+	GiantOakA = { Radius = 15, Scale = { 0.85, 1.15 }, Tree = true, Reach = 10 },
+	GiantOakB = { Radius = 15, Scale = { 0.85, 1.15 }, Tree = true, Reach = 10 },
+	GiantOakHollow = { Radius = 16, Scale = { 0.95, 1.15 }, Tree = true, Reach = 10 },
+	GiantBeechA = { Radius = 12, Scale = { 0.85, 1.12 }, Tree = true, Reach = 8 },
+	GiantBeechB = { Radius = 12, Scale = { 0.85, 1.12 }, Tree = true, Reach = 8 },
+	GiantSpruceA = { Radius = 10, Scale = { 0.8, 1.15 }, Tree = true, Reach = 7 },
+	GiantSpruceB = { Radius = 10, Scale = { 0.8, 1.15 }, Tree = true, Reach = 7 },
+	GiantShroom = { Radius = 6, Scale = { 0.3, 1.05 }, Reach = 3 }, -- muchomůrka vyšší než dům
+	GlowCaps = { Radius = 2, Scale = { 0.8, 1.9 } }, -- v noci svítí
+	Arch = { Radius = 26, Scale = { 0.95, 1.1 } }, -- zarostlý oblouk
+	PalmA = { Radius = 3.4, Scale = { 0.8, 1.3 }, Tree = true },
+	PalmB = { Radius = 3.4, Scale = { 0.75, 1.2 }, Tree = true },
+	ShellPile = { Radius = 2, Scale = { 0.8, 1.6 } },
+	Topiary = { Radius = 4.2, Scale = { 0.95, 1.25 }, Tree = true }, -- zastřižený keř
+	HayBale = { Radius = 4, Scale = { 0.9, 1.2 } },
 	Oak = { Radius = 8, Scale = { 0.9, 1.3 }, Tree = true }, -- dub
 	Beech = { Radius = 6.5, Scale = { 0.9, 1.25 }, Tree = true }, -- buk
-	Sequoia = { Radius = 11, Scale = { 0.9, 1.15 }, Tree = true }, -- sekvoje
 	Linden = { Radius = 4.4, Scale = { 0.95, 1.5 }, Tree = true }, -- lípa
 	-- Ovocné stromy. Model = z čeho se strom postaví, Fruit = co z něj padá, Leaves = vlastní odstíny listí.
 	Walnut = { Radius = 4.6, Scale = { 0.9, 1.35 }, Tree = true, Fruit = "Walnut" }, -- ořešák
@@ -447,74 +501,81 @@ WorldBuilder.Assets = {
 }
 
 local LAYERS = {
-	{ Name = "Giant", Grid = 44, Jitter = 14 },
-	{ Name = "Mid", Grid = 27, Jitter = 9 },
-	{ Name = "Small", Grid = 22, Jitter = 8 },
-	{ Name = "Detail", Grid = 17, Jitter = 8 },
+	{ Name = "Giant", Grid = 55, Jitter = 17 },
+	{ Name = "Mid", Grid = 41, Jitter = 14 },
+	{ Name = "Small", Grid = 38, Jitter = 14 },
+	{ Name = "Detail", Grid = 31, Jitter = 13 },
 }
 
 -- Chance = jaká část míst v mřížce se osadí. Jména v seznamu se losují stejnou vahou.
 local BIOMES = {
+	-- V pralese rostou jen duby, buky a smrky, pod nimi mladé stromy a obří muchomůrky.
 	Forest = {
-		Giant = { Chance = 0.85, "Oak", "Oak", "Oak", "Beech", "Beech", "Beech", "Sequoia" },
-		Mid = { Chance = 0.62, "Linden", "Linden", "Walnut", "AppleTree", "PearTree", "PlumTree", "BirchA", "BirchB", "Spruce", "Spruce", "Pine", "Fir" },
-		Small = { Chance = 0.78, "ShroomA", "ShroomB", "Fern", "Fern", "Fern", "Bush", "Bush", "Bush", "BerryBush", "BerryBush", "RockA", "RockB", "Log", "Uprooted", "Stump", "Roots" },
-		Detail = { Chance = 0.75, "Twigs", "Twigs", "Pebbles", "Pebbles", "Pinecones", "Fern", "Bush", "Daisies", "Daisies", "Tulips", "Tulips", "Bells", "Bells", "Broadleaf", "Broadleaf" },
-	},
-	Wilds = {
-		Giant = { Chance = 0.45, "Oak", "Beech", "Beech" },
-		Mid = { Chance = 0.35, "BirchA", "BirchB", "Larch", "Pine", "Spruce", "Linden" },
-		Small = { Chance = 0.24, "Fern", "Bush", "BerryBush", "RockA", "RockB", "Log", "Stump", "Roots" },
-		Detail = { Chance = 0.2, "Twigs", "Pebbles", "Daisies", "Tulips", "Bells" },
+		Giant = { Chance = 0.96, "GiantOakA", "GiantOakB", "GiantBeechA", "GiantBeechB", "GiantSpruceA", "GiantOakA", "GiantBeechA", "GiantSpruceB", "GiantOakB", "GiantOakHollow" },
+		Mid = { Chance = 0.8, "GiantShroom", "GiantShroom", "GiantShroom", "Walnut", "AppleTree", "PearTree", "PlumTree", "BirchA", "BirchB", "Spruce", "Linden" },
+		Small = { Chance = 0.85, "ShroomA", "ShroomB", "GlowCaps", "GlowCaps", "Fern", "Fern", "Fern", "Bush", "BerryBush", "BerryBush", "RockA", "RockB", "Log", "Uprooted", "Stump", "Roots" },
+		Detail = { Chance = 0.85, "Twigs", "Pebbles", "Pinecones", "Fern", "Fern", "Tuft", "Tuft", "GlowCaps", "Daisies", "Tulips", "Bells", "Bells", "Broadleaf", "Broadleaf" },
 	},
 	Frost = {
 		Giant = { Chance = 0 },
 		Mid = { Chance = 0.62, "SpruceSnow", "SpruceSnow", "SpruceSnow", "FirSnow", "FirSnow", "PineSnow" },
-		Small = { Chance = 0.2, "RockA", "RockB", "Log", "Stump" },
-		Detail = { Chance = 0.28, "Pebbles", "Pinecones", "Twigs", "IceSpikes" },
+		Small = { Chance = 0.36, "SpruceSnow", "FirSnow", "RockA", "RockB", "Log", "Stump", "IceSpikes" },
+		Detail = { Chance = 0.2, "Pebbles", "Pinecones", "IceSpikes", "IceSpikes" },
 	},
 	Canyon = {
 		Giant = { Chance = 0 },
 		Mid = { Chance = 0.4, "Saguaro", "Saguaro", "Cactus", "PearCactus", "Acacia", "DryTree", "DryTree" },
 		Small = { Chance = 0.36, "BarrelCactus", "PearCactus", "DryBush", "DryBush", "RockA", "RockB", "Skull", "Fence" },
-		Detail = { Chance = 0.32, "DryTuft", "DryTuft", "DryBush", "Pebbles", "Twigs" },
+		Detail = { Chance = 0.24, "DryTuft", "DryTuft", "DryBush", "Pebbles", "Twigs" },
+	},
+	Beach = {
+		Giant = { Chance = 0 },
+		Mid = { Chance = 0.4, "PalmA", "PalmB", "PalmA", "PalmB" },
+		Small = { Chance = 0.24, "PalmA", "PalmB", "RockA", "RockB", "Log" },
+		Detail = { Chance = 0.2, "ShellPile", "ShellPile", "DryTuft", "Tuft", "Broadleaf" },
 	},
 	Grove = {
-		Giant = { Chance = 0.45, "Oak", "Beech" },
-		Mid = { Chance = 0.3, "ShroomA", "ShroomB", "Crystal", "Willow" },
-		Small = { Chance = 0.35, "Crystal", "ShroomA", "ShroomB", "Fern", "Roots" },
-		Detail = { Chance = 0.2, "GlowBloom", "GlowBloom", "Broadleaf", "Fern", "Pebbles" },
+		Giant = { Chance = 0.5, "Oak", "Beech" },
+		Mid = { Chance = 0.45, "ShroomA", "ShroomB", "Crystal", "Willow", "Beech" },
+		Small = { Chance = 0.4, "Crystal", "ShroomA", "ShroomB", "Fern", "Roots" },
+		Detail = { Chance = 0.24, "GlowBloom", "GlowBloom", "Broadleaf", "Fern", "Pebbles" },
+	},
+	Kingdom = {
+		Giant = { Chance = 0.22, "Oak", "Linden" },
+		Mid = { Chance = 0.24, "Topiary", "Topiary", "BirchA", "Linden", "AppleTree" },
+		Small = { Chance = 0.2, "Bush", "HayBale", "HayBale", "RockB", "Topiary" },
+		Detail = { Chance = 0.28, "Daisies", "Tulips", "Tulips", "Bells", "Tuft" },
 	},
 	Swamp = {
-		Giant = { Chance = 0.4, "Cypress" },
-		Mid = { Chance = 0.4, "Willow", "Willow", "DeadTree" },
-		Small = { Chance = 0.4, "Reeds", "Reeds", "Log", "Uprooted", "Roots", "Stump", "RockB", "Fern" },
-		Detail = { Chance = 0.3, "Twigs", "Broadleaf", "Tuft", "Tuft", "Bells" },
+		Giant = { Chance = 0.55, "Cypress" },
+		Mid = { Chance = 0.5, "Willow", "Willow", "DeadTree" },
+		Small = { Chance = 0.45, "Reeds", "Reeds", "Log", "Uprooted", "Roots", "Stump", "RockB", "Fern" },
+		Detail = { Chance = 0.24, "Twigs", "Broadleaf", "Tuft", "Tuft", "Bells" },
 	},
 	Blossom = {
 		Giant = { Chance = 0.12, "Beech" },
-		Mid = { Chance = 0.6, "Cherry", "Cherry", "CherryTree", "BirchA" },
-		Small = { Chance = 0.25, "Bush", "Bush", "RockB", "Log" },
-		Detail = { Chance = 0.2, "Daisies", "Tulips", "Tulips", "Bells", "Tuft", "Bush" },
+		Mid = { Chance = 0.66, "Cherry", "Cherry", "CherryTree", "BirchA" },
+		Small = { Chance = 0.3, "Cherry", "Bush", "Bush", "RockB", "Log" },
+		Detail = { Chance = 0.24, "Daisies", "Tulips", "Tulips", "Bells", "Tuft", "Bush" },
 	},
 	Volcano = {
-		Giant = { Chance = 0.12, "Oak" },
-		Mid = { Chance = 0.4, "DeadTree", "Spire", "Pine" },
-		Small = { Chance = 0.25, "RockA", "RockB", "Stump", "Log" },
-		Detail = { Chance = 0.25, "Pebbles", "Pebbles", "Twigs" },
+		Giant = { Chance = 0.1, "Oak" },
+		Mid = { Chance = 0.36, "DeadTree", "Spire", "Pine", "Larch" },
+		Small = { Chance = 0.28, "RockA", "RockB", "Stump", "Log" },
+		Detail = { Chance = 0.16, "Pebbles", "Pebbles", "Twigs" },
 	},
 	Starfall = {
 		Giant = { Chance = 0 },
-		Mid = { Chance = 0.32, "Fir", "Larch", "Crystal", "Spire" },
-		Small = { Chance = 0.25, "Crystal", "RockA", "RockB" },
-		Detail = { Chance = 0.2, "Pebbles" },
+		Mid = { Chance = 0.42, "Fir", "Larch", "Crystal", "Spire" },
+		Small = { Chance = 0.3, "Crystal", "RockA", "RockB" },
+		Detail = { Chance = 0.12, "Pebbles" },
 	},
 }
 
 -- Větší místa k objevování. Každá stavba patří jen do jedné zóny a stejné stavby stojí daleko od sebe.
 local LANDMARKS = {
-	{ Zone = "Canyon", Apart = 130, "Cabin", "Wagon", "Well", "Cabin" },
-	{ Zone = "Forest", Apart = 240, "Ruin", "Ruin", "Ruin", "Ruin" },
+	{ Zone = "Canyon", Apart = 300, "Cabin", "Wagon", "Well", "Cabin", "Wagon", "Cabin" },
+	{ Zone = "Forest", Apart = 300, "Arch", "Arch", "Arch", "Arch", "Ruin", "Ruin", "Ruin", "Ruin" },
 }
 
 -- Drobnosti, které by ve vysoké trávě nebyly vidět. Na trávě místo nich vyroste něco vyššího.
@@ -530,6 +591,8 @@ local ON_SURFACE = {
 	Tuft = true,
 	DryTuft = true,
 	GlowBloom = true,
+	GlowCaps = true,
+	ShellPile = true,
 	Fern = true,
 	Bush = true,
 	BerryBush = true,
@@ -549,6 +612,7 @@ local FOUNDATION = {
 	Wagon = Vector3.new(26, 12, 14),
 	Well = Vector3.new(10, 12, 10),
 	Ruin = Vector3.new(20, 12, 20),
+	Arch = Vector3.new(50, 12, 12),
 }
 
 -- Usadí věc podle skutečného povrchu terénu. ground(x, z) vrací polohu a normálu, nebo nil.
@@ -569,8 +633,9 @@ function WorldBuilder.Settle(prop, ground)
 		return CFrame.fromMatrix(lifted, normal:Cross(back).Unit, normal, back)
 	end
 	local height = hit.Y
-	if WorldBuilder.Assets[prop.Asset].Tree then
-		local reach = 2 * prop.Scale
+	local info = WorldBuilder.Assets[prop.Asset]
+	if info.Tree or info.Reach then
+		local reach = (info.Reach or 2) * prop.Scale
 		for _, offset in ipairs({ { reach, 0 }, { -reach, 0 }, { 0, reach }, { 0, -reach } }) do
 			local side = ground(at.X + offset[1], at.Z + offset[2])
 			if side then
@@ -598,7 +663,7 @@ end
 function WorldBuilder.PlanProps(random)
 	local props = {}
 	local cells = {}
-	local CELL = 24
+	local CELL = 40
 
 	local function isFree(x, z, radius)
 		local cx, cz = math.floor(x / CELL), math.floor(z / CELL)
@@ -656,16 +721,16 @@ function WorldBuilder.PlanProps(random)
 				for _, asset in ipairs(group) do
 					local space = WorldBuilder.Assets[asset].Radius
 					local best, bestScore = nil, math.huge
-					for _ = 1, 150 do
+					for _ = 1, 400 do
 						local angle = random:NextNumber(0, math.pi * 2)
-						local distance = math.sqrt(random:NextNumber()) * (zone.Radius - space - 6)
+						local distance = math.sqrt(random:NextNumber()) * math.sqrt(zone.Area / math.pi)
 						local x, z = zone.X + math.cos(angle) * distance, zone.Z + math.sin(angle) * distance
 						local low, high = math.huge, -math.huge
 						for _, offset in ipairs({ { 0, 0 }, { 8, 0 }, { -8, 0 }, { 0, 8 }, { 0, -8 } }) do
 							local height = WorldMap.Height(x + offset[1], z + offset[2])
 							low, high = math.min(low, height), math.max(high, height)
 						end
-						if low > WorldMap.WaterLevel + 2 and high - low < bestScore and WorldMap.IsClear(x, z, space) and isFree(x, z, space + 12) and isFarFromSame(asset, x, z, group.Apart) then
+						if low > WorldMap.WaterLevel + 2 and WorldMap.IsInside(x, z, zone, space) and high - low < bestScore and WorldMap.IsClear(x, z, space) and isFree(x, z, space + 12) and isFarFromSame(asset, x, z, group.Apart) then
 							best, bestScore = { x, (low + high) / 2, z }, high - low
 						end
 					end
@@ -679,24 +744,22 @@ function WorldBuilder.PlanProps(random)
 	end
 
 	-- Na svahu se strom usadí podle nejnižšího místa pod kmenem, aby nevisel ve vzduchu.
-	local function lowestAround(x, z, height)
-		for _, offset in ipairs({ { 2.5, 0 }, { -2.5, 0 }, { 0, 2.5 }, { 0, -2.5 } }) do
+	local function lowestAround(x, z, height, reach)
+		for _, offset in ipairs({ { reach, 0 }, { -reach, 0 }, { 0, reach }, { 0, -reach } }) do
 			height = math.min(height, WorldMap.Height(x + offset[1], z + offset[2]) + 0.4)
 		end
 		return height
 	end
 
-	local limit = WorldMap.EdgeStart + 12
 	for _, layer in ipairs(LAYERS) do
-		for gridX = -limit, limit, layer.Grid do
-			for gridZ = -limit, limit, layer.Grid do
+		for gridX = WorldMap.MinX, WorldMap.MinX + WorldMap.Size, layer.Grid do
+			for gridZ = WorldMap.MinZ, WorldMap.MinZ + WorldMap.Size, layer.Grid do
 				local x = gridX + random:NextNumber(-layer.Jitter, layer.Jitter)
 				local z = gridZ + random:NextNumber(-layer.Jitter, layer.Jitter)
 				local roll, pick = random:NextNumber(), random:NextNumber()
-				local radius = math.sqrt(x * x + z * z)
-				if radius < limit then
-					local zone, strength = WorldMap.Influence(x, z)
-					local biome = zone and strength > 0.5 and zone.Id or "Wilds"
+				local ground = WorldMap.Height(x, z)
+				if ground > WorldMap.WaterLevel + 2 and not isLava(x, z) then
+					local biome = WorldMap.ZoneAt(x, z).Id
 					local options = BIOMES[biome][layer.Name]
 					local asset = options[math.min(#options, math.floor(pick * #options) + 1)]
 					if asset and roll < options.Chance then
@@ -704,13 +767,13 @@ function WorldBuilder.PlanProps(random)
 						local space = info.Radius * info.Scale[2]
 						local free = WorldMap.IsClear(x, z, space)
 						if free then
-							local height = WorldMap.Height(x, z)
+							local height = ground
 							local slope = math.max(math.abs(WorldMap.Height(x + 3, z) - height), math.abs(WorldMap.Height(x, z + 3) - height))
 							if TINY[asset] and WorldBuilder.SurfaceMaterial(x, z, height, slope / 3) == M.Grass then
 								asset = TALL_FLOWERS[math.floor(pick * 997) % #TALL_FLOWERS + 1]
 							end
 							if height > WorldMap.WaterLevel + 2 and slope < 2.6 then
-								place(asset, biome, x, lowestAround(x, z, height), z)
+								place(asset, biome, x, lowestAround(x, z, height, info.Reach or 2.5), z)
 							end
 						end
 					end
@@ -720,31 +783,35 @@ function WorldBuilder.PlanProps(random)
 	end
 
 	-- Rákosí a kameny podél řek.
+	local water = WorldMap.WaterLevel
 	for _, line in ipairs(WorldMap.Rivers) do
 		for index = 1, #line - 1 do
 			local a, b = line[index], line[index + 1]
-			local dx, dz = b[1] - a[1], b[2] - a[2]
+			local dx, dz = b.X - a.X, b.Z - a.Z
 			local size = math.max(0.1, math.sqrt(dx * dx + dz * dz))
 			for _, side in ipairs({ -1, 1 }) do
-				local away = random:NextNumber(10, 16) * side
-				local x, z = a[1] - dz / size * away, a[2] + dx / size * away
+				local away = (a.Width + random:NextNumber(-1, 5)) * side
+				local x, z = a.X - dz / size * away, a.Z + dx / size * away
 				local height = WorldMap.Height(x, z)
-				if height > -7 and height < 3 and WorldMap.Path(x, z) > 9 then
-					place(random:NextNumber() < 0.6 and "Reeds" or "RockB", "Forest", x, height, z)
+				if height > water - 3 and height < water + 7 and WorldMap.Path(x, z) > 9 and random:NextNumber() < 0.6 then
+					local reeds = random:NextNumber() < 0.6 and not WorldMap.IsFrozen(x, z)
+					place(reeds and "Reeds" or "RockB", WorldMap.ZoneAt(x, z).Id, x, height, z)
 				end
 			end
 		end
 	end
 	-- Lekníny na jezerech a rákosí kolem nich.
 	for _, lake in ipairs(WorldMap.Lakes) do
-		for _ = 1, 45 do
-			local angle, distance = random:NextNumber(0, math.pi * 2), random:NextNumber(5, lake.Radius * 1.05)
+		for _ = 1, 80 do
+			local angle, distance = random:NextNumber(0, math.pi * 2), random:NextNumber(10, lake.Radius * 1.2)
 			local x, z = lake.X + math.cos(angle) * distance, lake.Z + math.sin(angle) * distance
-			local height = WorldMap.Height(x, z)
-			if height < -8 and random:NextNumber() < 0.45 then
-				place("Lily", "Forest", x, WorldMap.WaterLevel + 0.4, z)
-			elseif height > -7 and height < -1 then
-				place("Reeds", "Forest", x, height, z)
+			local height, biome = WorldMap.Height(x, z), WorldMap.ZoneAt(x, z).Id
+			if not WorldMap.IsFrozen(x, z) then
+				if height < water - 4 and random:NextNumber() < 0.45 then
+					place("Lily", biome, x, water + 0.4, z)
+				elseif height > water - 3 and height < water + 3 then
+					place("Reeds", biome, x, height, z)
+				end
 			end
 		end
 	end
@@ -1045,17 +1112,23 @@ local function paintText(parent, cframe, size, lines)
 	end
 end
 
--- Rozcestník ve vesnici: šipka míří po cestě.
-local function buildArrowSign(models, parent, path, text)
-	local along, side = WorldMap.HubRadius - 6, 9
-	local x, z = path.DirX * along - path.DirZ * side, path.DirZ * along + path.DirX * side
-	local position = Vector3.new(x, WorldMap.Height(x, z), z)
-	-- Osa X modelu (hrot šipky) míří od vesnice ven.
-	local at = CFrame.lookAt(position, position + Vector3.new(path.DirX, 0, path.DirZ)) * CFrame.Angles(0, math.rad(90), 0)
-	local model = create(models, "ArrowSign", at, { Parent = parent })
-	paintText(model, at * CFrame.new(0.35, 6.1, 0), Vector3.new(4.6, 1.25, 0), { text })
-	-- Text musí být až před deskou, která je 1.1 studu silná.
-	model.Text.Size = Vector3.new(4.6, 1.25, 1.16)
+-- Rozcestníky ve vesnici: u každé cesty stojí šipka za každé místo, kam vede.
+local function buildArrowSigns(models, parent, exit)
+	for index, name in ipairs(exit.Names) do
+		local along = WorldMap.HubRadius - 6 + math.floor((index - 1) / 2) * 8
+		local side = index % 2 == 1 and 9 or -9
+		local ax, az = WorldMap.PathPoint(exit.Path, along - 3)
+		local bx, bz = WorldMap.PathPoint(exit.Path, along + 3)
+		local ahead = Vector3.new(bx - ax, 0, bz - az).Unit
+		local x, z = ax - ahead.Z * side, az + ahead.X * side
+		local position = Vector3.new(x, WorldMap.Height(x, z), z)
+		-- Osa X modelu (hrot šipky) míří od vesnice ven.
+		local at = CFrame.lookAt(position, position + ahead) * CFrame.Angles(0, math.rad(90), 0)
+		local model = create(models, "ArrowSign", at, { Parent = parent })
+		paintText(model, at * CFrame.new(0.35, 6.1, 0), Vector3.new(4.6, 1.25, 0), { name })
+		-- Text musí být až před deskou, která je 1.1 studu silná.
+		model.Text.Size = Vector3.new(4.6, 1.25, 1.16)
+	end
 end
 
 -- Brána u vstupu do zóny, hráč pod ní prochází.
@@ -1113,6 +1186,22 @@ local function archiveOldMap()
 	end
 end
 
+-- Neviditelné stěny daleko na moři, za kterými končí terén.
+local function buildEdge(parent)
+	local half = WorldMap.Size / 2 - 24
+	for _, side in ipairs({ { half, 0 }, { -half, 0 }, { 0, half }, { 0, -half } }) do
+		local along = side[1] == 0
+		part(parent, {
+			Name = "Edge",
+			Size = Vector3.new(along and half * 2 or 4, 700, along and 4 or half * 2),
+			CFrame = CFrame.new(WorldMap.CenterX + side[1], 200, WorldMap.CenterZ + side[2]),
+			Transparency = 1,
+			CanQuery = false,
+			CastShadow = false,
+		})
+	end
+end
+
 function WorldBuilder.Build()
 	local models, problem = getModels()
 	if not models then
@@ -1151,7 +1240,7 @@ function WorldBuilder.Build()
 	params.FilterDescendantsInstances = { terrain }
 	params.IgnoreWater = true
 	local function ground(x, z)
-		local hit = workspace:Raycast(Vector3.new(x, 300, z), Vector3.new(0, -500, 0), params)
+		local hit = workspace:Raycast(Vector3.new(x, 420, z), Vector3.new(0, -600, 0), params)
 		if hit then
 			return hit.Position, hit.Normal
 		end
@@ -1164,6 +1253,8 @@ function WorldBuilder.Build()
 		end
 		local colors = table.clone(PALETTES[prop.Biome] or PALETTES.Forest)
 		colors["#d8583a"] = CAPS[random:NextInteger(1, #CAPS)]
+		colors["#c9352b"] = BIG_CAPS[random:NextInteger(1, #BIG_CAPS)]
+		colors["#74e6ff"] = GLOWS[random:NextInteger(1, #GLOWS)]
 		colors["#e86a8a"] = PETALS[random:NextInteger(1, #PETALS)]
 		colors["#78d6e8"] = CRYSTALS[random:NextInteger(1, #CRYSTALS)]
 		local options = {
@@ -1207,9 +1298,10 @@ function WorldBuilder.Build()
 			buildGate(models, places, zone)
 		end
 	end
-	for _, path in ipairs(WorldMap.Paths) do
-		buildArrowSign(models, places, path, path.Name)
+	for _, exit in ipairs(TraderRoute.Exits()) do
+		buildArrowSigns(models, places, exit)
 	end
+	buildEdge(places)
 	world.Parent = workspace
 
 	if recording then

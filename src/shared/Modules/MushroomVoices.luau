@@ -5,6 +5,8 @@ return {
 	Sun = "VoiceMagic", Cactus = "VoiceSand", Dune = "VoiceSand", Fossil = "VoiceStone",
 	Crystal = "VoiceCrystal", Candy = "VoiceSugar", Lantern = "VoiceFire", Rainbow = "VoiceMagic",
 	Bog = "VoiceBubble", Toxic = "VoiceBubble", Jelly = "VoiceBubble", Eyeball = "VoiceEye",
+	Coral = "VoiceBubble", Shell = "VoiceBubble", Coconut = "VoiceStone", Pearl = "VoiceBell",
+	Squire = "VoiceBell", Tower = "VoiceStone", Jewel = "VoiceCrystal",
 	Blossom = "VoiceFlutter", Heart = "VoiceHeart", Butterfly = "VoiceFlutter",
 	Ash = "VoiceSand", Lava = "VoiceFire", Obsidian = "VoiceStone", Phoenix = "VoiceFire",
 	Void = "VoiceVoid", Star = "VoiceMagic", Moon = "VoiceCrystal", Planet = "VoiceVoid",

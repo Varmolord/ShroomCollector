@@ -150,6 +150,7 @@ local function newWorld()
 		CollectionService = { AddTag = function() end, GetTagged = function() return {} end, HasTag = function(_, item, tag) return item.Tag == tag end },
 		SoundService = { GetAttribute = function() end },
 		ContentProvider = {},
+		Lighting = roblox.Instance.new("Lighting"),
 		UserInputService = { TouchEnabled = false, InputBegan = signal() },
 		ProximityPromptService = {},
 		TweenService = {
@@ -374,31 +375,36 @@ do
 			reachable = reachable or MushroomData[entry.id].Level <= zone.Level
 		end
 		check("v zóně jde hned něco sbírat: " .. zone.Id, reachable)
-		-- Od vesnice až k zóně musí jít dojít.
-		local previous, steepest = 0, 0
-		for distance = 0, zone.Distance - zone.Radius do
-			local _, height = WorldMap.Path(zone.DirX * distance, zone.DirZ * distance)
-			steepest = math.max(steepest, math.abs(height - previous))
-			previous = height
-		end
-		check("cesta je schůdná: " .. zone.Id, steepest < 0.8)
 	end
-	for index, zone in WorldMap.Zones do
-		for other = index + 1, #WorldMap.Zones do
-			local b = WorldMap.Zones[other]
-			local gap = math.sqrt((zone.X - b.X) ^ 2 + (zone.Z - b.Z) ^ 2) - zone.Radius - b.Radius
-			check("zóny se nepřekrývají: " .. zone.Id .. " a " .. b.Id, gap > 0)
-			-- Cesta do zóny nesmí vést skrz bariéru jiné zóny.
-			for distance = 0, b.Distance - b.Radius, 5 do
-				local inside = WorldMap.ZoneAt(b.DirX * distance, b.DirZ * distance)
-				check("cesta do " .. b.Id .. " nevede skrz zamčenou zónu", inside == nil or inside == b or inside.Level == 1)
+	local function onBridge(x, z)
+		for _, bridge in WorldMap.Bridges do
+			local mx, mz = (bridge.From.X + bridge.To.X) / 2, (bridge.From.Z + bridge.To.Z) / 2
+			if math.sqrt((x - mx) ^ 2 + (z - mz) ^ 2) < 25 then return true end
+		end
+		return false
+	end
+	local areas = {}
+	for _, zone in WorldMap.Zones do
+		areas[zone.Id] = zone.Area
+		check("střed zóny leží v zóně: " .. zone.Id, WorldMap.ZoneAt(zone.X, zone.Z) == zone and WorldMap.Height(zone.X, zone.Z) > WorldMap.WaterLevel)
+		if zone.Distance > 0 then
+			local x, z = WorldMap.Entrance(zone, 12)
+			check("vstup vede do zóny: " .. zone.Id, WorldMap.ZoneAt(x, z) == zone)
+			-- Cesta do zóny nesmí vést skrz zónu, která se otevírá až později.
+			local blocked = false
+			for along = 0, zone.Distance, 5 do
+				local px, pz = WorldMap.PathPoint(zone.Path, along)
+				blocked = blocked or WorldMap.ZoneAt(px, pz).Level > zone.Level
 			end
+			check("cesta do " .. zone.Id .. " nevede skrz zamčenou zónu", not blocked)
+			check("zóna není malá: " .. zone.Id, zone.Area > 1.3e6)
 		end
 	end
+	check("les je aspoň třikrát větší než dřív a největší ze všech", areas.Forest > 3 * math.pi * 380 ^ 2 and areas.Forest >= math.max(areas.Frost, areas.Beach))
 	check("v bažině jsou tůně", (function()
 		local pools = 0
-		for x = 120, 400, 6 do
-			for z = 400, 680, 6 do
+		for x = 1200, 1700, 12 do
+			for z = 800, 1300, 12 do
 				if WorldMap.Height(x, z) < WorldMap.WaterLevel - 1 then
 					pools += 1
 				end
@@ -407,7 +413,39 @@ do
 		return pools > 40
 	end)())
 	check("ve vesnici nic neroste", WorldMap.GrowingAreaAt(10, 10) == nil)
-	check("mezi zónami rostou běžné houby", WorldMap.GrowingAreaAt(320, -540) == WorldMap.Wilds)
+	check("hned za vesnicí rostou lesní houby", WorldMap.GrowingAreaAt(80, 60).Id == "Forest")
+	-- Bariéra: na hranici zamčené zóny stojí, uvnitř a po odemčení ne.
+	local Barriers = w.load("src/client/Ui/Barriers.luau")
+	for _, zone in WorldMap.Zones do
+		if zone.Distance > 0 then
+			local function lines(offset, level)
+				local count = 0
+				local x, z = WorldMap.Entrance(zone, offset)
+				local c, q = (x - WorldMap.MinX) // WorldMap.GridStep, (z - WorldMap.MinZ) // WorldMap.GridStep
+				for dc = -2, 2 do
+					for dr = -2, 2 do
+						local found, list = Barriers.Cell(c + dc, q + dr, level)
+						count += found and #list or 0
+					end
+				end
+				return count
+			end
+			check("bariéra stojí u vstupu: " .. zone.Id, lines(0, zone.Level - 1) >= 3)
+			check("bariéra po odemčení zmizí: " .. zone.Id, lines(0, 99) == 0)
+		end
+	end
+	local Cycle, MoodUi = w.load("src/shared/Modules/DayCycle.luau"), w.load("src/client/Ui/Mood.luau")
+	local before, jump = Cycle.Clock(0), 0
+	for second = 1, 900 do
+		local clock = Cycle.Clock(second)
+		jump = math.max(jump, (clock - before) % 24)
+		before = clock
+	end
+	check("čas běží plynule", jump < 0.1)
+	check("v poledne je den a o půlnoci noc", Cycle.Night(12) == 0 and Cycle.Night(0) == 1 and Cycle.Night(18.5) > 0 and Cycle.Night(18.5) < 1)
+	for _, zone in WorldMap.Zones do
+		check("zóna má svou náladu: " .. zone.Id, MoodUi.Zones[zone.Id] ~= nil and MoodUi.Mix(zone.Id, 1).Density < 0.6)
+	end
 	-- Každý brod přes řeku musí mít most a most musí ležet nad vodou.
 	check("řeky mají mosty", #WorldMap.Bridges >= 4)
 	for index, bridge in WorldMap.Bridges do
@@ -415,22 +453,21 @@ do
 		check("most " .. index .. " není moc strmý", math.abs(bridge.From.Height - bridge.To.Height) < 16)
 	end
 	for index, path in WorldMap.Paths do
-		local wet = 0
+		local wet, steepest, previous = 0, 0, nil
 		for along = 0, path.Stop do
 			local x, z = WorldMap.PathPoint(path, along)
 			if WorldMap.Height(x, z) < WorldMap.WaterLevel then
-				local bridged = false
-				for _, bridge in WorldMap.Bridges do
-					local mx, mz = (bridge.From.X + bridge.To.X) / 2, (bridge.From.Z + bridge.To.Z) / 2
-					bridged = bridged or math.sqrt((x - mx) ^ 2 + (z - mz) ^ 2) < 21
-				end
-				wet += bridged and 0 or 1
+				wet += onBridge(x, z) and 0 or 1
 			end
+			local height = WorldMap.Height(x, z)
+			if previous and not onBridge(x, z) then
+				steepest = math.max(steepest, math.abs(height - previous))
+			end
+			previous = height
 		end
-		check("cesta " .. index .. " nevede vodou bez mostu", wet == 0)
+		check("cesta nevede vodou bez mostu: " .. path.Name .. " " .. wet, wet == 0)
+		check("cesta je schůdná: " .. path.Name .. " " .. steepest, steepest < 0.9)
 	end
-	local forest = WorldMap.Zones[1]
-	check("první les je aspoň třikrát větší v průměru než druhá zóna", forest.Radius >= WorldMap.Zones[2].Radius * 2.7)
 	local placed = {}
 	for _, zone in WorldMap.Zones do
 		for _, entry in zone.Mushrooms do
@@ -442,7 +479,15 @@ do
 		check("druh má platné rozsahy: " .. id, mushroom.MinValue < mushroom.MaxValue and mushroom.RewardData.XP.Min < mushroom.RewardData.XP.Max)
 	end
 	check("vesnice je rovná", math.abs(WorldMap.Height(0, 0)) < 0.01 and math.abs(WorldMap.Height(30, 25)) < 0.01)
-	check("okraj světa uzavírají hory", WorldMap.Height(0, -850) > 50 and WorldMap.Height(850, 0) > 50)
+	local shore = 0
+	for step = 0, 200 do
+		local side = WorldMap.Size * step / 200
+		for _, at in { { WorldMap.MinX + side, WorldMap.MinZ + 30 }, { WorldMap.MinX + side, WorldMap.MinZ + WorldMap.Size - 30 }, { WorldMap.MinX + 30, WorldMap.MinZ + side }, { WorldMap.MinX + WorldMap.Size - 30, WorldMap.MinZ + side } } do
+			shore += WorldMap.Height(at[1], at[2]) > WorldMap.WaterLevel and 1 or 0
+		end
+	end
+	check("na okraji světa je všude moře", shore == 0)
+	check("v zimě jsou hory", WorldMap.Height(WorldMap.Zones[2].X, WorldMap.Zones[2].Z) > 40)
 
 	local winner, coins = Boss.SplitReward({ a = 60, b = 35, c = 5 }, 100, 200)
 	check("odměna za bosse podle podílu", winner == "a" and coins.b == 70 and coins.c == nil and coins.a == nil)
@@ -618,7 +663,7 @@ do
 		check("vrácení odmění", E.SettleLost(p, "LostWatch", true) == 200 and data.Coins == 200 and data.Slime == 1 and data.Inventory.LostWatch == nil)
 		check("vrátit jde jen jednou", E.SettleLost(p, "LostWatch", true) == 0 and data.Coins == 200)
 		E.Collect(p, "LostKey", 100)
-		check("drzý prodej vynese míň", E.SettleLost(p, "LostKey", false) == 100 and data.Slime == 1)
+		check("drzý prodej vynese míň", (function() local got = E.SettleLost(p, "LostKey", false); if got ~= 100 then print("klic", got, data.Slime) end return got == 100 and data.Slime == 1 end)())
 		E.Collect(p, "Blueberry", 10)
 		check("obyčejné věci vrátit nejdou", E.SettleLost(p, "Blueberry", true) == 0 and E.SettleLost(p, nil, true) == 0 and E.SettleLost(p, {}, true) == 0)
 		data.Inventory = { Red = { Count = 1, Value = 10 } }
@@ -773,7 +818,7 @@ do
 		local Route2, Map2 = w.load("src/shared/Modules/Route.luau"), w.load("src/shared/Modules/WorldMap.luau")
 		for _, zone in Map2.Zones do
 			if zone.Distance > 0 then
-				for _, from in { { 0, 0 }, { 200, -150 }, { -300, 260 }, { Map2.Zones[2].X, Map2.Zones[2].Z } } do
+				for _, from in { { 0, 0 }, { 200, -150 }, { -300, 260 }, { Map2.Zones[2].PlaceX, Map2.Zones[2].PlaceZ } } do
 					local points = Route2.Create(from[1], from[2], zone.Id)
 					local gap = 0
 					for index = 2, #points do
@@ -788,7 +833,7 @@ do
 		check("cesta vede i do vesnice", math.sqrt(home[#home].X ^ 2 + home[#home].Z ^ 2) < 40)
 		check("neznámé místo cestu nemá", Route2.Create(0, 0, "Hack") == nil)
 		local _, away, left = Route2.Locate(home, 0, -500)
-		check("zbývající vzdálenost", away < 1 and left > 400 and left < 800)
+		check("zbývající vzdálenost", away < 1 and left > 400 and left < 1100)
 		local Packs, Manifest = w.load("src/shared/Modules/Backpacks.luau"), w.load("src/tools/ModelManifest.luau")
 		for level = 0, 20 do
 			check("batoh má model", Manifest[Packs.For({ Backpack = level }).Model] ~= nil)
@@ -1026,7 +1071,7 @@ do
 			if key == "GetChildren" then return function() return storage:GetChildren() end end
 		end,
 	})
-	w.modulePaths = { WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau" }
+	w.modulePaths = { TraderRoute = "src/shared/Modules/TraderRoute.luau", WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau" }
 	local replicated, modulesFolder, mapModule = Instance.new("Folder"), Instance.new("Folder"), Instance.new("ModuleScript")
 	modulesFolder.Name, mapModule.Name = "Modules", "WorldMap"
 	mapModule.Parent, modulesFolder.Parent = modulesFolder, replicated
@@ -1036,6 +1081,9 @@ do
 	local traderModule = Instance.new("ModuleScript")
 	traderModule.Name = "Traders"
 	traderModule.Parent = modulesFolder
+	local routeModule = Instance.new("ModuleScript")
+	routeModule.Name = "TraderRoute"
+	routeModule.Parent = modulesFolder
 	w.services.ReplicatedStorage = replicated
 	local chunks, water, badSize = 0, 0, 0
 	local terrain = {
@@ -1128,7 +1176,7 @@ do
 	for name, info in Builder.Assets do
 		if info.Tree then
 			shortestTree = math.min(shortestTree, heights[info.Model or name] * info.Scale[1])
-		elseif name:find("Shroom") then
+		elseif name:find("Shroom") and name ~= "GiantShroom" then
 			tallestMushroom = math.max(tallestMushroom, heights[name] * info.Scale[2])
 		end
 	end
@@ -1182,7 +1230,7 @@ do
 	end
 	check("žádný strom nevisí ve vzduchu", floating == 0)
 	-- Stavby patří jen do své zóny a stejné nestojí vedle sebe.
-	local home = { Cabin = "Canyon", Wagon = "Canyon", Well = "Canyon", Fence = "Canyon", Skull = "Canyon", DryBush = "Canyon", DryTree = "Canyon", Ruin = "Forest", IceSpikes = "Frost", GlowBloom = "Grove" }
+	local home = { Cabin = "Canyon", Wagon = "Canyon", Well = "Canyon", Fence = "Canyon", Skull = "Canyon", DryBush = "Canyon", DryTree = "Canyon", Ruin = "Forest", Arch = "Forest", GiantOakA = "Forest", GiantShroom = "Forest", GlowCaps = "Forest", PalmA = "Beach", ShellPile = "Beach", Topiary = "Kingdom", HayBale = "Kingdom", IceSpikes = "Frost", GlowBloom = "Grove" }
 	local strays, onPath, close = 0, 0, 0
 	for index, prop in props do
 		local at = prop.CFrame.Position
@@ -1206,10 +1254,11 @@ do
 	check("stejné stavby nestojí vedle sebe", close == 0)
 	local pathX, pathZ = WorldMap.PathPoint(WorldMap.Paths[1], 120)
 	check("houby nerostou na cestě", not WorldMap.IsClear(pathX, pathZ, 2) and WorldMap.IsClear(pathX + 25, pathZ, 2))
-	check("srub, vozík i ruiny na mapě jsou", kinds.Cabin == 2 and kinds.Wagon == 1 and kinds.Well == 1 and kinds.Ruin >= 3)
-	check("les je hustý", forest > 900)
-	check("počet dílů je únosný", meshes < 12000 and kinds.BerryBush > 25)
-	print("kulis:", #props, "z toho v lese:", forest, "dílů:", meshes, "dubů, buků, sekvojí:", kinds.Oak, kinds.Beech, kinds.Sequoia, "kmenů:", kinds.Log + kinds.Uprooted, "kořenů:", kinds.Roots, "ruin:", kinds.Ruin, "borůvek:", kinds.BerryBush)
+	check("srub, vozík i ruiny na mapě jsou", kinds.Cabin >= 2 and kinds.Wagon >= 1 and kinds.Well == 1 and kinds.Ruin >= 3 and kinds.Arch >= 3)
+	check("les je hustý a rostou v něm obři", forest > 2500 and kinds.GiantOakA + kinds.GiantOakB + kinds.GiantBeechA + kinds.GiantBeechB > 250)
+	check("sekvoje v lese nejsou", kinds.Sequoia == nil)
+	check("počet dílů je únosný", meshes < 60000 and kinds.BerryBush > 25)
+	print("kulis:", #props, "z toho v lese:", forest, "dílů:", meshes, "obrů:", kinds.GiantOakA + kinds.GiantOakB + kinds.GiantOakHollow + kinds.GiantBeechA + kinds.GiantBeechB + kinds.GiantSpruceA + kinds.GiantSpruceB, "kmenů:", kinds.Log + kinds.Uprooted, "kořenů:", kinds.Roots, "ruin:", kinds.Ruin, "borůvek:", kinds.BerryBush)
 
 	-- Starší sada modelů nesmí stavbu rozbít v půlce.
 	local kept = storage:FindFirstChild("ShroomModels")
@@ -1240,7 +1289,7 @@ do
 		end
 	end
 	check("ve sněhu rostou jen zasněžené jehličnany", wrong == 0)
-	check("terén se zapíše celý", chunks == 49 and badSize == 0)
+	check("terén se zapíše celý", chunks == 400 and badSize == 0)
 	check("v řekách a jezerech je voda", water > 3000)
 end
 

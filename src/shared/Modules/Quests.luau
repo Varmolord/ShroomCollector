@@ -16,11 +16,13 @@ Quests.Story = {
 	{ Kind = "Collect", Target = "Snowcap", Goal = 15, Level = 3, Text = "Follow the path to Frost Ridge. The Snowcaps there taste like winter." },
 	{ Kind = "Discover", Goal = 8, Level = 4, Text = "I have stood here for three hundred years and still haven't seen everything. Fill your ShroomDex for me." },
 	{ Kind = "Collect", Target = "Cactus", Goal = 25, Level = 6, Text = "Mushrooms with spikes? In a desert? You have to bring me some, I won't believe it otherwise." },
+	{ Kind = "Collect", Target = "Shell", Goal = 20, Level = 8, Text = "I have never seen the sea. A stump does not travel much. Bring me Shell shrooms, I want to hear the waves." },
 	{ Kind = "Collect", Target = "Crystal", Goal = 25, Level = 10, Text = "Rainbow Grove glows at night. I can see it from here. Bring me a little of that light." },
 	{ Kind = "Collect", Target = "Toxic", Goal = 25, Level = 15, Text = "Careful with these. Do not lick your fingers." },
-	{ Kind = "Boss", Target = "King", Goal = 3, Level = 16, Text = "The King shrooms think they rule this land. Somebody should tell them otherwise." },
+	{ Kind = "Boss", Target = "Witch", Goal = 1, Level = 17, Text = "Something cackles in the swamp at night and I cannot sleep. Would you have a word with the Witch shroom?" },
 	{ Kind = "Collect", Target = "Blossom", Goal = 30, Level = 20, Text = "When I was a sapling, the hills were pink every spring. Bring me something to remember it by." },
-	{ Kind = "Collect", Target = "Lava", Goal = 30, Level = 26, Text = "I don't like fire. You understand why. But I do need Lava shrooms, so off you go." },
+	{ Kind = "Boss", Target = "King", Goal = 2, Level = 24, Text = "The King shrooms think they rule everything, not just their kingdom. Somebody should tell them otherwise." },
+	{ Kind = "Collect", Target = "Lava", Goal = 30, Level = 28, Text = "I don't like fire. You understand why. But I do need Lava shrooms, so off you go." },
 	{ Kind = "Collect", Target = "Star", Goal = 30, Level = 33, Text = "They say the Star shrooms fell from the sky. This is the last thing I'll ask of you. Well, almost." },
 }
 

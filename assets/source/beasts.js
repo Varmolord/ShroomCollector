@@ -1,0 +1,29 @@
+// Zvířata. Těla jsou hladké trubice podle křivky, ne slepené koule. Čelem k +Z.
+import { T, seed, mesh, at, G, ico, box, cyl, limb } from './lib.js';
+export const J = (name, ...c) => { const g = G(...c); g.userData.joint = name; return g; };
+export const sc = (m, x, y, z) => { m.scale.set(x, y, z); return m; };
+const C = Math.cos, S = Math.sin, PI = Math.PI, V = (...a) => new T.Vector3(...a);
+// P = [x, y, z, poloměr do stran, poloměr na výšku]
+export function tube(P, seg, c, o) {
+  const rings = P.map((p, i) => { const a = V(...P[Math.max(0, i - 1)].slice(0, 3)), b = V(...P[Math.min(P.length - 1, i + 1)].slice(0, 3)), d = b.sub(a).normalize(); let side = V(0, 1, 0).cross(d); if (side.length() < .05) side = V(1, 0, 0); side.normalize(); const up = d.clone().cross(side).normalize(); return Array.from({ length: seg }, (_, k) => { const t = k / seg * 2 * PI + (i % 2) * PI / seg * 0; return V(p[0], p[1], p[2]).addScaledVector(side, C(t) * p[3]).addScaledVector(up, S(t) * (p[4] ?? p[3])); }); });
+  const v = [], tri = (a, b, q) => v.push(...a.toArray(), ...b.toArray(), ...q.toArray());
+  for (let i = 0; i < rings.length - 1; i++) for (let k = 0; k < seg; k++) { const a = rings[i][k], b = rings[i][(k + 1) % seg], q = rings[i + 1][k], w = rings[i + 1][(k + 1) % seg]; tri(a, b, w); tri(a, w, q); }
+  for (const [r, p, f] of [[rings[0], P[0], 1], [rings.at(-1), P.at(-1), 0]]) { const m = V(...p.slice(0, 3)); for (let k = 0; k < seg; k++) f ? tri(m, r[(k + 1) % seg], r[k]) : tri(m, r[k], r[(k + 1) % seg]); }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); return mesh(g, c, o); }
+export const cone = (r, h, n, c, o) => mesh(new T.ConeGeometry(r, h, n), c, o);
+
+export function squirrel2() { seed(801); const F = '#c8652c', F2 = '#a94e20', CR = '#f8e6c8', D = '#2b2020', g = G();
+  g.add(J('Rump', tube([[0, 1.45, -1.5, .12], [0, 1.5, -1.35, .55, .5], [0, 1.55, -.9, .86, .82], [0, 1.6, -.3, .82, .78], [0, 1.55, .2, .7, .66], [0, 1.5, .45, .45]], 9, F), tube([[0, 1.1, -1.2, .2, .15], [0, 1.02, -.7, .62, .4], [0, 1.05, 0, .56, .38], [0, 1.15, .35, .3]], 8, CR), tube([[0, 2, -1.25, .12, .1], [0, 2.3, -.7, .24, .12], [0, 2.3, 0, .2, .12], [0, 2.15, .3, .08]], 6, F2)));
+  g.add(J('Chest', tube([[0, 1.5, -.25, .5], [0, 1.52, .15, .7, .68], [0, 1.55, .65, .68, .66], [0, 1.75, 1.05, .5, .5], [0, 2, 1.25, .36]], 9, F), tube([[0, 1.05, .1, .3, .2], [0, 1.05, .6, .54, .4], [0, 1.35, 1.08, .42, .36], [0, 1.7, 1.42, .2]], 8, CR)));
+  const h = G(tube([[0, 2.2, .8, .3], [0, 2.38, 1.1, .64, .6], [0, 2.4, 1.5, .66, .58], [0, 2.24, 1.95, .42, .36], [0, 2.12, 2.25, .22, .2], [0, 2.1, 2.36, .08]], 9, F), tube([[0, 2.02, 1.3, .35, .2], [0, 1.98, 1.75, .4, .24], [0, 1.98, 2.15, .24, .16], [0, 2.02, 2.32, .1]], 8, CR), at(sc(ico(.13, D, 0, 1), 1.2, .8, .8), 0, 2.2, 2.38), at(box(.15, .24, .07, '#fffaf0', 0), 0, 1.78, 2.2));
+  for (const d of [-1, 1]) { h.add(at(sc(ico(.3, CR, .02, 1), .8, .85, 1), d * .36, 2.08, 1.72), at(sc(ico(.23, D, 0, 2), .6, 1, 1), d * .5, 2.5, 1.68), at(ico(.07, '#ffffff', 0, 1, { emissive: '#ffffff', emissiveIntensity: .5 }), d * .6, 2.6, 1.78), limb([d * .28, 2.76, 1.86], [d * .62, 2.86, 1.5], .07, .05, F2, 4, 0)); for (let i = 0; i < 2; i++) h.add(limb([d * .3, 2.08 - i * .07, 2.05], [d * .95, 2.2 - i * .22, 1.95], .018, .008, '#fff6e2', 3, 0));
+    h.add(J(d > 0 ? 'EarR' : 'EarL', at(sc(cone(.3, .85, 6, F), 1, 1, .55), d * .4, 3.14, 1.02, -.12, 0, d * -.2), at(sc(cone(.17, .55, 5, '#f0a98a'), 1, 1, .4), d * .39, 3.08, 1.13, -.12, 0, d * -.2), at(cone(.09, .5, 4, F2), d * .5, 3.68, .95, -.1, 0, d * -.25), at(cone(.07, .38, 4, F2), d * .4, 3.62, .9, -.35, 0, 0))); }
+  // přilba z čepičky žaludu
+  h.add(at(sc(ico(.56, '#8a5a34', .05, 1), 1, .55, 1), 0, 2.9, 1.25, .1), limb([0, 3.1, 1.2], [.06, 3.42, 1.1], .07, .05, '#6b4226', 5, 0)); g.add(J('Head', h));
+  for (const d of [-1, 1]) { const k = d > 0 ? 'R' : 'L';
+    g.add(J('Arm' + k, tube([[d * .42, 1.6, .75, .2], [d * .5, 1.3, .72, .3, .32], [d * .5, .9, .6, .2], [d * .48, .7, .55, .16]], 7, F)), J('Paw' + k, tube([[d * .48, .82, .55, .15], [d * .47, .5, .68, .15], [d * .46, .2, .8, .13]], 6, F2), at(sc(ico(.2, F2, .02, 1), .9, .6, 1.3), d * .46, .13, .92)));
+    g.add(J('Thigh' + k, at(sc(ico(.72, F, .03, 2), .55, 1, .95), d * .66, 1.15, -.75, -.25), tube([[d * .7, .95, -.55, .26], [d * .7, .62, -.4, .22], [d * .68, .5, -.38, .14]], 7, F)), J('Shin' + k, tube([[d * .69, .62, -.4, .17], [d * .68, .42, -.75, .14], [d * .68, .22, -1.02, .13]], 6, F2), at(sc(ico(.22, F2, .02, 1), .85, .5, 2.2), d * .68, .12, -.68))); }
+  // ocas ze šesti článků, každý se kýve zvlášť
+  const P = [[0, 1.75, -1.3], [0, 1.85, -1.95], [0, 2.45, -2.6], [0, 3.35, -2.85], [0, 4.25, -2.6], [0, 4.8, -1.95], [0, 4.75, -1.25]], W = [.28, .62, .9, 1, .92, .68, .12];
+  for (let i = 0; i < 6; i++) { const a = P[i], b = P[i + 1], q = (t, w) => [0, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, w * .82, w]; const t = G(tube([q(-.22, W[i] * .55), q(.05, W[i] * .98), q(.5, (W[i] + W[i + 1]) / 2 * 1.04), q(.95, W[i + 1] * .98), q(1.2, W[i + 1] * .55)], 8, ['#b8571f', '#c05d25', F, '#d27235', '#df8a48', '#eba566'][i])); const n = V(0, b[2] - a[2], -(b[1] - a[1])).normalize(); if (i < 5) for (const [s, u] of [[-.3, .2], [.3, .45], [0, .75]]) { const w = W[i] + (W[i + 1] - W[i]) * u, c = cone(.2, .55, 4, ['#c05d25', F, '#d27235', '#df8a48', '#eba566'][i]); c.position.set(s * w * 1.6, a[1] + (b[1] - a[1]) * u + n.y * w * .9, a[2] + (b[2] - a[2]) * u + n.z * w * .9); c.quaternion.setFromUnitVectors(V(0, 1, 0), V(s * .8, n.y * .7 + (b[1] - a[1]) * .5, n.z * .7 + (b[2] - a[2]) * .5).normalize()); t.add(c); } if (i > 4) t.add(tube([[0, 4.8, -1.75, .56, .62], [0, 4.77, -1.35, .42, .46], [0, 4.68, -.95, .08]], 8, CR)); g.add(J('Tail' + i, t)); }
+  g.add(J('Nut', at(sc(ico(.3, '#b9793f', .02, 1), 1, 1.25, 1), 0, 0, 0), at(sc(ico(.33, '#6b4a30', .03, 1), 1, .5, 1), 0, .25, 0))); return g; }

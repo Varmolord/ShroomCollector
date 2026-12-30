@@ -502,12 +502,12 @@ species("Crystal", "Red", "Crystal shroom", 10, "Rare", 3, { 120, 300 }, { 50, 8
 species("Bog", "Red", "Bog shroom", 15, "Uncommon", 2, { 160, 320 }, { 70, 100 }, rgb(98, 84, 48), rgb(150, 150, 104), { CapMaterial = M.Mud })
 species("Toxic", "Red", "Toxic shroom", 15, "Rare", 3, { 240, 480 }, { 95, 135 }, rgb(170, 240, 40), rgb(92, 72, 120), { CapMaterial = M.Neon, Glow = 12 })
 species("Blossom", "Red", "Blossom shroom", 20, "Rare", 3, { 350, 700 }, { 130, 190 }, rgb(248, 168, 200), rgb(255, 238, 242))
-species("Ash", "Red", "Ash shroom", 26, "Rare", 3, { 500, 900 }, { 180, 250 }, rgb(74, 72, 78), rgb(150, 146, 150), { CapMaterial = M.Slate })
-species("Lava", "Red", "Lava shroom", 26, "Epic", 4, { 700, 1400 }, { 230, 320 }, rgb(255, 96, 24), rgb(58, 46, 48), { CapMaterial = M.Neon, Glow = 14 })
+species("Ash", "Red", "Ash shroom", 28, "Rare", 3, { 500, 900 }, { 180, 250 }, rgb(74, 72, 78), rgb(150, 146, 150), { CapMaterial = M.Slate })
+species("Lava", "Red", "Lava shroom", 28, "Epic", 4, { 700, 1400 }, { 230, 320 }, rgb(255, 96, 24), rgb(58, 46, 48), { CapMaterial = M.Neon, Glow = 14 })
 species("Void", "Red", "Void shroom", 33, "Epic", 4, { 1000, 1900 }, { 300, 420 }, rgb(44, 28, 78), rgb(128, 104, 190), { CapMaterial = M.Glass })
 species("Star", "Red", "Star shroom", 33, "Legendary", 5, { 1500, 2800 }, { 400, 560 }, rgb(150, 170, 255), rgb(240, 240, 255), { CapMaterial = M.Neon, Glow = 16 })
 species("Golden", "Sun", "Golden shroom", 1, "Legendary", 6, { 300, 600 }, { 80, 120 }, rgb(255, 196, 40), rgb(255, 232, 160), { Abilities = { "Touchable", "Clickable" }, CapMaterial = M.Foil, Glow = 16 })
-species("King", "Click", "King shroom", 15, "Legendary", 5, { 2500, 6000 }, { 400, 700 }, rgb(122, 44, 160), rgb(236, 214, 160), { MinHP = 400, MaxHP = 1200, MinSize = 4, MaxSize = 6 })
+species("King", "Click", "King shroom", 24, "Legendary", 5, { 2500, 6000 }, { 400, 700 }, rgb(122, 44, 160), rgb(236, 214, 160), { MinHP = 400, MaxHP = 1200, MinSize = 4, MaxSize = 6 })
 
 -- Druhá vlna: dva druhy do každé zóny a dva bossové.
 species("Honey", "Red", "Honey shroom", 1, "Common", 1, { 6, 18 }, { 5, 8 }, rgb(232, 165, 58), rgb(243, 223, 178))
@@ -518,15 +518,24 @@ species("Dune", "Red", "Dune shroom", 6, "Uncommon", 2, { 80, 170 }, { 28, 44 },
 species("Fossil", "Red", "Fossil shroom", 7, "Rare", 3, { 150, 380 }, { 40, 60 }, rgb(196, 154, 108), rgb(203, 184, 148))
 species("Candy", "Red", "Candy shroom", 10, "Uncommon", 2, { 140, 320 }, { 50, 76 }, rgb(255, 111, 168), rgb(255, 255, 255))
 species("Lantern", "Red", "Lantern shroom", 11, "Epic", 4, { 350, 800 }, { 90, 130 }, rgb(255, 184, 77), rgb(106, 74, 138), { Glow = 18 })
-species("Jelly", "Red", "Jelly shroom", 15, "Rare", 3, { 260, 560 }, { 98, 138 }, rgb(111, 214, 192), rgb(63, 168, 148))
+species("Jelly", "Red", "Jelly shroom", 8, "Rare", 3, { 130, 300 }, { 45, 68 }, rgb(111, 214, 192), rgb(63, 168, 148))
 species("Eyeball", "Red", "Eyeball shroom", 16, "Epic", 4, { 500, 1100 }, { 140, 200 }, rgb(224, 69, 47), rgb(111, 138, 74))
 species("Heart", "Red", "Heart shroom", 20, "Rare", 3, { 400, 820 }, { 135, 195 }, rgb(238, 74, 120), rgb(255, 240, 244))
 species("Butterfly", "Red", "Butterfly shroom", 21, "Epic", 4, { 700, 1500 }, { 190, 270 }, rgb(255, 154, 208), rgb(251, 233, 243))
-species("Obsidian", "Red", "Obsidian shroom", 26, "Rare", 3, { 550, 1000 }, { 185, 255 }, rgb(74, 64, 104), rgb(58, 52, 70))
+species("Obsidian", "Red", "Obsidian shroom", 28, "Rare", 3, { 550, 1000 }, { 185, 255 }, rgb(74, 64, 104), rgb(58, 52, 70))
 species("Phoenix", "Red", "Phoenix shroom", 28, "Legendary", 5, { 1800, 3600 }, { 380, 540 }, rgb(255, 122, 30), rgb(255, 217, 160), { Glow = 16 })
 species("Moon", "Red", "Moon shroom", 33, "Epic", 4, { 1100, 2100 }, { 310, 430 }, rgb(255, 233, 168), rgb(201, 194, 236), { Glow = 12 })
 species("Planet", "Red", "Planet shroom", 35, "Legendary", 5, { 2600, 4800 }, { 520, 740 }, rgb(232, 138, 90), rgb(138, 127, 208), { Glow = 12 })
 species("Yeti", "Click", "Yeti shroom", 5, "Epic", 4, { 700, 2200 }, { 120, 220 }, rgb(79, 154, 214), rgb(244, 249, 252), { MinHP = 120, MaxHP = 420, MinSize = 3, MaxSize = 5 })
 species("Witch", "Click", "Witch shroom", 17, "Legendary", 5, { 3000, 7000 }, { 450, 760 }, rgb(61, 42, 92), rgb(154, 184, 106), { MinHP = 500, MaxHP = 1400, MinSize = 4, MaxSize = 6 })
+
+-- Pláž a království.
+species("Coral", "Red", "Coral shroom", 8, "Uncommon", 2, { 90, 200 }, { 34, 54 }, rgb(255, 127, 138), rgb(255, 217, 194))
+species("Shell", "Red", "Shell shroom", 8, "Uncommon", 2, { 100, 230 }, { 36, 56 }, rgb(255, 158, 138), rgb(255, 241, 221))
+species("Coconut", "Red", "Coconut shroom", 9, "Rare", 3, { 150, 340 }, { 46, 70 }, rgb(122, 79, 48), rgb(201, 168, 120))
+species("Pearl", "Red", "Pearl shroom", 9, "Epic", 4, { 320, 760 }, { 85, 125 }, rgb(255, 246, 251), rgb(127, 134, 200), { Glow = 10 })
+species("Squire", "Red", "Squire shroom", 24, "Rare", 3, { 440, 860 }, { 160, 225 }, rgb(185, 193, 207), rgb(241, 226, 196))
+species("Tower", "Red", "Tower shroom", 24, "Rare", 3, { 480, 940 }, { 165, 235 }, rgb(122, 44, 160), rgb(201, 194, 180))
+species("Jewel", "Red", "Jewel shroom", 25, "Legendary", 5, { 1400, 2900 }, { 320, 460 }, rgb(255, 95, 168), rgb(255, 198, 46), { Glow = 14 })
 
 return Mushrooms

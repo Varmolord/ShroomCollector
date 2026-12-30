@@ -25,12 +25,23 @@ Traders.List = {
 local home = {} -- [zóna][houba] = true
 for _, zone in ipairs(WorldMap.Zones) do
 	home[zone.Id] = {}
-	for _, entry in ipairs(zone.Mushrooms) do
-		home[zone.Id][entry.id] = true
+	if not zone.NoTrader then
+		for _, entry in ipairs(zone.Mushrooms) do
+			home[zone.Id][entry.id] = true
+		end
 	end
 end
-for _, entry in ipairs(WorldMap.Wilds.Mushrooms) do
-	home[Traders.Village][entry.id] = true
+-- Co roste jen v zónách, které ještě nemají svůj trh, vykoupí za plnou cenu Porcini.
+for _, zone in ipairs(WorldMap.Zones) do
+	for _, entry in ipairs(zone.Mushrooms) do
+		local sold = false
+		for _, list in pairs(home) do
+			sold = sold or list[entry.id]
+		end
+		if not sold then
+			home[Traders.Village][entry.id] = true
+		end
+	end
 end
 
 function Traders.ZoneName(zoneId)

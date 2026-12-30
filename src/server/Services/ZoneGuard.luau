@@ -22,12 +22,11 @@ function ZoneGuard.Run()
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			if data and root then
 				local position = root.Position
-				local zone = WorldMap.ZoneNear(position.X, position.Z, 0)
-				if not zone or data.Level >= zone.Level then
+				local zone = WorldMap.ZoneAt(position.X, position.Z)
+				if data.Level >= zone.Level then
 					lastSafe[player] = character:GetPivot()
 				else
-					local depth = zone.Radius - Vector3.new(position.X - zone.X, 0, position.Z - zone.Z).Magnitude
-					if depth > TOLERANCE then
+					if WorldMap.IsInside(position.X, position.Z, zone, TOLERANCE) then
 						character:PivotTo(lastSafe[player] or VILLAGE)
 						Economy.MeetsZone(player, zone) -- ukáže, od jakého levelu se zóna otevře
 					end
