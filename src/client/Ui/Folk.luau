@@ -15,7 +15,7 @@ local ACTIVE_DISTANCE = 110
 local GREET_DISTANCE = 20
 local GREET_SECONDS = 2.6
 local GREET_COOLDOWN = 22
-local PITCH = { Nettie = 1.45, Bram = 0.72, Mabel = 1.3 }
+local PITCH = { Finn = 1.18, Nettie = 1.45, Bram = 0.72, Mabel = 1.3 }
 
 local v, about, ease = Vector3.new, Puppet.About, Puppet.Ease
 local sin, cos, abs, max, pi = math.sin, math.cos, math.abs, math.max, math.pi
@@ -179,6 +179,18 @@ Acts.Mabel = { Head = 4.3, Rig = {
 	J.Tail = about(v(0, 0.9, -1), 0, sin(t * 1.6) * 0.45 + g * sin(t * 9) * 0.3, 0)
 	J.Head = about(v(0, 4.3, 0), 0.05, -0.18 * (1 - g), sin(t * 1.1) * 0.08)
 	return { y = 0, rz = sin(t * 1.1) * 0.035 }
+end }
+-- Finn: pohupuje prutem, občas prudce zasekne. Zdraví packou s rybou nad hlavou.
+Acts.Finn = { Head = 5.2, Rig = {
+	R = { Shoulder = v(1.1, 4, 0.2), Elbow = v(2.2, 3.4, 0.8), Hand = v(2.3, 4.1, 1.8), Pole = v(0.8, -1, 0.1) },
+	L = { Shoulder = v(-1.1, 4, 0.2), Elbow = v(-2.1, 2.9, 0.6), Hand = v(-2.2, 2.6, 1.9), Pole = v(-0.8, -1, 0.1) },
+}, Pose = function(J, t, g, bones)
+	local cycle = t % 8
+	local tug = ease(cycle, 5, 5.15) * (1 - ease(cycle, 5.5, 6.4)) * (1 - g)
+	hold(J, bones, "R", v(2.3, 4 + sin(t * 1.7) * 0.08 + tug * 0.7, 1.8 - tug * 0.5), sin(t * 1.7) * 0.05 - tug * 0.5, 0, 0)
+	arm(J, bones, "L", v(-2.2, 2.6 + sin(t * 1.3) * 0.06, 1.9):Lerp(v(-2.2, 5.4 + sin(t * 10) * 0.35, 1.2), g))
+	J.Head = about(v(0, 5.2, 0), -tug * 0.15, sin(t * 0.5) * 0.3 * (1 - g) * (1 - tug), sin(t * 0.9) * 0.05)
+	return { y = tug * 0.1 + g * abs(sin(t * 8)) * 0.25, rx = -tug * 0.12, rz = sin(t * 1.1) * 0.03 }
 end }
 Folk.Acts = Acts
 

@@ -5,7 +5,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local MushroomData = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("MushroomData"))
 local BossFx = require(script.Parent:WaitForChild("BossFx"))
+local FishingFx = require(script.Parent:WaitForChild("FishingFx"))
+local FishingGame = require(script.Parent:WaitForChild("FishingGame"))
 local Payout = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Payout"))
 local Creatures = require(script.Parent:WaitForChild("Creatures"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
@@ -82,6 +85,8 @@ function Effects.CreatePopups(gui)
 	end
 end
 
+local ENEMY_CHIPS = { Squirrel = Color3.fromRGB(200, 101, 44), Boar = Color3.fromRGB(111, 74, 53), Wolf = Color3.fromRGB(170, 196, 214), Crab = Color3.fromRGB(226, 85, 60), Toad = Color3.fromRGB(106, 142, 70) }
+
 local function floatText(position, text, color, size)
 	local anchor = Instance.new("Attachment")
 	anchor.Parent = workspace.Terrain
@@ -113,6 +118,45 @@ local function floatText(position, text, color, size)
 	end)
 end
 
+-- Zásah: pár barevných úlomků a rychlý kroužek na straně, kterou hráč vidí. Nic nesmí zakrýt cíl.
+local CHIPS = 6
+local function hitBurst(position, radius, color, crit)
+	local camera = workspace.CurrentCamera.CFrame
+	local toward = camera.Position - position
+	if toward.Magnitude > 120 or toward.Magnitude < 1 then
+		return position
+	end
+	local side = camera.RightVector * (math.random() - 0.5) * radius + camera.UpVector * (math.random() - 0.5) * radius * 0.8
+	local point = position + toward.Unit * radius + side
+	local function piece(size, tint, material)
+		local item = Instance.new("Part")
+		item.Size, item.Color, item.Material = size, tint, material
+		item.Anchored, item.CanCollide, item.CanQuery, item.CanTouch, item.CastShadow = true, false, false, false, false
+		item.Parent = workspace.Terrain
+		return item
+	end
+	local seconds = crit and 0.45 or 0.32
+	local info = TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	for index = 1, crit and CHIPS + 4 or CHIPS do
+		local size = 0.22 + math.random() * 0.24
+		local chip = piece(Vector3.new(size, size, size), index % 3 == 0 and Color3.fromRGB(255, 244, 214) or color, Enum.Material.SmoothPlastic)
+		local angle, reach = index * 2.4 + math.random(), (crit and 2.6 or 1.7) * (0.7 + math.random() * 0.5)
+		chip.CFrame = CFrame.new(point) * CFrame.Angles(angle, angle, 0)
+		TweenService:Create(chip, info, { CFrame = CFrame.new(point + (camera.RightVector * math.cos(angle) + camera.UpVector * math.sin(angle)) * reach) * CFrame.Angles(angle * 3, angle * 2, 1), Size = Vector3.new(0.04, 0.04, 0.04) }):Play()
+		task.delay(seconds, function()
+			chip:Destroy()
+		end)
+	end
+	local ring = piece(Vector3.new(0.05, 0.5, 0.5), crit and Theme.Gold or Color3.fromRGB(255, 250, 236), Enum.Material.Neon)
+	ring.Shape, ring.Transparency = Enum.PartType.Cylinder, 0.45
+	ring.CFrame = CFrame.lookAt(point, camera.Position) * CFrame.Angles(0, math.pi / 2, 0)
+	TweenService:Create(ring, info, { Size = Vector3.new(0.05, crit and 3 or 1.8, crit and 3 or 1.8), Transparency = 1 }):Play()
+	task.delay(seconds, function()
+		ring:Destroy()
+	end)
+	return point
+end
+
 -- Původní poloha dílů, aby se boss při rychlém klikání postupně neposouval.
 local restCFrames = setmetatable({}, { __mode = "k" })
 
@@ -136,13 +180,13 @@ function Effects.Play(kind, info)
 			shake(info.Model)
 		end
 		Sounds.At(info.Crit and "Crit" or "Hit", info.Model.PrimaryPart.Position, Sounds.Vary(0.12))
-		local sparks = info.Model.PrimaryPart:FindFirstChild("Click")
-		if sparks then
-			sparks:Emit(math.min(info.Damage, 15))
-		end
+		local area = info.Model.PrimaryPart
+		local data = MushroomData[info.Model:GetAttribute("MushroomId")]
+		local pearl = (info.Position - area.Position).Magnitude > 1
+		local point = hitBurst(info.Position, pearl and 1.4 or math.min(area.Size.X, area.Size.Y) * 0.45, pearl and Color3.fromRGB(255, 217, 238) or data and data.CapColor or Theme.Gold, info.Crit)
 		if info.By == Players.LocalPlayer then
 			floatText(
-				info.Position,
+				point - Vector3.new(0, 1.5, 0),
 				info.Crit and ("CRIT " .. info.Damage) or tostring(info.Damage),
 				info.Crit and Theme.Gold or Theme.White,
 				info.Crit and 34 or 26
@@ -151,9 +195,10 @@ function Effects.Play(kind, info)
 	elseif kind == "EnemyHit" then
 		Sounds.At(info.Crit and "Crit" or "Hit", info.Position, 1.25 * Sounds.Vary(0.1))
 		Sounds.At("Squirrel", info.Position, Sounds.Vary(0.1))
+		local point = hitBurst(info.Position, 1.6, ENEMY_CHIPS[info.Kind] or Color3.fromRGB(200, 170, 130), info.Crit)
 		if info.By == Players.LocalPlayer then
 			floatText(
-				info.Position,
+				point - Vector3.new(0, 1.5, 0),
 				info.Crit and ("CRIT " .. info.Damage) or tostring(info.Damage),
 				info.Crit and Theme.Gold or Theme.White,
 				info.Crit and 34 or 26
@@ -193,6 +238,15 @@ function Effects.Play(kind, info)
 		if Effects.Bosses then
 			Effects.Bosses.Warn(info)
 		end
+	elseif kind == "Fishing" then
+		FishingFx.Play(info)
+		FishingGame.Play(info)
+	elseif kind == "FishSold" then
+		local plan = Payout.Plan(info.Coins)
+		if info.By == Players.LocalPlayer and Effects.Hud then
+			Effects.Hud.StartSale(plan, info.Coins)
+		end
+		FishingFx.PayOut(plan, info.By)
 	elseif kind == "NewPack" then
 		Sounds.Play("PackNew")
 	elseif kind == "BossDown" then

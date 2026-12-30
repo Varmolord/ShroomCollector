@@ -24,11 +24,11 @@ return {
 		ThrowSpeed = 34,
 		ThrowHitRadius = 3.2,
 	},
-	-- Jeden nepřítel pro každý biom. Effect = houba, jejíž špatný efekt dá kousnutí. Hover = jak vysoko létá.
+	-- Jeden nepřítel pro každý biom. Effect = houba, jejíž špatný efekt dá kousnutí. Hover = jak vysoko létá, Scale = kolikrát je větší.
 	Boar = {
-		Name = "Grumpy Boar", Model = "FoeBoar", HP = 14, XP = 16, Zones = { Forest = true }, PeacefulBelow = 3,
-		Loot = "Acorn", LootCount = { 1, 3 }, SightRange = 30, LeashRange = 90, WanderSpeed = 6, ChaseSpeed = 17.5,
-		BiteRange = 5.5, BiteDamage = 8, BiteCooldown = 1.6,
+		Name = "Grumpy Boar", Model = "FoeBoar", Scale = 1.65, HP = 24, XP = 30, Zones = { Forest = true }, PeacefulBelow = 3,
+		Loot = "Acorn", LootCount = { 2, 4 }, SightRange = 32, LeashRange = 90, WanderSpeed = 6, ChaseSpeed = 18,
+		BiteRange = 7.5, BiteDamage = 13, BiteCooldown = 1.7,
 	},
 	Wolf = {
 		Name = "Frost Wolf", Model = "FoeWolf", HP = 18, XP = 30, Zones = { Frost = true }, PeacefulBelow = 0,

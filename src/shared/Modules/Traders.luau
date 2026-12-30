@@ -76,10 +76,13 @@ end
 
 -- Drobnosti, které animace teprve rozmisťuje. Bez ní leží všechny v počátku modelu, proto začínají neviditelné.
 local LOOSE = {}
-for name in ("Coin Puff Conf Tongue Tip Fly Snack Drop Petal Bouquet Spark Hammer FistR FistL Book Page Planet Star Cane Fresh Piece Ladle Bowl Cloth Steam Shine Shell Plume Scroll"):gmatch("%S+") do
+for name in ("Coin Puff Conf Tongue Tip Fly Snack Drop Petal Bouquet Spark Hammer FistR FistL Book Page Planet Star Cane Fresh Piece Ladle Bowl Cloth Steam Shine Shell Plume Scroll Nut"):gmatch("%S+") do
 	LOOSE[name] = true
 end
 function Traders.IsLoose(joint)
+	if joint == "Shell" then
+		return false -- Shelbyho ulita. Inčiny mušle mají číslo.
+	end
 	return joint ~= nil and LOOSE[(joint:gsub("%d+$", ""))] == true
 end
 

@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Auras = require(Modules:WaitForChild("Auras"))
+local Fishing = require(Modules:WaitForChild("Fishing"))
 local Gamepasses = require(Modules:WaitForChild("Gamepasses"))
 local Gear = require(Modules:WaitForChild("Gear"))
 local Items = require(Modules:WaitForChild("Items"))
@@ -108,6 +109,7 @@ function Economy.Snapshot(player)
 		Quest = data.Quests.Active,
 		Owned = data.Owned,
 		Slime = data.Slime,
+		Fish = data.Fish,
 	}
 end
 
@@ -285,18 +287,20 @@ local function refusal(data, kind, zoneId, sale)
 		return "Those are for " .. Quests.GiverOf(data.Quests.Active).Name .. "'s quest"
 	elseif not next(data.Inventory) then
 		return "Your backpack is empty. Go pick something in the forest"
+	elseif kind == "Fish" then
+		return "Finn only buys fish. Cast a line and bring him some"
 	elseif kind == "Goods" then
 		return "Shelby only buys fruit, berries and nuts"
 	elseif zoneId ~= Traders.Village then
 		return Traders.List[zoneId].Name .. " only buys mushrooms from " .. Traders.ZoneName(zoneId)
 	end
-	return "Mr. Porcini only buys mushrooms. Shelby the snail trades fruit and nuts"
+	return "Mr. Porcini only buys mushrooms. Shelby takes fruit and nuts, Finn takes fish"
 end
 
 -- kind: "Mushrooms" kupuje obchodník zóny zoneId (bez ní Mr. Porcini), "Goods" (ovoce, bobule, žaludy) šnek Shelby.
 function Economy.SellAll(player, kind, zoneId)
 	local data = PlayerData.Get(player)
-	if not data or (kind ~= "Mushrooms" and kind ~= "Goods") then
+	if not data or (kind ~= "Mushrooms" and kind ~= "Goods" and kind ~= "Fish") then
 		return 0
 	end
 	zoneId = Traders.List[zoneId] and zoneId or Traders.Village
@@ -312,8 +316,8 @@ function Economy.SellAll(player, kind, zoneId)
 	end
 	Economy.AddCoins(player, coins)
 	Economy.Emit(player, "Earn", nil, coins)
-	local unit = kind == "Mushrooms" and "mushroom" or "item"
-	Economy.Popup(player, "Sold " .. sale.Count .. " " .. unit .. (sale.Count == 1 and "" or "s") .. " for " .. coins .. " coins", "good")
+	local unit = kind == "Mushrooms" and "mushroom" or kind == "Fish" and "fish" or "item"
+	Economy.Popup(player, "Sold " .. sale.Count .. " " .. unit .. ((sale.Count == 1 or kind == "Fish") and "" or "s") .. " for " .. coins .. " coins", "good")
 	local missed = math.floor(sale.Missed * multiplier + 0.5)
 	if missed > 0 then
 		Economy.Popup(player, "Traders in the zones would have paid " .. missed .. " more", "info")
@@ -380,6 +384,28 @@ function Economy.BuyGear(player, id)
 	data.Owned[Gear.Key(id)] = true
 	dirty[player] = true
 	Economy.Popup(player, "Nettie: Fits you perfectly! You'll wear the " .. item.Name:lower() .. " whenever you need it", "good")
+	return true
+end
+
+-- Nákup prutu u Finna. Vzdálenost hlídá FishingService.
+function Economy.BuyRod(player, id)
+	local data = PlayerData.Get(player)
+	local rod = type(id) == "string" and Fishing.GetRod(id)
+	if not data or not rod or data.Owned[id] then
+		return false
+	end
+	if data.Level < rod.Level then
+		warnPopup(player, "The " .. rod.Name:lower() .. " needs level " .. rod.Level)
+		return false
+	end
+	if data.Coins < rod.Cost then
+		warnPopup(player, "You need " .. (rod.Cost - data.Coins) .. " more coins")
+		return false
+	end
+	data.Coins -= rod.Cost
+	data.Owned[id] = true
+	dirty[player] = true
+	Economy.Popup(player, "Finn: Tight lines! Stand by any water and cast your " .. rod.Name:lower(), "good")
 	return true
 end
 

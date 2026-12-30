@@ -8,7 +8,7 @@ TraderGoods.MaxSlime = 20
 
 TraderGoods.List = {
 	{ Id = "TrailPack", Name = "Trail pack", Description = "+15 backpack space", Icon = "IconBigPack", Cost = 2500, Once = true },
-	{ Id = "WillowRod", Name = "Willow rod", Description = "Catch your first fish in rivers and lakes", Icon = "IconRod", Cost = 1200, Once = true, Soon = true },
+	{ Id = "WillowRod", Name = "Willow rod", Description = "Stand by the water and cast. Finn buys the fish", Icon = "RodWillow", Cost = 300, Once = true },
 	{ Id = "Slime", Name = "Snail slime", Description = "My own recipe. Slide 30% faster for one minute", Icon = "IconSlime", Cost = 90, Stack = true },
 }
 

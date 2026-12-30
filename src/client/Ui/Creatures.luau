@@ -5,6 +5,7 @@ local RunService = game:GetService("RunService")
 
 local EnemyData = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("EnemyData"))
 local FruitModels = require(ReplicatedStorage.Modules:WaitForChild("FruitModels"))
+local Squirrel = require(script.Parent:WaitForChild("Squirrel"))
 local Plates = require(script.Parent:WaitForChild("Plates"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -91,9 +92,45 @@ function Creatures.Joint(joint, t, walk, pace, swing)
 	return CFrame.Angles(-swing * 0.4 + math.sin(t * 1.9) * 0.04, math.sin(t * 0.8) * 0.22 * (1 - pace), math.sin(walk) * 0.05 * pace)
 end
 
+-- Veverka má vlastní pohyby (Ui/Squirrel). Když chvíli stojí, vytáhne žalud a ohryzává ho.
+local STRIDE = 7 -- kolik studs je jeden skok cvalu
+local SQUIRREL_ACTIONS = { Bite = 0.45, Throw = 0.9 }
+local EAT_AFTER, EAT_SECONDS = 2.5, 3.4
+
+function Creatures.SquirrelAction(kind, since, still)
+	if kind and since < SQUIRREL_ACTIONS[kind] then
+		return kind, since
+	end
+	local rest = still - EAT_AFTER
+	if rest > 0 and rest % (EAT_AFTER + EAT_SECONDS) < EAT_SECONDS then
+		return "Eat", rest % (EAT_AFTER + EAT_SECONDS)
+	end
+	return nil, 0
+end
+
+local function animateSquirrel(visual, speed, dt)
+	local t = os.clock()
+	visual.Gait = (visual.Gait or 0) + (math.clamp(speed / 9, 0, 1) - (visual.Gait or 0)) * (1 - math.exp(-dt * 9))
+	visual.Hop += speed * dt / STRIDE
+	visual.Still = speed < 1 and (visual.Still or 0) + dt or 0
+	local action, u = Creatures.SquirrelAction(visual.Kind, t - visual.ActionStart, visual.Still)
+	local joints = Squirrel.Pose(t, visual.Gait, visual.Hop, action, u)
+	local base = visual.CFrame * CFrame.new(0, -2.5, 0) * HALF_TURN
+	visual.Model.PrimaryPart.CFrame = base
+	for _, info in ipairs(visual.Rig.Parts) do
+		local joint = joints[info.Joint]
+		if joint then
+			info.Part.CFrame = base * joint * info.Offset
+		end
+		if info.Joint == "Nut" then
+			info.Part.Transparency = joint and 0 or 1
+		end
+	end
+end
+
 local function createBar(body, data)
 	local gui, column = Plates.Create(body, 200, 64, SHOW_BAR_DISTANCE)
-	gui.StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0)
+	gui.StudsOffsetWorldSpace = Vector3.new(0, body.Size.Y / 2 + 0.7, 0)
 	Plates.Title(column, data.Name, 20)
 	local _, fill, label = Theme.Bar({ LayoutOrder = 2, Size = UDim2.fromOffset(120, 22), Parent = column }, Theme.Sets.Crimson.Main, Theme.Sets.Crimson.Light, 14)
 	gui.Parent = body
@@ -110,8 +147,12 @@ local function add(body)
 		return
 	end
 	local model = createModel(data.Model or body.Name, Vector3.new(2, 3, 3), Color3.fromRGB(196, 98, 45))
+	if data.Scale and model.PrimaryPart then
+		model:ScaleTo(data.Scale)
+	end
 	model.Parent = folder
-	local visual = { Model = model, CFrame = body.CFrame, Hop = 0, ActionStart = -1, Kind = nil, Rig = data.Model and model.PrimaryPart and Creatures.Rig(model), Hover = data.Hover or 0 }
+	local visual = { Model = model, CFrame = body.CFrame, Hop = 0, ActionStart = -1, Kind = nil, Rig = model.PrimaryPart and Creatures.Rig(model), Hover = data.Hover or 0, Scale = data.Scale or 1 }
+	visual.Squirrel = visual.Rig and visual.Rig.Groups.Rump ~= nil
 	visuals[body] = visual
 	local refresh = createBar(body, data)
 	body:GetAttributeChangedSignal("HP"):Connect(refresh)
@@ -137,14 +178,17 @@ local function animate(body, visual, dt)
 	visual.CFrame = before:Lerp(body.CFrame, blend)
 	local speed = (visual.CFrame.Position - before.Position).Magnitude / math.max(dt, 0.001)
 
-	if visual.Rig then
+	if visual.Squirrel then
+		animateSquirrel(visual, speed, dt)
+		return
+	elseif visual.Rig then
 		local t = os.clock()
 		local pace = math.clamp(speed / 14, 0, 1)
 		visual.Hop += dt * (3 + speed * 0.75)
 		local progress = (t - visual.ActionStart) / ACTION_SECONDS
 		local swing = progress < 1 and math.sin(progress * math.pi) or 0
 		local lift = visual.Hover > 0 and visual.Hover + math.sin(t * 3) * 0.35 or math.abs(math.sin(visual.Hop)) * 0.18 * pace
-		local base = visual.CFrame * CFrame.new(0, -2.5 + lift, -swing * 1.8) * HALF_TURN * CFrame.Angles(pace * 0.06 + swing * 0.12, 0, math.sin(visual.Hop) * 0.04 * pace)
+		local base = visual.CFrame * CFrame.new(0, -2.5 * visual.Scale + lift, -swing * 1.8 * visual.Scale) * HALF_TURN * CFrame.Angles(pace * 0.06 + swing * 0.12, 0, math.sin(visual.Hop) * 0.04 * pace)
 		visual.Model.PrimaryPart.CFrame = base
 		for _, info in ipairs(visual.Rig.Parts) do
 			local group = info.Joint and visual.Rig.Groups[info.Joint]

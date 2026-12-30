@@ -164,9 +164,22 @@ local function clean(model)
 	return model
 end
 
+-- Prut je dlouhý a tenký, na ikonu se položí šikmo a zesílí.
+local function slant(name, model)
+	if name:sub(1, 3) == "Rod" and name ~= "RodFloat" then
+		for _, part in ipairs(model:GetChildren()) do
+			if part:IsA("BasePart") then
+				part.Size *= Vector3.new(2, 1, 2)
+				part.CFrame = CFrame.Angles(0, 0, math.rad(-45)) * CFrame.new(part.CFrame.Position * Vector3.new(2, 1, 2)) * part.CFrame.Rotation
+			end
+		end
+	end
+	return model
+end
+
 function Icons.Model(name, properties)
 	local source = template(name)
-	return show(name, source and clean(source:Clone()), properties)
+	return show(name, source and slant(name, clean(source:Clone())), properties)
 end
 
 -- variant = která ze tří variant se má ukázat (bez ní obyčejná).
@@ -218,15 +231,16 @@ function Icons.Item(id, properties, hidden)
 	if Items.IsMushroom(id) then
 		return Icons.Mushroom(id, properties, hidden)
 	end
-	local source = GOODS[id] and template(GOODS[id])
-	local model = GOODS[id] and (source and source:Clone()) or not GOODS[id] and FruitModels.Create(id) or nil
+	local name = GOODS[id] or Items.Get(id).Icon
+	local source = name and template(name)
+	local model = name and (source and source:Clone()) or not name and FruitModels.Create(id) or nil
 	for _, part in ipairs(hidden and model and model:GetDescendants() or {}) do
 		if part:IsA("BasePart") then
 			part.Color, part.Material = HIDDEN, Enum.Material.SmoothPlastic
 		end
 	end
-	local frame = show(GOODS[id] or "Fruit", model, properties)
-	if not GOODS[id] then
+	local frame = show(name or "Fruit", model, properties)
+	if not name then
 		frame:SetAttribute("Fruit", id)
 	end
 	if hidden then

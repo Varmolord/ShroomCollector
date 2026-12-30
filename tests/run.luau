@@ -573,7 +573,8 @@ do
 	local stall = gui.TraderShop
 	activated[stall:FindFirstChild("TrailPack", true)].Fire()
 	check("nákup batohu", goods.buyGood == "TrailPack")
-	check("prut zatím není v prodeji", activated[stall:FindFirstChild("WillowRod", true)] == nil)
+	activated[stall:FindFirstChild("WillowRod", true)].Fire()
+	check("první prut má i Shelby", goods.buyGood == "WillowRod")
 	check("houby u Shelbyho nejsou", stall:FindFirstChild("Red", true) == nil and stall:FindFirstChild("Blueberry", true) ~= nil)
 	activated[stall:FindFirstChild("SellAll", true)].Fire()
 	check("prodej plodů", goods.sellGoods == true and not Motion.IsOpen(stall))
@@ -690,7 +691,7 @@ do
 	-- Postavy: klouby jsou na modelu, nic neuletí a každá se hýbe jinak.
 	local seen = {}
 	for id in Folk.Acts do
-		local model = Manifest["Folk" .. id] and (id == "Nettie" or id == "Bram" or id == "Mabel") and "Folk" .. id or Givers.Get(id).Model
+		local model = Manifest["Folk" .. id] and (id == "Nettie" or id == "Bram" or id == "Mabel" or id == "Finn") and "Folk" .. id or Givers.Get(id).Model
 		local known = { Eyes = true }
 		for _, info in Manifest[model].Parts do known[info.Joint or "Body"] = true end
 		local trace, ok, lost = "", true, ""
@@ -749,6 +750,212 @@ do
 	open({ Mode = "busy", Giver = "Frost", Talking = "Swamp", Text = "Hm", Task = "x", Kind = "Collect", Target = "Red", Progress = 0, Goal = 10, Coins = 5, XP = 5 })
 	activated[gui.QuestDialog:FindFirstChild("Drop", true)].Fire()
 	check("vzdát úkol z dialogu", sent.dropQuest == true)
+end
+
+---------------------------------------------------------------- postavy a tvorové
+do
+	local w = newWorld()
+	local V, CF = roblox.Vector3.new, roblox.CFrame.new
+	local Manifest = luau.load(fs.readFile("src/tools/ModelManifest.luau"), { environment = { Vector3 = roblox.Vector3 } })()
+	local Traders, Puppet = w.load("src/shared/Modules/Traders.luau"), w.load("src/client/Ui/Puppet.luau")
+	check("Shelby má ulitu a Inka schované mušle", not Traders.IsLoose("Shell") and Traders.IsLoose("Shell2"))
+	for _, info in Manifest.Trader.Parts do
+		check("na Shelbym nic nechybí: " .. (info.Joint or "Body"), not Traders.IsLoose(info.Joint))
+	end
+	local model = roblox.Instance.new("Model")
+	local function add(name, clear, joint)
+		local part = roblox.Instance.new("Part")
+		part.Name, part.Size, part.CFrame, part.Transparency = name, V(4, 6, 4), CF(0, 3, 0), clear
+		part:SetAttribute("Joint", joint)
+		part.Parent = model
+		return part
+	end
+	local solid, body, coin = add("Solid", 1), add("Coat", 0), add("Coin", 1, "Coin1")
+	local parts = {}
+	Puppet.Collect(model, CF(), parts)
+	check("neviditelná zábrana zůstane neviditelná", parts[solid] == nil and parts[body] ~= nil and parts[coin] ~= nil)
+	local Creatures, Squirrel = w.load("src/client/Ui/Creatures.luau"), w.load("src/client/Ui/Squirrel.luau")
+	local joints = {}
+	for _, info in Manifest.Squirrel.Parts do joints[info.Joint or "Body"] = true end
+	for _, action in { "Eat", "Throw", "Bite", "none" } do
+		for step = 0, 30 do
+			local pose = Squirrel.Pose(step * 0.2, step / 30, step * 0.13, action ~= "none" and action or nil, step * 0.03)
+			for joint, at in pose do
+				check("veverka má kloub " .. joint, (joints[joint] or joint:find("^Ear") ~= nil) and at.Position.Magnitude < 12)
+			end
+			for joint in joints do
+				check("kloub veverky se hýbe: " .. joint, joint == "Nut" or pose[joint] ~= nil)
+			end
+		end
+	end
+	check("veverka v klidu jí a při útoku ne", Creatures.SquirrelAction(nil, 0, 3) == "Eat" and Creatures.SquirrelAction(nil, 0, 1) == nil and Creatures.SquirrelAction("Throw", 0.2, 9) == "Throw")
+	local Enemies = w.load("src/shared/Modules/EnemyData.luau")
+	check("kanec je větší a silnější než veverka", Enemies.Boar.Scale > 1.4 and Enemies.Boar.HP > Enemies.Squirrel.HP * 2 and Enemies.Boar.BiteDamage > Enemies.Squirrel.BiteDamage and Enemies.Boar.ChaseSpeed < 25)
+end
+
+---------------------------------------------------------------- rybaření
+do
+	local w = newWorld()
+	local V = roblox.Vector3.new
+	local F, Map, Items = w.load("src/shared/Modules/Fishing.luau"), w.load("src/shared/Modules/WorldMap.luau"), w.load("src/shared/Modules/Items.luau")
+	local Manifest = luau.load(fs.readFile("src/tools/ModelManifest.luau"), { environment = { Vector3 = V and roblox.Vector3 } })()
+	local Theme = w.load("src/client/Ui/Theme.luau")
+	local kinds = {}
+	for _, id in F.Order do
+		local fish = F.Fish[id]
+		check("ryba má model a barvu: " .. id, Manifest[fish.Model] ~= nil and Theme.Rarity[fish.Rarity] ~= nil and Items.Category(id) == "Fish" and Items.Get(id).Icon == fish.Model)
+		if fish.Zone then kinds[fish.Zone] = (kinds[fish.Zone] or 0) + 1 end
+	end
+	for index, rod in F.Rods do
+		local last = F.Rods[index - 1]
+		check("prut má model: " .. rod.Id, Manifest[rod.Model] ~= nil)
+		check("dražší prut je lepší: " .. rod.Id, not last or rod.Cost > last.Cost and rod.Control > last.Control and rod.Speed > last.Speed and rod.Luck > last.Luck and rod.Level >= last.Level)
+	end
+	for _, zone in Map.Zones do
+		check("biom má aspoň tři vlastní ryby: " .. zone.Id, (kinds[zone.Id] or 0) >= 3)
+		local rare = { 0, 0 }
+		for pass, luck in { 0, F.Rods[#F.Rods].Luck } do
+			for step = 1, 4000 do
+				local fish = F.Fish[F.Roll(zone.Id, luck, (step - 0.5) / 4000)]
+				check("ryba patří do biomu", fish.Zone == nil or fish.Zone == zone.Id)
+				check("na rybu v biomu stačí level", fish.Level <= zone.Level)
+				if fish.RarityLevel >= 3 then rare[pass] += 1 end
+			end
+		end
+		check("lepší prut dá víc vzácných: " .. zone.Id, rare[2] > rare[1] * 1.4 and rare[1] > 100)
+		-- V každém biomu jde někde nahodit ze břehu.
+		local found, rng = 0, 7
+		for step = 1, 6000 do
+			if found >= 3 then break end
+			local angle, away = step * 2.399, math.sqrt(step / 6000) * 900
+			local x, z = zone.X + math.cos(angle) * away, zone.Z + math.sin(angle) * away
+			local height = Map.Height(x, z)
+			if height > Map.WaterLevel + 0.5 and height < Map.WaterLevel + 12 and Map.ZoneAt(x, z) == zone then
+				for turn = 0, 7 do
+					local a = turn * math.pi / 4
+					local at = V(x, height + 3, z)
+					local spot = F.FindSpot(at, V(math.cos(a), 0, math.sin(a)), Map.Height, Map.WaterLevel)
+					if spot and Map.ZoneAt(spot.X, spot.Z) == zone then
+						found += 1
+						check("server nahození uzná", F.CanCast(at, spot, Map.Height, Map.WaterLevel))
+						break
+					end
+				end
+			end
+		end
+		check("v biomu je kde rybařit: " .. zone.Id, found >= 3)
+	end
+	for step = 0, 10 do
+		local size, value = F.Weigh("FishTrout", "Forest", step / 10)
+		check("délka ryby je v mezích", size >= 25 and size <= 55 and value >= 1)
+	end
+	local _, small = F.Weigh("FishGolden", "Forest", 0.5)
+	local _, big = F.Weigh("FishGolden", "Starfall", 0.5)
+	check("zlatý kapr má cenu podle biomu", big > small * 20)
+
+	-- Souboj: šikovný hráč rybu vytáhne, kdo nic nedělá nebo jen drží, ten ne.
+	local function fight(rod, level, brain)
+		local caught, total = 0, 0
+		for seed = 1, 60 do
+			local rng = seed * 7919 % 233280
+			local function random() rng = (rng * 9301 + 49297) % 233280; return rng / 233280 end
+			local reel, result = F.NewReel(rod, level), nil
+			for _ = 1, 60 * 40 do
+				result = F.Reel(reel, brain(reel), 1 / 60, random)
+				if result then break end
+			end
+			if result == "caught" then
+				caught += 1
+				total += reel.Time
+				check("rychleji než na serverový limit to nejde", reel.Time >= F.FastestReel(level))
+			end
+		end
+		return caught / 60, total / math.max(1, caught)
+	end
+	-- Reaguje se zpožděním a nepřesně, asi jako člověk.
+	local function human(delay)
+		local seen = {}
+		return function(reel)
+			if reel.Time < 0.02 then seen = {} end
+			table.insert(seen, reel.Fish - reel.Zone - reel.Speed * 0.3)
+			return (seen[#seen - delay] or 0) > 0
+		end
+	end
+	local willow, star = F.Rods[1], F.Rods[#F.Rods]
+	local easy, seconds = fight(willow, 1, human(12))
+	local hard, hardSeconds = fight(willow, 4, human(12))
+	local best = fight(star, 4, human(12))
+	check("běžnou rybu začátečník chytí", easy > 0.8 and seconds < 9)
+	check("lepší prut pomůže s těžkou rybou", best > hard and best > 0.75)
+	check("bez hraní se ryba nechytí", fight(willow, 1, function() return false end) < 0.12 and fight(willow, 1, function() return true end) < 0.12)
+	print(string.format("rybaření: běžná %.0f %% za %.1f s, epická %.0f %% za %.1f s, s nejlepším prutem %.0f %%", easy * 100, seconds, hard * 100, hardSeconds, best * 100))
+
+	-- Celá výprava na serveru.
+	local PD, E, FS = w.load(S .. "PlayerData.luau"), w.load(S .. "Economy.luau"), w.load(S .. "FishingService.luau")
+	w.env.typeof = function(value) return type(value) == "userdata" and "Vector3" or type(value) end
+	local p = w.join(1)
+	PD.Open(p)
+	local data = PD.Get(p)
+	local root = { Position = V(Map.Finn.X, -1, Map.Finn.Z) }
+	p.Character = { FindFirstChild = function(_, name) return name == "HumanoidRootPart" and root or nil end, FindFirstChildOfClass = function() return { Health = 100 } end }
+	p.DisplayName = "Adam"
+	local spot = F.FindSpot(root.Position, V(0, 0, -1), Map.Height, Map.WaterLevel)
+	check("z mola jde nahodit", spot ~= nil)
+	check("rybárna stojí na břehu a molo nad hloubkou", Map.Height(14, -84) > Map.WaterLevel + 1 and Map.Height(14, -110) < Map.WaterLevel - 3)
+	check("bez prutu to nejde", not FS.Cast(p, spot))
+	data.Coins = 1000
+	check("prut u Finna", FS.BuyRod(p, "WillowRod") and data.Coins == 700 and data.Owned.WillowRod and not FS.BuyRod(p, "WillowRod") and not FS.BuyRod(p, "BambooRod") and not FS.BuyRod(p, "Hack"))
+	check("na souš se nenahazuje", not FS.Cast(p, V(0, 0, -60)) and not FS.Cast(p, "x"))
+	check("nahození", FS.Cast(p, spot) and FS.State(p) == "Wait" and not FS.Cast(p, spot))
+	check("moc brzký zásek rybu vyplaší", FS.Hook(p) == false and FS.State(p) == nil)
+	FS.Cast(p, spot)
+	local function walk(seconds)
+		for _ = 1, seconds * 10 do w.clock += 0.1; if not FS.Step(p, w.clock) or FS.State(p) == "Bite" then break end end
+	end
+	walk(20)
+	check("ryba zabere", FS.State(p) == "Bite")
+	local level = FS.Hook(p)
+	check("zásek", type(level) == "number" and FS.State(p) == "Reel")
+	check("hned vytáhnout nejde", not FS.Land(p, true) and FS.State(p) == nil and next(data.Inventory) == nil)
+	FS.Cast(p, spot); walk(20); FS.Hook(p)
+	w.clock += 8
+	check("úlovek je v batohu", FS.Land(p, true) == true and E.BackpackCount(data) == 1 and next(data.Fish) ~= nil)
+	local id = next(data.Inventory)
+	check("je to ryba z lesa a Shelby ji nechce", (F.Fish[id].Zone == "Forest" or F.Fish[id].Zone == nil) and E.SellAll(p, "Goods") == 0 and E.SellAll(p, "Mushrooms") == 0)
+	check("Finn ji koupí", FS.Sell(p) and E.BackpackCount(data) == 0 and data.Coins > 700)
+	FS.Cast(p, spot); walk(20); w.clock += 3; FS.Step(p, w.clock)
+	check("kdo nezasekne, o rybu přijde", FS.State(p) == nil)
+	FS.Cast(p, spot)
+	root.Position += V(9, 0, 0)
+	FS.Step(p, w.clock)
+	check("kdo odejde, sbalí prut", FS.State(p) == nil)
+
+	-- Obrazovky.
+	w.services.Players.LocalPlayer = p
+	local gui, sent = roblox.Instance.new("ScreenGui"), {}
+	local shop = w.load("src/client/Ui/FishShop.luau").Create(gui, function(name, value) sent[name] = value or true end, function() end)
+	local state = { Coins = 5000, Level = 3, Owned = { WillowRod = true }, Inventory = { FishTrout = { Count = 2, Value = 90 }, Red = { Count = 1, Value = 5 } }, SellMultiplier = 1, Fish = { FishTrout = 44 } }
+	shop.Update(state)
+	shop.Open()
+	check("Finn vykupuje jen ryby", gui.FishShop:FindFirstChild("FishTrout", true) ~= nil and gui.FishShop:FindFirstChild("Red", true) == nil)
+	activated[gui.FishShop:FindFirstChild("BambooRod", true):FindFirstChild("Buy", true)].Fire()
+	check("prut se dá koupit", sent.buyRod == "BambooRod")
+	activated[gui.FishShop:FindFirstChild("SellFish", true)].Fire()
+	check("ryby se dají prodat", sent.sellFish == true)
+	local Game, Fx = w.load("src/client/Ui/FishingGame.luau"), w.load("src/client/Ui/FishingFx.luau")
+	local ui = Game.Create(gui)
+	ui.Update(state)
+	ui.Phase({ Phase = "Cast" })
+	check("čeká se na záběr", gui.Fishing.Note.Visible and not gui.Fishing.Cast.Visible)
+	ui.Phase({ Phase = "Bite" })
+	check("záběr je vidět", gui.Fishing.Alarm.Visible and gui.Fishing.Cast.Visible)
+	ui.Phase({ Phase = "End", Reason = "caught", Id = "FishTrout", Size = 51, Value = 60, Record = true })
+	check("karta úlovku", gui.CatchCard:FindFirstChild("Size", true).Text == "51 cm" and gui.CatchCard:FindFirstChild("Record", true) ~= nil and not gui.Fishing.Alarm.Visible)
+	for _, phase in { "Cast", "Bite", "Reel" } do
+		for step = 0, 40 do
+			check("splávek zůstává u svého místa", (Fx.Float(phase, 0.8 + step * 0.13, V(0, 0, 0), V(20, -4, 0)) - V(20, -4, 0)).Magnitude < 2.6)
+		end
+	end
 end
 
 ---------------------------------------------------------------- sbírání jako výzva, varianty a Boss UI
@@ -1110,9 +1317,9 @@ do
 		local before = Progression.BackpackSize(data.Upgrades, data.Owned)
 		check("koupě batohu", E.BuyGood(p, "TrailPack") and data.Coins == 500 and Progression.BackpackSize(data.Upgrades, data.Owned) == before + 15)
 		check("batoh jen jednou", not E.BuyGood(p, "TrailPack") and data.Coins == 500)
-		check("prut zatím koupit nejde", not E.BuyGood(p, "WillowRod"))
+		check("první prut jde koupit u Shelbyho", E.BuyGood(p, "WillowRod") and data.Coins == 200 and not E.BuyGood(p, "WillowRod"))
 		check("neplatné zboží", not E.BuyGood(p, "Hack") and not E.BuyGood(p, nil) and not E.BuyGood(p, {}))
-		check("sliz", E.BuyGood(p, "Slime") and E.BuyGood(p, "Slime") and data.Slime == 2 and data.Coins == 320)
+		check("sliz", E.BuyGood(p, "Slime") and E.BuyGood(p, "Slime") and data.Slime == 2 and data.Coins == 20)
 		check("sliz zrychlí a nejde použít dvakrát", E.UseSlime(p) and p:GetAttribute("SlimeBoost") == 0.3 and not E.UseSlime(p) and data.Slime == 1)
 	end
 	do

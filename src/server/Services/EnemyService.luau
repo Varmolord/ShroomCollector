@@ -151,8 +151,9 @@ local function spawn(kind, position)
 	local data = EnemyData[kind]
 	local body = Instance.new("Part")
 	body.Name = kind
-	body.Size = Vector3.new(4, 5, 5) -- o něco větší než model, aby šla snadno trefit
-	body.CFrame = CFrame.new(position + Vector3.new(0, 2.5, 0))
+	local scale = data.Scale or 1
+	body.Size = Vector3.new(4, 5, 5) * scale -- o něco větší než model, aby šla snadno trefit
+	body.CFrame = CFrame.new(position + Vector3.new(0, 2.5 * scale, 0))
 	body.Anchored = true
 	body.CanCollide = false
 	body.CanTouch = false
@@ -194,7 +195,7 @@ local function spawn(kind, position)
 		body:SetAttribute("HP", math.max(0, hp))
 		enemy.Attackers[player] = true
 		enemy.Provoked = player
-		Remotes.Effect:FireAllClients("EnemyHit", { Position = body.Position, Damage = damage, Crit = crit, By = player })
+		Remotes.Effect:FireAllClients("EnemyHit", { Kind = kind, Position = body.Position, Damage = damage, Crit = crit, By = player })
 		if hp <= 0 then
 			defeat(enemy)
 		end
@@ -276,7 +277,7 @@ local function update(enemy, targets)
 			move(enemy, target.Root.Position, data.ChaseSpeed)
 		end
 	end
-	local at = enemy.Position + Vector3.new(0, 2.5, 0)
+	local at = enemy.Position + Vector3.new(0, 2.5 * (data.Scale or 1), 0)
 	enemy.Body.CFrame = CFrame.lookAt(at, at + enemy.Facing)
 end
 

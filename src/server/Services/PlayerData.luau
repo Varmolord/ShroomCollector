@@ -21,6 +21,7 @@ local TEMPLATE = {
 	Variants = {}, -- [id houby .. číslo varianty] = true
 	Upgrades = {}, -- [id vylepšení] = úroveň
 	Owned = {}, -- [id zboží od Shelbyho] = true
+	Fish = {}, -- [id ryby] = největší chycená v cm
 	Slime = 0, -- skleničky šnečího slizu
 	Quests = { Story = 1, Zones = {} }, -- Active = právě přijatý úkol, Zones = [biom] = kolik úkolů má hráč hotových
 	Stats = { Collected = 0, CoinsEarned = 0, Bosses = 0 },

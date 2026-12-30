@@ -24,7 +24,9 @@ end
 -- Díly se kvůli streamování světa mohou objevit později, proto se hledají průběžně.
 function Puppet.Collect(model, origin, parts)
 	for _, item in ipairs(model:GetChildren()) do
-		if item:IsA("BasePart") and not parts[item] then
+		-- Neviditelné zábrany a místa pro nápovědu (bez kloubu) k postavě nepatří, zůstanou, jak jsou.
+		local helper = item:IsA("BasePart") and item.Transparency >= 1 and not item:GetAttribute("Joint")
+		if item:IsA("BasePart") and not helper and not parts[item] then
 			parts[item] = {
 				Joint = item:GetAttribute("Joint") or "Body",
 				Offset = origin:ToObjectSpace(item.CFrame),

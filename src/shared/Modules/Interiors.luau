@@ -41,9 +41,12 @@ Interiors.Rooms = {
 	Store = { Name = "Mabel's lucky charms", Door = 6.6, Width = 34, Depth = 28, Height = 16, Wall = rgb(226, 208, 240), Floor = rgb(130, 88, 70), Items = {
 		{ "Potions", -9, -13 }, { "Potions", 0, -13 }, { "Potions", 9, -13 }, { "Counter", 0, -5 }, { "Rug", 0, 5 }, { "Shelf", -15.6, 1, 90 }, { "Shelf", 15.6, 1, -90 }, { "Plant", 14.6, 11.4 }, { "Plant", -14.6, 11.4 },
 	}, Keeper = { Id = "Mabel", X = 0, Z = -8.6 } },
+	Fishery = { Name = "Finn's fishery", Door = 5.1, Width = 30, Depth = 26, Height = 15, Wall = rgb(207, 220, 214), Floor = rgb(140, 108, 78), Items = {
+		{ "Counter", 0, -5 }, { "Barrel", -12.6, -10 }, { "Barrel", -9.8, -10.6, 0, 0.8 }, { "Barrel", 12.6, -10 }, { "Shelf", 6, -11.6 }, { "Fireplace", -13, 0, 90, 0.85 }, { "Rug", 0, 3 }, { "Table", 9, 3 }, { "Stool", 5.6, 3.6 }, { "Stool", 12.4, 2.4 }, { "Workbench", -3, -11 },
+	} },
 }
 
-Interiors.Order = { "HouseA", "HouseB", "HouseC", "HouseD", "CapRed", "CapGold", "CapBlue", "Inn", "Tannery", "Smithy", "Store" }
+Interiors.Order = { "HouseA", "HouseB", "HouseC", "HouseD", "CapRed", "CapGold", "CapBlue", "Inn", "Tannery", "Smithy", "Store", "Fishery" }
 Interiors.Flat = { Rug = true, Lamp = true, Window = true, Door = true, Stool = true } -- přes tohle se dá projít
 
 -- Střed podlahy místnosti ve světě.

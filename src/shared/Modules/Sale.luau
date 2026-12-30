@@ -5,7 +5,7 @@ local Traders = require(script.Parent:WaitForChild("Traders"))
 
 local Sale = {}
 
--- kind: "Mushrooms" (stánek v zóně zoneId) nebo "Goods" (šnek Shelby). quest = právě přijatý úkol.
+-- kind: "Mushrooms" (stánek v zóně zoneId), "Goods" (šnek Shelby) nebo "Fish" (rybář Finn). quest = právě přijatý úkol.
 -- Vrací počet kusů, cenu bez bonusů hráče, seznam { Id, Count, Value }, kolik kusů zůstalo pro Barkleyho
 -- a o kolik by místní obchodníci dali víc.
 function Sale.Of(inventory, quest, kind, zoneId)
@@ -16,7 +16,9 @@ function Sale.Of(inventory, quest, kind, zoneId)
 			rate = Items.IsMushroom(id) and Traders.Rate(zoneId or Traders.Village, id) or nil
 		elseif kind == "Goods" then
 			-- Shelbyho ztracené věci se s ostatními neprodávají, aby je hráč nestřelil omylem.
-			rate = not Items.IsMushroom(id) and not Items.Get(id).Lost and 1 or nil
+			rate = Items.Category(id) == "Fruit" and 1 or nil
+		elseif kind == "Fish" then
+			rate = Items.Category(id) == "Fish" and 1 or nil
 		end
 		if rate then
 			local kept = quest and quest.Target == id and Quests.Reserved(quest, inventory) or 0

@@ -11,6 +11,7 @@ local BackpackService = require(Services:WaitForChild("BackpackService"))
 local Economy = require(Services:WaitForChild("Economy"))
 local BeeService = require(Services:WaitForChild("BeeService"))
 local BubbleTrap = require(Services:WaitForChild("BubbleTrap"))
+local FishingService = require(Services:WaitForChild("FishingService"))
 local EnemyService = require(Services:WaitForChild("EnemyService"))
 local ForageService = require(Services:WaitForChild("ForageService"))
 local FruitTreeService = require(Services:WaitForChild("FruitTreeService"))
@@ -69,6 +70,16 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return TraderService.Buy(player, argument)
 	elseif action == "returnLost" or action == "sellLost" then
 		return TraderService.SettleLost(player, argument, action == "returnLost")
+	elseif action == "cast" then
+		return FishingService.Cast(player, argument)
+	elseif action == "hook" then
+		return FishingService.Hook(player)
+	elseif action == "land" then
+		return FishingService.Land(player, argument)
+	elseif action == "buyRod" then
+		return FishingService.BuyRod(player, argument)
+	elseif action == "sellFish" then
+		return FishingService.Sell(player)
 	elseif action == "popBubble" then
 		return BubbleTrap.Tap(player)
 	elseif action == "slime" then
@@ -109,6 +120,7 @@ task.spawn(TraderService.Run)
 task.spawn(AuraService.Run)
 task.spawn(GearService.Run)
 task.spawn(BeeService.Run)
+task.spawn(FishingService.Run)
 
 while true do
 	task.wait(0.1)

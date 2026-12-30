@@ -722,9 +722,12 @@ WorldMap.Buildings = {
 	{ Model = "Tannery", X = -60, Z = 10, Yaw = 90, Radius = 20 },
 	{ Model = "Smithy", X = 46, Z = 38, Yaw = -129.6, Radius = 20 },
 	{ Model = "Store", X = 20, Z = -58, Yaw = -19, Radius = 17 },
+	{ Model = "Fishery", X = 14, Z = -84, Yaw = 180, Radius = 17 },
 	{ Model = "Fountain", X = -18, Z = -12, Yaw = 0, Radius = 9 },
 }
 WorldMap.Nettie = { X = -47, Z = 13, Yaw = 90 }
+-- Rybář Finn stojí na konci mola. Local = kde přesně vzhledem k rybárně.
+WorldMap.Finn = { X = 17.8, Z = -110, Local = Vector3.new(-3.8, 1.18, 26) }
 WorldMap.Stands = { { Zone = "Forest", X = 26, Z = -6, Height = 0, Yaw = 90 } }
 
 function WorldMap.Height(x, z)

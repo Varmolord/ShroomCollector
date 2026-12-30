@@ -7,6 +7,9 @@ local Ui = script.Parent:WaitForChild("Ui")
 local Ambience = require(Ui:WaitForChild("Ambience"))
 local Auras = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Auras"))
 local Bees = require(Ui:WaitForChild("Bees"))
+local FishingFx = require(Ui:WaitForChild("FishingFx"))
+local FishingGame = require(Ui:WaitForChild("FishingGame"))
+local FishShop = require(Ui:WaitForChild("FishShop"))
 local Folk = require(Ui:WaitForChild("Folk"))
 local GearShop = require(Ui:WaitForChild("GearShop"))
 local Mood = require(Ui:WaitForChild("Mood"))
@@ -98,6 +101,9 @@ local shop = TraderShop.Create(gui, action, onToggle("Trader"))
 closers.Trader = shop.Close
 local gearShop = GearShop.Create(gui, action, onToggle("Gear"))
 closers.Gear = gearShop.Close
+local fishShop = FishShop.Create(gui, action, onToggle("Fish"))
+closers.Fish = fishShop.Close
+local fishing = FishingGame.Create(gui)
 local openQuest, closeQuest = QuestDialog.Create(gui, action, onToggle("Quest"))
 closers.Quest = closeQuest
 Guide.Create(gui)
@@ -114,7 +120,7 @@ Coins.Arrived = function(player, kind, position)
 end
 
 -- Na malých displejích se UI zmenší, na velkých mírně zvětší. Okna se navíc musí vejít na výšku celá.
-local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true }
+local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true }
 local function rescale()
 	local size = workspace.CurrentCamera.ViewportSize
 	local hudScale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.65, 1.3)
@@ -132,6 +138,8 @@ local function onState(state)
 	updatePanel(state)
 	shop.Update(state)
 	gearShop.Update(state)
+	fishShop.Update(state)
+	fishing.Update(state)
 	Mood.Owned = state.Owned
 	updateBanner(state)
 	celebrate.Update(state)
@@ -149,6 +157,8 @@ Remotes.Effect.OnClientEvent:Connect(function(kind, info)
 		togglePanel("Shop")
 	elseif kind == "OpenGear" then
 		gearShop.Open()
+	elseif kind == "OpenFish" then
+		fishShop.Open()
 	else
 		Effects.Play(kind, info)
 	end
@@ -176,6 +186,8 @@ Shrooms.Start()
 BossFx.Start()
 bossBar.Start()
 ChallengeFx.Start()
+FishingFx.Start()
+fishing.Start()
 AuraFx.Start()
 -- Efekty hub a výdrž v zimě a horku se na obrazovce obnovují průběžně.
 task.spawn(function()

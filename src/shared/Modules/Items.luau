@@ -1,4 +1,5 @@
 -- Všechno, co se dá dát do batohu a prodat: houby a k nim lesní plody a žaludy.
+local Fishing = require(script.Parent:WaitForChild("Fishing"))
 local MushroomData = require(script.Parent:WaitForChild("MushroomData"))
 
 local Items = {}
@@ -209,13 +210,37 @@ for _, info in ipairs(MORE) do
 	table.insert(Items.GoodsOrder, #Items.GoodsOrder - #Items.LostOrder + 1, id)
 end
 
+-- Ryby (viz Fishing). Kupuje je jen rybář Finn.
+Items.FishOrder = Fishing.Order
+for _, id in ipairs(Fishing.Order) do
+	local fish = Fishing.Fish[id]
+	Items.Goods[id] = {
+		Name = fish.Name,
+		Fish = true,
+		Zone = fish.Zone,
+		Source = fish.Zone and "Fishing" or "Fishing anywhere",
+		Level = fish.Level,
+		Rarity = fish.Rarity,
+		RarityColor = fish.Color:Lerp(Color3.new(0, 0, 0), 0.25),
+		RarityLevel = fish.RarityLevel,
+		MinValue = fish.Value,
+		MaxValue = fish.Value * 2,
+		RewardData = { XP = { Min = fish.XP, Max = fish.XP + math.ceil(fish.XP * 0.4) } },
+		CapColor = fish.Color,
+		StemColor = fish.Color,
+		Icon = fish.Model,
+	}
+	table.insert(Items.GoodsOrder, #Items.GoodsOrder - #Items.LostOrder + 1, id)
+end
+
 -- Kategorie v Dexu. Bossové jsou houby s životy.
 function Items.Category(id)
 	local mushroom = MushroomData[id]
 	if mushroom then
 		return mushroom.MinHP and "Bosses" or "Mushrooms"
 	end
-	return Items.Goods[id].Lost and "Lost" or "Fruit"
+	local item = Items.Goods[id]
+	return item.Lost and "Lost" or item.Fish and "Fish" or "Fruit"
 end
 
 function Items.IsMushroom(id)

@@ -61,6 +61,7 @@ local CATEGORIES = {
 	{ Id = "Mushrooms", Name = "Mushrooms", Icon = "ShroomA", Set = "Red", Items = {} },
 	{ Id = "Bosses", Name = "Bosses", Icon = "IconGlove", Set = "Crimson", Items = {} },
 	{ Id = "Fruit", Name = "Fruit & nuts", Icon = "IconBerries", Set = "Green", Items = {} },
+	{ Id = "Fish", Name = "Fish", Icon = "SwimTrout", Set = "Blue", Items = {} },
 	{ Id = "Lost", Name = "Lost things", Icon = "Trader", Set = "Teal", Items = {} },
 }
 for _, id in ipairs(bagOrder) do
@@ -148,12 +149,13 @@ function render.Bag(body, side, state, _, view)
 	local footer = New("Frame", { Name = "Buyers", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 62), BackgroundColor3 = Theme.Ink, BorderSizePixel = 0, Parent = body }, { Theme.Corner(20) })
 	local function buyer(x, icon, text, value)
 		Icons.Model(icon, { Position = UDim2.new(x, 12, 0, -6), Size = UDim2.fromOffset(68, 68), Parent = footer })
-		local row = New("Frame", { BackgroundTransparency = 1, Position = UDim2.new(x, 88, 0, 0), Size = UDim2.new(0.5, -96, 1, 0), Parent = footer }, { Theme.List("Horizontal", 10, "Left", "Center") })
+		local row = New("Frame", { BackgroundTransparency = 1, Position = UDim2.new(x, 88, 0, 0), Size = UDim2.new(1 / 3, -90, 1, 0), Parent = footer }, { Theme.List("Horizontal", 10, "Left", "Center") })
 		Theme.Label({ LayoutOrder = 1, Text = text, TextSize = 19, TextColor3 = Theme.Muted, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Parent = row })
 		Theme.Pill({ LayoutOrder = 2, Parent = row }, { Icon = "Coin", Text = Theme.Number(math.floor(value * state.SellMultiplier + 0.5)), TextSize = 26, Height = 44, Color = Theme.Coin })
 	end
-	buyer(0, "Merchant", "Mr. Porcini pays", mushrooms)
-	buyer(0.5, "Trader", "Shelby pays", goods)
+	buyer(0, "Merchant", "Mr. Porcini", mushrooms)
+	buyer(0.36, "Trader", "Shelby", goods)
+	buyer(0.68, "FolkFinn", "Finn", Sale.Of(state.Inventory, state.Quest, "Fish").Value)
 
 	local selected = view.Bag
 	if selected then
@@ -176,6 +178,8 @@ function render.Bag(body, side, state, _, view)
 		elseif Items.IsMushroom(selected) then
 			local buyer = Traders.Best(selected)[1] or Traders.Village
 			line(frame, 6, buyer == Traders.Village and "Merchant" or "Trader" .. buyer, "Sell to " .. Traders.List[buyer].Name)
+		elseif data.Fish then
+			line(frame, 6, "FolkFinn", "Sell to Finn")
 		end
 	else
 		Theme.Text({ Text = "Nothing here yet. Walk into the forest, find a mushroom and do what it asks for.", TextSize = 18, Center = true, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 130), Size = UDim2.fromOffset(248, 120), Parent = top })
@@ -308,7 +312,13 @@ function render.Dex(body, side, state, _, view)
 		local buyer = Traders.Best(id)[1] or Traders.Village
 		line(frame, 7, buyer == Traders.Village and "Merchant" or "Trader" .. buyer, "Sell to " .. Traders.List[buyer].Name)
 	else
-		line(frame, 4, "ArrowSign", data.Source)
+		line(frame, 4, "ArrowSign", data.Zone and Traders.ZoneName(data.Zone) or data.Source)
+		if data.Fish then
+			local best = state.Fish and state.Fish[id]
+			line(frame, 5, "IconStar", best and "Your best: " .. best .. " cm" or "Catch it with a rod")
+			line(frame, 6, "FolkFinn", "Sell to Finn")
+			return
+		end
 		line(frame, 5, "Trader", data.Lost and "Shelby wants it back" or "Sell to Shelby")
 	end
 end

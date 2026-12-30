@@ -191,7 +191,7 @@ end
 
 ---------------------------------------------------------------- umístění modelu
 local MOSS, SNOW, STONE = "#6f8f3c", "#f2f8fc", "#8b8f92"
-local WALK_THROUGH = { BushStrawberry = true, ShellPile = true, GlowCaps = true, Daisies = true, Tulips = true, Bells = true, Broadleaf = true, Tuft = true, DryTuft = true, GlowBloom = true, DryBush = true, Tumbleweed = true, Skull = true, Twigs = true, Pebbles = true, Pinecones = true, BerryBush = true, Acorn = true, Squirrel = true, Fern = true, Bush = true, Reeds = true, Lily = true, Bridge = true }
+local WALK_THROUGH = { BushStrawberry = true, ShellPile = true, GlowCaps = true, Daisies = true, Tulips = true, Bells = true, Broadleaf = true, Tuft = true, DryTuft = true, GlowBloom = true, DryBush = true, Tumbleweed = true, Skull = true, Twigs = true, Pebbles = true, Pinecones = true, BerryBush = true, Acorn = true, Squirrel = true, Fern = true, Bush = true, Reeds = true, Lily = true, Bridge = true, Fishery = true }
 local NO_SHADOW = { BushStrawberry = true, ShellPile = true, GlowCaps = true, Daisies = true, Tulips = true, Bells = true, Broadleaf = true, Tuft = true, DryTuft = true, GlowBloom = true, Twigs = true, Pebbles = true, Pinecones = true, Fern = true, Bush = true, Reeds = true, Lily = true, RockB = true }
 local GLOW = { ["#8ff0e0"] = 9, ["#ffd37a"] = 18, ["#ff9a3d"] = 22, ["#74e6ff"] = 13 }
 
@@ -1033,7 +1033,7 @@ local function buildIcons(models)
 	folder.Name = "Icons"
 	local names = table.clone(ICONS)
 	for name in pairs(Manifest) do
-		if name:sub(1, 4) == "Icon" or name:sub(1, 4) == "Mini" or name:sub(1, 4) == "Pack" or name:sub(1, 4) == "Gear" or name:sub(1, 4) == "Folk" then
+		if name:sub(1, 4) == "Icon" or name:sub(1, 4) == "Mini" or name:sub(1, 4) == "Pack" or name:sub(1, 4) == "Gear" or name:sub(1, 4) == "Folk" or name:sub(1, 4) == "Swim" or name:sub(1, 3) == "Rod" then
 			table.insert(names, name)
 		end
 	end
@@ -1423,6 +1423,15 @@ local function buildRoom(models, parent, id)
 	model.Parent = parent
 end
 
+-- { velikost, střed, náklon }: domek, molo, plošina na konci a rampy z břehu.
+local PIER = {
+	{ Vector3.new(12.6, 9, 10.4), Vector3.new(0, 4.5, 0) },
+	{ Vector3.new(5, 0.4, 21.6), Vector3.new(0, 0.98, 17.4) },
+	{ Vector3.new(12, 0.4, 5), Vector3.new(0, 0.98, 26) },
+	{ Vector3.new(6.4, 0.4, 3.4), Vector3.new(5.35, -0.08, 8.7), -20 },
+	{ Vector3.new(6.4, 0.4, 3.4), Vector3.new(-5.35, -0.08, 8.7), 20 },
+}
+
 local function buildVillage(models, parent, random)
 	for index = 0, 5 do
 		local angle = math.rad(index * 60 + 12)
@@ -1435,7 +1444,15 @@ local function buildVillage(models, parent, random)
 	end
 	for _, building in ipairs(WorldMap.Buildings) do
 		local at = CFrame.new(building.X, surface(building.X, building.Z, 5) - 0.2, building.Z) * CFrame.Angles(0, math.rad(building.Yaw), 0)
-		buildDoor(create(models, building.Model, at, { Parent = parent }), building.Model, at)
+		local model = create(models, building.Model, at, { Parent = parent })
+		buildDoor(model, building.Model, at)
+		if building.Model == "Fishery" then
+			-- Po molu se chodí po neviditelných rovných dílech, ať na prknech nikdo nezakopne.
+			for _, solid in ipairs(PIER) do
+				part(model, { Name = "Solid", Size = solid[1], CFrame = at * CFrame.new(solid[2]) * CFrame.Angles(0, 0, math.rad(solid[3] or 0)), Transparency = 1 })
+			end
+			buildKeeper(models, parent, "Finn", at * CFrame.new(WorldMap.Finn.Local) * CFrame.Angles(0, math.rad(90), 0), "FishPrompt")
+		end
 	end
 	-- Brašnářka Nettie před svou dílnou.
 	local spot = WorldMap.Nettie
