@@ -6,6 +6,7 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Interiors = require(Modules:WaitForChild("Interiors"))
 local Items = require(Modules:WaitForChild("Items"))
+local Professions = require(Modules:WaitForChild("Professions"))
 local Recipes = require(Modules:WaitForChild("Recipes"))
 local Supplies = require(Modules:WaitForChild("Supplies"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
@@ -148,7 +149,7 @@ end
 -- Hotový kus. tier = jak se ruční práce povedla (viz Crafting.Tiers), čím líp, tím vzácnější věci padají.
 function EquipmentService.Make(player, base, tier, random)
 	local data = PlayerData.Get(player)
-	return EquipmentService.Give(player, Equipment.Roll({ Base = base, Level = data.Level, Luck = Recipes.Luck[tier], Least = Recipes.Least[tier] }, random))
+	return EquipmentService.Give(player, Equipment.Roll({ Base = base, Level = data.Level, Luck = Recipes.Luck[tier] + Professions.Bonus(data, "Smithing"), Least = Recipes.Least[tier] }, random))
 end
 
 -- Slepí tři kusy stejné rarity v jeden o stupeň vzácnější.

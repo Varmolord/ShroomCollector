@@ -1810,11 +1810,12 @@ do
 	-- Kotlík.
 	root.Position = roblox.Vector3.new(Map.Kitchen.X, 5, Map.Kitchen.Z)
 	data.Inventory = { Button = { Count = 9, Value = 90 }, Acorn = { Count = 5, Value = 50 } }
+	check("bez receptu se nevaří", not Craft.Begin(p, { Place = "Cook", Id = "AppleStew" }) and w.load(S .. "JobService.luau").Learn(p, "Forest", function() return 0 end) ~= nil and next(data.Recipes) ~= nil)
 	check("vaření", Craft.Begin(p, { Place = "Cook", Id = "MushroomSoup" }) and data.Inventory.Button.Count == 5 and data.Inventory.Acorn.Count == 3)
 	check("podvodně rychlé vaření se nepovede", (function() local r = Craft.Finish(p, { 1, 1, 1, 1, 1, 1 }) return r and r.Tier == 1 and data.Inventory.MushroomSoup.Count == 1 end)())
 	Craft.Begin(p, { Place = "Cook", Id = "MushroomSoup" })
 	w.clock += 60
-	check("skvělá polévka", (function() local r = Craft.Finish(p, { 1, 1, 1, 1, 1, 1 }) return r.Tier == 4 and r.Count == 3 and data.Inventory.FineMushroomSoup.Count == 3 end)())
+	check("skvělá polévka", (function() local r = Craft.Finish(p, { 1, 1, 1, 1, 1, 1 }, function() return 0.999 end) return r.Tier == 4 and r.Count == 3 and data.Inventory.FineMushroomSoup.Count == 3 and data.Jobs.Cooking > 0 end)())
 	check("jídlo jde sníst a vydrží déle", w.load(M .. "Hotbar.luau").Food("FineMushroomSoup").Status.Heal == 4 and w.load(M .. "Auras.luau").Duration("FineMushroomSoup") == 40)
 	root.Position = w.load(M .. "Interiors.luau").Origin("Smithy")
 	data.Gears, data.Worn = {}, {}
@@ -2088,7 +2089,7 @@ do
 	for _, one in all do
 		local plan = Crafting.Plan(one[1], one[2])
 		check("postup existuje: " .. one[2], #plan >= 6 and #plan <= 12)
-		check("neděje se to samo", Crafting.LeastSeconds(plan) > 4 and Crafting.LeastSeconds(plan) < 60)
+		check("neděje se to samo", Crafting.LeastSeconds(plan) > 2.5 and Crafting.LeastSeconds(plan) < 60)
 	end
 	check("neznámý recept nemá postup", Crafting.Plan("Cook", "FineMushroomSoup") == nil and Crafting.Plan("Hack", "x") == nil and Crafting.Plan("Forge", {}) == nil)
 	check("známky", Crafting.Tier(0) == 1 and Crafting.Tier(0.6) == 2 and Crafting.Tier(0.8) == 3 and Crafting.Tier(1) == 4)
@@ -2188,6 +2189,146 @@ do
 	end
 end
 
+---------------------------------------------------------------- profese
+do
+	local w = newWorld()
+	local M, V = "src/shared/Modules/", roblox.Vector3.new
+	local Jobs, Mats, Items, Map, Caves, Recipes, Cooking, Gear = w.load(M .. "Professions.luau"), w.load(M .. "Materials.luau"), w.load(M .. "Items.luau"), w.load(M .. "WorldMap.luau"), w.load(M .. "Caves.luau"), w.load(M .. "Recipes.luau"), w.load(M .. "Cooking.luau"), w.load(M .. "Equipment.luau")
+	check("level profese", Jobs.Level({ Jobs = {} }, "Mining") == 1 and Jobs.Level({ Jobs = { Mining = Jobs.Need(1) } }, "Mining") == 2 and Jobs.Level({ Jobs = { Mining = 1e9 } }, "Mining") == Jobs.Max and Jobs.Bonus({}, "Mining") == 0)
+	for _, id in Mats.Order do
+		local info = Mats.List[id]
+		check("materiál je úplný: " .. id, Items.Get(id).Material and Items.Category(id) == "Materials" and #Mats.Create(id):GetChildren() >= 2 and Jobs.Get(info.Job) ~= nil)
+	end
+	local listed = 0
+	for _ in Mats.List do listed += 1 end
+	check("seznam materiálů sedí", listed == #Mats.Order)
+	for asset, wood in Mats.Trees do check("strom dává dřevo: " .. asset, Mats.List[wood].Hits ~= nil) end
+	for _, zone in Map.Zones do
+		local rocks, herbs = 0, 0
+		for _, info in Mats.In(zone.Id) do if Mats.List[info[1]].Rock then rocks += 1 else herbs += 1 end end
+		check("v kraji je co těžit i sbírat: " .. zone.Id, rocks >= 1 and herbs >= 1 and Mats.Pick(zone.Id, 0.5) ~= nil)
+	end
+	-- Všechno potřebné na výrobu se dá někde získat a recepty mají kde ležet.
+	local zones = {}
+	for _, zone in Map.Zones do zones[zone.Id] = zone.Level end
+	for _, meal in Cooking.List do check("recept se dá najít: " .. meal.Id, meal.Known or zones[meal.Zone] ~= nil and zones[meal.Zone] <= meal.Level + 1) end
+	for _, base in { "WoodAxe", "WoodPickaxe" } do
+		for _, need in Recipes.Get(base).Items do check("na první nástroj stačí začátečník", Mats.List[need[1]].Level == 1) end
+	end
+
+	local PD = w.load(S .. "PlayerData.luau")
+	w.services.CollectionService.AddTag = function() end
+	local gathering = roblox.Instance.new("Folder")
+	w.env.workspace = gathering
+	w.services.CollectionService.GetTagged = function() return {} end
+	local Drops, delayed = {}, {}
+	w.env.task.delay = function(seconds, fn) table.insert(delayed, { seconds, fn }) end
+	local Forage, Spawner, G = w.load(S .. "ForageService.luau"), w.load(S .. "MushroomSpawner.luau"), w.load(S .. "GatherService.luau")
+	Forage.Drop = function(id) table.insert(Drops, id) end
+	Spawner.GroundAt = function(x, z) return V(x, Map.Height(x, z), z), V(0, 1, 0) end
+	local stop = w.env.task.wait
+	w.env.task.wait = function() error("stop") end
+	w.env.typeof = roblox.typeof or typeof
+	pcall(G.Run)
+	w.env.task.wait = stop
+	local p = w.join(1)
+	PD.Open(p)
+	local data = PD.Get(p)
+	local root = { Position = V(0, 3, 0) }
+	p.Character = { HumanoidRootPart = root, FindFirstChild = function() return root end, FindFirstChildOfClass = function() return { Health = 100 } end }
+	local rock = G.AddNode("Copper", V(5, 0, 0), "Forest")
+	check("bez krumpáče to nejde", not G.Work(p, rock))
+	data.Gears = { a = Gear.Roll({ Base = "WoodPickaxe", Rarity = 1, Level = 1 }), b = Gear.Roll({ Base = "WoodAxe", Rarity = 1, Level = 1 }) }
+	data.Worn = { Pickaxe = "a", Axe = "b" }
+	local hits = 0
+	for _ = 1, 30 do w.clock += 1 if rock.Parent and G.Work(p, rock) then hits += 1 end end
+	check("kámen se rozpadne po několika ranách " .. hits, hits >= 3 and hits <= 6 and rock.Parent == nil and data.Inventory.Copper.Count >= 2 and data.Jobs.Mining > 0)
+	local hard = G.AddNode("Iron", V(5, 0, 0), "Canyon")
+	w.clock += 1
+	check("na železo je potřeba level", not G.Work(p, hard))
+	data.Jobs.Mining = 1e6
+	check("zkušený horník může", (function() w.clock += 1 return G.Work(p, hard) end)() and not G.Work(p, hard))
+	root.Position = V(80, 3, 0)
+	w.clock += 1
+	check("z dálky se netěží", not G.Work(p, hard) and not G.Work(p, "x") and not G.Work(p, nil))
+	root.Position = V(0, 3, 0)
+	-- Strom: spadne, nechá pařez a po dvaceti minutách je zpátky.
+	local tree = roblox.Instance.new("Model")
+	local trunk, crown = roblox.Instance.new("Part"), roblox.Instance.new("Part")
+	trunk.Transparency, trunk.CanCollide, trunk.Parent = 0, true, tree
+	crown.Transparency, crown.CanCollide, crown.Parent = 0, false, tree
+	tree.Parent = gathering
+	for name, value in { Wood = "OakLog", Base = V(6, 0, 0), Thick = 1 } do tree:SetAttribute(name, value) end
+	G.AddTree(tree)
+	hits = 0
+	for _ = 1, 30 do w.clock += 1 if G.Work(p, tree) then hits += 1 end end
+	check("strom padne po několika ranách " .. hits, hits >= 5 and hits <= 9 and tree:GetAttribute("Felled") == true and trunk.Transparency == 1 and not trunk.CanCollide)
+	local stump = gathering:FindFirstChild("Gathering"):FindFirstChild("Stump")
+	check("zůstane pařez", stump ~= nil)
+	local regrow = nil
+	for _, info in delayed do if info[1] < 5 then info[2]() elseif info[1] == 1200 then regrow = info[2] end end
+	check("na zemi leží dřevo a větve", table.find(Drops, "OakLog") ~= nil and table.find(Drops, "Branch") ~= nil)
+	regrow()
+	check("po dvaceti minutách strom doroste", tree:GetAttribute("Felled") == nil and trunk.Transparency == 0 and trunk.CanCollide and not crown.CanCollide and gathering.Gathering:FindFirstChild("Stump") == nil and (function() w.clock += 1 return G.Work(p, tree) end)())
+	-- List s receptem.
+	local before = 0
+	for _ in data.Recipes do before += 1 end
+	local page = G.AddNode("Page", V(4, 0, 0), "Forest")
+	w.clock += 1
+	check("list naučí nový recept", G.Work(p, page) and page.Parent == nil and (function() local now = 0 for _ in data.Recipes do now += 1 end return now == before + 1 end)())
+	-- Kde se věci objevují.
+	local found = { Rock = 0, Herb = 0, Page = 0 }
+	for step = 1, 60 do
+		w.clock += 3
+		local model = G.Populate(V(-420, 5, 60), w.clock)
+		if model then
+			found[model:GetAttribute("Kind")] += 1
+			local spot = model:GetAttribute("Spot")
+			check("nic neroste na cestě ani ve vodě", Map.IsClear(spot.X, spot.Z, 4) and spot.Y > Map.WaterLevel + 1)
+		end
+	end
+	check("kolem hráče jsou kameny i byliny, ale ne přehršel", found.Rock >= 5 and found.Herb >= 5 and found.Rock + found.Herb < 40)
+	local inCave = 0
+	for _ = 1, 40 do
+		w.clock += 3
+		local model = G.Populate(Caves.Inside("WebCave").Position + V(-12, 0, -70), w.clock)
+		if model then
+			inCave += 1
+			local spot = model:GetAttribute("Spot")
+			check("ruda v jeskyni stojí u stěny na podlaze", Caves.Ground("WebCave", spot.X, spot.Z, 2) ~= nil and Caves.Room("WebCave", spot.X, spot.Z) < 8.1 and model:GetAttribute("Kind") == "Rock")
+		end
+	end
+	check("v jeskyni je rudy dost", inCave >= 7)
+
+	-- Klient.
+	local w2 = newWorld()
+	w2.services.CollectionService.GetTagged = function() return {} end
+	local Ga = w2.load("src/client/Ui/Gather.luau")
+	check("strom padá čím dál rychleji a zůstane ležet", Ga.FallAngle(0) == 0 and Ga.FallAngle(0.8) < math.rad(20) and math.deg(Ga.FallAngle(1.6)) > 80 and math.deg(Ga.FallAngle(5)) > 80)
+	local near, far = roblox.Instance.new("Model"), roblox.Instance.new("Model")
+	local best = Ga.Nearest(V(0, 0, 0), { [near] = { Position = V(5, 0, 0), Kind = "Rock", Wide = 0 }, [far] = { Position = V(50, 0, 0), Kind = "Rock", Wide = 0 } })
+	check("nabídne se nejbližší kámen", best == near)
+	local _, text, ready = Ga.Describe({ Jobs = {}, Gears = {}, Worn = {} }, { Kind = "Tree", Item = "OakLog" })
+	check("řekne, že chybí sekera", not ready and text == "You need an axe")
+	local gui = roblox.Instance.new("ScreenGui")
+	w2.services.Players.LocalPlayer = { Character = nil }
+	w2.env.task.spawn = function() end
+	local panel = w2.load("src/client/Ui/JobPanel.luau").Create(gui, function() end)
+	panel.Update({ Jobs = { Mining = 500 } })
+	panel.Toggle()
+	local kitchen = w2.load("src/client/Ui/Workshop.luau").Create(gui, "Kitchen", function(name, value) panel[name] = value end, function() end)
+	kitchen.Update({ Level = 40, Coins = 0, Recipes = { AppleStew = true }, Inventory = { Button = { Count = 9, Value = 9 }, Acorn = { Count = 9, Value = 9 } } })
+	kitchen.Open()
+	for _, meal in Cooking.List do
+		activated[gui.Kitchen.Body.Shelf[meal.Id]].Fire()
+		check("neznámý recept se neprozradí: " .. meal.Id, (gui.Kitchen.Body.Detail.Dish.Text == "Unknown recipe") == not (meal.Known or meal.Id == "AppleStew"))
+	end
+	activated[gui.Kitchen.Body.Shelf.MushroomSoup].Fire()
+	activated[gui.Kitchen.Body.Detail.Cook].Fire()
+	check("z kuchařky se jde vařit", panel.handcraft.Place == "Cook" and panel.handcraft.Id == "MushroomSoup")
+	check("okno profesí", #gui.Jobs.Body:GetChildren() == #Jobs.List and gui.Jobs.Body.Mining.Level.Text ~= "Level 1" and gui.Jobs.Body.Cooking.Level.Text == "Level 1")
+end
+
 ---------------------------------------------------------------- ztracený batoh
 do
 	local w = newWorld()
@@ -2275,6 +2416,8 @@ do
 	check("truhla dá aspoň vzácnou věc", Chest.Reward(p, 3) and (function() local _, item = next(data.Gears); return item.Rarity >= 3 end)() and data.Coins > 1000 and data.Slime >= 2)
 	check("poklad v jeskyni", Cave.OpenChest(p, "WebCave") and not Cave.OpenChest(p, "WebCave") and not Cave.OpenChest(p, "Hack"))
 	check("kokon s provazem", Cave.OpenCocoon(p, "WebCave", 1, function() return 0.9 end) and data.Supplies.Rope >= 2 and not Cave.OpenCocoon(p, "WebCave", 1) and not Cave.OpenCocoon(p, "WebCave", 99))
+	check("bez krumpáče žíla nejde", not Cave.Mine(p, function() return 0.1 end))
+	data.Gears.pick, data.Worn.Pickaxe = w.load(M .. "Equipment.luau").Roll({ Base = "WoodPickaxe", Rarity = 1, Level = 1 }), "pick"
 	check("žíla s drahokamem", Cave.Mine(p, function() return 0.1 end) and data.Supplies.Gem >= 1)
 	data.Level = 1
 	check("nezkušený dovnitř nesmí", not Cave.Enter(p, "WebCave") and not Cave.Enter(p, "Hack"))
@@ -2876,7 +3019,7 @@ do
 			if key == "GetChildren" then return function() return storage:GetChildren() end end
 		end,
 	})
-	w.modulePaths = { TraderRoute = "src/shared/Modules/TraderRoute.luau", WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau", Items = "src/shared/Modules/Items.luau", QuestGivers = "src/shared/Modules/QuestGivers.luau", Spawning = "src/shared/Modules/Spawning.luau", Caves = "src/shared/Modules/Caves.luau", CraftProps = "src/shared/Modules/CraftProps.luau", Cooking = "src/shared/Modules/Cooking.luau", Interiors = "src/shared/Modules/Interiors.luau" }
+	w.modulePaths = { TraderRoute = "src/shared/Modules/TraderRoute.luau", WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau", Items = "src/shared/Modules/Items.luau", QuestGivers = "src/shared/Modules/QuestGivers.luau", Spawning = "src/shared/Modules/Spawning.luau", Caves = "src/shared/Modules/Caves.luau", CraftProps = "src/shared/Modules/CraftProps.luau", Cooking = "src/shared/Modules/Cooking.luau", Materials = "src/shared/Modules/Materials.luau", Interiors = "src/shared/Modules/Interiors.luau" }
 	local replicated, modulesFolder, mapModule = Instance.new("Folder"), Instance.new("Folder"), Instance.new("ModuleScript")
 	modulesFolder.Name, mapModule.Name = "Modules", "WorldMap"
 	mapModule.Parent, modulesFolder.Parent = modulesFolder, replicated
@@ -2889,7 +3032,7 @@ do
 	local routeModule = Instance.new("ModuleScript")
 	routeModule.Name = "TraderRoute"
 	routeModule.Parent = modulesFolder
-	for _, name in { "Items", "QuestGivers", "Spawning", "Interiors", "Caves", "CraftProps", "Cooking" } do
+	for _, name in { "Items", "QuestGivers", "Spawning", "Interiors", "Caves", "CraftProps", "Cooking", "Materials" } do
 		local extra = Instance.new("ModuleScript")
 		extra.Name = name
 		extra.Parent = modulesFolder

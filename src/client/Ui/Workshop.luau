@@ -9,6 +9,7 @@ local Interiors = require(Modules:WaitForChild("Interiors"))
 local Items = require(Modules:WaitForChild("Items"))
 local Recipes = require(Modules:WaitForChild("Recipes"))
 local Supplies = require(Modules:WaitForChild("Supplies"))
+local Traders = require(Modules:WaitForChild("Traders"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local GearView = require(script.Parent:WaitForChild("GearView"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -113,20 +114,27 @@ function render.Cook(body, state, view, action, refresh)
 	view.Meal = view.Meal or Cooking.List[1].Id
 	local grid = shelf(body, 0)
 	for index, meal in ipairs(Cooking.List) do
-		local open = state.Level >= meal.Level
+		local known = meal.Known or (state.Recipes or {})[meal.Id] == true
+		local open = known and state.Level >= meal.Level
 		local tile, face = Theme.Tile({ Name = meal.Id, LayoutOrder = index, Parent = grid }, open and Theme.Rarity.Meal or Theme.Sets.Card, view.Meal == meal.Id, function()
 			view.Meal = meal.Id
 			refresh()
 		end)
-		Icons.SpinOnHover(tile, Icons.Item(meal.Id, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -4), Size = UDim2.fromOffset(76, 76), Parent = face }))
-		if not open then
+		Icons.SpinOnHover(tile, Icons.Item(meal.Id, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -4), Size = UDim2.fromOffset(76, 76), Parent = face }, not known))
+		if known and not open then
 			Theme.Pill({ Name = "Level", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), ZIndex = 3, Parent = face }, { Text = "Level " .. meal.Level, TextSize = 13, Height = 20, Back = Theme.Ink })
 		end
 	end
 	local meal = Cooking.Get(view.Meal)
 	local detail = panel(body)
-	Theme.Label({ Name = "Name", Text = meal.Name, TextSize = 25, Center = true, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 30), Parent = detail })
+	Theme.Label({ Name = "Dish", Text = meal.Name, TextSize = 25, Center = true, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 30), Parent = detail })
 	Theme.Text({ Name = "Effect", Text = meal.Status.Text .. ". Lasts " .. meal.Seconds .. " seconds, longer when you cook it really well.", TextSize = 15, Center = true, Position = UDim2.fromOffset(16, 48), Size = UDim2.new(1, -32, 0, 58), Parent = detail })
+	if not (meal.Known or (state.Recipes or {})[meal.Id]) then
+		detail.Dish.Text = "Unknown recipe"
+		detail.Effect.Text = "Somebody lost this page in " .. Traders.ZoneName(meal.Zone) .. ". Look around for a glowing sheet of paper, or try your luck with treasure chests."
+		detail.Effect.Size = UDim2.new(1, -32, 0, 110)
+		return
+	end
 	local need, ready = needs(detail, 116)
 	itemNeeds(need, state, meal.Items)
 	local open = state.Level >= meal.Level

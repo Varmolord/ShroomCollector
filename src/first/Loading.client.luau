@@ -22,6 +22,9 @@ local TIPS = {
 	"Bosses live in dungeons. Their attacks always come in the same order, so learn it.",
 	"Red shapes on the ground show where the next hit lands. Dodge with Q.",
 	"A tired boss takes much more damage. Save your energy for that moment.",
+	"Trees grow back twenty minutes after you cut them down.",
+	"Glowing pages on the ground are lost recipes. Pick them up.",
+	"Ore is much more common in caves than on the surface.",
 	"Elites share their reward between everybody who fought them.",
 }
 local STEPS = { "Waking up the forest...", "Planting mushrooms...", "Opening the market...", "Almost there..." }

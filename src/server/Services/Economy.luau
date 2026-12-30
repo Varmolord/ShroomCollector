@@ -120,6 +120,8 @@ function Economy.Snapshot(player)
 		Supplies = data.Supplies,
 		Dust = data.Dust,
 		Outfit = data.Outfit,
+		Jobs = data.Jobs,
+		Recipes = data.Recipes,
 		Shelby = data.Shelby,
 		Slots = data.Slots,
 		Loot = data.Loot,

@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local FruitModels = require(Modules:WaitForChild("FruitModels"))
 local Items = require(Modules:WaitForChild("Items"))
+local Materials = require(Modules:WaitForChild("Materials"))
 local Spawning = require(Modules:WaitForChild("Spawning"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
@@ -76,8 +77,8 @@ function ForageService.Drop(id, position, seconds)
 
 	local creatures = ReplicatedStorage:FindFirstChild("Creatures")
 	local template = creatures and creatures:FindFirstChild(id)
-	if FruitModels.Has(id) then
-		local model = FruitModels.Create(id)
+	if FruitModels.Has(id) or Materials.Has(id) then
+		local model = FruitModels.Has(id) and FruitModels.Create(id) or Materials.Create(id)
 		model:PivotTo(CFrame.new(position + Vector3.new(0, 0.8, 0)) * CFrame.Angles(math.random() - 0.5, math.random() * 6, math.random() - 0.5))
 		model.Parent = anchor
 	elseif template then

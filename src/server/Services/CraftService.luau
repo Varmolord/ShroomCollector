@@ -5,11 +5,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Cooking = require(Modules:WaitForChild("Cooking"))
 local Crafting = require(Modules:WaitForChild("Crafting"))
+local Equipment = require(Modules:WaitForChild("Equipment"))
 local Items = require(Modules:WaitForChild("Items"))
+local Professions = require(Modules:WaitForChild("Professions"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
 local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
+local JobService = require(script.Parent:WaitForChild("JobService"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
 local CraftService = {}
@@ -26,6 +29,9 @@ end
 local function takeFood(player, id)
 	local data, meal = PlayerData.Get(player), Cooking.Get(id)
 	if not data or not nearPot(player) then
+		return false
+	elseif not JobService.Knows(data, id) then
+		Economy.Popup(player, "You don't know this recipe yet", "warn")
 		return false
 	elseif data.Level < meal.Level then
 		Economy.Popup(player, "You can cook this from level " .. meal.Level, "warn")
@@ -83,10 +89,18 @@ function CraftService.Finish(player, marks, random)
 	local tier = Crafting.Tier(score)
 	local result = { Tier = tier, Score = score }
 	if session.Place == "Cook" then
-		result.Id, result.Count = Cooking.Result(Cooking.Get(session.Id), tier)
+		local meal, data = Cooking.Get(session.Id), PlayerData.Get(player)
+		local job = meal.Job or "Cooking"
+		result.Id, result.Count = Cooking.Result(meal, tier)
+		if (random or math.random)() < Professions.Bonus(data, job) then
+			result.Count += 1 -- zkušený kuchař z toho dostane porci navíc
+		end
+		data.Dex[result.Id] = true
+		JobService.Add(player, job, (16 + meal.Level * 7) * (0.5 + tier * 0.25))
 		Economy.Put(player, result.Id, result.Count, Items.Get(result.Id).MinValue * result.Count, true)
-		Economy.AddXP(player, 12 + 6 * Cooking.Get(session.Id).Level * tier)
+		Economy.AddXP(player, 12 + 6 * meal.Level * tier)
 	else
+		JobService.Add(player, "Smithing", (22 + Equipment.Bases[session.Id].Level * 9) * (0.5 + tier * 0.25))
 		EquipmentService.Make(player, session.Id, tier, random)
 	end
 	Economy.MarkDirty(player)

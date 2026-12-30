@@ -16,7 +16,7 @@ local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local Celebrate = {}
 
 local New = Theme.New
-local HEADLINES = { Mushrooms = "New mushroom!", Bosses = "First elite trophy!", Fruit = "New find!", Fish = "New fish!", Items = "What is this?", Meals = "New recipe cooked!" }
+local HEADLINES = { Mushrooms = "New mushroom!", Bosses = "First elite trophy!", Fruit = "New find!", Fish = "New fish!", Items = "What is this?", Meals = "New recipe cooked!", Materials = "New material!" }
 local FOUND_SECONDS, LEVEL_SECONDS, ZONE_SECONDS = 5, 2.6, 12
 
 function Celebrate.Create(gui, action)

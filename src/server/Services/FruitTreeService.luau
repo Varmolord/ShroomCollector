@@ -95,18 +95,20 @@ local function finish(tree, player)
 		end
 	end)
 	task.delay(Spawning.TreeRegrow, function()
-		for _, fruit in ipairs(tree.Fruits) do
-			setVisible(fruit, true)
+		if not tree.Model:GetAttribute("Felled") then
+			for _, fruit in ipairs(tree.Fruits) do
+				setVisible(fruit, true)
+			end
 		end
 		tree.Needed = math.random(SHAKES[1], SHAKES[2])
-		tree.Prompt.Enabled = true
+		tree.Prompt.Enabled = not tree.Model:GetAttribute("Felled")
 	end)
 end
 
 local function shake(tree, player)
 	local now = os.clock()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	if not root or not PlayerData.Get(player) or now - (tree.LastClick[player] or 0) < MIN_CLICK_INTERVAL then
+	if not root or not PlayerData.Get(player) or tree.Model:GetAttribute("Felled") or now - (tree.LastClick[player] or 0) < MIN_CLICK_INTERVAL then
 		return
 	end
 	local offset = root.Position - tree.Base

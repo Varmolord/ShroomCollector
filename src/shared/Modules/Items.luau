@@ -1,6 +1,7 @@
 -- Všechno, co se dá dát do batohu a prodat: houby a k nim lesní plody a žaludy.
 local Cooking = require(script.Parent:WaitForChild("Cooking"))
 local Fishing = require(script.Parent:WaitForChild("Fishing"))
+local Materials = require(script.Parent:WaitForChild("Materials"))
 local MushroomData = require(script.Parent:WaitForChild("MushroomData"))
 
 local Items = {}
@@ -240,6 +241,27 @@ for _, id in ipairs(Fishing.Order) do
 	table.insert(Items.GoodsOrder, id)
 end
 
+-- Rudy, dřevo a byliny. Kdo je smí sbírat, rozhoduje level profese (viz GatherService).
+for _, id in ipairs(Materials.Order) do
+	local info = Materials.List[id]
+	local step = math.clamp(1 + math.floor(info.Level / 9), 1, 5)
+	Items.Goods[id] = {
+		Name = info.Name,
+		Material = true,
+		Source = info.Job .. ", level " .. info.Level,
+		Level = 1,
+		Rarity = ({ "Common", "Uncommon", "Rare", "Epic", "Legendary" })[step],
+		RarityColor = info.Color:Lerp(Color3.new(0, 0, 0), 0.25),
+		RarityLevel = step,
+		MinValue = info.Value,
+		MaxValue = math.ceil(info.Value * 1.3),
+		RewardData = { XP = { Min = math.ceil(info.XP / 4), Max = math.ceil(info.XP / 3) } },
+		CapColor = info.Color,
+		StemColor = info.Color,
+	}
+	table.insert(Items.GoodsOrder, id)
+end
+
 -- Jídla a lektvary z kotlíku, každé obyčejné a skvěle vyvedené.
 Items.MealOrder = {}
 for _, meal in ipairs(Cooking.List) do
@@ -248,7 +270,7 @@ for _, meal in ipairs(Cooking.List) do
 		Items.Goods[id] = {
 			Name = (fine and "Fine " .. meal.Name:lower() or meal.Name),
 			Meal = true,
-			Source = "Cooked in the village cauldron",
+			Source = "Made in the village cauldron",
 			Level = meal.Level,
 			Rarity = fine and "Fine meal" or "Meal",
 			RarityColor = fine and Color3.fromRGB(214, 160, 40) or Color3.fromRGB(176, 104, 60),
@@ -278,7 +300,7 @@ function Items.Category(id)
 		return mushroom.MinHP and "Bosses" or "Mushrooms"
 	end
 	local item = Items.Goods[id]
-	return item.Meal and "Meals" or (item.Lost or item.Stolen) and "Items" or item.Fish and "Fish" or "Fruit"
+	return item.Material and "Materials" or item.Meal and "Meals" or (item.Lost or item.Stolen) and "Items" or item.Fish and "Fish" or "Fruit"
 end
 
 function Items.IsMushroom(id)

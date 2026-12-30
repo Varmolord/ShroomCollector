@@ -12,6 +12,7 @@ local Economy = require(script.Parent:WaitForChild("Economy"))
 local EnemyService = require(script.Parent:WaitForChild("EnemyService"))
 local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
 local MushroomSpawner = require(script.Parent:WaitForChild("MushroomSpawner"))
+local JobService = require(script.Parent:WaitForChild("JobService"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
 local ChestService = {}
@@ -87,6 +88,9 @@ function ChestService.Reward(player, grade, random)
 	end
 	if random() < 0.12 then
 		add("Map", 1)
+	end
+	if random() < 0.3 then
+		JobService.Learn(player)
 	end
 	Economy.Popup(player, "In the chest: " .. table.concat(found, ", "), "good")
 	return true

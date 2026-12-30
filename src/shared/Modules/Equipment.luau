@@ -8,8 +8,8 @@ local Equipment = {}
 Equipment.Max = 60 -- kolik kusů se hráči vejde do truhly
 Equipment.MaxPlus = 5 -- kolikrát jde jeden stat vylepšit
 Equipment.PlusStep = 0.12
-Equipment.Kinds = { "Weapon", "Shield", "Gloves", "Boots", "Pack", "Charm", "Rod" }
-Equipment.KindNames = { Weapon = "Weapon", Shield = "Shield", Rod = "Fishing rod", Pack = "Backpack", Gloves = "Gloves", Boots = "Boots", Charm = "Charm" }
+Equipment.Kinds = { "Weapon", "Shield", "Gloves", "Boots", "Pack", "Charm", "Rod", "Pickaxe", "Axe" }
+Equipment.KindNames = { Pickaxe = "Pickaxe", Axe = "Axe", Weapon = "Weapon", Shield = "Shield", Rod = "Fishing rod", Pack = "Backpack", Gloves = "Gloves", Boots = "Boots", Charm = "Charm" }
 
 -- Weight = jak často padá, Low a High = v jakém rozmezí se losuje kvalita statu, Count = kolik statů, Price = násobek ceny,
 -- Dust = kolik prachu dá rozebraný kus.
@@ -30,6 +30,9 @@ Equipment.Stats = {
 	Leech = { Name = "Life steal", Word = "Thirsty", Kinds = { Weapon = true }, Min = 0.005, Max = 0.08, Percent = true, Text = "heals you for a part of the damage" },
 	Block = { Name = "Block", Word = "Solid", Kinds = { Shield = true }, Main = true, Min = 0.05, Max = 0.4, Percent = true, Text = "stops more damage while blocking" },
 	Energy = { Name = "Energy", Word = "Tireless", Kinds = { Boots = true, Charm = true, Shield = true }, Min = 5, Max = 60, Text = "more energy for dodging and magic" },
+	Dig = { Name = "Digging", Word = "Hard", Kinds = { Pickaxe = true }, Main = true, Min = 0.5, Max = 5, Decimals = 1, Text = "breaks rocks faster" },
+	Chop = { Name = "Chopping", Word = "Keen", Kinds = { Axe = true }, Main = true, Min = 0.5, Max = 5, Decimals = 1, Text = "cuts trees faster" },
+	Bounty = { Name = "Bounty", Word = "Plentiful", Kinds = { Pickaxe = true, Axe = true }, Min = 0.02, Max = 0.3, Percent = true, Text = "chance for double materials" },
 	Control = { Name = "Control", Word = "Steady", Kinds = { Rod = true }, Min = 0.01, Max = 0.09, Percent = true, Text = "wider green zone" },
 	Bite = { Name = "Bite speed", Word = "Quick", Kinds = { Rod = true }, Min = 0.05, Max = 0.7, Percent = true, Text = "fish bite sooner" },
 	FishLuck = { Name = "Fish luck", Word = "Lucky", Kinds = { Rod = true }, Min = 0.05, Max = 1, Percent = true, Text = "more rare fish" },
@@ -44,7 +47,7 @@ Equipment.Stats = {
 	XP = { Name = "Wisdom", Word = "Wise", Kinds = { Charm = true, Gloves = true }, Min = 0.02, Max = 0.35, Percent = true, Text = "more XP from everything you pick" },
 	Value = { Name = "Haggling", Word = "Gilded", Kinds = { Charm = true, Pack = true }, Min = 0.02, Max = 0.3, Percent = true, Text = "traders pay more" },
 }
-local STAT_ORDER = { "Power", "Haste", "Leech", "Block", "Energy", "Control", "Bite", "FishLuck", "FishValue", "Space", "Damage", "Crit", "Speed", "Jump", "Health", "Luck", "XP", "Value" }
+local STAT_ORDER = { "Dig", "Chop", "Bounty", "Power", "Haste", "Leech", "Block", "Energy", "Control", "Bite", "FishLuck", "FishValue", "Space", "Damage", "Crit", "Speed", "Jump", "Health", "Luck", "XP", "Value" }
 
 Equipment.Bases = {
 	TrailPack = { Kind = "Pack", Name = "trail pack", Level = 1, Icon = "IconBigPack" },
@@ -58,6 +61,12 @@ Equipment.Bases = {
 	CloudBoots = { Kind = "Boots", Name = "cloud boots", Level = 24, Icon = "IconBoot", Tint = Color3.fromRGB(206, 222, 250) },
 	CloverCharm = { Kind = "Charm", Name = "clover charm", Level = 1, Icon = "IconClover" },
 	AmberCharm = { Kind = "Charm", Name = "amber charm", Level = 10, Icon = "IconClover", Tint = Color3.fromRGB(240, 160, 50) },
+	WoodPickaxe = { Kind = "Pickaxe", Name = "wooden pickaxe", Level = 1, Icon = "WoodPickaxe" },
+	StonePickaxe = { Kind = "Pickaxe", Name = "copper pickaxe", Level = 8, Icon = "StonePickaxe" },
+	MoonPickaxe = { Kind = "Pickaxe", Name = "moonsteel pickaxe", Level = 22, Icon = "MoonPickaxe" },
+	WoodAxe = { Kind = "Axe", Name = "wooden axe", Level = 1, Icon = "WoodAxe" },
+	StoneAxe = { Kind = "Axe", Name = "copper axe", Level = 8, Icon = "StoneAxe" },
+	MoonAxe = { Kind = "Axe", Name = "moonsteel axe", Level = 22, Icon = "MoonAxe" },
 	StarCharm = { Kind = "Charm", Name = "star charm", Level = 24, Icon = "IconStar" },
 }
 for _, rod in ipairs(Fishing.Rods) do
@@ -83,7 +92,7 @@ end)
 Equipment.Order = order
 
 ---------------------------------------------------------------- losování
-local PICK = { "Weapon", "Weapon", "Weapon", "Shield", "Gloves", "Boots", "Pack", "Charm", "Rod" }
+local PICK = { "Weapon", "Weapon", "Weapon", "Shield", "Gloves", "Boots", "Pack", "Charm", "Rod", "Pickaxe", "Axe" }
 
 -- luck 0 = obyčejné šance, každý bod luck zvedá vzácnější rarity. least = nejnižší rarita, která smí padnout.
 function Equipment.RollRarity(luck, random, least)

@@ -4,12 +4,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Caves = require(Modules:WaitForChild("Caves"))
+local Equipment = require(Modules:WaitForChild("Equipment"))
 local Supplies = require(Modules:WaitForChild("Supplies"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local ChestService = require(script.Parent:WaitForChild("ChestService"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
 local EnemyService = require(script.Parent:WaitForChild("EnemyService"))
 local HouseService = require(script.Parent:WaitForChild("HouseService"))
+local JobService = require(script.Parent:WaitForChild("JobService"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
 local CaveService = {}
@@ -101,6 +103,10 @@ function CaveService.Mine(player, random)
 	if not data then
 		return false
 	end
+	if not Equipment.Worn(data, "Pickaxe") then
+		Economy.Popup(player, "You need a pickaxe for this", "warn")
+		return false
+	end
 	local id = random() < 0.35 and "Gem" or "Nails"
 	local count = id == "Gem" and 1 or 3
 	if Economy.AddSupply(player, id, count) == 0 then
@@ -108,6 +114,7 @@ function CaveService.Mine(player, random)
 		return false
 	end
 	Economy.AddXP(player, 15 + data.Level * 3)
+	JobService.Add(player, "Mining", 25)
 	Economy.Popup(player, "+" .. count .. " " .. Supplies.List[id].Name:lower(), "good")
 	return true
 end

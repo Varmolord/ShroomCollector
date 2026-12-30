@@ -7,12 +7,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Fishing = require(Modules:WaitForChild("Fishing"))
+local Professions = require(Modules:WaitForChild("Professions"))
 local Payout = require(Modules:WaitForChild("Payout"))
 local Progression = require(Modules:WaitForChild("Progression"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
 local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
+local JobService = require(script.Parent:WaitForChild("JobService"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
 local FishingService = {}
@@ -154,7 +156,7 @@ function FishingService.Step(player, now)
 		return false
 	elseif session.State == "Wait" and now >= session.At then
 		session.State, session.At = "Bite", now + Fishing.BiteWindow
-		session.Fish = Fishing.Roll(session.Zone.Id, session.Rod.Luck, math.random(), session.Bait, math.random())
+		session.Fish = Fishing.Roll(session.Zone.Id, session.Rod.Luck + Professions.Bonus(PlayerData.Get(player), "Fishing"), math.random(), session.Bait, math.random())
 		tell("Bite", player)
 	elseif session.State == "Bite" and now >= session.At + 0.3 then -- rezerva na zpoždění sítě
 		stop(player, "late")
@@ -205,6 +207,7 @@ function FishingService.Land(player, caught)
 		data.Fish[fish.Id] = size
 		Economy.MarkDirty(player)
 	end
+	JobService.Add(player, "Fishing", 8 + fish.XP * 0.6)
 	stop(player, "caught", { Id = fish.Id, Size = size, Value = value, Share = share, Record = before ~= nil and record })
 	return true
 end

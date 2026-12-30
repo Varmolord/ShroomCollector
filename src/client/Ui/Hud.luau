@@ -23,6 +23,7 @@ local New = Theme.New
 local BUTTONS = {
 	{ "Bag", "Red", "IconPack", "B" },
 	{ "Character", "Purple", "ThornSword", "C" },
+	{ "Jobs", "Wood", "StonePickaxe", "K" },
 	{ "Dex", "Blue", "IconBook", "J" },
 	{ "Map", "Green", "ArrowSign", "M" },
 	{ "Settings", "Grey", "IconGear", "P" },
@@ -172,7 +173,7 @@ function Hud.Create(gui, onButton, action)
 		Name = "Hud",
 		AnchorPoint = touch and Vector2.new(0, 0) or Vector2.new(0.5, 1),
 		Position = touch and UDim2.fromOffset(16, 4) or UDim2.fromScale(0.5, 1),
-		Size = touch and UDim2.fromOffset(290, 110) or UDim2.fromOffset(WIDTH, HEIGHT),
+		Size = touch and UDim2.fromOffset(350, 110) or UDim2.fromOffset(WIDTH, HEIGHT),
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}, { New("UIScale", { Name = "Scale" }) })
@@ -188,7 +189,7 @@ function Hud.Create(gui, onButton, action)
 		local place = UDim2.fromOffset((index - 1) * (BUTTON + 10), 54)
 		if not touch then
 			local last = info[1] == "Settings"
-			place = UDim2.fromOffset(last and WIDTH + 18 or (index - 5) * (BUTTON + 9) - 9, HEIGHT - BUTTON - 16)
+			place = UDim2.fromOffset(last and WIDTH + 18 or (index - 6) * (BUTTON + 9) - 9, HEIGHT - BUTTON - 16)
 		end
 		local button, face = Theme.Button({ Name = info[1], Position = place, Size = UDim2.fromOffset(BUTTON, BUTTON), Parent = column }, Theme.Sets[info[2]], { Radius = 13, Lip = 5 }, function()
 			onButton(info[1])

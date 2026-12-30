@@ -193,7 +193,7 @@ function Fight.Swing(info)
 	end
 	swings[info.By] = { Kind = info.Kind, Step = info.Step or 1, Start = os.clock(), Seconds = math.max(0.35, info.Seconds) }
 	local root = info.By.Character:FindFirstChild("HumanoidRootPart")
-	if root and (root.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < SEE then
+	if root and not info.Quiet and (root.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < SEE then
 		local kind = Weapons.Kinds[info.Kind]
 		task.delay(kind.Windup * 0.7, function()
 			Sounds.At(kind.Speed and "BossThrow" or "PorciniChop", root.Position, (info.Kind == "Hammer" and 0.7 or info.Kind == "Spear" and 1.5 or 1.15) * Sounds.Vary(0.08), 0.8)
@@ -497,7 +497,7 @@ function Fight.Start(self)
 			if not root or (root.Position - workspace.CurrentCamera.CFrame.Position).Magnitude > SEE then
 				continue
 			end
-			local fishing = character:FindFirstChild("ShroomRod") ~= nil
+			local fishing = character:FindFirstChild("ShroomRod") ~= nil or character:FindFirstChild("ShroomTool") ~= nil
 			for _, name in ipairs({ "ShroomWeapon", "ShroomShield" }) do
 				local model = character:FindFirstChild(name)
 				if model and model:GetAttribute("Hidden") ~= fishing then

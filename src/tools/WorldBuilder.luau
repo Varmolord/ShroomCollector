@@ -16,6 +16,7 @@ local Traders = require(Modules.Traders)
 local TraderRoute = require(Modules.TraderRoute)
 local Caves = require(Modules.Caves)
 local CraftProps = require(Modules.CraftProps)
+local Materials = require(Modules.Materials)
 local Interiors = require(Modules.Interiors)
 local QuestGivers = require(Modules.QuestGivers)
 local Spawning = require(Modules.Spawning)
@@ -2369,6 +2370,14 @@ function WorldBuilder.Build()
 			model = createFruitTree(models, prop.Asset, cframe, options, random)
 		else
 			model = create(models, WorldBuilder.Assets[prop.Asset].Model or prop.Asset, cframe, options)
+		end
+		-- Stromy ke kácení (GatherService), obři zůstávají stát.
+		local wood = Materials.Trees[prop.Asset] or WorldBuilder.Assets[prop.Asset].Fruit and "OakLog"
+		if wood then
+			model:SetAttribute("Wood", wood)
+			model:SetAttribute("Base", cframe.Position)
+			model:SetAttribute("Thick", prop.Scale)
+			CollectionService:AddTag(model, "WoodTree")
 		end
 		local harvest = Spawning.Bushes[prop.Asset] or (prop.Asset == "BeeHive" and "BeeHoney")
 		if harvest then

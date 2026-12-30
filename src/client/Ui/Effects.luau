@@ -13,6 +13,7 @@ local Payout = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("P
 local Chests = require(script.Parent:WaitForChild("Chests"))
 local Danger = require(script.Parent:WaitForChild("Danger"))
 local Fight = require(script.Parent:WaitForChild("Fight"))
+local Gather = require(script.Parent:WaitForChild("Gather"))
 local Guide = require(script.Parent:WaitForChild("Guide"))
 local Creatures = require(script.Parent:WaitForChild("Creatures"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
@@ -261,6 +262,12 @@ function Effects.Play(kind, info)
 		Fight.Dodged(info)
 	elseif kind == "Blocked" then
 		Fight.Blocked(info)
+	elseif kind == "Work" then
+		Gather.Work(info)
+	elseif kind == "TreeFall" then
+		Gather.Fall(info)
+	elseif kind == "JobLevel" then
+		Sounds.Play("LevelUp", 1.25)
 	elseif kind == "Danger" then
 		Danger.Show(info)
 	elseif kind == "DangerRing" then

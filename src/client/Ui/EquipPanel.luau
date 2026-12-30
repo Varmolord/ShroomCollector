@@ -18,10 +18,10 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 local EquipPanel = {}
 
 local New = Theme.New
-local SLOT, GAP = 76, 8
-local SLOTS = { { "Weapon", "Shield", "Gloves", "Boots" }, { "Outfit", "Pack", "Charm", "Rod" } }
+local SLOT, GAP = 60, 7
+local SLOTS = { { "Weapon", "Shield", "Gloves", "Boots", "Charm" }, { "Outfit", "Pack", "Rod", "Pickaxe", "Axe" } }
 local NAMES = { Outfit = "Hat" }
-local STAGE = { X = 84, Width = 236, Height = 328 }
+local STAGE = { X = 67, Width = 270, Height = 328 }
 
 local function nameOf(kind)
 	return NAMES[kind] or Equipment.KindNames[kind]
@@ -156,7 +156,7 @@ function EquipPanel.Create(gui, action, onToggle)
 				local item, uid = Equipment.Worn(state, kind)
 				local hat = kind == "Outfit" and state.Outfit ~= "" and Gear.Get(state.Outfit)
 				if item then
-					GearView.Tile(place, item, { Selected = chosen, Size = 60 }, function()
+					GearView.Tile(place, item, { Selected = chosen, Size = 48 }, function()
 						select(kind, uid)
 					end)
 				else
@@ -164,9 +164,9 @@ function EquipPanel.Create(gui, action, onToggle)
 						select(kind)
 					end)
 					if hat then
-						Icons.Model("Gear" .. hat.Id, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(60, 60), Parent = face })
+						Icons.Model("Gear" .. hat.Id, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(48, 48), Parent = face })
 					else
-						Theme.Label({ Text = kind == "Outfit" and (state.Outfit == "None" and "No hat" or "Hat: auto") or nameOf(kind), TextSize = 14, TextWrapped = true, TextColor3 = Theme.Muted, Center = true, Size = UDim2.new(1, 0, 1, -6), Parent = face })
+						Theme.Label({ Text = kind == "Outfit" and (state.Outfit == "None" and "No hat" or "Hat: auto") or nameOf(kind), TextSize = 12, TextWrapped = true, TextColor3 = Theme.Muted, Center = true, Size = UDim2.new(1, 0, 1, -6), Parent = face })
 					end
 				end
 			end

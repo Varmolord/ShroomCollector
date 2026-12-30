@@ -16,6 +16,12 @@ Recipes.List = {
 	{ Base = "MudBoots", Coins = 180, Items = { { "Morel", 5 }, { "Walnut", 3 } }, Supplies = { { "Slime", 1 }, { "Nails", 2 } } },
 	{ Base = "CloverCharm", Coins = 220, Items = { { "Red", 6 }, { "Blueberry", 6 } }, Supplies = { { "Slime", 1 }, { "Rope", 1 } } },
 	{ Base = "TrailPack", Coins = 260, Items = { { "Honey", 6 }, { "Apple", 4 } }, Supplies = { { "Slime", 2 }, { "Rope", 2 } } },
+	{ Base = "WoodPickaxe", Coins = 60, Items = { { "Stone", 3 }, { "Branch", 3 } }, Supplies = { { "Rope", 1 } } },
+	{ Base = "WoodAxe", Coins = 60, Items = { { "Stone", 3 }, { "Branch", 3 } }, Supplies = { { "Rope", 1 } } },
+	{ Base = "StonePickaxe", Coins = 1200, Items = { { "Copper", 8 }, { "OakLog", 4 } }, Supplies = { { "Slime", 2 }, { "Nails", 4 } } },
+	{ Base = "StoneAxe", Coins = 1200, Items = { { "Copper", 8 }, { "OakLog", 4 } }, Supplies = { { "Slime", 2 }, { "Nails", 4 } } },
+	{ Base = "MoonPickaxe", Coins = 16000, Items = { { "Silver", 10 }, { "SwampLog", 6 } }, Supplies = { { "Slime", 4 }, { "Nails", 10 }, { "Gem", 1 } } },
+	{ Base = "MoonAxe", Coins = 16000, Items = { { "Silver", 10 }, { "SwampLog", 6 } }, Supplies = { { "Slime", 4 }, { "Nails", 10 }, { "Gem", 1 } } },
 	{ Base = "BambooRod", Coins = 900, Items = { { "Snowcap", 6 }, { "FishTrout", 2 } }, Supplies = { { "Slime", 2 }, { "Rope", 2 } } },
 	{ Base = "ReefRod", Coins = 4200, Items = { { "Coral", 8 }, { "FishCoralclown", 3 } }, Supplies = { { "Slime", 3 }, { "Rope", 3 }, { "Nails", 3 } } },
 	{ Base = "BarkGloves", Coins = 2600, Items = { { "Cactus", 8 }, { "Fig", 4 } }, Supplies = { { "Slime", 3 }, { "Nails", 5 } } },
@@ -29,11 +35,11 @@ Recipes.List = {
 	{ Base = "StarCharm", Coins = 38000, Items = { { "Obsidian", 10 }, { "Emberberry", 8 } }, Supplies = { { "Slime", 6 }, { "Rope", 4 }, { "Gem", 2 } } },
 }
 
--- Zbraně: podle druhu a úrovně. Suroviny odpovídají biomu, kde je hráč na dané úrovni.
+-- Zbraně: podle druhu a úrovně. Suroviny dodává těžba, dřevorubectví a bylinkářství.
 local FORGE = {
-	{ Sword = { "Button", "Acorn" }, Hammer = { "Morel", "Walnut" }, Spear = { "Red", "Acorn" }, Bow = { "Moss", "Apple" }, Staff = { "Puffball", "Blueberry" }, Shield = { "Button", "Walnut" }, Coins = 160, Counts = { 6, 3 }, Supplies = { { "Slime", 1 }, { "Nails", 2 } } },
-	{ Sword = { "Cactus", "PricklyPear" }, Hammer = { "Crystal", "Fig" }, Spear = { "Coral", "SeaGrape" }, Bow = { "Candy", "Glowberry" }, Staff = { "Crystal", "Orange" }, Shield = { "Coral", "Coconut" }, Coins = 2400, Counts = { 9, 5 }, Supplies = { { "Slime", 3 }, { "Nails", 6 }, { "Rope", 2 } } },
-	{ Sword = { "Shield", "Grapes" }, Hammer = { "Obsidian", "Emberberry" }, Spear = { "Squire", "Peach" }, Bow = { "Tower", "Rosehip" }, Staff = { "Obsidian", "Pomegranate" }, Shield = { "Shield", "Peach" }, Coins = 21000, Counts = { 12, 8 }, Supplies = { { "Slime", 5 }, { "Nails", 12 }, { "Gem", 1 } } },
+	{ Sword = { "Copper", "OakLog" }, Hammer = { "Stone", "OakLog" }, Spear = { "Copper", "Branch" }, Bow = { "OakLog", "Branch" }, Staff = { "OakLog", "Chamomile" }, Shield = { "OakLog", "Stone" }, Coins = 160, Counts = { 4, 3 }, Supplies = { { "Slime", 1 }, { "Nails", 2 } } },
+	{ Sword = { "Iron", "PineLog" }, Hammer = { "Iron", "Coal" }, Spear = { "Iron", "PalmLog" }, Bow = { "PalmLog", "DesertSage" }, Staff = { "PineLog", "FrostMint" }, Shield = { "PineLog", "Iron" }, Coins = 2400, Counts = { 7, 5 }, Supplies = { { "Slime", 3 }, { "Nails", 6 }, { "Rope", 2 } } },
+	{ Sword = { "Moonstone", "CherryLog" }, Hammer = { "Moonstone", "Gold" }, Spear = { "Gold", "CherryLog" }, Bow = { "CherryLog", "SilkPeony" }, Staff = { "CherryLog", "Moonstone" }, Shield = { "Gold", "SwampLog" }, Coins = 21000, Counts = { 10, 8 }, Supplies = { { "Slime", 5 }, { "Nails", 12 }, { "Gem", 1 } } },
 }
 local tiers = {}
 for _, info in ipairs(Weapons.Bases) do

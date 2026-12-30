@@ -17,6 +17,7 @@ local CaveService = require(Services:WaitForChild("CaveService"))
 local ChestService = require(Services:WaitForChild("ChestService"))
 local CombatService = require(Services:WaitForChild("CombatService"))
 local CraftService = require(Services:WaitForChild("CraftService"))
+local GatherService = require(Services:WaitForChild("GatherService"))
 local DeathService = require(Services:WaitForChild("DeathService"))
 local EquipmentService = require(Services:WaitForChild("EquipmentService"))
 local FishingService = require(Services:WaitForChild("FishingService"))
@@ -56,7 +57,10 @@ local function onPlayerAdded(player)
 	leaderstats.Parent = player
 
 	if data.GearSerial == 0 then
-		EquipmentService.Give(player, Equipment.Roll({ Base = "WoodSword", Rarity = 1, Level = 1 }), true) -- s něčím se začínat musí
+		-- S něčím se začínat musí.
+		for _, base in ipairs({ "WoodSword", "WoodPickaxe", "WoodAxe" }) do
+			EquipmentService.Give(player, Equipment.Roll({ Base = base, Rarity = 1, Level = 1 }), true)
+		end
 	end
 	Economy.MarkDirty(player)
 	Economy.CheckGamepasses(player)
@@ -174,6 +178,7 @@ task.spawn(MushroomSpawner.Run)
 task.spawn(ZoneGuard.Run)
 task.spawn(EnemyService.Run)
 task.spawn(FruitTreeService.Run)
+task.spawn(GatherService.Run)
 task.spawn(TraderService.Run)
 task.spawn(AuraService.Run)
 task.spawn(GearService.Run)
