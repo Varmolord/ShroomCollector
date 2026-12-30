@@ -1,17 +1,18 @@
--- Výkupní stánek u startu. Pokud ve Workspace vytvoříš vlastní model "SellStand" s ProximityPromptem,
--- použije se ten a tenhle se nepostaví.
+-- Výkupní stánky ve vesnici a u vstupů do zón (místa určuje WorldMap.Stands).
+-- Pokud ve Workspace vytvoříš vlastní model "SellStand" s ProximityPromptem, nahradí stánek ve vesnici.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local WorldMap = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("WorldMap"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
 
 local SellStand = {}
 
-local POSITION = CFrame.new(22, 0, -2) * CFrame.Angles(0, math.rad(90), 0)
-
-local function part(parent, name, size, offset, color, material, shape)
+local function part(parent, origin, name, size, offset, color, material, shape)
 	local item = Instance.new("Part")
 	item.Name = name
 	item.Anchored = true
 	item.Size = size
-	item.CFrame = POSITION * offset
+	item.CFrame = origin * offset
 	item.Color = color
 	item.Material = material or Enum.Material.Wood
 	item.Shape = shape or Enum.PartType.Block
@@ -21,7 +22,7 @@ local function part(parent, name, size, offset, color, material, shape)
 	return item
 end
 
-local function build()
+local function build(origin)
 	local model = Instance.new("Model")
 	model.Name = "SellStand"
 
@@ -29,12 +30,12 @@ local function build()
 	local cream = Color3.fromRGB(245, 235, 214)
 	local red = Color3.fromRGB(205, 52, 44)
 
-	local counter = part(model, "Counter", Vector3.new(10, 3, 3), CFrame.new(0, 1.5, 0), wood)
-	part(model, "CounterTop", Vector3.new(11, 0.4, 4), CFrame.new(0, 3.2, 0), cream)
-	part(model, "Stem", Vector3.new(2.5, 11, 2.5), CFrame.new(0, 5.5, 4), cream, Enum.Material.SmoothPlastic)
+	local counter = part(model, origin, "Counter", Vector3.new(10, 3, 3), CFrame.new(0, 1.5, 0), wood)
+	part(model, origin, "CounterTop", Vector3.new(11, 0.4, 4), CFrame.new(0, 3.2, 0), cream)
+	part(model, origin, "Stem", Vector3.new(2.5, 11, 2.5), CFrame.new(0, 5.5, 4), cream, Enum.Material.SmoothPlastic)
 
 	-- Střecha ve tvaru kloboučku: koule zploštělá meshem.
-	local roof = part(model, "Roof", Vector3.new(16, 7, 14), CFrame.new(0, 11, 1.5), red, Enum.Material.SmoothPlastic)
+	local roof = part(model, origin, "Roof", Vector3.new(16, 7, 14), CFrame.new(0, 11, 1.5), red, Enum.Material.SmoothPlastic)
 	local mesh = Instance.new("SpecialMesh")
 	mesh.MeshType = Enum.MeshType.Sphere
 	mesh.Parent = roof
@@ -45,7 +46,7 @@ local function build()
 		Vector3.new(5, 12.8, 0),
 		Vector3.new(-1.5, 14.2, 2.5),
 	}) do
-		local dot = part(model, "Spot", Vector3.new(2, 2, 2), CFrame.new(spot), cream, Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+		local dot = part(model, origin, "Spot", Vector3.new(2, 2, 2), CFrame.new(spot), cream, Enum.Material.SmoothPlastic, Enum.PartType.Ball)
 		dot.CanCollide = false
 	end
 
@@ -82,14 +83,30 @@ local function build()
 	return model
 end
 
-function SellStand.Start()
-	local model = workspace:FindFirstChild("SellStand") or build()
+local function connect(model)
 	local prompt = model:FindFirstChildWhichIsA("ProximityPrompt", true)
-	if not prompt then
+	if prompt then
+		prompt.Triggered:Connect(Economy.SellAll)
+	else
 		warn("[SellStand] Your SellStand model needs a ProximityPrompt")
-		return
 	end
-	prompt.Triggered:Connect(Economy.SellAll)
+end
+
+function SellStand.Start()
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("Baseplate") }
+
+	local custom = workspace:FindFirstChild("SellStand")
+	for index, stand in ipairs(WorldMap.Stands) do
+		if index == 1 and custom then
+			connect(custom)
+		else
+			local hit = workspace:Raycast(Vector3.new(stand.X, 300, stand.Z), Vector3.new(0, -500, 0), params)
+			local height = hit and hit.Position.Y or stand.Height
+			connect(build(CFrame.new(stand.X, height, stand.Z) * CFrame.Angles(0, math.rad(stand.Yaw), 0)))
+		end
+	end
 end
 
 return SellStand

@@ -150,6 +150,19 @@ function Economy.MeetsLevel(player, mushroomId)
 	return true
 end
 
+-- Zóny se odemykají levelem hráče.
+function Economy.MeetsZone(player, zone)
+	local data = PlayerData.Get(player)
+	if not data then
+		return false
+	end
+	if data.Level < zone.Level then
+		warnPopup(player, zone.Name .. " unlocks at level " .. zone.Level)
+		return false
+	end
+	return true
+end
+
 -- Přidá houbu do batohu. Odměny za bosse (ignoreCapacity) se vejdou vždycky.
 function Economy.Collect(player, mushroomId, value, ignoreCapacity)
 	local data = PlayerData.Get(player)

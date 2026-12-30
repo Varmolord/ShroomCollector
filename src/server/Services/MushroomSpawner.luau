@@ -1,4 +1,4 @@
--- Pěstuje houby na jednom poli. Každá složka ve Workspace/MushroomSpawns je jedno pole.
+-- Pěstuje houby kolem hráčů. Kde nikdo není, tam nic neroste a staré houby se uklidí.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -7,6 +7,7 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
 local Progression = require(Modules:WaitForChild("Progression"))
+local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local BossHandler = require(script.Parent:WaitForChild("BossHandler"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
 local GatherHandler = require(script.Parent:WaitForChild("GatherHandler"))
@@ -15,15 +16,24 @@ local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 local MushroomSpawner = {}
 
 local CLICK_DISTANCE = 32
-local PLACEMENT_ATTEMPTS = 15
-local EDGE_MARGIN = 8
+local PLACEMENT_ATTEMPTS = 12
+local MIN_DISTANCE, MAX_DISTANCE = 14, 80 -- jak daleko od hráče houby rostou
+local NEARBY_RADIUS = 100
+local NEARBY_TARGET = 22 -- kolik hub má mít hráč kolem sebe
+local COOLDOWN = 2
+local FAST_COOLDOWN = 0.4 -- když je kolem hráče prázdno, třeba po příchodu do zóny
+local FAST_BELOW = 8
+local ZONE_LIMIT = 70
+local CLEANUP_DISTANCE = 170
+local MIN_FLATNESS = 0.75 -- na strmých svazích houby nerostou
+local TICK = 0.2
 
--- Vylosuje houbu podle šancí v configu. Druhy, které už mají na poli maximum, přeskočí.
+-- Vylosuje houbu podle šancí v configu. Druhy, které už mají v zóně maximum, přeskočí.
 function MushroomSpawner.Choose(entries, counts, upgrades, hasPass, roll)
 	local options, total = {}, 0
 	for _, entry in ipairs(entries) do
 		local data = MushroomData[entry.id]
-		if data and (counts[entry.id] or 0) < data.MaxSpawn then
+		if data and (counts[entry.id] or 0) < (entry.max or data.MaxSpawn) then
 			local weight = entry.chance * Progression.RarityWeight(data.RarityLevel, upgrades, hasPass)
 			total += weight
 			table.insert(options, { id = entry.id, weight = weight })
@@ -44,36 +54,45 @@ function MushroomSpawner.Lerp(min, max, quality)
 	return math.floor(min + (max - min) * quality + 0.5)
 end
 
-local function playersOnField(field)
-	local result = {}
-	for _, player in ipairs(Players:GetPlayers()) do
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		if root and PlayerData.Get(player) then
-			local offset = field.CFrame:PointToObjectSpace(root.Position)
-			if math.abs(offset.X) <= field.Size.X / 2 and math.abs(offset.Z) <= field.Size.Z / 2 then
-				table.insert(result, player)
-			end
-		end
-	end
-	return result
+local function flatDistance(a, b)
+	local offset = a - b
+	return Vector3.new(offset.X, 0, offset.Z).Magnitude
 end
 
-local function findSpot(field, container, spacing)
+-- Povrch na daných souřadnicích. Počítá se jen terén a původní podlaha, ne stromy ani postavy.
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Include
+
+local function groundAt(x, z)
+	local hit = workspace:Raycast(Vector3.new(x, 300, z), Vector3.new(0, -500, 0), groundParams)
+	if hit and hit.Material ~= Enum.Material.Water then
+		return hit.Position, hit.Normal
+	end
+	return nil
+end
+
+local sceneryParams = OverlapParams.new()
+sceneryParams.FilterType = Enum.RaycastFilterType.Include
+
+local function findSpot(origin, zone, container, spacing)
 	for _ = 1, PLACEMENT_ATTEMPTS do
-		local x = (math.random() - 0.5) * (field.Size.X - EDGE_MARGIN * 2)
-		local z = (math.random() - 0.5) * (field.Size.Z - EDGE_MARGIN * 2)
-		local spot = field.CFrame:PointToWorldSpace(Vector3.new(x, field.Size.Y / 2, z))
-		local free = true
-		for _, other in ipairs(container:GetChildren()) do
-			local needed = spacing + (other:GetAttribute("Spacing") or 0)
-			local offset = other:GetPivot().Position - spot
-			if Vector3.new(offset.X, 0, offset.Z).Magnitude < needed then
-				free = false
-				break
+		local angle = math.random() * math.pi * 2
+		local distance = MIN_DISTANCE + (MAX_DISTANCE - MIN_DISTANCE) * math.sqrt(math.random())
+		local x, z = origin.X + math.cos(angle) * distance, origin.Z + math.sin(angle) * distance
+		if WorldMap.ZoneAt(x, z) == zone then
+			local spot, normal = groundAt(x, z)
+			local free = spot ~= nil and normal.Y >= MIN_FLATNESS
+			if free then
+				for _, other in ipairs(container:GetChildren()) do
+					if flatDistance(other:GetPivot().Position, spot) < spacing + (other:GetAttribute("Spacing") or 0) then
+						free = false
+						break
+					end
+				end
 			end
-		end
-		if free then
-			return spot
+			if free and #workspace:GetPartBoundsInRadius(spot, 3, sceneryParams) == 0 then
+				return spot
+			end
 		end
 	end
 	return nil
@@ -119,7 +138,7 @@ local function despawn(model)
 	end)
 end
 
-local function grow(field, container, mushroomId)
+local function grow(origin, zone, container, mushroomId)
 	local data = MushroomData[mushroomId]
 	local template = ReplicatedStorage.Assets.Mushrooms:FindFirstChild(data.ModelName)
 	if not template then
@@ -130,7 +149,7 @@ local function grow(field, container, mushroomId)
 	local quality = math.random()
 	local scale = data.MinSize + (data.MaxSize - data.MinSize) * quality
 	local spacing = data.GatherRadius or 1.5 * scale
-	local spot = findSpot(field, container, spacing)
+	local spot = findSpot(origin, zone, container, spacing)
 	if not spot then
 		return
 	end
@@ -155,10 +174,10 @@ local function grow(field, container, mushroomId)
 	model:ScaleTo(template:GetScale() * scale)
 	model:PivotTo(CFrame.new(spot) * CFrame.Angles(0, math.random() * math.pi * 2, 0))
 	local stemBottom = stem.Position.Y - stem.Size.Y / 2
-	model:PivotTo(model:GetPivot() + Vector3.new(0, spot.Y - stemBottom, 0))
+	model:PivotTo(model:GetPivot() + Vector3.new(0, spot.Y - stemBottom - 0.15 * scale, 0))
 	paint(model, data)
 
-	local value = MushroomSpawner.Lerp(data.MinValue, data.MaxValue, quality)
+	local value = math.floor(MushroomSpawner.Lerp(data.MinValue, data.MaxValue, quality) * zone.ValueMultiplier + 0.5)
 	model:SetAttribute("MushroomId", mushroomId)
 	model:SetAttribute("Value", value)
 	model:SetAttribute("Spacing", spacing)
@@ -186,8 +205,12 @@ local function grow(field, container, mushroomId)
 		model:Destroy()
 	end
 
+	local function mayInteract(player)
+		return Economy.MeetsZone(player, zone) and Economy.MeetsLevel(player, mushroomId)
+	end
+
 	local function tryCollect(player)
-		if not taken and not model:GetAttribute("Gone") and Economy.Collect(player, mushroomId, value) then
+		if not taken and mayInteract(player) and not model:GetAttribute("Gone") and Economy.Collect(player, mushroomId, value) then
 			finish({ player })
 		end
 	end
@@ -213,7 +236,7 @@ local function grow(field, container, mushroomId)
 			local hp = MushroomSpawner.Lerp(data.MinHP, data.MaxHP, quality)
 			model:SetAttribute("HP", hp)
 			model:SetAttribute("MaxHP", hp)
-			BossHandler.Setup(model, mushroomId, getDetector(), finish)
+			BossHandler.Setup(model, mushroomId, getDetector(), mayInteract, finish)
 		elseif ability == "PlayerCountBoss" then
 			-- Spustí se až po vložení do světa, viz níže.
 			model:SetAttribute("Gather", true)
@@ -222,7 +245,7 @@ local function grow(field, container, mushroomId)
 
 	model.Parent = container
 	if model:GetAttribute("Gather") then
-		GatherHandler.Setup(model, mushroomId, data, spot, finish)
+		GatherHandler.Setup(model, mushroomId, data, spot, groundAt, mayInteract, finish)
 	end
 
 	task.delay(data.Lifetime, function()
@@ -232,41 +255,95 @@ local function grow(field, container, mushroomId)
 	end)
 end
 
-function MushroomSpawner.Start(folder)
-	local field = folder:WaitForChild("Spawn01")
-	local config = require(folder:WaitForChild("SpawnConfig01"))
-	field.Anchored = true
+local function getPlayers()
+	local result = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		local data = PlayerData.Get(player)
+		if root and data then
+			table.insert(result, { Player = player, Position = root.Position, Data = data })
+		end
+	end
+	return result
+end
 
-	local container = Instance.new("Folder")
-	container.Name = "Mushrooms"
-	container.Parent = folder
-
-	while true do
-		local nearby = playersOnField(field)
-		-- S více hráči rostou houby rychleji, aby se dostalo na všechny.
-		task.wait(math.max(config.MinCooldown, config.SpawnCooldown / math.max(1, #nearby)))
-
-		if #nearby > 0 and #container:GetChildren() < config.MaxShroomSpawn then
-			local player = nearby[math.random(#nearby)]
-			local data = PlayerData.Get(player)
-			if data then
-				local counts = {}
-				for _, model in ipairs(container:GetChildren()) do
-					counts[model.Name] = (counts[model.Name] or 0) + 1
+local function cleanup(containers, players)
+	for _, container in pairs(containers) do
+		for _, model in ipairs(container:GetChildren()) do
+			local position = model:GetPivot().Position
+			local near = false
+			for _, info in ipairs(players) do
+				if flatDistance(info.Position, position) < CLEANUP_DISTANCE then
+					near = true
+					break
 				end
-				local id = MushroomSpawner.Choose(
-					config.Mushrooms,
-					counts,
-					data.Upgrades,
-					Economy.HasRarityPass(player),
-					math.random()
-				)
-				if id then
-					grow(field, container, id)
-				end
+			end
+			if not near then
+				model:SetAttribute("Gone", true)
+				model:Destroy()
 			end
 		end
 	end
 end
+
+local function spawnFor(info, zone, container)
+	local counts, nearby, total = {}, 0, 0
+	for _, model in ipairs(container:GetChildren()) do
+		counts[model.Name] = (counts[model.Name] or 0) + 1
+		total += 1
+		if flatDistance(model:GetPivot().Position, info.Position) < NEARBY_RADIUS then
+			nearby += 1
+		end
+	end
+	if nearby < NEARBY_TARGET and total < ZONE_LIMIT then
+		local hasPass = Economy.HasRarityPass(info.Player)
+		local id = MushroomSpawner.Choose(zone.Mushrooms, counts, info.Data.Upgrades, hasPass, math.random())
+		if id then
+			grow(info.Position, zone, container, id)
+		end
+	end
+	return nearby < FAST_BELOW and FAST_COOLDOWN or COOLDOWN
+end
+
+function MushroomSpawner.Run()
+	local ground = { workspace.Terrain }
+	for _, name in ipairs({ "Baseplate", "MushroomSpawns" }) do
+		table.insert(ground, workspace:FindFirstChild(name))
+	end
+	groundParams.FilterDescendantsInstances = ground
+	sceneryParams.FilterDescendantsInstances = { workspace:FindFirstChild("World") }
+
+	local root = Instance.new("Folder")
+	root.Name = "Mushrooms"
+	root.Parent = workspace
+	local containers = {}
+	for _, zone in ipairs(WorldMap.Zones) do
+		local container = Instance.new("Folder")
+		container.Name = zone.Id
+		container.Parent = root
+		containers[zone.Id] = container
+	end
+
+	local nextSpawn = setmetatable({}, { __mode = "k" })
+	local nextCleanup = 0
+	while true do
+		task.wait(TICK)
+		local now = os.clock()
+		local players = getPlayers()
+		if now >= nextCleanup then
+			nextCleanup = now + 5
+			cleanup(containers, players)
+		end
+		for _, info in ipairs(players) do
+			local zone = WorldMap.ZoneAt(info.Position.X, info.Position.Z)
+			if zone and now >= (nextSpawn[info.Player] or 0) then
+				nextSpawn[info.Player] = now + spawnFor(info, zone, containers[zone.Id])
+			end
+		end
+	end
+end
+
+-- Volal ho skript Spawner01 z první verze mapy. Zůstává prázdný, aby nehlásil chybu, dokud se svět nepostaví.
+function MushroomSpawner.Start() end
 
 return MushroomSpawner

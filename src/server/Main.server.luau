@@ -7,6 +7,7 @@ local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Gamepasses = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Gamepasses"))
 local Services = script.Parent:WaitForChild("Services")
 local Economy = require(Services:WaitForChild("Economy"))
+local MushroomSpawner = require(Services:WaitForChild("MushroomSpawner"))
 local PlayerData = require(Services:WaitForChild("PlayerData"))
 local SellStand = require(Services:WaitForChild("SellStand"))
 
@@ -68,6 +69,7 @@ end)
 
 PlayerData.Start()
 SellStand.Start()
+task.spawn(MushroomSpawner.Run)
 
 while true do
 	task.wait(0.1)

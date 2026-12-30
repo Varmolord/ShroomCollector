@@ -7,23 +7,28 @@ local Economy = require(script.Parent:WaitForChild("Economy"))
 local GatherHandler = {}
 
 local TICK = 0.25
+local RING_LIGHTS = 28
 local MIN_PRESENCE_SECONDS = 3 -- aby odměnu nedostal ten, kdo přiběhne na poslední chvíli
 
-local function createRing(model, position, radius, color)
-	local ring = Instance.new("Part")
-	ring.Name = "Ring"
-	ring.Shape = Enum.PartType.Cylinder
-	ring.Size = Vector3.new(0.2, radius * 2, radius * 2)
-	ring.CFrame = CFrame.new(position) * CFrame.Angles(0, 0, math.rad(90))
-	ring.Anchored = true
-	ring.CanCollide = false
-	ring.CanTouch = false
-	ring.CanQuery = false
-	ring.CastShadow = false
-	ring.Material = Enum.Material.Neon
-	ring.Color = color
-	ring.Transparency = 0.7
-	ring.Parent = model
+-- Kruh z malých světel, která kopírují povrch, takže funguje i na kopci.
+local function createRing(model, center, radius, color, groundAt)
+	for index = 1, RING_LIGHTS do
+		local angle = index / RING_LIGHTS * math.pi * 2
+		local x, z = center.X + math.cos(angle) * radius, center.Z + math.sin(angle) * radius
+		local light = Instance.new("Part")
+		light.Name = "RingLight"
+		light.Shape = Enum.PartType.Ball
+		light.Size = Vector3.new(1.2, 1.2, 1.2)
+		light.Position = groundAt(x, z) or Vector3.new(x, center.Y, z)
+		light.Anchored = true
+		light.CanCollide = false
+		light.CanTouch = false
+		light.CanQuery = false
+		light.CastShadow = false
+		light.Material = Enum.Material.Neon
+		light.Color = color
+		light.Parent = model
+	end
 end
 
 -- Nový stav odpočtu po uplynutí dt sekund. Prázdný kruh postupně chladne.
@@ -34,7 +39,7 @@ function GatherHandler.Advance(progress, playerCount, maxPlayers, dt)
 	return progress + dt * math.min(playerCount, maxPlayers)
 end
 
-function GatherHandler.Setup(model, mushroomId, data, groundPosition, onDefeated)
+function GatherHandler.Setup(model, mushroomId, data, groundPosition, groundAt, mayInteract, onDefeated)
 	local gui = model:FindFirstChild("PlayerGui", true)
 	local countLabel = gui and gui:FindFirstChild("PlayerCount", true)
 	local timerLabel = gui and gui:FindFirstChild("Timer", true)
@@ -45,7 +50,7 @@ function GatherHandler.Setup(model, mushroomId, data, groundPosition, onDefeated
 	local progress = 0
 	local presence = {}
 
-	createRing(model, groundPosition + Vector3.new(0, 0.1, 0), radius, data.RarityColor)
+	createRing(model, groundPosition, radius, data.RarityColor, groundAt)
 	if rewardLabel then
 		rewardLabel.Text = value .. " coins"
 	end
@@ -59,7 +64,7 @@ function GatherHandler.Setup(model, mushroomId, data, groundPosition, onDefeated
 			if root and humanoid and humanoid.Health > 0 then
 				local offset = root.Position - groundPosition
 				local flat = Vector3.new(offset.X, 0, offset.Z).Magnitude
-				if flat <= radius and math.abs(offset.Y) < 25 and Economy.MeetsLevel(player, mushroomId) then
+				if flat <= radius and math.abs(offset.Y) < 25 and mayInteract(player) then
 					table.insert(inside, player)
 				end
 			end

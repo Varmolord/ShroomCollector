@@ -50,7 +50,7 @@ function BossHandler.SplitReward(damageByPlayer, maxHp, value)
 	return winner, coins
 end
 
-function BossHandler.Setup(model, mushroomId, detector, onDefeated)
+function BossHandler.Setup(model, mushroomId, detector, mayInteract, onDefeated)
 	local area = model.PrimaryPart
 	local damageByPlayer = {}
 	local lastClick = {}
@@ -64,7 +64,7 @@ function BossHandler.Setup(model, mushroomId, detector, onDefeated)
 			return
 		end
 		lastClick[player] = now
-		if not Economy.MeetsLevel(player, mushroomId) then
+		if not mayInteract(player) then
 			return
 		end
 

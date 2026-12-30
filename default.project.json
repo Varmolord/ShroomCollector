@@ -49,20 +49,9 @@
         }
       }
     },
-    "Workspace": {
-      "MushroomSpawns": {
-        "$className": "Folder",
-        "$ignoreUnknownInstances": true,
-        "SpawnPoint01": {
-          "$className": "Folder",
-          "$ignoreUnknownInstances": true,
-          "Spawner01": {
-            "$path": "src/world/SpawnPoint01/Spawner01.server.luau"
-          },
-          "SpawnConfig01": {
-            "$path": "src/world/SpawnPoint01/SpawnConfig01.luau"
-          }
-        }
+    "ServerStorage": {
+      "WorldBuilder": {
+        "$path": "src/tools/WorldBuilder.luau"
       }
     }
   }

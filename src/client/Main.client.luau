@@ -7,6 +7,7 @@ local Ui = script.Parent:WaitForChild("Ui")
 local Effects = require(Ui:WaitForChild("Effects"))
 local Hud = require(Ui:WaitForChild("Hud"))
 local Panels = require(Ui:WaitForChild("Panels"))
+local ZoneBanner = require(Ui:WaitForChild("ZoneBanner"))
 
 local gui = Instance.new("ScreenGui")
 gui.Name = "ShroomUI"
@@ -22,6 +23,7 @@ end
 
 local togglePanel, updatePanel = Panels.Create(gui, action)
 local updateHud = Hud.Create(gui, togglePanel)
+local updateBanner = ZoneBanner.Create(gui)
 local popup = Effects.CreatePopups(gui)
 
 -- Na malých displejích se celé UI zmenší, na velkých mírně zvětší.
@@ -38,6 +40,7 @@ rescale()
 local function onState(state)
 	updateHud(state)
 	updatePanel(state)
+	updateBanner(state)
 end
 
 Remotes.State.OnClientEvent:Connect(onState)

@@ -15,10 +15,25 @@ Sbírej houby na poli, prodej je u stánku, kup vylepšení a dostaň se ke vzá
 | Co | Soubor |
 | --- | --- |
 | Hodnoty, HP, XP a požadovaný level hub | `src/shared/Modules/MushroomData.luau` |
-| Šance a rychlost růstu | `src/world/SpawnPoint01/SpawnConfig01.luau` |
+| Zóny, jejich houby, levely, tvar krajiny | `src/shared/Modules/WorldMap.luau` |
+| Jak daleko, hustě a rychle houby rostou | `src/server/Services/MushroomSpawner.luau` |
+| Barvy terénu, stromy a kulisy | `src/tools/WorldBuilder.luau` |
 | Ceny a maxima vylepšení | `src/shared/Modules/Upgrades.luau` |
 | Křivka levelů, batoh, násobiče | `src/shared/Modules/Progression.luau` |
 | Ukládání | `src/server/Services/PlayerData.luau` |
+
+## Svět
+
+Terén se staví jednou v editoru a ukládá se s místem. Ve Studiu (ne při hraní) vlož do Command Baru:
+
+```lua
+require(game.ServerStorage.WorldBuilder:Clone()).Build()
+```
+
+Potom místo ulož. Terén můžeš dál ručně upravovat v Terrain Editoru, další spuštění ale ruční úpravy přepíše.
+Původní rovná mapa zůstane v `ServerStorage/OldMap`.
+
+Houby rostou jen kolem hráčů uvnitř zón a hledají si povrch samy, takže terén může mít libovolný tvar.
 
 ## Struktura
 
@@ -29,7 +44,7 @@ Sbírej houby na poli, prodej je u stánku, kup vylepšení a dostaň se ke vzá
 | `src/client` | `StarterPlayer/StarterPlayerScripts` |
 | `src/character` | `StarterPlayer/StarterCharacterScripts` |
 | `src/gui` | `StarterGui` |
-| `src/world` | `Workspace/MushroomSpawns` |
+| `src/tools` | `ServerStorage` |
 | `place/ShroomCollector.rbxl` | původní verze celé hry včetně mapy a modelů (záloha) |
 
 ## Práce na hře
