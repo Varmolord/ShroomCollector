@@ -2023,7 +2023,7 @@ do
 	local group = kept.Cabin
 	group.Parent, warned = nil, nil
 	Builder.Build()
-	check("zastaralé modely se poznají předem", warned ~= nil and warned:find("older version") ~= nil and chunks == 0)
+	check("zastaralé modely se poznají předem", warned ~= nil and warned:find("No new import") ~= nil and chunks == 0)
 	group.Parent = kept
 
 	local archive = Instance.new("Folder")

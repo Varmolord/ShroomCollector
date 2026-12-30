@@ -155,7 +155,7 @@ local function getModels()
 	for _, place in ipairs({ workspace, ServerStorage, ReplicatedStorage }) do
 		for _, item in ipairs(place:GetChildren()) do
 			-- Pozná se podle počtu dílů, jméno po importu může být jakékoli.
-			if item:IsA("Model") and #collectMeshes(item) >= 100 then
+			if (item:IsA("Model") or item:IsA("Folder")) and item.Name ~= "ShroomModels" and item.Name ~= "OldMap" and #collectMeshes(item) >= 100 then
 				local models, reason = WorldBuilder.PrepareModels(item)
 				if models then
 					local old = ServerStorage:FindFirstChild("ShroomModels")
@@ -183,7 +183,10 @@ local function getModels()
 			return ready
 		end
 	end
-	if outdated then
+	if outdated and not problem then
+		-- V ServerStorage jsou jen připravené modely z minula, nový import ve hře vůbec není.
+		return nil, "No new import found. Use File > Import with the current assets/ShroomPack.glb, wait until the model shows up in Workspace and run this again."
+	elseif outdated then
 		return nil, "The imported models are from an older version" .. (problem and " (" .. problem .. ")" or "") .. ". Delete them, then use File > Import with the current assets/ShroomPack.glb and run this again."
 	end
 	return nil, "Models not found. Use File > Import and choose assets/ShroomPack.glb first, then run this again."
@@ -1432,6 +1435,21 @@ local PIER = {
 	{ Vector3.new(6.4, 0.4, 3.4), Vector3.new(-5.35, -0.08, 8.7), 20 },
 }
 
+-- Kde hráči začínají. Vlastní startovní místo ve Workspace má přednost.
+local function buildSpawn(parent)
+	if workspace:FindFirstChild("SpawnLocation") then
+		return
+	end
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "VillageSpawn"
+	spawn.Size = Vector3.new(8, 1, 8)
+	spawn.CFrame = CFrame.new(2, surface(2, 12) + 0.2, 12)
+	spawn.Transparency = 1
+	spawn.Anchored, spawn.CanCollide, spawn.CanQuery = true, false, false
+	spawn.Neutral, spawn.Duration = true, 5
+	spawn.Parent = parent
+end
+
 local function buildVillage(models, parent, random)
 	for index = 0, 5 do
 		local angle = math.rad(index * 60 + 12)
@@ -1623,6 +1641,7 @@ function WorldBuilder.Build()
 		buildArrowSigns(models, places, exit)
 	end
 	buildEdge(places)
+	buildSpawn(places)
 	world.Parent = workspace
 
 	if recording then
