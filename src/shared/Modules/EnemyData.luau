@@ -103,6 +103,23 @@ return {
 		Loot = "Grapes", LootCount = { 1, 3 }, SightRange = 34, LeashRange = 90, WanderSpeed = 6, ChaseSpeed = 18.5,
 		BiteRange = 5.5, BiteDamage = 34, BiteCooldown = 1.6,
 	},
+	-- Lupiči chodí po cestách v partách (BanditService), Zones je proto prázdné. Steals = "Coins" nebo "Items".
+	Bandit = {
+		Name = "Bandit", Model = "FoeBandit", HP = 390, Level = 25, XP = 620, Zones = {}, PeacefulBelow = 0, Steals = "Coins",
+		SightRange = 40, LeashRange = 110, WanderSpeed = 7, ChaseSpeed = 18.5,
+		BiteRange = 6, BiteDamage = 30, BiteCooldown = 1.7,
+	},
+	BanditArcher = {
+		Name = "Bandit archer", Model = "FoeArcher", HP = 290, Level = 25, XP = 620, Zones = {}, PeacefulBelow = 0,
+		SightRange = 48, LeashRange = 110, WanderSpeed = 7, ChaseSpeed = 14, Keeps = 20,
+		BiteRange = 4.5, BiteDamage = 18, BiteCooldown = 2,
+		ThrowRange = { 9, 46 }, ThrowDamage = 26, ThrowCooldown = 2.8, ThrowSpeed = 62, ThrowHitRadius = 3, Throws = "BanditArrow",
+	},
+	Smuggler = {
+		Name = "Smuggler", Model = "FoeSmuggler", Scale = 1.15, HP = 720, Level = 27, XP = 1150, Zones = {}, PeacefulBelow = 0, Steals = "Items",
+		Supply = { "Map", 0.08 }, SightRange = 40, LeashRange = 110, WanderSpeed = 7, ChaseSpeed = 17,
+		BiteRange = 7, BiteDamage = 42, BiteCooldown = 2.1,
+	},
 	Lizard = {
 		Name = "Ember Lizard", Model = "FoeLizard", HP = 480, Level = 29, XP = 900, Zones = { Volcano = true }, PeacefulBelow = 0,
 		Loot = "Emberberry", LootCount = { 1, 3 }, SightRange = 34, LeashRange = 90, WanderSpeed = 6, ChaseSpeed = 18,

@@ -327,7 +327,7 @@ function Workshop.Create(gui, place, action, onToggle)
 				if place == "Forge" then
 					away = math.abs(root.Position.Y - Interiors.Origin("Smithy").Y) > 30
 				else
-					local spot = place == "Kitchen" and WorldMap.Kitchen or WorldMap.Velvet
+					local spot = place == "Kitchen" and (view.Spot or WorldMap.Kitchen) or WorldMap.Velvet
 					away = Vector3.new(root.Position.X - spot.X, 0, root.Position.Z - spot.Z).Magnitude > 34
 				end
 				if away then
@@ -338,7 +338,9 @@ function Workshop.Create(gui, place, action, onToggle)
 	end)
 
 	return {
-		Open = function()
+		-- spot = kde kotlík stojí, když to není ten ve vesnici (oheň v tábořišti).
+		Open = function(spot)
+			view.Spot = spot
 			Motion.Open(window)
 			refresh()
 			onToggle(place)

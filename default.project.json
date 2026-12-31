@@ -64,6 +64,9 @@
       "WorldBuilder": {
         "$path": "src/tools/WorldBuilder.luau"
       },
+      "WonderBuilder": {
+        "$path": "src/tools/WonderBuilder.luau"
+      },
       "BuildStamp": {
         "$path": "src/tools/BuildStamp.luau"
       },

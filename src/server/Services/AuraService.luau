@@ -9,7 +9,7 @@ local AuraService = {}
 
 local TICK = 0.5
 
-local MAX_EFFECTS = 4
+local MAX_EFFECTS = 7
 local active = setmetatable({}, { __mode = "k" }) -- [hráč] = { { Id, Until, Total } }
 
 local function publish(player)

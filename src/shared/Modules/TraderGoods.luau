@@ -42,13 +42,13 @@ function TraderGoods.Roll(level, random)
 	end
 	while #offers < TraderGoods.Offers do
 		if random() < 0.22 then
-			local id = random() < 0.5 and "Rope" or "Nails"
+			local id = ({ "Rope", "Nails", "Pot", "Mat" })[math.min(4, math.floor(random() * 4) + 1)]
 			local known = false
 			for _, offer in ipairs(offers) do
 				known = known or offer.Id == id
 			end
 			if not known then
-				table.insert(offers, { Kind = "Supply", Id = id, Cost = 0, Left = 6 })
+				table.insert(offers, { Kind = "Supply", Id = id, Cost = 0, Left = id == "Mat" and 1 or 6 })
 			end
 		else
 			local item = Equipment.Roll({ Level = level, Luck = 1.5 }, random)

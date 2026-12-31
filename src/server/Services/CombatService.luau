@@ -49,6 +49,17 @@ function CombatService.EnergyOf(player)
 	return state.Energy, most
 end
 
+-- Doplní část energie (odpočinek u ohně).
+function CombatService.Refresh(player, share)
+	local energy, most = CombatService.EnergyOf(player)
+	if energy < most then
+		stateOf(player).Energy = math.min(most, energy + most * share)
+		player:SetAttribute("Energy", stateOf(player).Energy)
+		player:SetAttribute("EnergyMost", most)
+		player:SetAttribute("EnergyAt", workspace:GetServerTimeNow())
+	end
+end
+
 function CombatService.Spend(player, amount)
 	local energy, most = CombatService.EnergyOf(player)
 	if energy < amount then

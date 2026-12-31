@@ -2,13 +2,16 @@
 local Supplies = {}
 
 Supplies.Max = 99
-Supplies.Order = { "Slime", "Rope", "Nails", "Gem", "Map", "Jar" }
+Supplies.Order = { "Slime", "Rope", "Nails", "Gem", "Map", "Jar", "Pot", "Mat", "StarPowder" }
 Supplies.List = {
 	Slime = { Name = "Snail slime", Text = "Speeds you up, works as bait and glues things together", Cost = 90, Color = Color3.fromRGB(126, 217, 87) },
 	Rope = { Name = "Snail-spun rope", Text = "For crafting at Bram's", Cost = 120, Color = Color3.fromRGB(214, 180, 120) },
 	Nails = { Name = "Crooked nails", Text = "For crafting at Bram's", Cost = 60, Color = Color3.fromRGB(160, 172, 184) },
 	Gem = { Name = "Moon gem", Text = "Rare. The best crafts need one", Cost = 2600, Color = Color3.fromRGB(170, 140, 255) },
 	Jar = { Name = "Honey jar", Text = "Scoops up spilled honey. Nettie sells them", Cost = 40, Color = Color3.fromRGB(200, 232, 240) },
+	Pot = { Name = "Cooking pot", Text = "Hang it over your campfire. Good for one meal", Cost = 180, Color = Color3.fromRGB(96, 92, 104) },
+	Mat = { Name = "Sleeping mat", Text = "Put it by a campfire and sleep on it. You get it back", Cost = 900, Color = Color3.fromRGB(92, 128, 168) },
+	StarPowder = { Name = "Star powder", Text = "Add it to a campfire. Everyone around gets 50% more XP", Cost = 0, Color = Color3.fromRGB(190, 160, 255) },
 	Map = { Name = "Treasure map", Text = "Leads you to the nearest chest", Cost = 900, Color = Color3.fromRGB(240, 220, 170) },
 }
 

@@ -5,6 +5,8 @@
 local Data = require(script.Parent:WaitForChild("MapData"))
 local Heights = { require(script.Parent:WaitForChild("MapHeights1")), require(script.Parent:WaitForChild("MapHeights2")) }
 
+local Wonders = require(script.Parent:WaitForChild("Wonders"))
+
 local WorldMap = {}
 
 WorldMap.Seed = 41.7
@@ -778,6 +780,11 @@ flatten(WorldMap.Cottage, WorldMap.Cottage.Space, WorldMap.Cottage.Space + 20)
 for _, cave in pairs(WorldMap.Caves) do
 	flatten(cave, cave.Space, cave.Space + 16)
 end
+for _, spot in ipairs(Wonders.List) do
+	if spot.Kind ~= "Castle" then -- hradní kopec je srovnaný už v mapě
+		flatten(spot, spot.Radius, spot.Radius + 22)
+	end
+end
 for _, portal in ipairs(WorldMap.Portals) do
 	flatten(portal, portal.Space, portal.Space + 16)
 end
@@ -884,6 +891,9 @@ function WorldMap.IsClear(x, z, space)
 		end
 	end
 	if length(x - WorldMap.Cottage.X, z - WorldMap.Cottage.Z) < WorldMap.Cottage.Space + space then
+		return false
+	end
+	if Wonders.At(WorldMap.ZoneAt(x, z).Id, x, z, space) then
 		return false
 	end
 	for _, cave in pairs(WorldMap.Caves) do

@@ -12,6 +12,8 @@ local FishingFx = require(script.Parent:WaitForChild("FishingFx"))
 local FishingGame = require(script.Parent:WaitForChild("FishingGame"))
 local Payout = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Payout"))
 local Chests = require(script.Parent:WaitForChild("Chests"))
+local CampPanel = require(script.Parent:WaitForChild("CampPanel"))
+local WonderFx = require(script.Parent:WaitForChild("WonderFx"))
 local Birds = require(script.Parent:WaitForChild("Birds"))
 local PetView = require(script.Parent:WaitForChild("PetView"))
 local ClassFx = require(script.Parent:WaitForChild("ClassFx"))
@@ -290,6 +292,10 @@ function Effects.Play(kind, info)
 		Danger.Ring(info)
 	elseif kind == "DangerHit" then
 		Danger.Hit(info)
+	elseif kind == "Built" or kind == "FireFed" or kind == "Robbed" then
+		CampPanel.Play(kind, info)
+	elseif kind == "Bell" or kind == "Dug" or kind == "WispEnd" or kind == "GasPuff" then
+		WonderFx.Play(kind, info)
 	elseif kind == "BossPhase" then
 		Sounds.At("BossRage", info.Position)
 		Fight.Boom(info.Position, 16, Theme.Sets.Purple.Light)

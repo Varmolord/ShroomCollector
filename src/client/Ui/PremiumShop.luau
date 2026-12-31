@@ -45,7 +45,7 @@ end
 
 -- Co je na tlačítku pod zbožím: { text, barva, co udělá } podle toho, jestli ho hráč má a jestli jde koupit.
 function PremiumShop.Offer(item, state, paidRolls, studio)
-	if item.Product and not paidRolls then
+	if item.Rolls and not paidRolls then
 		return "Not available for you", "Grey", nil
 	elseif (state.Passes or {})[item.Id] then
 		if item.Tab == "Trail" or item.Tab == "Aura" then
@@ -155,7 +155,7 @@ function PremiumShop.Create(gui, action, onToggle)
 		local text = item.Text
 		if item.Tab == "Trail" or item.Tab == "Aura" then
 			drawStage(frame, item)
-		elseif item.Product then
+		elseif item.Rolls then
 			local rows = {}
 			for _, class in ipairs(Classes.List) do
 				table.insert(rows, { class.Name, PremiumShop.Percent(class.Chance), Rarity = class.Rarity })
@@ -205,7 +205,7 @@ function PremiumShop.Create(gui, action, onToggle)
 		end
 		for index, tab in ipairs(Premium.Tabs) do
 			local on = tab.Id == view.Tab
-			Theme.Button({ Name = "Tab" .. tab.Id, Position = UDim2.new((index - 1) / 5, 0, 0, 0), Size = UDim2.new(0.2, -8, 0, 46), Parent = body }, on and Theme.Sets[tab.Set] or Theme.Sets.Card, { Text = tab.Name, TextSize = 17, Radius = 15, Lip = 5 }, function()
+			Theme.Button({ Name = "Tab" .. tab.Id, Position = UDim2.new((index - 1) / #Premium.Tabs, 0, 0, 0), Size = UDim2.new(1 / #Premium.Tabs, -8, 0, 46), Parent = body }, on and Theme.Sets[tab.Set] or Theme.Sets.Card, { Text = tab.Name, TextSize = 16, Radius = 15, Lip = 5 }, function()
 				view.Tab, view.Pick = tab.Id, Premium.In(tab.Id)[1].Id
 				refresh()
 			end)

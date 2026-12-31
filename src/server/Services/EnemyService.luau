@@ -5,11 +5,13 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Camps = require(Modules:WaitForChild("Camps"))
 local Caves = require(Modules:WaitForChild("Caves"))
 local DungeonBosses = require(Modules:WaitForChild("DungeonBosses"))
 local Gear = require(Modules:WaitForChild("Gear"))
 local EnemyData = require(Modules:WaitForChild("EnemyData"))
 local Spawning = require(Modules:WaitForChild("Spawning"))
+local Wonders = require(Modules:WaitForChild("Wonders"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local CombatService = require(script.Parent:WaitForChild("CombatService"))
@@ -30,12 +32,15 @@ local CHECK_INTERVAL = 2
 local MAX_TOTAL = 28
 local SPAWN_DISTANCE = { 45, 75 }
 local DESPAWN_DISTANCE = 150
+local GANG_DISTANCE = 270 -- party lupičů se drží déle, chodí z místa na místo
 local VILLAGE_SAFE = 40 -- kolik studů za vesnicí a kolem tábora je klid
 local CAMP_SAFE = 55
 local STAND_SAFE = 42
 local ROOF = 600 -- výš už jsou jen vnitřky domů
 local PUSH_SECONDS = 0.18
 local STRIKE_SECONDS = 0.42 -- jak dlouho se nepřítel napřahuje, za tu dobu se dá uskočit
+
+EnemyService.Fires = {} -- ohniště hráčů (CampService), blízko k nim se nepřátelé neodváží
 
 local enemies = {}
 local folder = nil
@@ -55,6 +60,15 @@ function EnemyService.IsSafe(x, z)
 				return true
 			end
 		end
+	end
+	for _, fire in ipairs(EnemyService.Fires) do
+		if (fire.Position.X - x) ^ 2 + (fire.Position.Z - z) ^ 2 < Camps.Calm ^ 2 then
+			return true
+		end
+	end
+	local wonder = Wonders.At(WorldMap.ZoneAt(x, z).Id, x, z, 4)
+	if wonder and Wonders.Kinds[wonder.Kind].Safe then
+		return true
 	end
 	local camp = WorldMap.QuestCamp
 	return math.sqrt(x * x + z * z) < WorldMap.HubRadius + VILLAGE_SAFE
@@ -171,6 +185,9 @@ local function defeat(enemy)
 				Economy.Popup(player, "The way to the treasure is free!", "good")
 			end
 		end
+	end
+	if enemy.Gang then
+		enemy.Gang.Beaten(enemy)
 	end
 	if enemy.Guards then
 		guardians[enemy.Cave] = nil
@@ -309,8 +326,13 @@ local function update(enemy, targets)
 	if enemy.Strike and now >= enemy.Strike.At then
 		local victim = enemy.Strike.Target
 		enemy.Strike = nil
-		if victim.Root.Parent and victim.Humanoid.Health > 0 and (victim.Root.Position - enemy.Position).Magnitude < data.BiteRange * 1.25 and hurt(victim, EnemyService.Bite(data, PlayerData.Get(victim.Player))) > 0 and data.Effect then
-			AuraService.Give(victim.Player, data.Effect)
+		if victim.Root.Parent and victim.Humanoid.Health > 0 and (victim.Root.Position - enemy.Position).Magnitude < data.BiteRange * 1.25 and hurt(victim, EnemyService.Bite(data, PlayerData.Get(victim.Player))) > 0 then
+			if data.Effect then
+				AuraService.Give(victim.Player, data.Effect)
+			end
+			if enemy.Gang then
+				enemy.Gang.Struck(enemy, victim)
+			end
 		end
 	end
 	local pushed = enemy.Pushed
@@ -318,6 +340,18 @@ local function update(enemy, targets)
 		local facing = enemy.Facing
 		move(enemy, enemy.Position + flat(pushed.Direction) * 20, pushed.Speed)
 		enemy.Facing = facing
+	end
+	if enemy.Flee and not (pushed and now < pushed.Until) and now >= (enemy.StunUntil or 0) then
+		-- S lupem utíká od všech pryč. Když narazí na skálu nebo vodu, zkusí to bokem.
+		local away = target and flat(enemy.Position - target.Root.Position) or enemy.Facing
+		away = away.Magnitude > 0.1 and away.Unit or Vector3.new(1, 0, 0)
+		for _, turn in ipairs({ 0, 0.7, -0.7, 1.5, -1.5 }) do
+			if move(enemy, enemy.Position + CFrame.Angles(0, turn, 0) * away * 20, data.ChaseSpeed * 1.08) then
+				break
+			end
+		end
+		settle(enemy)
+		return
 	end
 	local action = EnemyService.Decide(data, distance, homeDistance, safe, now >= enemy.NextBite, now >= enemy.NextThrow)
 	enemy.Returning = action == "return"
@@ -329,6 +363,14 @@ local function update(enemy, targets)
 		if not move(enemy, enemy.Home, data.ChaseSpeed) then
 			enemy.Home = enemy.Position
 		end
+	elseif action == "wander" and enemy.Gang and enemy.Gang.Goal then
+		local goal = enemy.Gang.Goal(enemy)
+		if goal and not move(enemy, goal, data.WanderSpeed * ((goal - enemy.Position).Magnitude > 9 and 1.8 or 1)) and (goal - enemy.Position).Magnitude > 6 then
+			enemy.Stuck = (enemy.Stuck or 0) + 1
+		else
+			enemy.Stuck = nil
+		end
+		enemy.Home = enemy.Position -- domov má tam, kam zrovna došel
 	elseif action == "wander" then
 		if now >= enemy.NextWander then
 			enemy.NextWander = now + math.random(2, 5)
@@ -349,7 +391,14 @@ local function update(enemy, targets)
 			enemy.Body:SetAttribute("Throw", (enemy.Body:GetAttribute("Throw") or 0) + 1)
 			throw(enemy, target)
 		elseif action == "chase" then
-			move(enemy, target.Root.Position, data.ChaseSpeed)
+			-- Lučištník si drží odstup, ostatní jdou až k hráči.
+			if not (data.Keeps and distance < data.Keeps) then
+				move(enemy, target.Root.Position, data.ChaseSpeed)
+			elseif distance < data.Keeps * 0.55 then
+				local facing = enemy.Facing
+				move(enemy, enemy.Position - facing * 12, data.ChaseSpeed * 0.8)
+				enemy.Facing = facing
+			end
 		end
 	end
 	settle(enemy)
@@ -381,6 +430,29 @@ function EnemyService.Swarm(player, kind, position, count)
 		end
 	end
 	return came
+end
+
+-- Parta lupičů. spots = kde kdo stojí, gang = { Goal(člen), Struck(člen, oběť), Beaten(člen), Members }, o všem ostatním rozhoduje BanditService.
+function EnemyService.Gang(kinds, spots, gang, player)
+	gang.Members = {}
+	for index, kind in ipairs(kinds) do
+		local ground = folder and MushroomSpawner.GroundAt(spots[index].X, spots[index].Z)
+		if ground and #enemies < MAX_TOTAL + 14 then
+			local enemy = spawn(kind, ground)
+			enemy.Gang, enemy.Rank, enemy.Provoked = gang, index, player
+			table.insert(gang.Members, enemy)
+		end
+	end
+	return gang
+end
+
+-- Nepřítel zmizí bez boje.
+function EnemyService.Dismiss(enemy)
+	if not enemy.Dead then
+		enemy.Dead = true
+		enemy.Forget()
+		enemy.Body:Destroy()
+	end
 end
 
 -- V jeskyni se objevují v síních kousek od hráče a u truhly stojí strážce.
@@ -437,7 +509,7 @@ local function trySpawn(targets)
 		end
 		local nearby = 0
 		for _, enemy in ipairs(enemies) do
-			if (enemy.Position - origin).Magnitude < DESPAWN_DISTANCE then
+			if not enemy.Gang and (enemy.Position - origin).Magnitude < DESPAWN_DISTANCE then
 				nearby += 1
 			end
 		end
@@ -475,7 +547,7 @@ function EnemyService.Run()
 			local enemy = enemies[index]
 			local near = false
 			for _, target in ipairs(targets) do
-				near = near or enemy.Guards and target.Cave == enemy.Cave or (target.Root.Position - enemy.Position).Magnitude < DESPAWN_DISTANCE
+				near = near or enemy.Guards and target.Cave == enemy.Cave or (target.Root.Position - enemy.Position).Magnitude < (enemy.Gang and GANG_DISTANCE or DESPAWN_DISTANCE)
 			end
 			if enemy.Dead or not near then
 				if not enemy.Dead then
@@ -483,6 +555,7 @@ function EnemyService.Run()
 					if enemy.Guards then
 						guardians[enemy.Cave] = nil
 					end
+					enemy.Dead = true
 					enemy.Body:Destroy()
 				end
 				table.remove(enemies, index)

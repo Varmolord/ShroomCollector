@@ -83,9 +83,22 @@ function Danger.Show(info)
 				warning.Drop.Parent = folder
 			end
 		end
+		if info.Rock then
+			-- Kámen ze sopky nebo hvězda letí šikmo z velké výšky.
+			warning.Drop = Instance.new("Model")
+			for index = 0, 5 do
+				local size = info.Rock * (1 - index * 0.14)
+				local piece = flatPart(v(size, size, size), CFrame.new(v(0.35, 1, 0.2) * index * info.Rock * 0.8), index == 0 and info.Color:Lerp(Color3.new(1, 1, 1), 0.35) or info.Color, index * 0.15, Enum.PartType.Ball)
+				piece.Parent = warning.Drop
+				warning.Drop.PrimaryPart = warning.Drop.PrimaryPart or piece
+			end
+			warning.Drop.Parent, warning.Rock = folder, true
+		end
 		table.insert(warnings, warning)
 	end
-	Sounds.Play("BossWarn", 1.1)
+	if not info.Rock then
+		Sounds.Play("BossWarn", 1.1)
+	end
 end
 
 local function burst(position, radius, color)
@@ -204,7 +217,9 @@ function Danger.Start()
 					local item = warning.Fill[order]
 					item.Size, item.CFrame = piece[1], piece[2] + v(0, 0.06, 0)
 				end
-				if warning.Drop then
+				if warning.Rock then
+					warning.Drop:PivotTo(CFrame.new(warning.Shape.Position + v(0.35, 1, 0.2) * 130 * (1 - t)))
+				elseif warning.Drop then
 					warning.Drop:PivotTo(CFrame.new(warning.Shape.Position + v(0, 30 * (1 - t * t), 0)) * CFrame.Angles(math.pi, now, 0))
 				end
 			end

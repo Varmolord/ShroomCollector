@@ -21,4 +21,6 @@ return {
 	-- Produkty (Developer Products): dají se kupovat opakovaně.
 	Roll1 = 0,
 	Roll5 = 0,
+	StarPowder1 = 0,
+	StarPowder5 = 0,
 }

@@ -8,6 +8,7 @@ local CaveBeasts = require(script.Parent:WaitForChild("CaveBeasts"))
 local FruitModels = require(ReplicatedStorage.Modules:WaitForChild("FruitModels"))
 local Squirrel = require(script.Parent:WaitForChild("Squirrel"))
 local ClassFx = require(script.Parent:WaitForChild("ClassFx"))
+local Icons = require(script.Parent:WaitForChild("Icons"))
 local Plates = require(script.Parent:WaitForChild("Plates"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -173,6 +174,17 @@ local function add(body)
 		body:GetAttributeChangedSignal("HP"):Connect(refresh)
 		refresh()
 	end
+	-- Lupiči si při práci povídají a kdo něco ukradl, má nad hlavou váček.
+	body:GetAttributeChangedSignal("Say"):Connect(function()
+		local text = body:GetAttribute("Say")
+		local gui = Theme.New("BillboardGui", { Name = "Speech", Size = UDim2.fromOffset(300, 46), StudsOffsetWorldSpace = Vector3.new(0, body.Size.Y / 2 + 4.2, 0), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 90, Adornee = body, Parent = body })
+		Theme.Pill({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Parent = gui }, { Text = text, TextSize = 18, Height = 36, Outline = 2, Border = true })
+		task.delay(2.6, gui.Destroy, gui)
+	end)
+	body:GetAttributeChangedSignal("Loot"):Connect(function()
+		local gui = Theme.New("BillboardGui", { Name = "Loot", Size = UDim2.fromOffset(64, 64), StudsOffsetWorldSpace = Vector3.new(0, body.Size.Y / 2 + 6.6, 0), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 160, Adornee = body, Parent = body })
+		Icons.Model("CoinPouch", { Size = UDim2.fromScale(1, 1), Parent = gui })
+	end)
 	body:GetAttributeChangedSignal("Stunned"):Connect(function()
 		ClassFx.Stun(body)
 	end)
@@ -285,7 +297,7 @@ function Creatures.Throw(info)
 	local model = FruitModels.Has(info.Item) and not getTemplate(info.Item) and FruitModels.Create(info.Item) or createModel(info.Item, Vector3.new(0.9, 1.2, 0.9), Color3.fromRGB(185, 121, 63))
 	model:PivotTo(CFrame.new(info.From))
 	model.Parent = folder
-	table.insert(flying, { Model = model, From = info.From, To = info.To, Duration = info.Duration, Start = os.clock() })
+	table.insert(flying, { Straight = info.Item == "BanditArrow", Model = model, From = info.From, To = info.To, Duration = info.Duration, Start = os.clock() })
 end
 
 function Creatures.Start()
@@ -309,9 +321,13 @@ function Creatures.Start()
 				item.Model:Destroy()
 				table.remove(flying, index)
 			else
-				local height = 4 * t * (1 - t) * (2 + item.Duration * 5)
+				local height = 4 * t * (1 - t) * (item.Straight and 1.5 or 2 + item.Duration * 5)
 				local position = item.From:Lerp(item.To, t) + Vector3.new(0, height, 0)
-				item.Model:PivotTo(CFrame.new(position) * CFrame.Angles(t * 14, t * 5, 0))
+				if item.Straight then
+					item.Model:PivotTo(CFrame.lookAt(position, position + (item.To - item.From) + Vector3.new(0, 6 * (1 - 2 * t), 0)))
+				else
+					item.Model:PivotTo(CFrame.new(position) * CFrame.Angles(t * 14, t * 5, 0))
+				end
 			end
 		end
 	end)

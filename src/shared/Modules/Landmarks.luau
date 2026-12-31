@@ -3,6 +3,7 @@ local Canopy = require(script.Parent:WaitForChild("Canopy"))
 local Caves = require(script.Parent:WaitForChild("Caves"))
 local QuestGivers = require(script.Parent:WaitForChild("QuestGivers"))
 local Traders = require(script.Parent:WaitForChild("Traders"))
+local Wonders = require(script.Parent:WaitForChild("Wonders"))
 local WorldMap = require(script.Parent:WaitForChild("WorldMap"))
 
 local Landmarks = {}
@@ -64,6 +65,13 @@ add({ Id = "Kitchen", Name = "Village cauldron", Role = "Cooking", Text = "Cook 
 for _, id in ipairs(Caves.Order) do
 	local cave, spot = Caves.List[id], WorldMap.Caves[id]
 	add({ Id = id, Name = cave.Name, Role = "Cave, level " .. cave.Level, Text = cave.Text, Icon = cave.Icon, Set = cave.Set, Zone = cave.Zone, X = spot.X, Z = spot.Z, See = 52 })
+end
+
+for _, spot in ipairs(Wonders.List) do
+	local info = Wonders.Kinds[spot.Kind]
+	if info.Icon then
+		add({ Id = spot.Id, Name = info.Name, Role = info.Role, Text = info.Text, Icon = info.Icon, Set = info.Set, Zone = spot.Zone, X = spot.X, Z = spot.Z, See = spot.Radius + 34 })
+	end
 end
 
 function Landmarks.Get(id)

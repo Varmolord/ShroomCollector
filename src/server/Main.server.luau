@@ -37,6 +37,9 @@ local SellStand = require(Services:WaitForChild("SellStand"))
 local TraderService = require(Services:WaitForChild("TraderService"))
 local TravelService = require(Services:WaitForChild("TravelService"))
 local TunnelService = require(Services:WaitForChild("TunnelService"))
+local BanditService = require(Services:WaitForChild("BanditService"))
+local CampService = require(Services:WaitForChild("CampService"))
+local WonderService = require(Services:WaitForChild("WonderService"))
 local ZoneGuard = require(Services:WaitForChild("ZoneGuard"))
 
 local ACTION_INTERVAL = 0.1
@@ -95,6 +98,14 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return GearService.Buy(player, argument)
 	elseif action == "buyJars" then
 		return GearService.BuyJars(player)
+	elseif action == "buySupply" then
+		return GearService.BuySupply(player, argument)
+	elseif action == "build" then
+		return CampService.Build(player, argument)
+	elseif action == "feedFire" then
+		return CampService.Feed(player, argument)
+	elseif action == "wake" then
+		return CampService.Wake(player)
 	elseif action == "sellGoods" then
 		return TraderService.Sell(player) > 0
 	elseif action == "buyOffer" then
@@ -212,6 +223,9 @@ task.spawn(FishingService.Run)
 task.spawn(DiscoveryService.Run)
 task.spawn(MarketService.Run)
 task.spawn(PetService.Run)
+task.spawn(BanditService.Run)
+task.spawn(WonderService.Run)
+task.spawn(CampService.Run)
 
 while true do
 	task.wait(0.1)

@@ -206,7 +206,7 @@ local function newWorld()
 	services.ReplicatedStorage = node("src/shared", { Icons = iconFolder(), Modules = node("src/shared/Modules"), Remotes = remotes })
 
 	local env = {}
-	for _, name in { "Instance", "Vector2", "Vector3", "CFrame", "Color3", "UDim", "UDim2", "Enum", "TweenInfo", "BrickColor" } do
+	for _, name in { "Instance", "Vector2", "Vector3", "CFrame", "Color3", "UDim", "UDim2", "Enum", "TweenInfo", "BrickColor", "ColorSequence", "NumberSequence", "NumberSequenceKeypoint", "NumberRange" } do
 		env[name] = roblox[name]
 	end
 	env.TweenInfo = { new = function(seconds) return { Time = seconds or 1 } end }
@@ -3586,6 +3586,254 @@ do
 	check("přijetí v dialogu", answered == "quest" and not dialog:GetAttribute("Open"))
 end
 
+---------------------------------------------------------------- divy krajů
+do
+	local w = newWorld()
+	local Wonders, WorldMap = w.load("src/shared/Modules/Wonders.luau"), w.load("src/shared/Modules/WorldMap.luau")
+	local zones, ids = {}, {}
+	for _, spot in Wonders.List do
+		check("místo má popis a jedinečné jméno: " .. spot.Id, Wonders.Kinds[spot.Kind] ~= nil and not ids[spot.Id])
+		ids[spot.Id], zones[spot.Zone] = true, (zones[spot.Zone] or 0) + 1
+		local zone = WorldMap.ZoneAt(spot.X, spot.Z)
+		check("místo leží ve svém kraji mezi horami: " .. spot.Id, zone.Id == spot.Zone and WorldMap.IsInside(spot.X, spot.Z, zone, 150))
+		local low, high = math.huge, -math.huge
+		for turn = 0, 330, 30 do
+			local x, z = spot.X + math.cos(math.rad(turn)) * spot.Radius * 0.9, spot.Z + math.sin(math.rad(turn)) * spot.Radius * 0.9
+			low, high = math.min(low, WorldMap.Height(x, z)), math.max(high, WorldMap.Height(x, z))
+			if spot.Kind ~= "Castle" then check("cesta nevede stavbou " .. spot.Id, WorldMap.Path(x, z) > 8) end
+		end
+		check("místo je rovné a suché: " .. spot.Id .. " " .. math.floor(high - low), high - low < (spot.Kind == "Castle" and 9 or 2) and low > WorldMap.WaterLevel + 2)
+		check("nic tam neroste", not WorldMap.IsClear(spot.X, spot.Z, 2))
+	end
+	for _, zone in WorldMap.Zones do
+		check("každý kraj má něco zvláštního: " .. zone.Id, zone.Id == "Forest" or (zones[zone.Id] or 0) >= 1)
+	end
+	-- Skákání: z květiny se na další ostrov opravdu dá doletět.
+	for kind, islands in Wonders.Islands do
+		local last = { 0, 0, 0 }
+		for _, info in islands do
+			local rise = info[2] - last[2]
+			local gravity = kind == "SkyStairs" and Wonders.Drift.Gravity or Wonders.Gravity
+			local speed = kind == "SkyStairs" and 50 or Wonders.Launch(Wonders.Bounce.Height)
+			local top = speed * speed / (2 * gravity)
+			check("na ostrov se dá vyskočit " .. kind .. " " .. math.floor(top) .. "/" .. rise, top > rise + 2)
+			local air = speed / gravity + math.sqrt(2 * (top - rise) / gravity)
+			local gap = math.sqrt((info[1] - last[1]) ^ 2 + (info[3] - last[3]) ^ 2) - 12 * info[4]
+			check("a doletět " .. math.floor(gap), last[2] == 0 or gap < air * 15)
+			last = info
+		end
+	end
+
+	-- Úleva, bezpečí a počasí.
+	local Gear = w.load("src/server/Services/GearService.luau")
+	local spring = Wonders.Get("HotSpring1")
+	check("pramen zahřeje, ale před horkem nechrání", Gear.HasRelief(spring.X, spring.Height, spring.Z, "Cold") and not Gear.HasRelief(spring.X, spring.Height, spring.Z, "Heat"))
+	local Enemy = w.load("src/server/Services/EnemyService.luau")
+	local castle, camp = Wonders.Get("Castle1"), Wonders.Get("BanditCamp1")
+	check("na hradě je klid, v táboře lupičů ne", Enemy.IsSafe(castle.X + 90, castle.Z) and not Enemy.IsSafe(camp.X, camp.Z))
+	local Weather, Items = w.load("src/shared/Modules/Weather.luau"), w.load("src/shared/Modules/Items.luau")
+	for zone, info in Weather.List do
+		for _, drop in info.Rain and info.Rain.Drop or {} do
+			check("co spadne z nebe, jde sebrat: " .. drop[1], Items.Get(drop[1]) ~= nil)
+		end
+	end
+	local Service = w.load("src/server/Services/WonderService.luau")
+	local kinds = {}
+	for step = 0, 200 do
+		local loot = Service.DigLoot(step % 2 == 0 and "Beach" or "Canyon", 12, function() step = (step * 7919 + 13) % 1009 return step / 1009 end)
+		check("pod křížem vždycky něco je", loot.Coins and loot.Coins < 120 or loot.Item and Items.Get(loot.Item) ~= nil or w.load("src/shared/Modules/Supplies.luau").List[loot.Supply] ~= nil)
+		kinds[loot.Coins and "c" or loot.Item and "i" or "s"] = true
+	end
+	check("a pokaždé něco jiného", kinds.c and kinds.i and kinds.s)
+	local Fx = w.load("src/client/Ui/WonderFx.luau")
+	local speed, height = 0, 0
+	for _ = 1, 600 do speed = Fx.Lift(speed, height, 1 / 60) height += speed / 60 end
+	check("vítr vynese hráče nahoru a tam ho nechá viset", height > 85 and height < Wonders.Wind.Height + 3 and math.abs(speed) < 4)
+end
+
+---------------------------------------------------------------- lupiči
+do
+	local w = newWorld()
+	local Bandits, Items = w.load("src/shared/Modules/Bandits.luau"), w.load("src/shared/Modules/Items.luau")
+	local EnemyData = w.load("src/shared/Modules/EnemyData.luau")
+	for _, level in { 25, 40 } do
+		for _, luck in { 0, 0.99 } do
+			local gang = Bandits.Gang(level, function() return luck end)
+			check("parta má dva až čtyři členy", #gang >= 2 and #gang <= 4)
+			for _, kind in gang do check("lupič existuje a sám se neobjevuje: " .. kind, EnemyData[kind] and next(EnemyData[kind].Zones) == nil) end
+		end
+	end
+	check("krade se s mírou", Bandits.Coins(1000, 25) == 50 and Bandits.Coins(1000000, 25) == 340 and Bandits.Pieces(2) == 1 and Bandits.Pieces(400) == 3)
+
+	local Bandit, Economy, PlayerData = w.load("src/server/Services/BanditService.luau"), w.load("src/server/Services/Economy.luau"), w.load("src/server/Services/PlayerData.luau")
+	local player = w.join(901)
+	local data = PlayerData.Open(player)
+	data.Coins, data.Level = 2000, 25
+	local purse = Bandit.Rob(player, "Coins")
+	check("lupič sebere mince", purse.Coins == 100 and data.Coins == 1900)
+	Bandit.GiveBack(player, purse, "x")
+	check("a po dopadení je vrátí", data.Coins == 2000)
+	Economy.Put(player, "Red", 8, 80)
+	local bag = Bandit.Rob(player, "Items")
+	check("pašerák sebere pár věcí", bag.Items[1].Id == "Red" and bag.Items[1].Count == 2 and data.Inventory.Red.Count == 6)
+	Bandit.GiveBack(player, bag, "x")
+	check("a vrátí je i s cenou", data.Inventory.Red.Count == 8 and math.abs(data.Inventory.Red.Value - 80) < 1)
+	data.Coins, data.Inventory = 0, {}
+	check("kdo nic nemá, tomu nic nevezmou", Bandit.Rob(player, "Items") == nil and not Bandit.Recover(player))
+	local WorldMap = w.load("src/shared/Modules/WorldMap.luau")
+	local longest = 0
+	for _ = 1, 12 do
+		local route = Bandit.Route({ X = 3186, Z = -3054 })
+		longest = math.max(longest, #route)
+		for _, point in route do check("parta zůstává v království", WorldMap.ZoneAt(point.X, point.Z).Id == "Kingdom") end
+	end
+	check("parta má kudy chodit " .. longest, longest > 15)
+end
+
+---------------------------------------------------------------- tábořiště
+do
+	local w = newWorld()
+	local M, S = "src/shared/Modules/", "src/server/Services/"
+	local V, CF = roblox.Vector3.new, roblox.CFrame
+	local Camps, Models, WorldMap, Items = w.load(M .. "Camps.luau"), w.load(M .. "CampModels.luau"), w.load(M .. "WorldMap.luau"), w.load(M .. "Items.luau")
+	local Supplies, Auras = w.load(M .. "Supplies.luau"), w.load(M .. "Auras.luau")
+	for _, item in Camps.List do
+		check("stavba má model a cenu: " .. item.Id, #Models.Create(item.Id):GetChildren() > 3 and (item.Supply and Supplies.List[item.Supply] or item.Needs))
+		for _, need in item.Needs or {} do check("surovina existuje " .. need[1], Items.Get(need[1]) ~= nil) end
+	end
+	for _, boost in Camps.Boosts do
+		check("přísada něco dělá: " .. boost.Id, boost.Fuel or Auras.StatusOf(boost.Id) == boost.Status and Auras.Duration(boost.Id) == Camps.StaySeconds)
+		for _, need in boost.Needs or {} do check("přísada existuje " .. need[1], Items.Get(need[1]) ~= nil) end
+	end
+
+	-- Kam se smí stavět. Volné místo v lese najde sám test.
+	local x, z
+	for step = 0, 4000 do
+		local tx, tz = 180 + step % 60 * 9, 200 + step // 60 * 9
+		if WorldMap.IsClear(tx, tz, 16) and WorldMap.Height(tx, tz) > WorldMap.WaterLevel + 4 then x, z = tx, tz break end
+	end
+	check("v lese je volné místo", x ~= nil)
+	local up, here = V(0, 1, 0), V(x, WorldMap.Height(x, z), z)
+	local from = here + V(6, 3, 0)
+	check("na volném místě to jde", Camps.Problem("Campfire", here, up, from, {}) == nil)
+	check("na svahu, daleko, v domě a na návsi ne", Camps.Problem("Campfire", here, V(0.6, 0.8, 0), from, {}) and Camps.Problem("Campfire", here, up, from + V(40, 0, 0), {}) and Camps.Problem("Campfire", here, up, V(x, 1500, z), {}) and Camps.Problem("Campfire", V(5, 0, 5), up, V(5, 3, 5), {}))
+	local fire = { Position = here, Pieces = {} }
+	check("dva ohně vedle sebe ne", Camps.Problem("Campfire", here + V(20, 0, 0), up, from, { fire }) ~= nil)
+	check("kotlík a podložka chtějí oheň", Camps.Problem("Pot", here, up, from, {}) and Camps.Problem("Mat", here, up, from, {}) and true)
+	local near = here + V(8, 0, 0)
+	check("u ohně jdou postavit", Camps.Problem("Pot", here + V(3, 0, 0), up, from, { fire }) == nil and Camps.Problem("Mat", near, up, from, { fire }) == nil and select(2, Camps.Problem("Mat", near, up, from, { fire })) == fire)
+	fire.Pieces = { Pot = { here }, Mat = { near } }
+	check("druhý kotlík ne a podložky ne přes sebe", Camps.Problem("Pot", here, up, from, { fire }) and Camps.Problem("Mat", near + V(1, 0, 1), up, from, { fire }) and Camps.Problem("Mat", here + V(0, 0, 8), up, from, { fire }) == nil)
+
+	-- Server: stavění, placení, přísady, spánek a krádež.
+	local PlayerData, Economy, Camp, Combat = w.load(S .. "PlayerData.luau"), w.load(S .. "Economy.luau"), w.load(S .. "CampService.luau"), w.load(S .. "CombatService.luau")
+	w.load(S .. "MushroomSpawner.luau").GroundAt = function(a, b) return V(a, here.Y, b), up end
+	Camps.Blocked = function() return false end
+	local function someone(id, at)
+		local player = w.join(id)
+		local root = { Position = at, Anchored = false }
+		local human = { Health = 40, MaxHealth = 100, MoveDirection = V(0, 0, 0) }
+		player.Character = { PivotTo = function(_, to) root.Position = to.Position end, FindFirstChild = function(_, name) return name == "HumanoidRootPart" and root or nil end, FindFirstChildOfClass = function(_, name) return name == "Humanoid" and human or nil end }
+		local attributes = {}
+		player.GetAttribute = function(_, name) return attributes[name] end
+		player.SetAttribute = function(_, name, value) attributes[name] = value end
+		return player, PlayerData.Open(player), root, human
+	end
+	local owner, mine, root, human = someone(931, from)
+	local info = { Id = "Campfire", X = x, Z = z, Yaw = 1 }
+	check("bez dřeva a kamínků oheň nejde", not Camp.Build(owner, info) and #Camp.Fires == 0)
+	mine.Inventory = { Branch = { Count = 20, Value = 80 }, Pebble = { Count = 6, Value = 18 }, Chamomile = { Count = 2, Value = 20 }, SilkPeony = { Count = 4, Value = 700 }, Red = { Count = 60, Value = 600 } }
+	check("nesmysly od klienta server odmítne", not Camp.Build(owner, nil) and not Camp.Build(owner, { Id = "Campfire", X = 0 / 0, Z = 1 }) and not Camp.Build(owner, { Id = "Castle", X = x, Z = z }) and not Camp.Build(owner, { Id = "Campfire", X = "a", Z = z }))
+	check("oheň se postaví a zaplatí", Camp.Build(owner, info) and #Camp.Fires == 1 and mine.Inventory.Branch.Count == 16 and mine.Inventory.Pebble.Count == 2)
+	local built = Camp.Fires[1]
+	check("hoří půl hodiny a má kam si sednout", math.abs(built.Ends - w.clock - 1800) < 1 and #built.Seats == Camps.Seats)
+	check("u ohně je teplo a bezpečno", w.load(S .. "GearService.luau").HasRelief(x + 5, here.Y, z, "Cold") and w.load(S .. "EnemyService.luau").IsSafe(x + 5, z) and not w.load(S .. "EnemyService.luau").IsSafe(x + 60, z + 60))
+	check("kotlík bez kotlíku nejde", not Camp.Build(owner, { Id = "Pot", X = x, Z = z }))
+	mine.Supplies = { Pot = 1, Mat = 1, StarPowder = 1 }
+	check("kotlík se zavěsí a spotřebuje", Camp.Build(owner, { Id = "Pot", X = x, Z = z }) and mine.Supplies.Pot == nil and built.Pot ~= nil)
+	check("podložka zůstane hráči, ale dvakrát ji nerozloží", Camp.Build(owner, { Id = "Mat", X = x + 8, Z = z }) and mine.Supplies.Mat == 1 and Camp.Used(owner) == 1 and not Camp.Build(owner, { Id = "Mat", X = x, Z = z + 8 }))
+
+	-- Vaření nad vlastním ohněm: kotlík vydrží jednou.
+	local Craft = w.load(S .. "CraftService.luau")
+	mine.Inventory.Button, mine.Inventory.Acorn = { Count = 8, Value = 80 }, { Count = 4, Value = 40 }
+	check("vařit jde i v lese", Craft.Begin(owner, { Place = "Cook", Id = "MushroomSoup" }))
+	check("obsazený kotlík už nikdo nevezme", Camp.FindPot(owner) == nil)
+	w.clock += 60
+	local soup = Craft.Finish(owner, { 1, 1, 1, 1, 1, 1 })
+	check("polévka je hotová a kotlík pryč", soup and soup.Id:find("MushroomSoup") and built.Pot == nil and built.Pieces.Pot == nil and not Craft.Begin(owner, { Place = "Cook", Id = "MushroomSoup" }))
+
+	-- Přísady: bonus má každý okolo.
+	local friend, theirs, friendRoot = someone(932, here + V(4, 3, 4))
+	theirs.Level = 5
+	check("byliny se berou od nejlevnějších", Camp.Feed(owner, { Camp = built.Id, Id = "FireHerbs" }) and mine.Inventory.Chamomile == nil and mine.Inventory.SilkPeony.Count == 3)
+	check("stejná přísada se nepřidává dvakrát", not Camp.Feed(owner, { Camp = built.Id, Id = "FireHerbs" }) and mine.Inventory.SilkPeony.Count == 3)
+	check("prášek se spotřebuje", Camp.Feed(owner, { Camp = built.Id, Id = "FireStar" }) and mine.Supplies.StarPowder == nil)
+	w.clock += 100
+	check("dřevo oheň prodlouží, ale ne přes půl hodiny", Camp.Feed(owner, { Camp = built.Id, Id = "FireFuel" }) and built.Ends - w.clock == 1800 and mine.Inventory.Branch.Count == 11 and not Camp.Feed(owner, { Camp = built.Id, Id = "FireFuel" }))
+	Camp.Step(w.clock)
+	check("bonus mají i ostatní", (friend:GetAttribute("Effects") or ""):find("FireStar") ~= nil and (friend:GetAttribute("Effects") or ""):find("FireHerbs") ~= nil)
+	local before = theirs.XP
+	Economy.AddXP(friend, 10)
+	check("a dostávají víc zkušeností", theirs.XP - before == 15)
+	check("oheň hoří aspoň tak dlouho jako přísada", built.Ends >= w.clock + Camps.BoostSeconds - 1)
+	check("z dálky přikládat nejde", (function() friendRoot.Position = here + V(90, 0, 0) return not Camp.Feed(friend, { Camp = built.Id, Id = "FireFuel" }) end)())
+	friendRoot.Position = here + V(9, 3, 1)
+
+	-- Spánek a krádež.
+	local mat = built.Mats[1]
+	check("hráč usne", Camp.LieDown(owner, built, mat) and owner:GetAttribute("Sleeping") ~= nil and root.Anchored)
+	for _ = 1, 8 do w.clock += 1 Camp.Step(w.clock) end
+	check("za chvilku je úplně zdravý", human.Health == 100)
+	local red, rest = mine.Inventory.Red.Count, 0
+	theirs.Inventory = {}
+	check("sám sebe neokrade", not Camp.Steal(owner, owner))
+	check("spáče jde okrást a krádež ho vzbudí", Camp.Steal(friend, owner) and owner:GetAttribute("Sleeping") == nil and not root.Anchored)
+	for _, entry in theirs.Inventory do rest += entry.Count end
+	check("zloděj má jen pár věcí " .. rest, rest >= 1 and rest <= Camps.StealMost and mine.Coins >= 0 and mine.Inventory.Red.Count >= red - Camps.StealMost)
+	Camp.LieDown(owner, built, mat)
+	w.clock += 10
+	check("podruhé hned nejde", not Camp.Steal(friend, owner))
+	Camp.Wake(owner)
+	for _ = 1, 40 do
+		local loot, total = Camps.Loot({ A = { Count = 1 }, B = { Count = 500 }, C = { Count = 30 }, D = { Count = 9 }, Key = { Count = 1 } }, function(id) return id ~= "Key" end), 0
+		for _, piece in loot do total += piece.Count check("zvláštní věci jsou v bezpečí", piece.Id ~= "Key") end
+		check("krade se s mírou " .. total, total >= 1 and total <= Camps.StealMost)
+	end
+	check("prázdné kapsy", #Camps.Loot({}, function() return true end) == 0)
+	w.clock = built.Ends + 1
+	Camp.Step(w.clock)
+	check("oheň dohoří a všechno zmizí", #Camp.Fires == 0 and Camp.Used(owner) == 0 and mine.Supplies.Mat == 1)
+
+	-- Koupený prášek se neztratí ani s plnou zásobou.
+	w.services.PolicyService = {}
+	mine.Supplies.StarPowder = Supplies.Max
+	w.load(S .. "PremiumService.luau").GiveProduct(owner, w.load(M .. "Premium.luau").Get("StarPowder5"))
+	check("koupený prášek se vždycky připíše", mine.Supplies.StarPowder == Supplies.Max + 5)
+end
+
+---------------------------------------------------------------- okno tábora
+do
+	local w = newWorld()
+	local gui = roblox.Instance.new("ScreenGui")
+	local sent = {}
+	w.env.OverlapParams = { new = function() return {} end }
+	w.services.Players.LocalPlayer.GetAttribute = function() end
+	local Panel = w.load("src/client/Ui/CampPanel.luau")
+	local panel = Panel.Create(gui, function(name, argument) sent[name] = argument or true end, function() end)
+	local state = { Coins = 10, Inventory = { Branch = { Count = 9, Value = 1 }, Pebble = { Count = 4, Value = 1 } }, Supplies = { Mat = 1 } }
+	panel.Update(state)
+	panel.Toggle()
+	local body = gui.CampPanel.Body
+	check("okno ukáže všechny stavby", body:FindFirstChild("Campfire") and body:FindFirstChild("Pot") and body:FindFirstChild("Mat") and body:FindFirstChild("Bench"))
+	check("na oheň hráč má, k ostatnímu chybí oheň", activated[body.Campfire.Build] ~= nil and body.Mat.Build:FindFirstChildWhichIsA("TextLabel", true).Text == "Needs a fire")
+	check("cena je vidět", body.Campfire.Need1.Text == "+ 4x Branch" and body.Pot.Need1.Text:sub(1, 1) == "-")
+	panel.Open("Fire")
+	check("bez ohně není kam přikládat", body:FindFirstChild("None") ~= nil)
+	check("hodiny ohně", Panel.Clock(125.7) == "2:05" and Panel.Clock(-3) == "0:00")
+	panel.Toggle()
+	check("okno se zavře", not w.load("src/client/Ui/Motion.luau").IsOpen(gui.CampPanel))
+end
+
 ---------------------------------------------------------------- stavitel světa
 do
 	local w = newWorld()
@@ -3610,13 +3858,13 @@ do
 	w.env.warn = function(text) warned = text end
 	w.services.Lighting = Instance.new("Lighting")
 	w.services.ChangeHistoryService = { TryBeginRecording = function() return nil end }
-	w.services.ServerStorage = setmetatable({ ModelManifest = module("src/tools/ModelManifest.luau"), BuildStamp = module("src/tools/BuildStamp.luau") }, {
+	w.services.ServerStorage = setmetatable({ ModelManifest = module("src/tools/ModelManifest.luau"), BuildStamp = module("src/tools/BuildStamp.luau"), WonderBuilder = module("src/tools/WonderBuilder.luau") }, {
 		__index = function(_, key)
 			if key == "FindFirstChild" then return function(_, name) return storage:FindFirstChild(name) end end
 			if key == "GetChildren" then return function() return storage:GetChildren() end end
 		end,
 	})
-	w.modulePaths = { TraderRoute = "src/shared/Modules/TraderRoute.luau", WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau", Items = "src/shared/Modules/Items.luau", QuestGivers = "src/shared/Modules/QuestGivers.luau", Spawning = "src/shared/Modules/Spawning.luau", Caves = "src/shared/Modules/Caves.luau", CraftProps = "src/shared/Modules/CraftProps.luau", Cooking = "src/shared/Modules/Cooking.luau", Materials = "src/shared/Modules/Materials.luau", Interiors = "src/shared/Modules/Interiors.luau", Canopy = "src/shared/Modules/Canopy.luau", Places = "src/shared/Modules/Places.luau" }
+	w.modulePaths = { TraderRoute = "src/shared/Modules/TraderRoute.luau", WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau", Items = "src/shared/Modules/Items.luau", QuestGivers = "src/shared/Modules/QuestGivers.luau", Spawning = "src/shared/Modules/Spawning.luau", Caves = "src/shared/Modules/Caves.luau", CraftProps = "src/shared/Modules/CraftProps.luau", Cooking = "src/shared/Modules/Cooking.luau", Materials = "src/shared/Modules/Materials.luau", Interiors = "src/shared/Modules/Interiors.luau", Canopy = "src/shared/Modules/Canopy.luau", Places = "src/shared/Modules/Places.luau", Wonders = "src/shared/Modules/Wonders.luau", Pets = "src/shared/Modules/Pets.luau" }
 	local replicated, modulesFolder, mapModule = Instance.new("Folder"), Instance.new("Folder"), Instance.new("ModuleScript")
 	modulesFolder.Name, mapModule.Name = "Modules", "WorldMap"
 	mapModule.Parent, modulesFolder.Parent = modulesFolder, replicated
@@ -3629,7 +3877,7 @@ do
 	local routeModule = Instance.new("ModuleScript")
 	routeModule.Name = "TraderRoute"
 	routeModule.Parent = modulesFolder
-	for _, name in { "Items", "QuestGivers", "Spawning", "Interiors", "Caves", "CraftProps", "Cooking", "Materials", "Canopy", "Places" } do
+	for _, name in { "Items", "QuestGivers", "Spawning", "Interiors", "Caves", "CraftProps", "Cooking", "Materials", "Canopy", "Places", "Wonders", "Pets" } do
 		local extra = Instance.new("ModuleScript")
 		extra.Name = name
 		extra.Parent = modulesFolder
@@ -3762,12 +4010,17 @@ do
 		check("dům má vnitřek: " .. house.Model, w.load("src/shared/Modules/Interiors.luau").Rooms[house.Model] ~= nil)
 	end
 	local props = Builder.PlanProps(random)
-	local kinds, forest, meshes = {}, 0, 0
+	local kinds, forest, meshes, regions = {}, 0, 0, {}
 	for _, prop in props do
 		kinds[prop.Asset] = (kinds[prop.Asset] or 0) + 1
 		local info = Builder.Assets[prop.Asset]
 		meshes += #Manifest[info.Model or prop.Asset].Parts + (info.Fruit and 26 or 0)
+		regions[prop.Biome] = (regions[prop.Biome] or 0) + #Manifest[info.Model or prop.Asset].Parts + (info.Fruit and 26 or 0)
 		if prop.Biome == "Forest" then forest += 1 end
+	end
+	for id, count in regions do
+		print("dílů v kraji " .. id .. ": " .. count)
+		check("kraj je hustý, ale unesitelný: " .. id, count > 9000 and count < 72000)
 	end
 	for name in Builder.Assets do
 		check("na mapě je " .. name, (kinds[name] or 0) > 0)
@@ -3836,7 +4089,7 @@ do
 	end
 	check("žádný strom nevisí ve vzduchu", floating == 0)
 	-- Stavby patří jen do své zóny a stejné nestojí vedle sebe.
-	local home = { Cabin = "Canyon", Wagon = "Canyon", Well = "Canyon", Fence = "Canyon", Skull = "Canyon", DryBush = "Canyon", GiantAcacia = "Canyon", GiantPalmA = "Beach", HollowLogA = nil, ShellPile = "Beach", HayBale = "Kingdom", IceSpikes = "Frost", GlowBloom = "Grove" }
+	local home = { Cabin = "Canyon", Wagon = "Canyon", Well = "Canyon", Fence = "Canyon", Skull = "Canyon", DryBush = "Canyon", GiantAcacia = "Canyon", GiantPalmA = "Beach", HollowLogA = nil, GiantStar = "Starfall", Hoodoo = "Canyon", Wheat = "Kingdom", IceArch = "Frost", SeaStack = "Beach", ShellPile = "Beach", HayBale = "Kingdom", IceSpikes = "Frost", GlowBloom = "Grove" }
 	local strays, onPath, close = 0, 0, 0
 	for index, prop in props do
 		local at = prop.CFrame.Position
@@ -3865,7 +4118,7 @@ do
 	check("v krajině jsou skalní úkazy i kamínky", kinds.RockArch >= 5 and kinds.RockTower >= 7 and kinds.BalancedRock >= 8 and kinds.SmallStones > 60 and kinds.BoulderA >= 20)
 	check("les je hustý a rostou v něm obři", forest > 2200 and kinds.GiantOakA + kinds.GiantOakB + kinds.GiantBeechA + kinds.GiantBeechB + kinds.GiantKapokA + kinds.GiantFigA + kinds.GiantTwin > 250)
 	check("sekvoje v lese nejsou", kinds.Sequoia == nil)
-	check("počet dílů je únosný", meshes < 125000 and kinds.BerryBush >= 12)
+	check("počet dílů je únosný", meshes < 400000 and kinds.BerryBush >= 12)
 	print("kulis:", #props, "z toho v lese:", forest, "dílů:", meshes, "obrů:", kinds.GiantOakA + kinds.GiantOakB + kinds.GiantOakHollow + kinds.GiantBeechA + kinds.GiantBeechB + kinds.GiantSpruceA + kinds.GiantSpruceB, "kmenů:", kinds.Log + kinds.Uprooted, "kořenů:", kinds.Roots, "borůvek:", kinds.BerryBush)
 
 	-- Starší sada modelů nesmí stavbu rozbít v půlce.
@@ -3946,7 +4199,7 @@ do
 	check("předlohy tvorů se připraví", creatures and creatures.Squirrel.PrimaryPart ~= nil and creatures.Acorn.PrimaryPart ~= nil)
 	local wrong = 0
 	for _, prop in props do
-		if prop.Biome == "Frost" and Builder.Assets[prop.Asset].Tree and not prop.Asset:find("Snow") then
+		if prop.Biome == "Frost" and Builder.Assets[prop.Asset].Tree and not prop.Asset:find("Snow") and prop.Asset ~= "GiantFrozen" then
 			wrong += 1
 		end
 	end

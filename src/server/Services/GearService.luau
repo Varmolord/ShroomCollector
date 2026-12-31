@@ -5,17 +5,22 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Auras = require(Modules:WaitForChild("Auras"))
+local Camps = require(Modules:WaitForChild("Camps"))
 local Climate = require(Modules:WaitForChild("Climate"))
 local DayCycle = require(Modules:WaitForChild("DayCycle"))
 local Gear = require(Modules:WaitForChild("Gear"))
 local Pets = require(Modules:WaitForChild("Pets"))
 local Supplies = require(Modules:WaitForChild("Supplies"))
+local Weather = require(Modules:WaitForChild("Weather"))
+local Wonders = require(Modules:WaitForChild("Wonders"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
 local GearService = {}
+
+GearService.Fires = {} -- ohniště hráčů (CampService)
 
 local TICK = 0.5
 local TALK_DISTANCE = 40
@@ -26,6 +31,15 @@ local states = setmetatable({}, { __mode = "k" }) -- [hráč] = { Comfort, Warne
 -- Je hráč na místě, kde si odpočine? U obchodníka a zadavatele úkolů, v horku i ve vodě.
 function GearService.HasRelief(x, y, z, kind)
 	if kind == "Heat" and y < WorldMap.WaterLevel + 1 then
+		return true
+	end
+	for _, fire in ipairs(kind == "Cold" and GearService.Fires or {}) do
+		if (fire.Position.X - x) ^ 2 + (fire.Position.Z - z) ^ 2 < Camps.Warm ^ 2 then
+			return true
+		end
+	end
+	local spot = Wonders.At(WorldMap.ZoneAt(x, z).Id, x, z, 6) -- horký pramen, oáza, tábor u ohně
+	if spot and Wonders.Kinds[spot.Kind].Relief == kind then
 		return true
 	end
 	for _, stand in ipairs(WorldMap.Stands) do
@@ -109,7 +123,11 @@ local function update(player)
 	local info = Climate.At(zone.Id, DayCycle.Night(DayCycle.Clock(workspace:GetServerTimeNow())))
 	local item = info and Gear.Best(data.Owned, info.Kind)
 	local relief = info ~= nil and (Auras.Resists(player, info.Kind) or info.Kind == "Cold" and Pets.Has(data, "Warm") or GearService.HasRelief(position.X, position.Y - 3, position.Z, info.Kind))
-	state.Comfort = Climate.Step(state.Comfort, info, item and item.Factor or 1, relief, TICK)
+	-- Vánice ochladí dvakrát rychleji, písečná bouře naopak zakryje slunce.
+	local storm = Weather.Active(zone.Id, workspace:GetServerTimeNow()) and Weather.List[zone.Id] or nil
+	relief = relief or storm ~= nil and storm.Kind == "Sandstorm"
+	state.Comfort = Climate.Step(state.Comfort, info, (item and item.Factor or 1) * (storm and storm.Kind == "Blizzard" and 0.5 or 1), relief, TICK)
+	player:SetAttribute("WeatherSlow", storm and storm.Slow or 0)
 	if info then
 		state.Kind = info.Kind
 		if not item and not relief and state.Comfort < 85 and state.Warned ~= zone.Id then
@@ -142,22 +160,27 @@ local function isAtNettie(player)
 	return root ~= nil and (root.Position.X - nettie.X) ^ 2 + (root.Position.Z - nettie.Z) ^ 2 <= TALK_DISTANCE ^ 2
 end
 
--- Skleničky na med se prodávají po třech.
-GearService.JarPack = 3
-function GearService.BuyJars(player)
-	local data = PlayerData.Get(player)
-	local cost = Supplies.List.Jar.Cost * GearService.JarPack
-	if not data or not isAtNettie(player) then
+-- Co se u Nettie kupuje pořád dokola a po kolika kusech.
+GearService.Packs = { Jar = 3, Pot = 1, Mat = 1 }
+function GearService.BuySupply(player, id)
+	local data, pack = PlayerData.Get(player), type(id) == "string" and GearService.Packs[id]
+	if not data or not pack or not isAtNettie(player) then
 		return false
-	elseif data.Coins < cost then
+	end
+	local cost = Supplies.List[id].Cost * pack
+	if data.Coins < cost then
 		Economy.Popup(player, "Not enough coins", "warn")
 		return false
-	elseif Economy.AddSupply(player, "Jar", GearService.JarPack) == 0 then
+	elseif Economy.AddSupply(player, id, pack) == 0 then
 		return false
 	end
 	data.Coins -= cost
 	Economy.MarkDirty(player)
 	return true
+end
+
+function GearService.BuyJars(player)
+	return GearService.BuySupply(player, "Jar")
 end
 
 function GearService.Buy(player, id)

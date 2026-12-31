@@ -21,9 +21,16 @@ local TALK_DISTANCE = 40
 
 local sessions = setmetatable({}, { __mode = "k" }) -- [hráč] = { Place, Id, At }
 
-local function nearPot(player)
+CraftService.Pots = nil -- kotlíky u ohnišť (nastaví CampService): FindPot, TakePot a UsePot
+
+local function inVillage(player)
 	local root, spot = player.Character and player.Character:FindFirstChild("HumanoidRootPart"), WorldMap.Kitchen
 	return root ~= nil and (root.Position.X - spot.X) ^ 2 + (root.Position.Z - spot.Z) ^ 2 < TALK_DISTANCE ^ 2
+end
+
+-- Vařit jde u kotlíku ve vesnici, nebo u kotlíku nad vlastním ohněm.
+local function nearPot(player)
+	return inVillage(player) or CraftService.Pots ~= nil and CraftService.Pots.FindPot(player) ~= nil
 end
 
 local function takeFood(player, id)
@@ -64,7 +71,11 @@ function CraftService.Begin(player, info)
 	if not taken then
 		return false
 	end
-	sessions[player] = { Place = info.Place, Id = info.Id, At = os.clock() }
+	local pot = info.Place == "Cook" and not inVillage(player) and CraftService.Pots and CraftService.Pots.FindPot(player) or nil
+	if pot then
+		CraftService.Pots.TakePot(player, pot) -- vydrží jen jedno vaření
+	end
+	sessions[player] = { Place = info.Place, Id = info.Id, At = os.clock(), Pot = pot }
 	Economy.MarkDirty(player)
 	return true
 end
@@ -82,6 +93,9 @@ function CraftService.Finish(player, marks, random)
 		end
 	end
 	sessions[player] = nil
+	if session.Pot then
+		CraftService.Pots.UsePot(session.Pot)
+	end
 	local score = Crafting.Score(plan, marks)
 	if os.clock() - session.At < Crafting.LeastSeconds(plan) then
 		score = 0 -- rychleji to rukama nejde
@@ -108,6 +122,9 @@ function CraftService.Finish(player, marks, random)
 end
 
 function CraftService.Cancel(player)
+	if sessions[player] and sessions[player].Pot then
+		CraftService.Pots.UsePot(sessions[player].Pot)
+	end
 	sessions[player] = nil
 	return true
 end

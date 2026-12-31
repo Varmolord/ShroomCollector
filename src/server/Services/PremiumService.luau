@@ -104,6 +104,12 @@ end
 
 function PremiumService.GiveProduct(player, item)
 	local data = PlayerData.Get(player)
+	if item.Supply then
+		data.Supplies[item.Supply] = (data.Supplies[item.Supply] or 0) + item.Count -- koupené se nesmí ztratit ani přes strop
+		Economy.Popup(player, "Thank you! " .. item.Name .. " is in your supplies. Add it to any campfire", "good")
+		Economy.MarkDirty(player)
+		return
+	end
 	data.Rolls += item.Rolls
 	Economy.Popup(player, "Thank you! You have " .. data.Rolls .. " class roll" .. (data.Rolls == 1 and "" or "s"), "good")
 	Economy.MarkDirty(player)

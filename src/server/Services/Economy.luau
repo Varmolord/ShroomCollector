@@ -215,7 +215,9 @@ function Economy.AddXP(player, amount)
 	if not data then
 		return
 	end
-	data.XP += amount
+	-- Hvězdný prášek v ohni zvyšuje všechny zkušenosti, ne jen ty za sběr.
+	local boost = amount > 0 and Auras.Active(player)
+	data.XP += boost and boost.AllXP and math.floor(amount * boost.AllXP + 0.5) or amount
 	-- Postup oslaví klient (Ui/Celebrate).
 	while data.XP >= Progression.XPForLevel(data.Level) do
 		data.XP -= Progression.XPForLevel(data.Level)

@@ -1,5 +1,6 @@
 -- Co kolem hub létá a jaký efekt dají hráči, který k nim přijde.
 local Cooking = require(script.Parent:WaitForChild("Cooking"))
+local Camps = require(script.Parent:WaitForChild("Camps"))
 local MushroomData = require(script.Parent:WaitForChild("MushroomData"))
 
 local Auras = {}
@@ -152,6 +153,14 @@ for _, meal in ipairs(Cooking.List) do
 	end
 end
 
+-- Přísady do ohně: bonus mají všichni, kdo u něj sedí.
+for _, boost in ipairs(Camps.Boosts) do
+	if boost.Status then
+		Auras.Status[boost.Id] = boost.Status
+		Auras.List[boost.Id] = { Item = "Ball", Count = 4, Motion = "Rise", Size = 0.16, Colors = { boost.Color }, Glow = true, Status = boost.Id }
+	end
+end
+
 function Auras.StatusOf(mushroomId)
 	local aura = Auras.List[mushroomId]
 	return aura and aura.Status and Auras.Status[aura.Status]
@@ -164,6 +173,9 @@ end
 
 -- Jak dlouho efekt působí po tom, co hráč od houby odejde. Čím vzácnější (a u bossů těžší) houba, tím déle.
 function Auras.Duration(mushroomId)
+	if Camps.Boost(mushroomId) then
+		return Camps.StaySeconds
+	end
 	local _, _, long = Cooking.Of(mushroomId)
 	if long then
 		return long
@@ -184,9 +196,12 @@ end
 
 -- Právě působící efekty: { Id, Status, Left, Total, Until }.
 function Auras.Effects(player)
-	local result = {}
+	local result, text = {}, player:GetAttribute("Effects") or ""
+	if text == "" then
+		return result
+	end
 	local now = workspace:GetServerTimeNow()
-	for id, ending, total in (player:GetAttribute("Effects") or ""):gmatch("(%w+),([%d%.]+),(%d+)") do
+	for id, ending, total in text:gmatch("(%w+),([%d%.]+),(%d+)") do
 		local left = tonumber(ending) - now
 		if left > 0 and Auras.StatusOf(id) then
 			table.insert(result, { Id = id, Status = Auras.StatusOf(id), Left = left, Total = tonumber(total), Until = tonumber(ending) })
@@ -206,7 +221,7 @@ function Auras.Active(player)
 		for name, value in pairs(effect.Status) do
 			if name == "Speed" or name == "Jump" or name == "Heal" or name == "Damage" then
 				sum[name] = (sum[name] or 0) + value
-			elseif name == "Value" or name == "XP" or name == "Power" or name == "Energy" then
+			elseif name == "Value" or name == "XP" or name == "AllXP" or name == "Power" or name == "Energy" then
 				sum[name] = math.max(sum[name] or 1, value)
 			elseif name == "Guard" then
 				sum.Guard = math.max(sum.Guard or 0, value)

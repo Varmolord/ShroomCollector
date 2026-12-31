@@ -28,6 +28,7 @@ local BUTTONS = {
 	{ "Map", "Green", "ArrowSign", "M" },
 	{ "Settings", "Grey", "IconGear", "P" },
 	{ "Premium", "Purple", "Gem", "O" },
+	{ "Camp", "Gold", "MiniFlame", "N" },
 }
 local DIGITS = { "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine" }
 local WIDTH, HEIGHT = 620, 120 -- dřevěná lišta
@@ -508,7 +509,12 @@ function Hud.Create(gui, onButton, action)
 			local angle = (index - 0.5) / BEADS * math.pi * 2
 			beads[index] = New("Frame", { Name = "Bead", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, math.sin(angle) * 20, 0.5, -math.cos(angle) * 20), Size = UDim2.fromOffset(6.5, 4), Rotation = math.deg(angle), BackgroundColor3 = set.Main, BorderSizePixel = 0, ZIndex = 2, Parent = frame })
 		end
-		Icons.Mushroom(effect.Id, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(34, 34), ZIndex = 3, Parent = frame })
+		local place = { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(34, 34), ZIndex = 3, Parent = frame }
+		if effect.Id:sub(1, 4) == "Fire" then
+			Icons.Model("MiniFlame", place) -- bonus od ohně v tábořišti
+		else
+			Icons.Mushroom(effect.Id, place)
+		end
 		local clock = Theme.Label({ Name = "Left", Text = "", TextSize = 14, Outline = 2.5, Center = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -11), Size = UDim2.fromOffset(46, 16), ZIndex = 4, Parent = frame })
 		local chip = { Frame = frame, Beads = beads, Clock = clock }
 		frame.MouseEnter:Connect(function()

@@ -11,6 +11,9 @@ Materials.List = {
 	Pebble = { Name = "Pebble", Job = "Mining", Level = 1, XP = 2, Value = 3, Hits = 1, Color = rgb(168, 172, 174), Rock = true, Hand = true },
 	IceShard = { Name = "Ice shard", Job = "Mining", Level = 3, XP = 10, Value = 14, Hits = 5, Color = rgb(170, 220, 248), Glow = true, Rock = true },
 	CrystalShard = { Name = "Crystal shard", Job = "Mining", Level = 11, XP = 26, Value = 55, Hits = 10, Color = rgb(196, 120, 232), Glow = true, Rock = true },
+	ObsidianShard = { Name = "Obsidian shard", Job = "Mining", Level = 24, XP = 58, Value = 190, Hits = 17, Color = rgb(74, 58, 102), Rock = true },
+	StarShard = { Name = "Star shard", Job = "Mining", Level = 32, XP = 92, Value = 340, Hits = 20, Color = rgb(255, 214, 110), Glow = true, Rock = true },
+	CoralPiece = { Name = "Coral piece", Job = "Mining", Level = 8, XP = 15, Value = 30, Hits = 5, Color = rgb(255, 111, 160), Rock = true },
 	Copper = { Name = "Copper ore", Job = "Mining", Level = 1, XP = 9, Value = 14, Hits = 6, Color = rgb(222, 128, 72), Rock = true, Zones = { Forest = 2, Frost = 2, WebCave = 5 } },
 	Coal = { Name = "Coal", Job = "Mining", Level = 4, XP = 13, Value = 20, Hits = 7, Color = rgb(52, 50, 56), Rock = true, Zones = { Frost = 1, Canyon = 2, Volcano = 2, WebCave = 3, FrostCave = 3 } },
 	Iron = { Name = "Iron ore", Job = "Mining", Level = 8, XP = 20, Value = 38, Hits = 10, Color = rgb(186, 160, 150), Rock = true, Zones = { Canyon = 2, Beach = 1, WebCave = 2, FrostCave = 4 } },
@@ -43,6 +46,14 @@ Materials.List = {
 	TitanBloom = { Name = "Titan bloom", Job = "Herbalism", Level = 8, XP = 26, Value = 60, Color = rgb(194, 58, 52), Core = rgb(255, 207, 106), Herb = "Flower" },
 	WaterLily = { Name = "Water lily", Job = "Herbalism", Level = 2, XP = 9, Value = 13, Color = rgb(255, 214, 230), Core = rgb(255, 214, 90), Herb = "Flower" },
 	GlowBlossom = { Name = "Glow blossom", Job = "Herbalism", Level = 10, XP = 22, Value = 38, Color = rgb(143, 240, 224), Core = rgb(255, 255, 255), Glow = true, Herb = "Flower" },
+	FrostLily = { Name = "Frost lily", Job = "Herbalism", Level = 3, XP = 11, Value = 15, Color = rgb(191, 228, 255), Core = rgb(255, 255, 255), Herb = "Flower" },
+	DesertRose = { Name = "Desert rose", Job = "Herbalism", Level = 6, XP = 16, Value = 25, Color = rgb(255, 106, 122), Core = rgb(255, 212, 90), Herb = "Flower" },
+	Hibiscus = { Name = "Hibiscus", Job = "Herbalism", Level = 8, XP = 19, Value = 33, Color = rgb(255, 74, 90), Core = rgb(255, 216, 74), Herb = "Flower" },
+	CattailReed = { Name = "Cattail", Job = "Herbalism", Level = 13, XP = 28, Value = 54, Color = rgb(122, 74, 46), Herb = "Spike" },
+	Wheat = { Name = "Wheat", Job = "Herbalism", Level = 18, XP = 32, Value = 60, Color = rgb(240, 204, 98), Herb = "Spike" },
+	Sunflower = { Name = "Sunflower", Job = "Herbalism", Level = 20, XP = 40, Value = 90, Color = rgb(255, 198, 46), Core = rgb(107, 66, 38), Herb = "Flower" },
+	EmberLily = { Name = "Ember lily", Job = "Herbalism", Level = 27, XP = 60, Value = 170, Color = rgb(255, 138, 42), Core = rgb(255, 226, 122), Glow = true, Herb = "Flower" },
+	StarBloom = { Name = "Star bloom", Job = "Herbalism", Level = 33, XP = 82, Value = 300, Color = rgb(184, 196, 255), Core = rgb(255, 242, 176), Glow = true, Herb = "Flower" },
 	Chamomile = { Name = "Chamomile", Job = "Herbalism", Level = 1, XP = 9, Value = 10, Color = rgb(255, 246, 220), Core = rgb(255, 204, 64), Herb = "Flower", Zones = { Forest = 4, Kingdom = 2 } },
 	Nettle = { Name = "Stinging nettle", Job = "Herbalism", Level = 3, XP = 12, Value = 16, Color = rgb(92, 158, 70), Herb = "Leaf", Zones = { Forest = 3, Swamp = 1 } },
 	FrostMint = { Name = "Frost mint", Job = "Herbalism", Level = 6, XP = 17, Value = 28, Color = rgb(160, 232, 222), Herb = "Leaf", Zones = { Frost = 4 } },
@@ -55,9 +66,9 @@ Materials.List = {
 	Stardrop = { Name = "Stardrop", Job = "Herbalism", Level = 37, XP = 100, Value = 420, Color = rgb(160, 190, 255), Glow = true, Herb = "Spike", Zones = { Starfall = 4 } },
 }
 Materials.Order = {
-	"Pebble", "Stone", "IceShard", "CrystalShard", "Copper", "Coal", "Iron", "Silver", "Gold", "Moonstone",
+	"Pebble", "Stone", "IceShard", "CrystalShard", "CoralPiece", "ObsidianShard", "StarShard", "Copper", "Coal", "Iron", "Silver", "Gold", "Moonstone",
 	"Branch", "OakLog", "BeechLog", "FigLog", "PineLog", "KapokLog", "MahoganyLog", "AcaciaLog", "PalmLog", "GlowLog", "SwampLog", "CherryLog", "CharredLog", "StarLog",
-	"DaisyFlower", "TulipFlower", "Bluebell", "Bromeliad", "Heliconia", "WaterLily", "WildOrchid", "PitcherPlant", "TitanBloom", "GlowBlossom", "Chamomile", "Nettle", "FrostMint", "DesertSage", "SeaHolly", "MoonOrchid", "BogMyrtle", "SilkPeony", "FireLily", "Stardrop",
+	"DaisyFlower", "TulipFlower", "Bluebell", "Bromeliad", "Heliconia", "WaterLily", "WildOrchid", "PitcherPlant", "TitanBloom", "GlowBlossom", "FrostLily", "DesertRose", "Hibiscus", "CattailReed", "Wheat", "Sunflower", "EmberLily", "StarBloom", "Chamomile", "Nettle", "FrostMint", "DesertSage", "SeaHolly", "MoonOrchid", "BogMyrtle", "SilkPeony", "FireLily", "Stardrop",
 }
 
 -- Co se dá v krajině zpracovat: který strom dává jaké dřevo, který kámen se těží a kterou květinu jde utrhnout.
@@ -67,9 +78,10 @@ Materials.Trees = {
 	GiantSpruceA = "PineLog", GiantSpruceB = "PineLog", GiantSpruceSnow = "PineLog", GiantAcacia = "AcaciaLog", GiantPalmA = "PalmLog", GiantPalmB = "PalmLog",
 	GiantKapokA = "KapokLog", GiantKapokB = "KapokLog", GiantFigA = "FigLog", GiantFigB = "FigLog", GiantTwin = "MahoganyLog",
 	GiantCypress = "SwampLog", GiantCherry = "CherryLog", GiantDead = "CharredLog",
+	GiantFrozen = "PineLog", GiantBaobab = "AcaciaLog", GiantPrism = "GlowLog", GiantMangrove = "SwampLog", GiantWisteria = "CherryLog", GiantPoplar = "BeechLog", GiantCharred = "CharredLog", GiantStar = "StarLog",
 }
 -- Spadlé kmeny a pařezy: dřeva je málo a někdo v nich může bydlet.
-Materials.Fallen = { Log = true, Uprooted = true, Stump = true, MossLogA = true, MossLogB = true, HollowLogA = true, HollowLogB = true, FallenGiant = true, OldStump = true, Roots = true, BrokenTreeA = true, BrokenTreeB = true, SplitLog = true, LogPile = true }
+Materials.Fallen = { Driftwood = true, Log = true, Uprooted = true, Stump = true, MossLogA = true, MossLogB = true, HollowLogA = true, HollowLogB = true, FallenGiant = true, OldStump = true, Roots = true, BrokenTreeA = true, BrokenTreeB = true, SplitLog = true, LogPile = true }
 local ZONE_WOOD = { Forest = "OakLog", Frost = "PineLog", Canyon = "AcaciaLog", Beach = "PalmLog", Grove = "GlowLog", Swamp = "SwampLog", Blossom = "CherryLog", Kingdom = "BeechLog", Volcano = "CharredLog", Starfall = "StarLog" }
 -- V některých krajích rostou zvláštní stromy ze zvláštního dřeva.
 function Materials.Wood(asset, zone)
@@ -83,9 +95,11 @@ Materials.Nature = {
 	BoulderA = "Stone", BoulderB = "Stone", RockArch = "Stone", RockTower = "Stone", BalancedRock = "Stone", SmallStones = "Pebble",
 	Bromeliad = "Bromeliad", Heliconia = "Heliconia", WildOrchid = "WildOrchid", Pitcher = "PitcherPlant", TitanBloom = "TitanBloom",
 	Daisies = "DaisyFlower", Tulips = "TulipFlower", Bells = "Bluebell", GlowBloom = "GlowBlossom", Lily = "WaterLily",
+	IceArch = "IceShard", SnowRock = "Stone", Hoodoo = "Stone", SeaStack = "Stone", CoralA = "CoralPiece", CoralB = "CoralPiece", CrystalArch = "CrystalShard", Geode = "CrystalShard", Basalt = "Stone", Obsidian = "ObsidianShard", Meteor = "StarShard",
+	FrostLily = "FrostLily", DesertRose = "DesertRose", Hibiscus = "Hibiscus", Cattail = "CattailReed", Wheat = "Wheat", Sunflowers = "Sunflower", EmberLily = "EmberLily", StarBloom = "StarBloom",
 }
 Materials.TreeFruit = { GiantOakA = "Acorn", GiantOakB = "Acorn", GiantOakHollow = "Acorn", GiantPalmA = "PalmNut", GiantPalmB = "PalmNut" } -- co spadne spolu se stromem
-Materials.Endless = { RockArch = true, RockTower = true, BalancedRock = true } -- skalní úkazy: dá se v nich těžit pořád dokola a nezmizí
+Materials.Endless = { IceArch = true, Hoodoo = true, SeaStack = true, CrystalArch = true, RockArch = true, RockTower = true, BalancedRock = true } -- skalní úkazy: dá se v nich těžit pořád dokola a nezmizí
 Materials.OreChance = 0.22 -- jak často je v obyčejném kameni i ruda
 Materials.Regrow = { Rock = 12 * 60, Herb = 6 * 60, Fallen = 15 * 60 }
 Materials.Bugs = { Chance = 0.35, Count = { 2, 4 } } -- mravenci z rozsekaného kmene

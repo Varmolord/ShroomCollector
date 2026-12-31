@@ -92,6 +92,12 @@ function ChestService.Reward(player, grade, random)
 	if random() < 0.12 then
 		add("Map", 1)
 	end
+	if random() < 0.25 then
+		add("Pot", 1)
+	end
+	if random() < 0.06 then
+		add("Mat", 1)
+	end
 	if random() < 0.3 then
 		JobService.Learn(player)
 	end

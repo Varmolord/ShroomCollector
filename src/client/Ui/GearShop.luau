@@ -14,7 +14,12 @@ local GearShop = {}
 
 local New = Theme.New
 local CLOSE_DISTANCE = 30
-local JARS = 3 -- stejně jako GearService.JarPack
+-- Zásoba, počet (stejně jako GearService.Packs), název a k čemu je.
+local GOODS = {
+	{ "Jar", 3, "3 honey jars", "For honey from hives that fall down with a tree" },
+	{ "Pot", 1, "Cooking pot", "Hang it over a campfire (N). Good for one meal" },
+	{ "Mat", 1, "Sleeping mat", "Sleep by a campfire. You always get it back" },
+}
 local KINDS = {
 	Cold = { "Cold", "Blue" },
 	Heat = { "Heat", "Crimson" },
@@ -45,8 +50,8 @@ function GearShop.Create(gui, action, onToggle)
 			end
 		end
 		Theme.Pill({ Parent = side }, { Icon = "Coin", Text = Theme.Number(state.Coins), TextSize = 26, Height = 48, Color = Theme.Coin })
-		local grid = New("Frame", { Name = "Goods", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Parent = body }, {
-			New("UIGridLayout", { CellSize = UDim2.new(0.25, -12, 0.5, -8), CellPadding = UDim2.fromOffset(16, 16), SortOrder = Enum.SortOrder.LayoutOrder }),
+		local grid = New("ScrollingFrame", { Name = "Goods", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, ScrollBarImageColor3 = Theme.Muted, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Parent = body }, {
+			New("UIGridLayout", { CellSize = UDim2.new(0.25, -15, 0, 204), CellPadding = UDim2.fromOffset(16, 16), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
 		for index, item in ipairs(Gear.List) do
 			local owned = state.Owned and state.Owned[Gear.Key(item.Id)] == true
@@ -70,18 +75,21 @@ function GearShop.Create(gui, action, onToggle)
 				Motion.PopIn(card, 0.06 + index * 0.04)
 			end
 		end
-		-- Poslední místo: skleničky na med, ty se kupují pořád dokola.
-		local jar, cost = Supplies.List.Jar, Supplies.List.Jar.Cost * JARS
-		local cell = New("Frame", { Name = "Jar", LayoutOrder = 99, BackgroundTransparency = 1, Parent = grid })
-		local card = Theme.Block({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Parent = cell }, Theme.Sets.Card, 22, 0)
-		local slot = New("Frame", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(84, 84), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Parent = card }, { Theme.Corner(16) })
-		Icons.SpinOnHover(card, Icons.Supply("Jar", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(78, 78), Parent = slot }))
-		Theme.Label({ Text = JARS .. " honey jars", TextSize = 18, TextWrapped = true, Position = UDim2.fromOffset(102, 12), Size = UDim2.new(1, -110, 0, 44), Parent = card })
-		Theme.Pill({ Name = "Have", Position = UDim2.fromOffset(102, 62), Parent = card }, { Text = "You have " .. Supplies.Count(state, "Jar"), TextSize = 15, Height = 26 })
-		Theme.Text({ Text = "For honey from hives that fall down with a tree", TextSize = 14, Position = UDim2.fromOffset(14, 100), Size = UDim2.new(1, -28, 0, 40), Parent = card })
-		Theme.Button({ Name = "Buy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -24, 0, 50), Parent = card }, state.Coins >= cost and Theme.Sets.Green or Theme.Sets.Grey, { Text = Theme.Number(cost), Icon = "Coin", TextSize = 21 }, function()
-			action("buyJars")
-		end)
+		-- Zásoby, které se kupují pořád dokola.
+		for index, info in ipairs(GOODS) do
+			local id, pack = info[1], info[2]
+			local cost = Supplies.List[id].Cost * pack
+			local cell = New("Frame", { Name = id, LayoutOrder = 90 + index, BackgroundTransparency = 1, Parent = grid })
+			local card = Theme.Block({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Parent = cell }, Theme.Sets.Card, 22, 0)
+			local slot = New("Frame", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(84, 84), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Parent = card }, { Theme.Corner(16) })
+			Icons.SpinOnHover(card, Icons.Supply(id, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(78, 78), Parent = slot }))
+			Theme.Label({ Text = info[3], TextSize = 18, TextWrapped = true, Position = UDim2.fromOffset(102, 12), Size = UDim2.new(1, -110, 0, 44), Parent = card })
+			Theme.Pill({ Name = "Have", Position = UDim2.fromOffset(102, 62), Parent = card }, { Text = "You have " .. Supplies.Count(state, id), TextSize = 15, Height = 26 })
+			Theme.Text({ Text = info[4], TextSize = 14, Position = UDim2.fromOffset(14, 100), Size = UDim2.new(1, -28, 0, 40), Parent = card })
+			Theme.Button({ Name = "Buy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -24, 0, 50), Parent = card }, state.Coins >= cost and Theme.Sets.Green or Theme.Sets.Grey, { Text = Theme.Number(cost), Icon = "Coin", TextSize = 21 }, function()
+				action("buySupply", id)
+			end)
+		end
 	end
 
 	task.spawn(function()

@@ -26,6 +26,8 @@ local Interiors = require(Modules.Interiors)
 local QuestGivers = require(Modules.QuestGivers)
 local Spawning = require(Modules.Spawning)
 local Manifest = require(ServerStorage.ModelManifest:Clone())
+local Wonders = require(Modules.Wonders)
+local Pets = require(Modules.Pets)
 local Stamp = require(ServerStorage.BuildStamp:Clone())
 
 local WorldBuilder = {}
@@ -36,7 +38,7 @@ local rgb = Color3.fromRGB
 
 ---------------------------------------------------------------- modely z importu
 -- Kolize, které kopírují tvar: dá se vejít dovnitř nebo projít skrz.
-local PRECISE = { GiantKapokA = true, GiantKapokB = true, GiantFigA = true, GiantFigB = true, GiantTwin = true, BrokenTreeA = true, BrokenTreeB = true, LogPile = true, RockArch = true, RockTower = true, BalancedRock = true, BoulderA = true, BoulderB = true, HollowLogA = true, HollowLogB = true, FallenGiant = true, RootArch = true, OldStump = true, GiantCherry = true, GiantPalmA = true, GiantPalmB = true, GiantCypress = true, GiantSpruceSnow = true, GiantAcacia = true, GiantSaguaro = true, GiantDead = true, BushGrapes = true, BeeHive = true, Tannery = true, Inn = true, Fountain = true, HouseA = true, HouseB = true, HouseC = true, HouseD = true, CapRed = true, CapGold = true, CapBlue = true, GiantOakA = true, GiantOakB = true, GiantOakHollow = true, GiantBeechA = true, GiantBeechB = true, GiantSpruceA = true, GiantSpruceB = true, GiantShroom = true, Arch = true, Cabin = true, Wagon = true, Ruin = true, Well = true, Roots = true, Uprooted = true, Fence = true }
+local PRECISE = { GiantFrozen = true, GiantBaobab = true, GiantPrism = true, GiantMangrove = true, GiantWisteria = true, GiantPoplar = true, GiantCharred = true, GiantStar = true, IceArch = true, Hoodoo = true, SeaStack = true, Driftwood = true, CrystalArch = true, Geode = true, Bamboo = true, StoneLantern = true, BlossomGate = true, Windmill = true, Scarecrow = true, BanditTent = true, BanditLoot = true, Basalt = true, FloatIsle = true, Meteor = true, Shipwreck = true, CastleKeep = true, CastleGate = true, CastleWall = true, CastleTowerA = true, CastleTowerB = true, CastleTilt = true, CastleKnight = true, GiantKapokA = true, GiantKapokB = true, GiantFigA = true, GiantFigB = true, GiantTwin = true, BrokenTreeA = true, BrokenTreeB = true, LogPile = true, RockArch = true, RockTower = true, BalancedRock = true, BoulderA = true, BoulderB = true, HollowLogA = true, HollowLogB = true, FallenGiant = true, RootArch = true, OldStump = true, GiantCherry = true, GiantPalmA = true, GiantPalmB = true, GiantCypress = true, GiantSpruceSnow = true, GiantAcacia = true, GiantSaguaro = true, GiantDead = true, BushGrapes = true, BeeHive = true, Tannery = true, Inn = true, Fountain = true, HouseA = true, HouseB = true, HouseC = true, HouseD = true, CapRed = true, CapGold = true, CapBlue = true, GiantOakA = true, GiantOakB = true, GiantOakHollow = true, GiantBeechA = true, GiantBeechB = true, GiantSpruceA = true, GiantSpruceB = true, GiantShroom = true, Arch = true, Cabin = true, Wagon = true, Ruin = true, Well = true, Roots = true, Uprooted = true, Fence = true }
 
 local function near(a, b)
 	return math.abs(a - b) <= 0.02 * math.max(a, b)
@@ -257,8 +259,8 @@ end
 
 ---------------------------------------------------------------- umístění modelu
 local MOSS, SNOW, STONE = "#6f8f3c", "#f2f8fc", "#8b8f92"
-local WALK_THROUGH = { Bromeliad = true, Croton = true, VineMound = true, ElephantEar = true, Heliconia = true, WildOrchid = true, TitanBloom = true, Pitcher = true, SmallStones = true, FernBig = true, FernSmall = true, BushRound = true, BushLow = true, BigLeaf = true, Web = true, CaveTorch = true, Stalactite = true, IceStalactite = true, BushStrawberry = true, ShellPile = true, GlowCaps = true, Daisies = true, Tulips = true, Bells = true, Broadleaf = true, Tuft = true, DryTuft = true, GlowBloom = true, DryBush = true, Tumbleweed = true, Skull = true, Twigs = true, Pebbles = true, Pinecones = true, BerryBush = true, Acorn = true, Squirrel = true, Fern = true, Bush = true, Reeds = true, Lily = true, Bridge = true, Fishery = true }
-local NO_SHADOW = { Bromeliad = true, Heliconia = true, WildOrchid = true, Pitcher = true, SmallStones = true, FernBig = true, FernSmall = true, BigLeaf = true, Web = true, Stalactite = true, IceStalactite = true, CaveTorch = true, BushStrawberry = true, ShellPile = true, GlowCaps = true, Daisies = true, Tulips = true, Bells = true, Broadleaf = true, Tuft = true, DryTuft = true, GlowBloom = true, Twigs = true, Pebbles = true, Pinecones = true, Fern = true, Bush = true, Reeds = true, Lily = true, RockB = true }
+local WALK_THROUGH = { SnowBush = true, Agave = true, CoralA = true, CoralB = true, PalmLow = true, GasBulbs = true, Cattail = true, Azalea = true, Wheat = true, Sunflowers = true, EmberFern = true, FrostLily = true, DesertRose = true, Hibiscus = true, EmberLily = true, StarBloom = true, BounceBloom = true, Bromeliad = true, Croton = true, VineMound = true, ElephantEar = true, Heliconia = true, WildOrchid = true, TitanBloom = true, Pitcher = true, SmallStones = true, FernBig = true, FernSmall = true, BushRound = true, BushLow = true, BigLeaf = true, Web = true, CaveTorch = true, Stalactite = true, IceStalactite = true, BushStrawberry = true, ShellPile = true, GlowCaps = true, Daisies = true, Tulips = true, Bells = true, Broadleaf = true, Tuft = true, DryTuft = true, GlowBloom = true, DryBush = true, Tumbleweed = true, Skull = true, Twigs = true, Pebbles = true, Pinecones = true, BerryBush = true, Acorn = true, Squirrel = true, Fern = true, Bush = true, Reeds = true, Lily = true, Bridge = true, Fishery = true }
+local NO_SHADOW = { Agave = true, Cattail = true, Wheat = true, EmberFern = true, FrostLily = true, DesertRose = true, Hibiscus = true, EmberLily = true, StarBloom = true, CoralA = true, CoralB = true, SnowBush = true, Bromeliad = true, Heliconia = true, WildOrchid = true, Pitcher = true, SmallStones = true, FernBig = true, FernSmall = true, BigLeaf = true, Web = true, Stalactite = true, IceStalactite = true, CaveTorch = true, BushStrawberry = true, ShellPile = true, GlowCaps = true, Daisies = true, Tulips = true, Bells = true, Broadleaf = true, Tuft = true, DryTuft = true, GlowBloom = true, Twigs = true, Pebbles = true, Pinecones = true, Fern = true, Bush = true, Reeds = true, Lily = true, RockB = true }
 local GLOW = { ["#8ff0e0"] = 9, ["#ffd37a"] = 18, ["#ff9a3d"] = 22, ["#74e6ff"] = 13 }
 
 -- Leaves = tři odstíny listí, Bark = kůra, ostatní klíče jsou konkrétní barvy modelu.
@@ -674,6 +676,44 @@ WorldBuilder.Assets = {
 	RockArch = { Radius = 27, Scale = { 0.95, 1.15 }, Reach = 18 }, -- skalní brána
 	RockTower = { Radius = 19, Scale = { 0.8, 1.1 }, Reach = 10 }, -- skalní věže
 	BalancedRock = { Radius = 12, Scale = { 0.9, 1.2 }, Reach = 6 }, -- viklan
+	-- Obři a zvláštnosti ostatních krajů.
+	GiantFrozen = { Radius = 13, Scale = { 0.75, 1.1 }, Tree = true, Reach = 8 },
+	GiantBaobab = { Radius = 17, Scale = { 0.75, 1.05 }, Tree = true, Reach = 10 },
+	GiantPrism = { Radius = 14, Scale = { 0.75, 1.05 }, Tree = true, Reach = 9 },
+	GiantMangrove = { Radius = 20, Scale = { 0.8, 1.05 }, Tree = true, Reach = 14 },
+	GiantWisteria = { Radius = 13, Scale = { 0.9, 1.2 }, Tree = true, Reach = 8 },
+	GiantPoplar = { Radius = 11, Scale = { 0.7, 1 }, Tree = true, Reach = 6 },
+	GiantCharred = { Radius = 14, Scale = { 0.8, 1.15 }, Tree = true, Reach = 9 },
+	GiantStar = { Radius = 15, Scale = { 0.75, 1.1 }, Tree = true, Reach = 9 },
+	IceArch = { Radius = 27, Scale = { 0.9, 1.3 }, Reach = 18 },
+	SnowRock = { Radius = 6, Scale = { 0.6, 1.4 } },
+	SnowBush = { Radius = 3.2, Scale = { 0.9, 1.7 } },
+	Hoodoo = { Radius = 21, Scale = { 0.8, 1.25 }, Reach = 12 }, -- skalní sloupy s čepicí
+	Agave = { Radius = 2.8, Scale = { 0.9, 1.6 } },
+	SeaStack = { Radius = 20, Scale = { 0.7, 1.1 }, Reach = 10 },
+	CoralA = { Radius = 3.6, Scale = { 0.8, 1.5 } },
+	CoralB = { Radius = 3.6, Scale = { 0.8, 1.5 } },
+	Driftwood = { Radius = 9, Wide = 1.8, Scale = { 0.8, 1.3 }, Lies = 8 },
+	PalmLow = { Radius = 4, Scale = { 0.8, 1.6 } },
+	CrystalArch = { Radius = 26, Scale = { 0.9, 1.3 }, Reach = 18 },
+	Geode = { Radius = 8, Scale = { 0.7, 1.3 }, Reach = 5 },
+	GasBulbs = { Radius = 4, Scale = { 0.8, 1.3 } },
+	Cattail = { Radius = 2.2, Scale = { 0.9, 1.4 } },
+	Bamboo = { Radius = 8, Scale = { 0.8, 1.3 }, Reach = 5 },
+	Azalea = { Radius = 3.8, Scale = { 0.9, 1.7 } },
+	StoneLantern = { Radius = 4, Scale = { 0.9, 1.1 } },
+	Wheat = { Radius = 4.6, Scale = { 0.9, 1.1 } },
+	Sunflowers = { Radius = 3, Scale = { 0.9, 1.3 } },
+	Basalt = { Radius = 12, Scale = { 0.6, 1.4 }, Reach = 8 },
+	Obsidian = { Radius = 6, Scale = { 0.7, 1.4 } },
+	LavaVent = { Radius = 7, Scale = { 0.6, 1.1 }, Reach = 4 },
+	EmberFern = { Radius = 2.8, Scale = { 0.9, 1.8 } },
+	Meteor = { Radius = 10, Scale = { 0.5, 1.2 }, Reach = 6 },
+	FrostLily = { Radius = 1.6, Scale = { 0.9, 1.4 } },
+	DesertRose = { Radius = 1.6, Scale = { 0.9, 1.4 } },
+	Hibiscus = { Radius = 1.8, Scale = { 0.9, 1.4 } },
+	EmberLily = { Radius = 1.6, Scale = { 0.9, 1.4 } },
+	StarBloom = { Radius = 1.6, Scale = { 0.9, 1.5 } },
 	SmallStones = { Radius = 1.8, Scale = { 0.8, 1.8 } },
 	Bromeliad = { Radius = 2.2, Scale = { 1.1, 2 } },
 	Croton = { Radius = 2.8, Scale = { 1.2, 2.1 } },
@@ -743,60 +783,71 @@ local BIOMES = {
 		Detail = { Chance = 0.97, "FernSmall", "FernSmall", "FernBig", "BigLeaf", "Broadleaf", "SmallStones", "SmallStones", "Twigs", "Tuft", "Daisies", "Tulips", "Bells", "Bromeliad", "Bromeliad", "Heliconia", "Heliconia", "WildOrchid", "Pitcher" },
 		Thicket = { Chance = 0.9, "FernBig", "FernBig", "FernBig", "FernBig", "BushRound", "BushRound", "BushLow", "BushLow", "ElephantEar", "ElephantEar", "ElephantEar", "Croton", "Croton", "VineMound", "BigLeaf", "BigLeaf", "FernSmall", "Heliconia", "Bromeliad" },
 	},
+	-- Zasněžený les: smrky, omrzlí obři, závěje a rampouchy.
 	Frost = {
-		Giant = { Chance = 0.62, "GiantSpruceSnow" },
-		Mid = { Chance = 0.3, "RockA", "Log", "IceSpikes", "IceSpikes" },
-		Small = { Chance = 0.3, "RockA", "RockB", "Log", "Stump", "IceSpikes" },
-		Detail = { Chance = 0.2, "Pinecones", "SmallStones", "IceSpikes" },
+		Giant = { Chance = 0.88, "GiantSpruceSnow", "GiantSpruceSnow", "GiantSpruceSnow", "GiantFrozen" },
+		Mid = { Chance = 0.68, "SnowRock", "SnowRock", "SnowBush", "SnowBush", "IceSpikes", "BoulderB", "BrokenTreeA", "LogPile" },
+		Small = { Chance = 0.7, "SnowBush", "SnowBush", "SnowRock", "IceSpikes", "RockA", "Log", "Stump" },
+		Detail = { Chance = 0.7, "FrostLily", "FrostLily", "SnowBush", "IceSpikes", "Pinecones", "SmallStones" },
+		Thicket = { Chance = 0.74, "SnowBush", "SnowBush", "SnowBush", "FrostLily", "IceSpikes" },
 	},
+	-- Poušť zůstává vzdušnější, mezi skalními sloupy je ale pořád na co koukat.
 	Canyon = {
-		Giant = { Chance = 0.36, "GiantSaguaro", "GiantAcacia", "GiantAcacia" },
-		Mid = { Chance = 0.3, "Saguaro", "Saguaro", "Cactus", "PearCactus", "RockA" },
-		Small = { Chance = 0.36, "BarrelCactus", "PearCactus", "DryBush", "DryBush", "RockA", "RockB", "Skull", "Fence" },
-		Detail = { Chance = 0.24, "DryTuft", "DryTuft", "DryBush", "Twigs", "SmallStones" },
+		Giant = { Chance = 0.56, "GiantSaguaro", "GiantAcacia", "GiantAcacia", "GiantBaobab", "GiantBaobab" },
+		Mid = { Chance = 0.56, "Saguaro", "Saguaro", "Cactus", "PearCactus", "Agave", "RockA", "BoulderB" },
+		Small = { Chance = 0.62, "BarrelCactus", "PearCactus", "Agave", "Agave", "DryBush", "DryBush", "RockA", "RockB", "Skull", "Fence" },
+		Detail = { Chance = 0.6, "DryTuft", "DryTuft", "DryBush", "DesertRose", "DesertRose", "Twigs", "SmallStones" },
+		Thicket = { Chance = 0.5, "DryTuft", "DryTuft", "DryBush", "Agave", "DesertRose", "BarrelCactus" },
 	},
 	Beach = {
-		Giant = { Chance = 0.5, "GiantPalmA", "GiantPalmB" },
-		Mid = { Chance = 0.16, "RockA", "BushLow", "Log" },
-		Small = { Chance = 0.2, "RockA", "RockB", "Log", "BigLeaf", "BigLeaf" },
-		Detail = { Chance = 0.2, "ShellPile", "ShellPile", "DryTuft", "Tuft", "Broadleaf" },
+		Giant = { Chance = 0.72, "GiantPalmA", "GiantPalmB" },
+		Mid = { Chance = 0.58, "PalmLow", "PalmLow", "PalmLow", "Driftwood", "BoulderB", "BushRound", "ElephantEar" },
+		Small = { Chance = 0.64, "PalmLow", "PalmLow", "CoralA", "CoralB", "RockA", "RockB", "BigLeaf", "Driftwood" },
+		Detail = { Chance = 0.66, "ShellPile", "ShellPile", "Hibiscus", "Hibiscus", "DryTuft", "Tuft", "Broadleaf", "SmallStones" },
+		Thicket = { Chance = 0.7, "PalmLow", "PalmLow", "BigLeaf", "Hibiscus", "ElephantEar", "Tuft" },
 	},
 	Grove = {
-		Giant = { Chance = 0.68, "GiantOakA", "GiantBeechA", "GiantOakB", "GiantBeechB" },
-		Mid = { Chance = 0.4, "Crystal", "BushRound", "BushRound", "MossRockB", "MossLogA" },
-		Small = { Chance = 0.45, "Crystal", "FernBig", "BushLow", "Roots", "MossRockA" },
-		Detail = { Chance = 0.32, "GlowBloom", "GlowBloom", "Broadleaf", "FernSmall", "BigLeaf" },
+		Giant = { Chance = 0.88, "GiantPrism", "GiantPrism", "GiantPrism", "GiantOakA", "GiantBeechA", "GiantFigB" },
+		Mid = { Chance = 0.76, "Crystal", "Crystal", "BushRound", "VineMound", "Geode", "MossRockB", "MossLogA", "ElephantEar" },
+		Small = { Chance = 0.82, "Crystal", "FernBig", "FernBig", "BushLow", "BushRound", "ElephantEar", "Roots", "MossRockA" },
+		Detail = { Chance = 0.86, "GlowBloom", "GlowBloom", "GlowBloom", "Broadleaf", "FernSmall", "BigLeaf", "SmallStones" },
+		Thicket = { Chance = 0.86, "FernBig", "FernBig", "BushRound", "BushLow", "ElephantEar", "VineMound", "GlowBloom" },
 	},
+	-- Království: světlejší listnatý kraj, louky plné květin a obilí.
 	Kingdom = {
-		Giant = { Chance = 0.32, "GiantBeechA", "GiantBeechB", "GiantOakA" },
-		Mid = { Chance = 0.2, "BushRound", "HayBale", "RockA" },
-		Small = { Chance = 0.24, "Bush", "BushRound", "HayBale", "HayBale", "RockB" },
-		Detail = { Chance = 0.28, "Daisies", "Tulips", "Tulips", "Bells", "Tuft", "SmallStones" },
+		Giant = { Chance = 0.6, "GiantPoplar", "GiantPoplar", "GiantBeechA", "GiantBeechB", "GiantOakA" },
+		Mid = { Chance = 0.52, "BushRound", "BushRound", "HayBale", "Sunflowers", "Wheat", "RockA" },
+		Small = { Chance = 0.62, "Bush", "BushRound", "HayBale", "Wheat", "Wheat", "Sunflowers", "RockB", "Stump" },
+		Detail = { Chance = 0.8, "Daisies", "Daisies", "Tulips", "Tulips", "Bells", "Tuft", "Sunflowers", "SmallStones" },
+		Thicket = { Chance = 0.7, "Wheat", "Daisies", "Tulips", "Bells", "BushLow", "Tuft", "Broadleaf" },
 	},
 	Swamp = {
-		Giant = { Chance = 0.78, "GiantCypress", "GiantCypress", "GiantCypress", "GiantFigA" },
-		Mid = { Chance = 0.4, "BushLow", "BushLow", "MossLogA", "Uprooted", "OldStump" },
-		Small = { Chance = 0.5, "Reeds", "Reeds", "Log", "Uprooted", "Roots", "Stump", "MossRockA", "FernBig", "FernBig" },
-		Detail = { Chance = 0.3, "Twigs", "Broadleaf", "BigLeaf", "Tuft", "Tuft", "Bells", "Pitcher", "Pitcher", "Heliconia" },
-	Thicket = { Chance = 0.3, "FernBig", "BigLeaf", "ElephantEar", "VineMound", "Broadleaf" },
+		Giant = { Chance = 0.92, "GiantCypress", "GiantCypress", "GiantMangrove", "GiantMangrove", "GiantFigA" },
+		Mid = { Chance = 0.8, "BushLow", "VineMound", "VineMound", "MossLogA", "Uprooted", "OldStump", "Cattail", "BrokenTreeB" },
+		Small = { Chance = 0.84, "Reeds", "Cattail", "Cattail", "Log", "Uprooted", "Roots", "Stump", "MossRockA", "FernBig", "FernBig", "ElephantEar" },
+		Detail = { Chance = 0.86, "Twigs", "Broadleaf", "BigLeaf", "Tuft", "Cattail", "Bells", "Pitcher", "Pitcher", "Heliconia", "TitanBloom" },
+		Thicket = { Chance = 0.9, "FernBig", "FernBig", "BigLeaf", "ElephantEar", "ElephantEar", "VineMound", "Broadleaf", "Cattail", "Cattail" },
 	},
 	Blossom = {
-		Giant = { Chance = 0.72, "GiantCherry" },
-		Mid = { Chance = 0.34, "BushRound", "BushRound", "MossRockA", "Log" },
-		Small = { Chance = 0.3, "BushRound", "Bush", "Bush", "RockB", "Log" },
-		Detail = { Chance = 0.26, "Daisies", "Tulips", "Tulips", "Bells", "Tuft", "Bush" },
+		Giant = { Chance = 0.86, "GiantCherry", "GiantCherry", "GiantWisteria" },
+		Mid = { Chance = 0.7, "Azalea", "Azalea", "Bamboo", "Bamboo", "BushRound", "MossRockA", "Log" },
+		Small = { Chance = 0.76, "Azalea", "Azalea", "BushRound", "Bush", "Bamboo", "RockB", "FernBig" },
+		Detail = { Chance = 0.82, "Daisies", "Tulips", "Tulips", "Bells", "Azalea", "Tuft", "WildOrchid" },
+		Thicket = { Chance = 0.8, "Azalea", "Azalea", "BushRound", "Bush", "Tulips", "Bells", "FernBig" },
 	},
 	Volcano = {
-		Giant = { Chance = 0.52, "GiantDead" },
-		Mid = { Chance = 0.24, "Spire", "Spire", "RockA", "Uprooted" },
-		Small = { Chance = 0.28, "RockA", "RockB", "Stump", "Log" },
-		Detail = { Chance = 0.16, "Twigs", "SmallStones", "SmallStones" },
+		Giant = { Chance = 0.7, "GiantDead", "GiantCharred", "GiantCharred" },
+		Mid = { Chance = 0.62, "Spire", "Spire", "Basalt", "Obsidian", "Uprooted", "BoulderB" },
+		Small = { Chance = 0.66, "RockA", "Obsidian", "EmberFern", "EmberFern", "RockB", "Stump", "Log" },
+		Detail = { Chance = 0.66, "EmberFern", "EmberFern", "EmberLily", "EmberLily", "Twigs", "SmallStones" },
+		Thicket = { Chance = 0.56, "EmberFern", "EmberFern", "EmberLily", "SmallStones" },
 	},
 	Starfall = {
-		Giant = { Chance = 0.58, "GiantSpruceA", "GiantSpruceB", "GiantCrystal" },
-		Mid = { Chance = 0.24, "Crystal", "Spire", "RockA" },
-		Small = { Chance = 0.3, "Crystal", "RockA", "RockB" },
-		Detail = { Chance = 0.14, "FernSmall", "SmallStones" },
+		Giant = { Chance = 0.78, "GiantStar", "GiantStar", "GiantStar", "GiantSpruceB", "GiantCrystal" },
+		Mid = { Chance = 0.62, "Crystal", "Crystal", "Meteor", "Spire", "BushRound", "RockA" },
+		Small = { Chance = 0.7, "Crystal", "StarBloom", "FernBig", "BushLow", "RockA", "RockB" },
+		Detail = { Chance = 0.72, "StarBloom", "StarBloom", "StarBloom", "FernSmall", "SmallStones" },
+		Thicket = { Chance = 0.7, "StarBloom", "FernBig", "FernSmall", "BushRound", "BushLow" },
 	},
 }
 
@@ -811,12 +862,15 @@ local MORE = 2.2
 -- Obří spadlé kmeny a pařezy: { druh, kolik }.
 local OLD_WOOD = {
 	Forest = { { "RockTower", 5 }, { "RockArch", 5 }, { "BalancedRock", 6 }, { "BoulderA", 14 }, { "BrokenTreeB", 12 }, { "FallenGiant", 9 }, { "HollowLogA", 9 }, { "HollowLogB", 12 }, { "OldStump", 16 } },
-	Canyon = { { "RockTower", 5 }, { "RockArch", 4 }, { "BalancedRock", 4 }, { "BoulderA", 6 } },
-	Frost = { { "BalancedRock", 3 }, { "BoulderA", 8 } },
-	Volcano = { { "RockTower", 4 }, { "BoulderA", 6 } },
-	Grove = { { "HollowLogB", 4 }, { "OldStump", 5 } },
-	Swamp = { { "HollowLogA", 4 }, { "HollowLogB", 5 }, { "FallenGiant", 3 } },
-	Blossom = { { "HollowLogB", 3 } },
+	Canyon = { { "Hoodoo", 12 }, { "RockTower", 5 }, { "RockArch", 5 }, { "BalancedRock", 6 }, { "BoulderA", 8 } },
+	Frost = { { "IceArch", 7 }, { "BalancedRock", 3 }, { "BoulderA", 8 }, { "BrokenTreeB", 5 }, { "SnowRock", 14 } },
+	Beach = { { "SeaStack", 8 }, { "Driftwood", 14 }, { "RockArch", 3 }, { "BoulderA", 5 } },
+	Volcano = { { "Basalt", 12 }, { "LavaVent", 16 }, { "RockTower", 4 }, { "BoulderA", 6 }, { "RockArch", 3 } },
+	Grove = { { "CrystalArch", 7 }, { "Geode", 10 }, { "HollowLogB", 5 }, { "OldStump", 7 } },
+	Swamp = { { "GasBulbs", 22 }, { "HollowLogA", 6 }, { "HollowLogB", 7 }, { "FallenGiant", 6 }, { "OldStump", 9 }, { "BrokenTreeA", 7 } },
+	Blossom = { { "StoneLantern", 14 }, { "HollowLogB", 5 }, { "BalancedRock", 4 }, { "RockArch", 3 } },
+	Kingdom = { { "Sunflowers", 14 }, { "OldStump", 4 }, { "BoulderA", 4 } },
+	Starfall = { { "Meteor", 12 }, { "RockArch", 4 }, { "BalancedRock", 5 }, { "RockTower", 4 } },
 }
 
 -- Drobnosti, které by ve vysoké trávě nebyly vidět. Na trávě místo nich vyroste něco vyššího.
@@ -825,13 +879,14 @@ local TALL_FLOWERS = { "Daisies", "Tulips", "Bells", "Broadleaf", "FernSmall", "
 
 -- Nízké věci, které leží na povrchu a naklání se podle svahu.
 local ON_SURFACE = {
+	SnowBush = true, Agave = true, CoralA = true, CoralB = true, PalmLow = true, GasBulbs = true, Cattail = true, Azalea = true, Wheat = true, Sunflowers = true, EmberFern = true, FrostLily = true, DesertRose = true, Hibiscus = true, EmberLily = true, StarBloom = true, SnowRock = true,
 	Daisies = true, Tulips = true, Bells = true, Broadleaf = true, Tuft = true, DryTuft = true, GlowBloom = true, ShellPile = true, Bush = true, BerryBush = true,
 	SmallStones = true, Bromeliad = true, Croton = true, VineMound = true, ElephantEar = true, Heliconia = true, WildOrchid = true, TitanBloom = true, Pitcher = true,
 	DryBush = true, Twigs = true, Pinecones = true, Skull = true, FernBig = true, FernSmall = true, BushRound = true, BushLow = true, BigLeaf = true, MossRockA = true, MossRockB = true,
 }
 
 -- O kolik se věc zvedne nad povrch (násobí se velikostí). Kameny mají velkou část modelu pod středem.
-local LIFT = { BoulderA = -0.8, BoulderB = -0.8, RockArch = -1, RockTower = -1, BalancedRock = -0.6, BrokenTreeA = -0.6, BrokenTreeB = -0.6, SplitLog = -0.3, LogPile = -0.3, MossRockA = -0.2, MossRockB = -0.2, HollowLogA = -0.3, HollowLogB = -0.3, FallenGiant = -0.4, OldStump = -0.3, RockA = 0.7, RockB = 0.5, Pinecones = 0.15, Bush = 0.2, BerryBush = 0.2, Log = 0.2, Uprooted = 0.2, Stump = 0.1, Roots = 0.6 }
+local LIFT = { SnowRock = -0.4, IceArch = -1, Hoodoo = -0.5, SeaStack = -0.5, CrystalArch = -1, Basalt = -0.4, Meteor = -1.2, Geode = -0.3, Driftwood = -0.1, BoulderA = -0.8, BoulderB = -0.8, RockArch = -1, RockTower = -1, BalancedRock = -0.6, BrokenTreeA = -0.6, BrokenTreeB = -0.6, SplitLog = -0.3, LogPile = -0.3, MossRockA = -0.2, MossRockB = -0.2, HollowLogA = -0.3, HollowLogB = -0.3, FallenGiant = -0.4, OldStump = -0.3, RockA = 0.7, RockB = 0.5, Pinecones = 0.15, Bush = 0.2, BerryBush = 0.2, Log = 0.2, Uprooted = 0.2, Stump = 0.1, Roots = 0.6 }
 
 -- Stavby potřebují rovný plácek: velikost základny, která se pod nimi srovná.
 local FOUNDATION = {
@@ -1042,6 +1097,14 @@ function WorldBuilder.PlanProps(random, region)
 	end
 	-- Pod vesničkou v korunách a vyhlídkami roste jen podrost, obři a skály by překáželi.
 	local function isAllowed(info, x, z)
+		if info.Tree then
+			for _, spot in ipairs(Wonders.In(WorldMap.ZoneAt(x, z).Id)) do
+				local space = spot.Radius + (Wonders.Kinds[spot.Kind].Clear or 0) + 8
+				if (spot.X - x) ^ 2 + (spot.Z - z) ^ 2 < space * space then
+					return false
+				end
+			end
+		end
 		return info.Radius < 9 or Canopy.IsFree(x, z, info.Tree and 12 or info.Radius)
 	end
 	for _, list in ipairs({ Canopy.Trees, Canopy.Lookouts }) do
@@ -1311,7 +1374,7 @@ local function buildCreatures(models)
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "Creatures"
-	for _, name in ipairs({ "Squirrel", "Acorn", "Tumbleweed", "Coin", "CoinPouch", "CoinSack", "Trader", "FoeBoar", "FoeWolf", "FoeScorpion", "FoeCrab", "FoeBeetle", "FoeToad", "FoeWasp", "FoeRat", "FoeLizard", "FoeMite", "CaveSpider", "CaveBat", "CaveBear", "IceTroll", "Cocoon", "IceCrystals", "Chest", "MiniBee", "FoeAnt" }) do
+	for _, name in ipairs({ "Squirrel", "Acorn", "Tumbleweed", "Coin", "CoinPouch", "CoinSack", "Trader", "FoeBoar", "FoeWolf", "FoeScorpion", "FoeCrab", "FoeBeetle", "FoeToad", "FoeWasp", "FoeRat", "FoeLizard", "FoeMite", "CaveSpider", "CaveBat", "CaveBear", "IceTroll", "Cocoon", "IceCrystals", "Chest", "MiniBee", "FoeAnt", "FoeBandit", "FoeArcher", "FoeSmuggler" }) do
 		local model = create(models, name, CFrame.new(), { Parent = folder })
 		local base = part(model, { Name = "Base", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
 		model.PrimaryPart = base
@@ -1321,6 +1384,14 @@ local function buildCreatures(models)
 			item.CanTouch = false
 		end
 	end
+	-- Šíp z luku, míří dopředu (-Z).
+	local arrow = Instance.new("Model")
+	arrow.Name = "BanditArrow"
+	for _, info in ipairs({ { 0.16, 2.6, 0, rgb(164, 122, 80) }, { 0.34, 0.5, -1.4, rgb(196, 204, 216) }, { 0.5, 0.6, 1.2, rgb(224, 54, 74) } }) do
+		local item = part(arrow, { Name = "Arrow", Size = Vector3.new(info[1], info[1], info[2]), CFrame = CFrame.new(0, 0, info[3]), Color = info[4], CanCollide = false, CanQuery = false, CanTouch = false })
+		arrow.PrimaryPart = arrow.PrimaryPart or item
+	end
+	arrow.Parent = folder
 	folder.Parent = ReplicatedStorage
 end
 
@@ -1355,7 +1426,7 @@ local function buildMushrooms(models)
 end
 
 -- Modely, které UI ukazuje jako 3D ikony (Ui/Icons).
-local ICONS = { "ShroomA", "ShroomB", "Coin", "CoinPouch", "CoinSack", "Acorn", "Squirrel", "Merchant", "QuestMaster", "Trader", "Stall", "ArrowSign", "TraderFrost", "TraderCanyon", "TraderGrove", "TraderSwamp", "TraderBlossom", "TraderVolcano", "TraderStarfall", "TraderBeach", "TraderKingdom", "CaveSpider", "IceTroll", "MushCauldron" }
+local ICONS = { "ShroomA", "ShroomB", "Coin", "CoinPouch", "CoinSack", "Acorn", "Squirrel", "Merchant", "QuestMaster", "Trader", "Stall", "ArrowSign", "TraderFrost", "TraderCanyon", "TraderGrove", "TraderSwamp", "TraderBlossom", "TraderVolcano", "TraderStarfall", "TraderBeach", "TraderKingdom", "CaveSpider", "IceTroll", "MushCauldron", "Windmill", "FoeBandit", "BounceBloom", "FloatIsle", "CastleTowerA", "BlossomGate", "SnowBush", "PalmLow", "Chest", "LavaVent", "FernBig" }
 local function buildIcons(models)
 	local old = ReplicatedStorage:FindFirstChild("Icons")
 	if old then
@@ -2467,6 +2538,29 @@ local function buildCave(models, parent, id)
 	model.Parent = parent
 end
 
+-- Rovná místa na cestách kraje, daleko od sebe i od staveb. Yaw = napříč cestou.
+function WorldBuilder.RoadGates(id, count)
+	local result, zone = {}, WorldMap.Zone(id)
+	for _, points in ipairs(WorldMap.Roads) do
+		for index = 2, #points - 1 do
+			local a, b, c = points[index - 1], points[index], points[index + 1]
+			if #result < count and WorldMap.ZoneAt(b.X, b.Z).Id == id and WorldMap.IsInside(b.X, b.Z, zone, 170) and WorldMap.RiverDistance(b.X, b.Z) > 40 then
+				local turn = math.abs((math.atan2(b.X - a.X, b.Z - a.Z) - math.atan2(c.X - b.X, c.Z - b.Z) + math.pi) % (math.pi * 2) - math.pi)
+				local free = turn < 0.2 and not Wonders.At(id, b.X, b.Z, 20)
+				for _, list in ipairs({ result, WorldMap.Stands, WorldMap.Portals, { WorldMap.Givers[id] } }) do
+					for _, other in ipairs(list) do
+						free = free and (other.X - b.X) ^ 2 + (other.Z - b.Z) ^ 2 > (list == result and 260 or 60) ^ 2
+					end
+				end
+				if free then
+					table.insert(result, { X = b.X, Z = b.Z, Yaw = math.atan2(c.X - a.X, c.Z - a.Z) })
+				end
+			end
+		end
+	end
+	return result
+end
+
 local function buildSpawn(parent, region)
 	local old = workspace:FindFirstChild("SpawnLocation")
 	if old and (not region or region == Places.Start) then
@@ -2798,6 +2892,58 @@ local function buildCanopy(models, parent)
 end
 
 
+-- Všechno, co se dá pokácet, vytěžit a utrhnout (GatherService). Girth = jak daleko od středu je kraj.
+local function tagNature(model, asset, zone, cframe, scale)
+	local info = WorldBuilder.Assets[asset]
+	local wood, nature = Materials.Wood(asset, zone), Materials.Nature[asset]
+	if not info or not (wood or nature) then
+		return
+	end
+	model:SetAttribute("Item", wood or nature)
+	model:SetAttribute("Base", cframe.Position)
+	model:SetAttribute("Thick", scale)
+	model:SetAttribute("Yaw", math.floor(math.atan2(-cframe.LookVector.X, -cframe.LookVector.Z) * 100 + 0.5) / 100)
+	model:SetAttribute("Girth", math.floor((info.Wide or info.Radius * (info.Tree and 0.62 or 0.8)) * scale * 10 + 0.5) / 10)
+	if info.Lies then
+		model:SetAttribute("Along", cframe.RightVector * (info.Lies == true and 8 or info.Lies * 0.9) * scale)
+	end
+	model:SetAttribute("Zone", zone)
+	model:SetAttribute("Endless", Materials.Endless[asset])
+	model:SetAttribute("Kind", wood and (info.Tree and "Tree" or "Fallen") or Materials.List[nature].Rock and "Rock" or "Herb")
+	model:SetAttribute("Fruit", Materials.TreeFruit[asset])
+	CollectionService:AddTag(model, "Nature")
+end
+
+-- Zvláštní místa v krajích staví WonderBuilder, tady dostane nástroje.
+local function buildWonders(models, parent, region)
+	local folder = Instance.new("Folder")
+	folder.Name = "Wonders"
+	folder.Parent = parent
+	require(ServerStorage.WonderBuilder:Clone())({
+		models = models, Wonders = Wonders, create = create, part = part, surface = surface, prompt = prompt, rope = rope, paintText = paintText, door = buildDoor,
+		nature = tagNature, edgeOf = edgeOf, deck = buildDeck, ropeBridge = buildRopeBridge, vine = buildVine, treeHut = buildTreeHut, lantern = hangLantern, RoadGates = WorldBuilder.RoadGates, PathDistance = WorldMap.Path,
+		tag = function(item, name)
+			CollectionService:AddTag(item, name)
+		end,
+		EggColor = function(kind)
+			return Pets.Eggs[kind].Colors[1]
+		end,
+		-- Nejbližší bod cesty, k němu se stavby otáčejí čelem.
+		Toward = function(spot)
+			local best, bestDistance = spot, math.huge
+			for _, points in ipairs(WorldMap.Roads) do
+				for _, point in ipairs(points) do
+					local distance = (point.X - spot.X) ^ 2 + (point.Z - spot.Z) ^ 2
+					if distance < bestDistance then
+						best, bestDistance = point, distance
+					end
+				end
+			end
+			return best
+		end,
+	}).Build(folder, region)
+end
+
 -- Neviditelné stěny kolem každého kraje, za kterými končí terén.
 local function buildEdge(parent, region)
 	for _, zone in ipairs(WorldMap.Zones) do
@@ -2870,23 +3016,10 @@ function WorldBuilder.BuildScenery(models, terrain, ground, region)
 		else
 			model = create(models, WorldBuilder.Assets[prop.Asset].Model or prop.Asset, cframe, options)
 		end
-		-- Všechno, co se dá pokácet, vytěžit a utrhnout (GatherService). Girth = jak daleko od středu je kraj.
 		local info = WorldBuilder.Assets[prop.Asset]
-		local wood, nature = Materials.Wood(prop.Asset, prop.Biome), Materials.Nature[prop.Asset]
-		if wood or nature then
-			model:SetAttribute("Item", wood or nature)
-			model:SetAttribute("Base", cframe.Position)
-			model:SetAttribute("Thick", prop.Scale)
-			model:SetAttribute("Yaw", math.floor(math.atan2(-cframe.LookVector.X, -cframe.LookVector.Z) * 100 + 0.5) / 100)
-			model:SetAttribute("Girth", math.floor((info.Wide or info.Radius * (info.Tree and 0.62 or 0.8)) * prop.Scale * 10 + 0.5) / 10)
-			if info.Lies then
-				model:SetAttribute("Along", cframe.RightVector * (info.Lies == true and 8 or info.Lies * 0.9) * prop.Scale)
-			end
-			model:SetAttribute("Zone", prop.Biome)
-			model:SetAttribute("Endless", Materials.Endless[prop.Asset])
-			model:SetAttribute("Kind", wood and (info.Tree and "Tree" or "Fallen") or Materials.List[nature].Rock and "Rock" or "Herb")
-			model:SetAttribute("Fruit", Materials.TreeFruit[prop.Asset])
-			CollectionService:AddTag(model, "Nature")
+		tagNature(model, prop.Asset, prop.Biome, cframe, prop.Scale)
+		if prop.Asset == "GasBulbs" then
+			CollectionService:AddTag(model, "GasBulbs")
 		end
 		if prop.Hive then
 			local turn = CFrame.Angles(0, random:NextNumber(0, math.pi * 2), 0)
@@ -2929,7 +3062,7 @@ function WorldBuilder.BuildPlaces(models, region)
 	local rooms = Instance.new("Folder")
 	rooms.Name = "Interiors"
 	rooms.Parent = places
-	for _, id in ipairs(home and Interiors.Order or {}) do
+	for _, id in ipairs((home or region == "Kingdom") and Interiors.Order or {}) do
 		buildRoom(models, rooms, id)
 	end
 	for _, stand in ipairs(WorldMap.Stands) do
@@ -2967,6 +3100,7 @@ function WorldBuilder.BuildPlaces(models, region)
 	for _, exit in ipairs(home and TraderRoute.Exits() or {}) do
 		buildSignpost(models, places, exit)
 	end
+	buildWonders(models, places, region)
 	buildEdge(places, region)
 	buildSpawn(places, region)
 	return places
@@ -3064,6 +3198,9 @@ function WorldBuilder.Build(which, everything)
 		end
 	else
 		everything = everything or which == true
+	end
+	if not region then
+		warn("[WorldBuilder] All ten regions together are too heavy for one place. Build one region per place, for example Build(\"Forest\").")
 	end
 	print("[WorldBuilder] Building " .. (region and WorldMap.Zone(region).Name or "all regions in one place") .. ".")
 	local stamp = WorldBuilder.StampFor(Stamp, region)

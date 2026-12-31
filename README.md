@@ -112,6 +112,21 @@ je v `src/shared/Modules/FruitModels.luau`.
 
 Stromy pro jednotlivé zóny se nastavují v tabulce `BIOMES` ve `src/tools/WorldBuilder.luau`.
 
+Mushroom Kingdom má navíc lupiče: party chodí po cestách, občas si na hráče počkají a hlídají své tábory. Co a kolik kradou, je v `Bandits`,
+chování v `BanditService`. Zloděj s lupem utíká, po dopadení hráč dostane všechno zpátky, jinak si to vyzvedne v táboře lupičů.
+
+## Zvláštní místa a počasí
+
+Prameny, oázy, vraky, maják, skákací zahrady, vesnička na kůlech, svatyně, hrad, mlýny, dračí hnízdo a nebeské schody mají polohu i popis ve `Wonders`.
+Krajina se pod nimi srovná a nic na nich nevyroste. Staví je `src/tools/WonderBuilder.luau`, poklady, bludičky a zakopané věci obsluhuje `WonderService`,
+skákání, vítr a slabou gravitaci počítá klient (`WonderFx`). Bouře, výbuch sopky a padající hvězdy jsou v `Weather`.
+
+## Tábořiště
+
+Klávesa N otevře stavění. Co jde postavit, kam, za kolik a co se dá přihodit do ohně, je v `Camps` (stejná pravidla používá náhled i server), vzhled v `CampModels`,
+všechno ostatní dělá `CampService`. Oheň hoří 30 minut, kotlík vydrží jedno vaření, podložka se hráči vrátí. Hvězdný prášek (víc XP pro všechny u ohně)
+je produkt za Robux: čísla `StarPowder1` a `StarPowder5` patří do `Gamepasses`.
+
 ## Úkoly
 
 Barkley (pařez) má tábor východně od vesnice. Příběhové úkoly a jejich texty jsou v `src/shared/Modules/Quests.luau`,

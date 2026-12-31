@@ -8,6 +8,7 @@ local Caves = require(Modules:WaitForChild("Caves"))
 local DayCycle = require(Modules:WaitForChild("DayCycle"))
 local Auras = require(Modules:WaitForChild("Auras"))
 local Gear = require(Modules:WaitForChild("Gear"))
+local Weather = require(Modules:WaitForChild("Weather"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 
 local Mood = {}
@@ -52,6 +53,14 @@ function Mood.Mix(zoneId, night, owned)
 	}
 end
 
+-- Bouře vzduch zahustí a přebarví.
+Mood.Storms = {
+	Blizzard = { Air = rgb(236, 244, 252), Far = rgb(206, 222, 238), Density = 0.74, Haze = 7 },
+	Sandstorm = { Air = rgb(232, 186, 118), Far = rgb(206, 146, 82), Density = 0.8, Haze = 8 },
+	Eruption = { Air = rgb(214, 96, 62), Far = rgb(120, 34, 24), Density = 0.52, Haze = 3.6 },
+	["Star shower"] = { Air = rgb(150, 140, 250), Far = rgb(64, 50, 150), Density = 0.34, Haze = 1.6 },
+}
+
 -- V jeskyni je pořád stejně, ať je venku den nebo noc.
 function Mood.Cave(id)
 	local cave = Caves.List[id]
@@ -71,6 +80,11 @@ function Mood.Start()
 		local zone = root and WorldMap.ZoneAt(root.Position.X, root.Position.Z)
 		local cave = root and Caves.At(root.Position)
 		local goal = cave and Mood.Cave(cave) or Mood.Mix(zone and zone.Id or "Forest", DayCycle.Night(clock), Auras.Resists(Players.LocalPlayer, "Fog") and { GearFirefly = true } or Mood.Owned)
+		if zone and not cave and Weather.Active(zone.Id, workspace:GetServerTimeNow()) then
+			for name, value in pairs(Mood.Storms[Weather.List[zone.Id].Kind]) do
+				goal[name] = value
+			end
+		end
 		-- Do jeskyně a z ní se světlo mění naráz, hráč se tam přenáší za zatmívačkou.
 		if not now or cave ~= before then
 			now = table.clone(goal)

@@ -246,7 +246,15 @@ end
 -- Zásoby jsou poskládané z obyčejných dílů: { tvar, velikost, poloha, natočení ve stupních, barva, materiál }.
 local BLOCK, BALL, ROUND, WEDGE = Enum.PartType.Block, Enum.PartType.Ball, Enum.PartType.Cylinder, Enum.PartType.Wedge
 local v = Vector3.new
+local CampModels = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("CampModels"))
 local SUPPLIES = {
+	StarPowder = {
+		{ BALL, v(1.7, 1.7, 1.7), v(0, -0.2, 0), v(0, 0, 0), rgb(150, 120, 230), Enum.Material.Fabric },
+		{ ROUND, v(0.7, 0.9, 0.9), v(0, 0.8, 0), v(0, 0, 90), rgb(120, 92, 200), Enum.Material.Fabric },
+		{ BALL, v(0.36, 0.36, 0.36), v(0.5, 1.3, 0.3), v(0, 0, 0), rgb(255, 232, 150), Enum.Material.Neon },
+		{ BALL, v(0.28, 0.28, 0.28), v(-0.4, 1.5, 0.2), v(0, 0, 0), rgb(255, 255, 255), Enum.Material.Neon },
+		{ BLOCK, v(0.6, 0.6, 0.12), v(0, -0.2, 0.85), v(0, 0, 45), rgb(255, 226, 122), Enum.Material.Neon },
+	},
 	Rope = {},
 	Nails = {},
 	Gem = {
@@ -302,10 +310,14 @@ for index, turn in ipairs({ -28, 4, 34 }) do
 	table.insert(SUPPLIES.Nails, { ROUND, v(0.18, 0.72, 0.72), (lean * CFrame.new(0, 1.02, 0)).Position, v(0, 0, turn + 90), rgb(198, 208, 218), Enum.Material.Metal })
 end
 VIEWS.IconPaw, VIEWS.Pet, VIEWS.Egg = { 0.25, 0.08, 1 }, { math.pi + 0.5, 0.12, 1 }, { 0.3, 0.1, 1 }
+VIEWS.Campfire, VIEWS.Pot, VIEWS.Mat, VIEWS.Bench, VIEWS.StarPowder = { 0.5, 0.32, 1 }, { 0.5, 0.14, 1 }, { 0.7, 0.5, 1 }, { 0.5, 0.3, 1 }, { 0.3, 0.12, 1 }
 VIEWS.Jar = { 0.3, 0.16, 1 }
 VIEWS.Rope, VIEWS.Nails, VIEWS.Map, VIEWS.Dust, VIEWS.Gem = { 0.25, 0.15, 1 }, { 0.2, 0.1, 1 }, { 0.2, 0.12, 1 }, { 0.3, 0.12, 1 }, { 0.3, 0.12, 1 }
 
 function Icons.BuildSupply(id)
+	if id == "Pot" or id == "Mat" then
+		return CampModels.Create(id)
+	end
 	local model = Instance.new("Model")
 	model.Name = id
 	for _, info in ipairs(SUPPLIES[id]) do
@@ -316,6 +328,11 @@ function Icons.BuildSupply(id)
 		part.Parent = model
 	end
 	return model
+end
+
+-- Hotový model v rámečku.
+function Icons.Show(name, model, properties)
+	return show(name, model, properties)
 end
 
 -- Zásoba (Supplies) nebo čarovný prach.
