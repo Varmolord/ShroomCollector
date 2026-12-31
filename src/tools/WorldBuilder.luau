@@ -18,6 +18,7 @@ local Items = require(Modules.Items)
 local Traders = require(Modules.Traders)
 local TraderRoute = require(Modules.TraderRoute)
 local Canopy = require(Modules.Canopy)
+local Places = require(Modules.Places)
 local Caves = require(Modules.Caves)
 local CraftProps = require(Modules.CraftProps)
 local Materials = require(Modules.Materials)
@@ -530,8 +531,11 @@ local function fillZone(terrain, zone, wanted)
 	end
 end
 
-function WorldBuilder.FillTerrain(terrain, wanted)
+function WorldBuilder.FillTerrain(terrain, wanted, region)
 	for index, zone in ipairs(WorldMap.Zones) do
+		if region and zone.Id ~= region then
+			continue
+		end
 		fillZone(terrain, zone, wanted)
 		if not wanted then
 			print(string.format("[WorldBuilder] Terrain %d %%, %s", index / #WorldMap.Zones * 100, zone.Name))
@@ -541,9 +545,9 @@ end
 
 -- Jeskyně se vytesají do skalních bloků vysoko nad mapou (tvar chodeb popisuje modul Caves).
 local CAVE_LOW, CAVE_HIGH = -16, 64
-function WorldBuilder.FillCaves(terrain, wanted)
+function WorldBuilder.FillCaves(terrain, wanted, region)
 	for _, id in ipairs(Caves.Order) do
-		if wanted and not wanted[id] then
+		if wanted and not wanted[id] or region and Caves.List[id].Zone ~= region then
 			continue
 		end
 		local cave = Caves.List[id]
@@ -961,7 +965,8 @@ end
 
 -- Seznam všeho, co se má rozmístit. Cesty, vesnice, stánky, tábor i voda zůstávají volné.
 local RIM = 150 -- tak široké jsou hory po obvodu kraje, rostou na nich jen stromy
-function WorldBuilder.PlanProps(random)
+-- region = osadí se jen jeden kraj, nil = celý svět.
+function WorldBuilder.PlanProps(random, region)
 	local props = {}
 	local cells = {}
 	local CELL = 40
@@ -1015,7 +1020,7 @@ function WorldBuilder.PlanProps(random)
 	end
 
 	-- Brány z kořenů a duté kmeny, kterými vede cesta, si berou místo jako první.
-	for _, feature in ipairs(WorldBuilder.PathFeatures()) do
+	for _, feature in ipairs((not region or region == "Forest") and WorldBuilder.PathFeatures() or {}) do
 		reserve(feature.X, feature.Z, 16)
 		for _, side in ipairs({ -1, 1 }) do
 			local along = feature.CFrame.RightVector * side * 16
@@ -1061,7 +1066,7 @@ function WorldBuilder.PlanProps(random)
 
 	for _, group in ipairs(LANDMARKS) do
 		for _, zone in ipairs(WorldMap.Zones) do
-			if zone.Id == group.Zone then
+			if zone.Id == group.Zone and (not region or region == zone.Id) then
 				for _, asset in ipairs(group) do
 					local space = WorldBuilder.Assets[asset].Radius
 					local best, bestScore = nil, math.huge
@@ -1089,6 +1094,9 @@ function WorldBuilder.PlanProps(random)
 
 	-- Obří kmeny, keře s plody: přesný počet na zónu, stejné druhy daleko od sebe.
 	for _, zone in ipairs(WorldMap.Zones) do
+		if region and zone.Id ~= region then
+			continue
+		end
 		local wanted = table.clone(OLD_WOOD[zone.Id] or {})
 		for _, plant in ipairs(Spawning.Zones[zone.Id].Plants) do
 			table.insert(wanted, plant)
@@ -1142,6 +1150,9 @@ function WorldBuilder.PlanProps(random)
 	end
 
 	for _, zone in ipairs(WorldMap.Zones) do
+		if region and zone.Id ~= region then
+			continue
+		end
 		local biome = zone.Id
 		for _, layer in ipairs(LAYERS) do
 			local options = BIOMES[biome][layer.Name]
@@ -1178,6 +1189,9 @@ function WorldBuilder.PlanProps(random)
 	-- Rákosí a kameny podél řek.
 	local water = WorldMap.WaterLevel
 	for _, line in ipairs(WorldMap.Rivers) do
+		if region and WorldMap.ZoneAt(line[1].X, line[1].Z).Id ~= region then
+			continue
+		end
 		for index = 1, #line - 1 do
 			local a, b = line[index], line[index + 1]
 			local dx, dz = b.X - a.X, b.Z - a.Z
@@ -1195,6 +1209,9 @@ function WorldBuilder.PlanProps(random)
 	end
 	-- Lekníny na jezerech a rákosí kolem nich.
 	for _, lake in ipairs(WorldMap.Lakes) do
+		if region and WorldMap.ZoneAt(lake.X, lake.Z).Id ~= region then
+			continue
+		end
 		for _ = 1, 80 do
 			local angle, distance = random:NextNumber(0, math.pi * 2), random:NextNumber(10, lake.Radius * 1.2)
 			local x, z = lake.X + math.cos(angle) * distance, lake.Z + math.sin(angle) * distance
@@ -2450,14 +2467,22 @@ local function buildCave(models, parent, id)
 	model.Parent = parent
 end
 
-local function buildSpawn(parent)
-	if workspace:FindFirstChild("SpawnLocation") then
+local function buildSpawn(parent, region)
+	local old = workspace:FindFirstChild("SpawnLocation")
+	if old and (not region or region == Places.Start) then
 		return
+	elseif old then
+		old.Parent = ServerStorage:FindFirstChild("OldMap") or ServerStorage -- ležel ve vesnici, ta tu není
+	end
+	local x, z = 2, 12
+	if region and region ~= Places.Start then
+		local out = Places.Entry(region).Out
+		x, z = out.X, out.Z
 	end
 	local spawn = Instance.new("SpawnLocation")
 	spawn.Name = "VillageSpawn"
 	spawn.Size = Vector3.new(8, 1, 8)
-	spawn.CFrame = CFrame.new(2, surface(2, 12) + 0.2, 12)
+	spawn.CFrame = CFrame.new(x, surface(x, z) + 0.2, z)
 	spawn.Transparency = 1
 	spawn.Anchored, spawn.CanCollide, spawn.CanQuery = true, false, false
 	spawn.Neutral, spawn.Duration = true, 5
@@ -2774,8 +2799,11 @@ end
 
 
 -- Neviditelné stěny kolem každého kraje, za kterými končí terén.
-local function buildEdge(parent)
+local function buildEdge(parent, region)
 	for _, zone in ipairs(WorldMap.Zones) do
+		if region and zone.Id ~= region then
+			continue
+		end
 		local half = zone.Half - 24
 		for _, side in ipairs({ { half, 0 }, { -half, 0 }, { 0, half }, { 0, -half } }) do
 			local along = side[1] == 0
@@ -2807,13 +2835,13 @@ local function terrainGround(terrain)
 end
 
 -- Stromy, kameny a rostliny. Vrací složku a kusy terénu, které se kvůli stavbám srovnaly.
-function WorldBuilder.BuildScenery(models, terrain, ground)
+function WorldBuilder.BuildScenery(models, terrain, ground, region)
 	local scenery = Instance.new("Folder")
 	scenery.Name = "Scenery"
 	local random = Random.new(7)
 	local flattened = {}
 	local pause = os.clock()
-	for _, prop in ipairs(WorldBuilder.PlanProps(random)) do
+	for _, prop in ipairs(WorldBuilder.PlanProps(random, region)) do
 		local cframe, foundation = WorldBuilder.Settle(prop, ground)
 		if foundation then
 			terrain:FillBlock(cframe * CFrame.new(0, -foundation.Y / 2, 0), foundation, M.Ground)
@@ -2883,7 +2911,7 @@ function WorldBuilder.BuildScenery(models, terrain, ground)
 end
 
 -- Vesnice, jeskyně, obchodníci a předlohy pro hru. Staví se pokaždé, je to rychlé a mění se to nejčastěji.
-function WorldBuilder.BuildPlaces(models)
+function WorldBuilder.BuildPlaces(models, region)
 	local places = Instance.new("Folder")
 	places.Name = "Places"
 	local random = Random.new(11)
@@ -2891,38 +2919,56 @@ function WorldBuilder.BuildPlaces(models)
 	buildIcons(models)
 	buildMushrooms(models)
 	buildBackpacks(models)
-	buildVillage(models, places, random)
+	local function here(spot)
+		return not region or WorldMap.ZoneAt(spot.X, spot.Z).Id == region
+	end
+	local home = not region or region == "Forest"
+	if home then
+		buildVillage(models, places, random)
+	end
 	local rooms = Instance.new("Folder")
 	rooms.Name = "Interiors"
 	rooms.Parent = places
-	for _, id in ipairs(Interiors.Order) do
+	for _, id in ipairs(home and Interiors.Order or {}) do
 		buildRoom(models, rooms, id)
 	end
 	for _, stand in ipairs(WorldMap.Stands) do
-		buildStand(models, places, stand)
+		if here(stand) then
+			buildStand(models, places, stand)
+		end
 	end
-	buildCamp(models, places)
+	if home then
+		buildCamp(models, places)
+	end
 	for id, spot in pairs(WorldMap.Givers) do
-		if id ~= "Forest" then
+		if id ~= "Forest" and here(spot) then
 			buildGiver(models, places, spot)
 		end
 	end
 	for _, bridge in ipairs(WorldMap.Bridges) do
-		buildBridge(models, places, bridge)
+		if here(bridge.From) then
+			buildBridge(models, places, bridge)
+		end
 	end
 	for _, portal in ipairs(WorldMap.Portals) do
-		buildTunnel(models, places, portal)
+		if here(portal) then
+			buildTunnel(models, places, portal)
+		end
 	end
-	buildCottage(places)
-	buildCanopy(models, places)
+	if home then
+		buildCottage(places)
+		buildCanopy(models, places)
+	end
 	for _, id in ipairs(Caves.Order) do
-		buildCave(models, places, id)
+		if not region or Caves.List[id].Zone == region then
+			buildCave(models, places, id)
+		end
 	end
-	for _, exit in ipairs(TraderRoute.Exits()) do
+	for _, exit in ipairs(home and TraderRoute.Exits() or {}) do
 		buildSignpost(models, places, exit)
 	end
-	buildEdge(places)
-	buildSpawn(places)
+	buildEdge(places, region)
+	buildSpawn(places, region)
 	return places
 end
 
@@ -2981,8 +3027,46 @@ function WorldBuilder.Changes(old, stamp, now)
 	return { Terrain = wanted, Scenery = scenery, Flattened = flattened }
 end
 
-function WorldBuilder.Build(everything)
+-- Otisk jen pro jeden kraj.
+function WorldBuilder.StampFor(stamp, region)
+	if not region then
+		return stamp
+	end
+	local terrain = {}
+	for key, hash in pairs(stamp.Terrain) do
+		local cave = Caves.List[key]
+		if cave and cave.Zone == region or key:match("^" .. region .. "%d") then
+			terrain[key] = hash
+		end
+	end
+	return { Terrain = terrain, Scenery = stamp.Scenery .. " " .. region }
+end
+
+-- which = kraj, který má v tomhle place stát ("Frost" i "Frost Ridge"), nebo "All" pro celý svět v jednom place.
+-- Bez něj se staví to, co tu stálo naposledy. everything = true postaví znovu i to, co se nezměnilo.
+function WorldBuilder.Build(which, everything)
 	local started = os.clock()
+	local region = Places.Here()
+	if type(which) == "string" then
+		region = nil
+		for _, zone in ipairs(WorldMap.Zones) do
+			if zone.Id == which or zone.Name == which then
+				region = zone.Id
+			end
+		end
+		if not region and which ~= "All" then
+			local names = {}
+			for _, zone in ipairs(WorldMap.Zones) do
+				table.insert(names, zone.Id)
+			end
+			warn("[WorldBuilder] There is no region called " .. which .. ". Use one of: " .. table.concat(names, ", ") .. " or All.")
+			return
+		end
+	else
+		everything = everything or which == true
+	end
+	print("[WorldBuilder] Building " .. (region and WorldMap.Zone(region).Name or "all regions in one place") .. ".")
+	local stamp = WorldBuilder.StampFor(Stamp, region)
 	local models, problem = WorldBuilder.GetModels()
 	if not models then
 		warn("[WorldBuilder] " .. problem)
@@ -2991,8 +3075,9 @@ function WorldBuilder.Build(everything)
 	local terrain = workspace.Terrain
 	local world = workspace:FindFirstChild("World")
 	local scenery = world and world:FindFirstChild("Scenery")
-	local changes = WorldBuilder.Changes(not everything and readStamp() or nil, Stamp, { Cells = countCells(terrain), Props = scenery and #scenery:GetChildren() or 0 })
+	local changes = WorldBuilder.Changes(not everything and readStamp() or nil, stamp, { Cells = countCells(terrain), Props = scenery and #scenery:GetChildren() or 0 })
 	local recording = ChangeHistoryService:TryBeginRecording("BuildWorld", "Build world")
+	workspace:SetAttribute("Region", region)
 	writeStamp(nil) -- kdyby se stavba přerušila, příště se začne od začátku
 	archiveOldMap()
 
@@ -3007,16 +3092,16 @@ function WorldBuilder.Build(everything)
 	if changes.Terrain == "all" then
 		print("[WorldBuilder] Building the whole terrain, this takes a while...")
 		terrain:Clear()
-		WorldBuilder.FillTerrain(terrain)
-		WorldBuilder.FillCaves(terrain)
+		WorldBuilder.FillTerrain(terrain, nil, region)
+		WorldBuilder.FillCaves(terrain, nil, region)
 	else
 		local count = 0
 		for _ in pairs(changes.Terrain) do
 			count += 1
 		end
 		print(count == 0 and "[WorldBuilder] The terrain has not changed, keeping it." or "[WorldBuilder] Updating " .. count .. " pieces of terrain.")
-		WorldBuilder.FillTerrain(terrain, changes.Terrain)
-		WorldBuilder.FillCaves(terrain, changes.Terrain)
+		WorldBuilder.FillTerrain(terrain, changes.Terrain, region)
+		WorldBuilder.FillCaves(terrain, changes.Terrain, region)
 	end
 
 	groundAt = terrainGround(terrain)
@@ -3026,7 +3111,7 @@ function WorldBuilder.Build(everything)
 		print("[WorldBuilder] Planting the forest...")
 		new = Instance.new("Folder")
 		new.Name = "World"
-		local planted, places = WorldBuilder.BuildScenery(models, terrain, groundAt)
+		local planted, places = WorldBuilder.BuildScenery(models, terrain, groundAt, region)
 		planted.Parent = new
 		scenery, flattened = planted, {}
 		for key in pairs(places) do
@@ -3036,7 +3121,7 @@ function WorldBuilder.Build(everything)
 		print("[WorldBuilder] The forest has not changed, keeping it.")
 	end
 	print("[WorldBuilder] Building the village, caves and people...")
-	local places = WorldBuilder.BuildPlaces(models)
+	local places = WorldBuilder.BuildPlaces(models, region)
 	if new then
 		if world then
 			world:Destroy()
@@ -3051,7 +3136,7 @@ function WorldBuilder.Build(everything)
 		end
 		places.Parent = world
 	end
-	writeStamp({ Terrain = Stamp.Terrain, Scenery = Stamp.Scenery, Props = #scenery:GetChildren(), Cells = countCells(terrain), Flattened = flattened })
+	writeStamp({ Terrain = stamp.Terrain, Scenery = stamp.Scenery, Props = #scenery:GetChildren(), Cells = countCells(terrain), Flattened = flattened })
 
 	if recording then
 		ChangeHistoryService:FinishRecording(recording, Enum.FinishRecordingOperation.Commit)

@@ -3,6 +3,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Places = require(Modules:WaitForChild("Places"))
 local Interiors = require(Modules:WaitForChild("Interiors"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
@@ -11,7 +12,6 @@ local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 local HouseService = {}
 
 local FADE = 0.35 -- než se hráč přenese, obrazovka stihne ztmavnout
-local VILLAGE = CFrame.new(0, 5, 14)
 
 local back = setmetatable({}, { __mode = "k" }) -- [hráč] = kam se vrátí
 local moving = setmetatable({}, { __mode = "k" })
@@ -62,7 +62,7 @@ function HouseService.Enter(player, room, outside)
 end
 
 function HouseService.Leave(player)
-	return send(player, back[player] or VILLAGE)
+	return send(player, back[player] or Places.HomeFrame())
 end
 
 function HouseService.Start()

@@ -2,10 +2,13 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local WorldMap = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("WorldMap"))
+local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Places = require(Modules:WaitForChild("Places"))
+local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
 local HouseService = require(script.Parent:WaitForChild("HouseService"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
+local TravelService = require(script.Parent:WaitForChild("TravelService"))
 
 local TunnelService = {}
 
@@ -43,6 +46,9 @@ function TunnelService.Enter(player, portal)
 	if data.Level < zone.Level then
 		Economy.MeetsZone(player, zone)
 		return false
+	end
+	if not Places.Has(portal.To) then
+		return TravelService.Go(player, portal.To, TunnelService.Exit(portal))
 	end
 	return HouseService.Move(player, TunnelService.Exit(portal.Pair), zone.Name)
 end

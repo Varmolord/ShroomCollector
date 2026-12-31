@@ -70,7 +70,7 @@ local groundParams = RaycastParams.new()
 groundParams.FilterType = Enum.RaycastFilterType.Include
 
 local function groundAt(x, z)
-	local hit = workspace:Raycast(Vector3.new(x, 420, z), Vector3.new(0, -600, 0), groundParams)
+	local hit = workspace:Raycast(Vector3.new(x, 700, z), Vector3.new(0, -900, 0), groundParams)
 	if hit and hit.Material ~= Enum.Material.Water then
 		return hit.Position, hit.Normal
 	end

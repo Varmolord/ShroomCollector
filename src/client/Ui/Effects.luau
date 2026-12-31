@@ -3,6 +3,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TeleportService = game:GetService("TeleportService")
 local TweenService = game:GetService("TweenService")
 
 local MushroomData = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("MushroomData"))
@@ -216,6 +217,10 @@ function Effects.Play(kind, info)
 		floatText(info.Position, "-" .. info.Damage, Theme.Red, 28)
 	elseif kind == "Door" then
 		Effects.Fade(info.Title)
+	elseif kind == "Travel" then
+		Effects.Leave(info.Title)
+	elseif kind == "TravelOver" then
+		Effects.Stay()
 	elseif kind == "Failed" then
 		Sounds.Play("UiError")
 		floatText(info.Position, "Missed!", Theme.Sets.Crimson.Light, 28)
@@ -338,6 +343,30 @@ function Effects.Fade(title)
 			gui:Destroy()
 		end)
 	end)
+end
+
+-- Odchod do jiného place: tma s názvem kraje zůstane, dokud se hráč nepřenese, a Roblox ji ukáže i během přenosu.
+local curtain = nil
+function Effects.Stay()
+	if curtain then
+		curtain:Destroy()
+		curtain = nil
+	end
+end
+
+function Effects.Leave(title)
+	Effects.Stay()
+	Sounds.Play("Travel", 1.2)
+	curtain = Theme.New("ScreenGui", { Name = "TravelFade", IgnoreGuiInset = true, DisplayOrder = 60, ResetOnSpawn = false })
+	local black = Theme.New("Frame", { Name = "Black", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(16, 26, 24), BorderSizePixel = 0, Parent = curtain })
+	Theme.Label({ Name = "Title", Text = title or "", TextSize = 48, Outline = 3, Center = true, Size = UDim2.fromScale(1, 1), Parent = black })
+	Theme.Text({ Name = "Hint", Text = "Walking through the tunnel...", TextSize = 20, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.5, 40), Size = UDim2.fromOffset(500, 28), Parent = black })
+	pcall(function()
+		TeleportService:SetTeleportGui(curtain:Clone())
+	end)
+	curtain.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+	black.BackgroundTransparency = 1
+	TweenService:Create(black, TweenInfo.new(0.35), { BackgroundTransparency = 0 }):Play()
 end
 
 function Effects.StartRainbow()

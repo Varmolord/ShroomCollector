@@ -222,6 +222,23 @@ function PlayerData.Close(player)
 	pendingReleases -= 1
 end
 
+-- Uloží data a pustí je jinému serveru (přenos do jiného place). Když se uložení nepovede, data zůstanou otevřená tady.
+function PlayerData.Release(player)
+	local profile = profiles[player]
+	if not profile then
+		return false
+	end
+	profiles[player] = nil
+	pendingReleases += 1
+	local ok = save(profile, true)
+	pendingReleases -= 1
+	if not ok and player:IsDescendantOf(Players) then
+		profile.Released = false
+		profiles[player] = profile
+	end
+	return ok
+end
+
 -- Uloží hráče hned. Vrací, jestli se to povedlo.
 function PlayerData.Save(player)
 	local profile = profiles[player]

@@ -35,6 +35,7 @@ local PlayerData = require(Services:WaitForChild("PlayerData"))
 local QuestService = require(Services:WaitForChild("QuestService"))
 local SellStand = require(Services:WaitForChild("SellStand"))
 local TraderService = require(Services:WaitForChild("TraderService"))
+local TravelService = require(Services:WaitForChild("TravelService"))
 local TunnelService = require(Services:WaitForChild("TunnelService"))
 local ZoneGuard = require(Services:WaitForChild("ZoneGuard"))
 
@@ -65,6 +66,14 @@ local function onPlayerAdded(player)
 	end
 	Economy.MarkDirty(player)
 	PremiumService.Open(player)
+
+	local portal = TravelService.Arrive(player)
+	if type(portal) == "table" then
+		local character = player.Character or player.CharacterAdded:Wait()
+		character:WaitForChild("HumanoidRootPart", 10)
+		task.wait() -- Roblox postavu nejdřív sám postaví na spawn
+		character:PivotTo(TunnelService.Exit(portal))
+	end
 end
 
 Remotes.Action.OnServerInvoke = function(player, action, argument)
@@ -163,6 +172,7 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 end
 
 PremiumService.Start(Players)
+TravelService.Start()
 
 Players.PlayerAdded:Connect(onPlayerAdded)
 for _, player in ipairs(Players:GetPlayers()) do

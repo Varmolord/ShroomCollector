@@ -82,7 +82,7 @@ local function iconFolder()
 end
 
 local function newWorld()
-	local world = { sent = {}, storage = {}, clock = 1000, kicked = {}, failStore = false, studio = false }
+	local world = { sent = {}, storage = {}, clock = 1000, kicked = {}, failStore = false, studio = false, teleports = {} }
 	local loaded = {}
 	local Players = { inGame = {}, list = {}, LocalPlayer = {} }
 	function Players:GetPlayers()
@@ -156,6 +156,23 @@ local function newWorld()
 		ProximityPromptService = {},
 		StarterGui = { SetCoreGuiEnabled = function() end },
 		ReplicatedFirst = { RemoveDefaultLoadingScreen = function() end },
+		TeleportService = {
+			TeleportInitFailed = signal(), SetTeleportGui = function() end, SetTeleportSetting = function() end, GetTeleportSetting = function() end,
+			GetLocalPlayerTeleportData = function() return world.arrival end,
+			TeleportAsync = function(_, placeId, players, options)
+				if world.failTeleport then error("teleport down") end
+				local free = true
+				for _, player in players do
+					free = free and (world.storage["player_" .. player.UserId] or {}).Lock == nil
+				end
+				table.insert(world.teleports, { placeId, players, options and options.Data, free })
+			end,
+		},
+		AssetService = {
+			GetGamePlacesAsync = function()
+				return { IsFinished = true, GetCurrentPage = function() return world.places or {} end }
+			end,
+		},
 		TweenService = {
 			Create = function(_, item, _, goal)
 				return {
@@ -201,7 +218,7 @@ local function newWorld()
 			world.onClose = fn
 		end,
 	}
-	env.workspace = { GetServerTimeNow = function() return world.clock end }
+	env.workspace = { GetServerTimeNow = function() return world.clock end, GetAttribute = function(_, name) return name == "Region" and world.region or nil end }
 	local fakeParams = { new = function() return {} end }
 	env.RaycastParams, env.OverlapParams = fakeParams, fakeParams
 	env.warn = function() end
@@ -318,6 +335,91 @@ do
 	realTask.wait(0.05)
 	check("ztracený zámek nic nepřepíše", w.storage.player_2.Data.Coins == 999)
 	check("ztracený zámek hráče odpojí", w.kicked[b] ~= nil and PD.Get(b) == nil)
+end
+
+---------------------------------------------------------------- places
+do
+	local w = newWorld()
+	local Places, WM = w.load("src/shared/Modules/Places.luau"), w.load("src/shared/Modules/WorldMap.luau")
+	check("bez rozdělení stojí všechny kraje v jednom place", Places.Here() == nil and Places.Has("Frost") and Places.Has("Forest"))
+	local sorted = Places.Sort({ { Name = "ShroomCollector", PlaceId = 1 }, { Name = "Shroom Collector - frost ridge", PlaceId = 2 }, { Name = "Sun Canyon", PlaceId = 3 } })
+	check("places se poznají podle jména", sorted.Forest == 1 and sorted.Frost == 2 and sorted.Canyon == 3 and sorted.Beach == nil)
+	check("nejasný start se nehádá", Places.Sort({ { Name = "A", PlaceId = 1 }, { Name = "B", PlaceId = 2 } }).Forest == nil)
+	for _, zone in WM.Zones do
+		w.region = zone.Id
+		local x, z = Places.Home()
+		check("kraj má kde začít " .. zone.Id, WM.ZoneAt(x, z) == zone and Places.Has(zone.Id) and (zone.Id == "Forest" or not Places.Has("Forest")))
+		if zone.Id ~= "Forest" then
+			local entry = Places.Entry(zone.Id)
+			check("domů se chodí tunelem z nižšího kraje " .. zone.Id, entry.Level < zone.Level and entry.From == zone.Id)
+		end
+	end
+
+	-- Cesta mezi dvěma servery nad stejným úložištěm.
+	w.region = "Forest"
+	w.places = { { Name = "ShroomCollector", PlaceId = 11 }, { Name = "Frost Ridge", PlaceId = 22 } }
+	local later = {}
+	w.env.task.delay = function(_, fn, ...) table.insert(later, table.pack(fn, ...)) end
+	local function flush()
+		local list = later
+		later = {}
+		for _, item in list do realTask.spawn(item[1], table.unpack(item, 2, item.n)) end
+		realTask.wait(0.1)
+	end
+	w.env.Instance = { new = function(class)
+		if class == "TeleportOptions" then
+			return { SetTeleportData = function(self, data) self.Data = data end }
+		end
+		return roblox.Instance.new(class)
+	end }
+	local PD, Travel, Tunnel = w.load(S .. "PlayerData.luau"), w.load(S .. "TravelService.luau"), w.load(S .. "TunnelService.luau")
+	-- Čekání na přenos v testu neběží, hráči prostě odejdou.
+	Travel.Patience = 0
+	local function portal(id) for _, item in WM.Portals do if item.Id == id then return item end end end
+	local a, b, c = w.join(1), w.join(2), w.join(3)
+	for _, player in { a, b, c } do PD.Open(player) end
+	PD.Get(a).Level, PD.Get(b).Level, PD.Get(c).Level = 5, 5, 1
+	PD.Get(a).Coins = 321
+	check("bez levelu se tunelem neprojde", not Tunnel.Enter(c, portal("ForestFrost")) and not Travel.IsLeaving(c))
+	check("tunel do kraje bez place je zavřený", not Tunnel.Enter(a, portal("ForestGrove")) and not Travel.IsLeaving(a))
+	w.clock += 10
+	PD.Get(a).Level = 5
+	check("tunel vezme hráče", Tunnel.Enter(a, portal("ForestFrost")) and Travel.IsLeaving(a))
+	check("a počká na kamaráda", Tunnel.Enter(b, portal("ForestFrost")) and #w.teleports == 0)
+	check("dvakrát najednou odejít nejde", not Travel.Go(a, "Frost"))
+	flush()
+	local sent = w.teleports[1]
+	check("skupina odejde spolu do správného place", #w.teleports == 1 and sent[1] == 22 and #sent[2] == 2 and sent[3].From == "Forest")
+	check("data jsou uložená a volná pro druhý server", sent[4] and w.storage.player_1.Data.Coins == 321)
+	realTask.wait(0.1)
+	check("kdo se nepřenesl, dostane data zpátky", PD.Get(a) ~= nil and PD.Get(a).Coins == 321 and not Travel.IsLeaving(a))
+
+	w.clock += 10
+	w.failTeleport = true
+	check("další pokus", Tunnel.Enter(a, portal("ForestFrost")))
+	flush()
+	realTask.wait(0.2)
+	check("neúspěšný přenos nechá hráče ve hře i s postupem", #w.teleports == 1 and PD.Get(a) ~= nil and PD.Get(a).Coins == 321 and not Travel.IsLeaving(a) and w.kicked[a] == nil)
+	w.failTeleport = false
+	w.clock += 10
+	w.failStore = true
+	Tunnel.Enter(a, portal("ForestFrost"))
+	flush()
+	realTask.wait(0.2)
+	check("bez uložení se nikam nejde", #w.teleports == 1 and PD.Get(a) ~= nil and PD.Get(a).Coins == 321)
+	w.failStore = false
+
+	-- Příchod na druhé straně.
+	w.region = "Frost"
+	function a:GetJoinData() return { TeleportData = { From = "Forest" } } end
+	function c:GetJoinData() return {} end
+	function b:GetJoinData() return { TeleportData = { From = 5 } } end
+	PD.Get(a).Level = 5
+	check("vyjde se správným tunelem", Travel.Arrive(a).Id == "FrostForest")
+	check("cizí údaje z teleportu nic nerozbijí", Travel.Arrive(b) == nil)
+	check("kdo nemá level, jde domů", Travel.Arrive(c) == "home" and Travel.IsLeaving(c))
+	flush()
+	check("a míří do startovního place", w.teleports[#w.teleports][1] == 11)
 end
 
 ---------------------------------------------------------------- ekonomika
@@ -1950,7 +2052,7 @@ do
 	check("natažený luk bolí víc", Weapons.Draw(bow, 5) > Weapons.Draw(bow, 0) * 1.8)
 
 	-- Server: rychlost, energie, úskok, štít, zásahy.
-	w.env.workspace = { FindFirstChild = function() return nil end, Raycast = function() return nil end, GetServerTimeNow = function() return w.clock end }
+	w.env.workspace = { GetAttribute = function() end, FindFirstChild = function() return nil end, Raycast = function() return nil end, GetServerTimeNow = function() return w.clock end }
 	w.env.RaycastParams = { new = function() return {} end }
 	local PD, Combat = w.load(S .. "PlayerData.luau"), w.load(S .. "CombatService.luau")
 	local p = w.join(1)
@@ -2478,7 +2580,7 @@ do
 	for step = 0, 9999 do local id = Classes.Roll((step + 0.5) / 10000) counts[id] = (counts[id] or 0) + 1 end
 	for _, class in Classes.List do check("class padá, jak slibuje: " .. class.Id, math.abs(counts[class.Id] / 100 - class.Chance) < 0.02) end
 
-	w.env.workspace = { FindFirstChild = function() return nil end, Raycast = function() return nil end, GetServerTimeNow = function() return w.clock end }
+	w.env.workspace = { GetAttribute = function() end, FindFirstChild = function() return nil end, Raycast = function() return nil end, GetServerTimeNow = function() return w.clock end }
 	w.env.task.delay = function(_, fn, ...) fn(...) end
 	local PD, Combat, Service, Economy = w.load(S .. "PlayerData.luau"), w.load(S .. "CombatService.luau"), w.load(S .. "ClassService.luau"), w.load(S .. "Economy.luau")
 	local p = w.join(1)
@@ -2836,7 +2938,7 @@ do
 	check("prázdný batoh", select(2, Death.Choose({}, 30)) == 0)
 	local p, finder = w.join(1), w.join(2)
 	PD.Open(p); PD.Open(finder)
-	w.env.workspace = {}
+	w.env.workspace = { GetAttribute = function() end }
 	local data = PD.Get(p)
 	data.Level, data.Inventory = 33, { Red = { Count = 40, Value = 400 }, Apple = { Count = 60, Value = 600 } }
 	w.env.task.delay = function() end
@@ -2898,7 +3000,7 @@ do
 	end
 
 	-- Odměny.
-	w.env.workspace = setmetatable({}, { __index = function() return nil end })
+	w.env.workspace = { GetAttribute = function() end }
 	local PD, E = w.load(S .. "PlayerData.luau"), w.load(S .. "Economy.luau")
 	local Chest, Cave = w.load(S .. "ChestService.luau"), w.load(S .. "CaveService.luau")
 	local p = w.join(1)
@@ -3514,7 +3616,7 @@ do
 			if key == "GetChildren" then return function() return storage:GetChildren() end end
 		end,
 	})
-	w.modulePaths = { TraderRoute = "src/shared/Modules/TraderRoute.luau", WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau", Items = "src/shared/Modules/Items.luau", QuestGivers = "src/shared/Modules/QuestGivers.luau", Spawning = "src/shared/Modules/Spawning.luau", Caves = "src/shared/Modules/Caves.luau", CraftProps = "src/shared/Modules/CraftProps.luau", Cooking = "src/shared/Modules/Cooking.luau", Materials = "src/shared/Modules/Materials.luau", Interiors = "src/shared/Modules/Interiors.luau", Canopy = "src/shared/Modules/Canopy.luau" }
+	w.modulePaths = { TraderRoute = "src/shared/Modules/TraderRoute.luau", WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau", Items = "src/shared/Modules/Items.luau", QuestGivers = "src/shared/Modules/QuestGivers.luau", Spawning = "src/shared/Modules/Spawning.luau", Caves = "src/shared/Modules/Caves.luau", CraftProps = "src/shared/Modules/CraftProps.luau", Cooking = "src/shared/Modules/Cooking.luau", Materials = "src/shared/Modules/Materials.luau", Interiors = "src/shared/Modules/Interiors.luau", Canopy = "src/shared/Modules/Canopy.luau", Places = "src/shared/Modules/Places.luau" }
 	local replicated, modulesFolder, mapModule = Instance.new("Folder"), Instance.new("Folder"), Instance.new("ModuleScript")
 	modulesFolder.Name, mapModule.Name = "Modules", "WorldMap"
 	mapModule.Parent, modulesFolder.Parent = modulesFolder, replicated
@@ -3527,7 +3629,7 @@ do
 	local routeModule = Instance.new("ModuleScript")
 	routeModule.Name = "TraderRoute"
 	routeModule.Parent = modulesFolder
-	for _, name in { "Items", "QuestGivers", "Spawning", "Interiors", "Caves", "CraftProps", "Cooking", "Materials", "Canopy" } do
+	for _, name in { "Items", "QuestGivers", "Spawning", "Interiors", "Caves", "CraftProps", "Cooking", "Materials", "Canopy", "Places" } do
 		local extra = Instance.new("ModuleScript")
 		extra.Name = name
 		extra.Parent = modulesFolder
@@ -3579,6 +3681,8 @@ do
 		__index = function(_, key)
 			if key == "FindFirstChild" then return function(_, name) return world:FindFirstChild(name) end end
 			if key == "GetChildren" then return function() return world:GetChildren() end end
+			if key == "GetAttribute" then return function() return w.region end end
+			if key == "SetAttribute" then return function(_, _, value) w.region = value end end
 			if key == "Raycast" then
 				return function(_, from)
 					local height = w.load("src/shared/Modules/WorldMap.luau").Height(from.X, from.Z)
@@ -3859,6 +3963,51 @@ do
 	Builder.Build()
 	check("podruhé se terén ani les nestaví", chunks == written and home.Scenery == planted and trees.Parent == planted and oldPlaces.Parent == nil and #home.Places:GetChildren() > 20)
 	check("otisk se uloží", serde.decode("json", note.Value).Scenery == target.Scenery)
+
+	-- Jeden kraj v samostatném place: jen jeho terén, les, lidé a tunely.
+	do
+		warned = nil
+		Builder.Build("Narnia")
+		check("neznámý kraj se nestaví", warned ~= nil and warned:find("Narnia") ~= nil and w.region == nil)
+		local Places = w.load("src/shared/Modules/Places.luau")
+		local part = Builder.StampFor(target, "Frost")
+		local keys, bad = 0, 0
+		for key, hash in part.Terrain do
+			keys += 1
+			if hash ~= target.Terrain[key] or not (key == "FrostCave" or key:match("^Frost%d")) then bad += 1 end
+		end
+		check("otisk kraje má jen jeho terén", keys == 82 and bad == 0 and part.Scenery ~= target.Scenery)
+		check("přechod na jeden kraj postaví všechno znovu", Builder.Changes({ Terrain = target.Terrain, Scenery = target.Scenery, Cells = 123, Props = 1 }, part, { Cells = 123, Props = 1 }).Terrain == "all")
+		local before = chunks
+		Builder.FillTerrain(terrain, nil, "Frost")
+		Builder.FillCaves(terrain, nil, "Frost")
+		check("zapíše se jen terén kraje", chunks - before == 82)
+		chunks = before
+		for _, id in { "Frost", "Forest" } do
+			w.region = id
+			local alien, planned = 0, Builder.PlanProps(w.env.Random.new(7), id)
+			for _, prop in planned do
+				local at = prop.CFrame.Position
+				if prop.Biome ~= id or WorldMap.ZoneAt(at.X, at.Z).Id ~= id then alien += 1 end
+			end
+			check("les jen v kraji " .. id .. " " .. #planned, #planned > 600 and alien == 0)
+			local places = Builder.BuildPlaces(kept, id)
+			local outside, tunnels = 0, 0
+			for _, item in places:GetChildren() do
+				if item.Name:find("^Tunnel") then tunnels += 1 end
+				local base = item:IsA("BasePart") and item or item:IsA("Model") and item.PrimaryPart
+				local at = base and base.CFrame.Position
+				if at and at.Y < 900 and WorldMap.ZoneAt(at.X, at.Z).Id ~= id then outside += 1 end
+			end
+			check("stavby jen v kraji " .. id, outside == 0 and tunnels == (id == "Frost" and 3 or 4))
+			local spawn = places:FindFirstChild("VillageSpawn")
+			local x, z = Places.Home()
+			check("hráč začíná v kraji " .. id, spawn and math.abs(spawn.CFrame.X - x) < 3 and math.abs(spawn.CFrame.Z - z) < 3)
+			check("vesnice je jen v lese " .. id, (places:FindFirstChild("VillageLamp") ~= nil) == (id == "Forest") and (places:FindFirstChild("Canopy") ~= nil) == (id == "Forest") and (#places.Interiors:GetChildren() > 0) == (id == "Forest"))
+			places:Destroy()
+		end
+		w.region = nil
+	end
 
 	-- Otisk musí odpovídat tomu, co se opravdu postaví, jinak by Studio změnu přeskočilo.
 	local rows = {}

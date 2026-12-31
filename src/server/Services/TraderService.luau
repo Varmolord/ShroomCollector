@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Items = require(Modules:WaitForChild("Items"))
+local Places = require(Modules:WaitForChild("Places"))
 local TraderRoute = require(Modules:WaitForChild("TraderRoute"))
 local Payout = require(Modules:WaitForChild("Payout"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -189,6 +190,9 @@ function TraderService.Sell(player)
 end
 
 function TraderService.Run()
+	if not Places.Has("Forest") then
+		return -- Shelby chodí jen po lese
+	end
 	local points = TraderRoute.Create()
 	local state = TraderService.NewState(points)
 

@@ -3,6 +3,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TeleportService = game:GetService("TeleportService")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Landmarks = require(Modules:WaitForChild("Landmarks"))
@@ -199,6 +200,35 @@ local function update()
 	end
 end
 
+-- Cesta pokračuje i za tunelem do jiného place: cíl si pamatuje klient přes teleport.
+local MEMORY = "ShroomGuide"
+function Guide.Remember()
+	local id = Guide.Target
+	pcall(function()
+		TeleportService:SetTeleportSetting(MEMORY, id ~= "Treasure" and id ~= "LostPack" and id or "")
+	end)
+end
+
+function Guide.Resume()
+	local ok, id = pcall(function()
+		return TeleportService:GetTeleportSetting(MEMORY)
+	end)
+	if not ok or type(id) ~= "string" or id == "" then
+		return false
+	end
+	pcall(function()
+		TeleportService:SetTeleportSetting(MEMORY, "")
+	end)
+	for _ = 1, 40 do
+		if playerPosition() then
+			task.wait(1.5) -- než server postavu přenese k tunelu
+			return Guide.Go(id)
+		end
+		task.wait(0.25)
+	end
+	return false
+end
+
 function Guide.Create(gui)
 	pill = New("Frame", { Name = "Guide", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(380, 56), BackgroundColor3 = Theme.Ink, BorderSizePixel = 0, Visible = false, ZIndex = 8, Parent = gui }, {
 		New("UIScale", { Name = "Scale" }),
@@ -215,6 +245,7 @@ function Guide.Start()
 	folder.Name = "Guide"
 	folder.Parent = workspace
 	RunService.Heartbeat:Connect(update)
+	task.spawn(Guide.Resume)
 end
 
 return Guide

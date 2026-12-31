@@ -5,10 +5,12 @@ local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
+local TeleportService = game:GetService("TeleportService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Places = require(Modules:WaitForChild("Places"))
 local Settings = require(Modules:WaitForChild("Settings"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -30,11 +32,16 @@ local CREAM = Color3.fromRGB(255, 246, 226)
 -- Kde je kamera v čase t. ground(x, z) = výška terénu.
 function Menu.CameraAt(t, ground)
 	local angle = VIEW_ANGLE + math.sin(t * VIEW_SPEED) * VIEW_SWING
-	local middle = ground(0, 0)
+	-- V place bez vesnice krouží kolem místa, kde hráč začíná.
+	local homeX, homeZ = 0, 0
+	if not Places.Has("Forest") then
+		homeX, homeZ = Places.Home()
+	end
+	local middle = ground(homeX, homeZ)
 	local x, z = math.cos(angle) * VIEW_RADIUS, math.sin(angle) * VIEW_RADIUS
-	local from = Vector3.new(x, math.max(middle, ground(x, z)) + VIEW_HEIGHT + math.sin(t * 0.21) * 1.5, z)
+	local from = Vector3.new(homeX + x, math.max(middle, ground(homeX + x, homeZ + z)) + VIEW_HEIGHT + math.sin(t * 0.21) * 1.5, homeZ + z)
 	-- Dívá se přes náves na domky na druhé straně.
-	return from, Vector3.new(-x * 0.55, middle + 8, -z * 0.55)
+	return from, Vector3.new(homeX - x * 0.55, middle + 8, homeZ - z * 0.55)
 end
 
 local function controls()
@@ -267,7 +274,21 @@ function Menu.Create(hudGui, onToggle, onPlay)
 		self.Play(choice)
 	end)
 
+	-- Kdo přišel tunelem z jiného kraje, už hraje. Menu by ho jen zdržovalo.
+	local function cameByTunnel()
+		local ok, sent = pcall(function()
+			return TeleportService:GetLocalPlayerTeleportData()
+		end)
+		return ok and type(sent) == "table" and sent.From ~= nil
+	end
+
 	function self.Start()
+		if cameByTunnel() then
+			self.Shown = false
+			title.Visible, shade.Visible, shade.Modal = false, false, false
+			setGame(true)
+			return
+		end
 		setGame(false)
 		local start = os.clock()
 		RunService:BindToRenderStep(BIND, Enum.RenderPriority.Camera.Value + 1, function()

@@ -1,8 +1,11 @@
--- Hlídá zamčené zóny. Bariéru vidí jen klient, server je pojistka proti obejití.
+-- Hlídá zamčené zóny. Dovnitř nepustí už tunel, tohle je pojistka proti obejití.
+-- Když je v place jen jeden kraj, není mezi čím hlídat a hráče bez levelu vrací TravelService.Arrive.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local WorldMap = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("WorldMap"))
+local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Places = require(Modules:WaitForChild("Places"))
+local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
@@ -14,6 +17,9 @@ local VILLAGE = CFrame.new(0, 5, 12)
 local lastSafe = setmetatable({}, { __mode = "k" })
 
 function ZoneGuard.Run()
+	if Places.Here() then
+		return
+	end
 	while true do
 		task.wait(0.4)
 		for _, player in ipairs(Players:GetPlayers()) do

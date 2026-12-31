@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Equipment = require(Modules:WaitForChild("Equipment"))
+local Places = require(Modules:WaitForChild("Places"))
 local Supplies = require(Modules:WaitForChild("Supplies"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -31,7 +32,7 @@ function ChestService.FindPlace(level, avoid, near, random)
 	random = random or math.random
 	local zones, open = {}, {}
 	for _, zone in ipairs(WorldMap.Zones) do
-		if zone.Level <= level then
+		if zone.Level <= level and Places.Has(zone.Id) then
 			zones[zone.Id] = true
 			table.insert(open, zone)
 		end

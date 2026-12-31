@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Ui = script.Parent:WaitForChild("Ui")
 local Ambience = require(Ui:WaitForChild("Ambience"))
+local Places = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Places"))
 local Auras = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Auras"))
 local Bees = require(Ui:WaitForChild("Bees"))
 local FishingFx = require(Ui:WaitForChild("FishingFx"))
@@ -244,7 +245,9 @@ rescale()
 local function onState(state)
 	Options.Load(state.Settings)
 	menu.Update(state)
-	tutorial.Update(state)
+	if Places.Has("Forest") then
+		tutorial.Update(state) -- tutorial vede po vesnici
+	end
 	-- Teď už je co ukázat, načítací obrazovka (ReplicatedFirst) může zmizet.
 	Players.LocalPlayer:SetAttribute("MenuReady", true)
 	hud.Update(state)
@@ -276,6 +279,9 @@ Remotes.State.OnClientEvent:Connect(onState)
 Remotes.Popup.OnClientEvent:Connect(popup)
 Remotes.NotifyNewMushroom.OnClientEvent:Connect(celebrate.Found)
 Remotes.Effect.OnClientEvent:Connect(function(kind, info)
+	if kind == "Travel" then
+		Guide.Remember()
+	end
 	if kind == "OpenTrader" then
 		shop.Open()
 	elseif kind == "OpenShop" then
