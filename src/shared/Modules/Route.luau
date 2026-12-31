@@ -16,6 +16,7 @@ local function distance(ax, az, bx, bz)
 end
 
 -- id = biom, "Village", nebo místo z mapy (viz Landmarks). target = kde právě je postava, která se hýbe.
+-- Když cíl leží v jiném kraji, trasa končí v tunelu, který k němu vede (points.Portal). Za tunelem se hledá nová.
 -- Vrací body { X, Z } po zhruba sedmi studech, nebo nil, když takové místo není.
 function Route.Create(x, z, id, target)
 	local goal, spot = nil, target or Landmarks.Get(id)
@@ -45,7 +46,15 @@ function Route.Create(x, z, id, target)
 	end
 	local direct = distance(x, z, goalX, goalZ)
 	-- Postava kousek od hráče: rovně, po cestách by to byla zacházka.
-	for _, node in ipairs(spot and direct < NEAR and {} or WorldMap.FindRoute(x, z, goalX, goalZ)) do
+	local here = WorldMap.ZoneAt(x, z)
+	local other = WorldMap.ZoneAt(goalX, goalZ) ~= here
+	for index, node in ipairs(spot and direct < NEAR and {} or WorldMap.FindRoute(x, z, goalX, goalZ)) do
+		if other and WorldMap.ZoneAt(node.X, node.Z) ~= here then
+			points.Portal = points.Last
+			points.Last = nil
+			return points
+		end
+		points.Last = node.Portal or points.Last
 		if goal and distance(node.X, node.Z, goalX, goalZ) < 14 then
 			break
 		elseif spot and distance(node.X, node.Z, goalX, goalZ) < 20 then
@@ -55,6 +64,7 @@ function Route.Create(x, z, id, target)
 		end
 		add(node.X, node.Z)
 	end
+	points.Last = nil
 	if goal then
 		add(goalX, goalZ)
 	elseif spot then

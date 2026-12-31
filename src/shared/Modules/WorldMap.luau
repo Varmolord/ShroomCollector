@@ -1,5 +1,6 @@
 -- Tvar světa a zóny. Používá ho stavitel světa, spawner, stánky i UI.
--- Kontinent je vypečený v MapData a MapHeights (kreslí ho assets/source/map), tady se z něj počítají výšky, cesty a mosty.
+-- Každý kraj (zóna) je samostatný svět uzavřený horami, leží daleko od ostatních a chodí se do něj tunelem (WorldMap.Portals).
+-- Kraje jsou vypečené v MapData a MapHeights (kreslí je assets/source/map), tady se z nich počítají výšky, cesty a mosty.
 -- Souřadnice jsou X a Z ve studech, střed vesnice je 0, 0, sever je -Z.
 local Data = require(script.Parent:WaitForChild("MapData"))
 local Heights = { require(script.Parent:WaitForChild("MapHeights1")), require(script.Parent:WaitForChild("MapHeights2")) }
@@ -7,9 +8,6 @@ local Heights = { require(script.Parent:WaitForChild("MapHeights1")), require(sc
 local WorldMap = {}
 
 WorldMap.Seed = 41.7
-WorldMap.MinX, WorldMap.MinZ = Data.MinX, Data.MinZ
-WorldMap.Size = (Data.Count - 1) * Data.Step
-WorldMap.CenterX, WorldMap.CenterZ = Data.MinX + WorldMap.Size / 2, Data.MinZ + WorldMap.Size / 2
 WorldMap.WaterLevel = Data.WaterLevel
 WorldMap.HubRadius = 46
 
@@ -216,10 +214,6 @@ for _, lake in ipairs(Data.Lakes) do
 	table.insert(WorldMap.Lakes, { X = lake[1], Z = lake[2], Radius = lake[3] })
 end
 WorldMap.Crater = { X = Data.Crater[1], Z = Data.Crater[2] }
-WorldMap.Caves = {}
-for _, cave in ipairs(Data.Caves) do
-	table.insert(WorldMap.Caves, { X = cave[1], Z = cave[2], Zone = cave[3] })
-end
 
 -- Tábor zadavatele úkolů, vede k němu vlastní pěšina.
 WorldMap.QuestCamp = { X = Data.Places.Quest[1], Z = Data.Places.Quest[2], Height = 2 }
@@ -242,85 +236,67 @@ local function noise(x, z, size, offset)
 end
 
 ---------------------------------------------------------------- vypečená mřížka
-local STEP, COUNT = Data.Step, Data.Count
-local heights = table.create(COUNT * COUNT, 0) -- [řádek * COUNT + sloupec + 1]
+local STEP = Data.Step
+local heights = {} -- výšky všech krajů za sebou, kraj začíná na region.First
 do
 	local digit = {}
 	for index = 1, #Data.Alphabet do
 		digit[Data.Alphabet:byte(index)] = index - 1
 	end
-	local base, at = #Data.Alphabet, 1
+	local base = #Data.Alphabet
 	for _, text in ipairs(Heights) do
 		for line in text:gmatch("[^\n]+") do
-			for column = 1, COUNT * 2, 2 do
+			for column = 1, #line, 2 do
 				local high, low = line:byte(column, column + 1)
-				heights[at] = Data.Low + (digit[high] * base + digit[low]) * Data.Scale
-				at += 1
+				table.insert(heights, Data.Low + (digit[high] * base + digit[low]) * Data.Scale)
 			end
 		end
 	end
 end
 
-local zoneById = {}
+-- Kraj je čtverec se středem CX, CZ a polovinou strany Half. X, Z = nejprostornější místo, PlaceX a PlaceZ = kam vede cesta.
+local SPACING = 3200
+local zoneById, cellOwner = {}, {}
 for _, zone in ipairs(WorldMap.Zones) do
 	zoneById[zone.Id] = zone
-	local center, place = Data.Centers[zone.Id], Data.Places[zone.Id]
-	zone.X, zone.Z, zone.Area = center[1], center[2], center[3]
-	zone.PlaceX, zone.PlaceZ = zone.X, zone.Z
-	if place then
-		zone.PlaceX, zone.PlaceZ = place[1], place[2] -- kam vede cesta
-	end
 end
-
-local zoneGrid = table.create(COUNT * COUNT)
 do
-	local first = ("A"):byte()
-	for _, row in ipairs(Data.Zones) do
-		for letter, count in row:gmatch("(%u)(%d+)") do
-			local zone = zoneById[Data.ZoneNames[letter:byte() - first + 1]]
-			for _ = 1, tonumber(count) do
-				table.insert(zoneGrid, zone)
-			end
-		end
+	local first = 0
+	for _, region in ipairs(Data.Regions) do
+		local zone = zoneById[region.Id]
+		zone.CX, zone.CZ, zone.Half, zone.Area = region.X, region.Z, region.Half, region.Area
+		zone.X, zone.Z = region.Center[1], region.Center[2]
+		zone.PlaceX, zone.PlaceZ = region.Place[1], region.Place[2]
+		zone.First, zone.Count = first, region.Half * 2 / STEP + 1
+		first += zone.Count * zone.Count
+		cellOwner[region.X / SPACING * 100 + region.Z / SPACING] = zone
 	end
 end
+WorldMap.Spacing = SPACING
 
--- Zóna v rohu mřížky. Podle rohů staví klient bariéry.
-WorldMap.GridStep = STEP
-function WorldMap.GridZone(column, row)
-	return zoneGrid[math.clamp(row, 0, COUNT - 1) * COUNT + math.clamp(column, 0, COUNT - 1) + 1]
+function WorldMap.Zone(id)
+	return zoneById[id]
 end
 
+-- Kraj, ve kterém místo leží. Mimo všechny kraje (nikdo se tam nedostane) vrací ten nejbližší.
 function WorldMap.ZoneAt(x, z)
-	local gx, gz = (x - Data.MinX) / STEP, (z - Data.MinZ) / STEP
-	local column, row = math.floor(gx), math.floor(gz)
-	local a, b = WorldMap.GridZone(column, row), WorldMap.GridZone(column + 1, row)
-	local c, d = WorldMap.GridZone(column, row + 1), WorldMap.GridZone(column + 1, row + 1)
-	if a == b and a == c and a == d then
-		return a
+	local zone = cellOwner[math.floor(x / SPACING + 0.5) * 100 + math.floor(z / SPACING + 0.5)]
+	if zone then
+		return zone
 	end
-	-- Na rozhraní rozhoduje, který roh je blíž, hranice je díky tomu šikmá a ne zubatá.
-	local fx, fz = gx - column, gz - row
-	local corners = { { a, (1 - fx) * (1 - fz) }, { b, fx * (1 - fz) }, { c, (1 - fx) * fz }, { d, fx * fz } }
-	local best, bestWeight = a, -1
-	for _, corner in ipairs(corners) do
-		local weight = 0
-		for _, other in ipairs(corners) do
-			weight += other[1] == corner[1] and other[2] or 0
-		end
-		if weight > bestWeight then
-			best, bestWeight = corner[1], weight
+	local best, bestDistance = WorldMap.Zones[1], math.huge
+	for _, other in ipairs(WorldMap.Zones) do
+		local distance = (other.CX - x) ^ 2 + (other.CZ - z) ^ 2
+		if distance < bestDistance then
+			best, bestDistance = other, distance
 		end
 	end
 	return best
 end
 
--- Je místo aspoň margin studů za hranicí zóny?
+-- Je místo aspoň margin studů od kraje čtverce zóny?
 function WorldMap.IsInside(x, z, zone, margin)
-	return WorldMap.ZoneAt(x + margin, z) == zone
-		and WorldMap.ZoneAt(x - margin, z) == zone
-		and WorldMap.ZoneAt(x, z + margin) == zone
-		and WorldMap.ZoneAt(x, z - margin) == zone
+	return math.abs(x - zone.CX) < zone.Half - margin and math.abs(z - zone.CZ) < zone.Half - margin
 end
 
 local function cubic(a, b, c, d, t)
@@ -328,10 +304,12 @@ local function cubic(a, b, c, d, t)
 end
 
 local function gridHeight(x, z)
-	local gx, gz = math.clamp((x - Data.MinX) / STEP, 1, COUNT - 3.001), math.clamp((z - Data.MinZ) / STEP, 1, COUNT - 3.001)
+	local zone = WorldMap.ZoneAt(x, z)
+	local COUNT = zone.Count
+	local gx, gz = math.clamp((x - zone.CX + zone.Half) / STEP, 1, COUNT - 3.001), math.clamp((z - zone.CZ + zone.Half) / STEP, 1, COUNT - 3.001)
 	local column, row = math.floor(gx), math.floor(gz)
 	local fx, fz = gx - column, gz - row
-	local at = (row - 1) * COUNT + column -- sloupec vlevo od místa, první řádek nad ním
+	local at = zone.First + (row - 1) * COUNT + column -- sloupec vlevo od místa, první řádek nad ním
 	local h = heights
 	local a = cubic(h[at], h[at + 1], h[at + 2], h[at + 3], fx)
 	at += COUNT
@@ -388,16 +366,15 @@ local function newIndex()
 end
 
 WorldMap.Rivers = {}
-WorldMap.RiverWidth = 13 -- od středu k břehu
-local SOURCES = { true, false, true, false, true, true } -- které řeky pramení a u pramene jsou úzké
 local riverIndex = newIndex()
 for number, line in ipairs(Data.Rivers) do
+	local wide = line.Width -- od středu k břehu
 	local points, along = {}, 0
 	for index = 1, #line, 2 do
 		local point = { line[index], line[index + 1], X = line[index], Z = line[index + 1] }
 		local last = points[#points]
 		along += last and length(point.X - last.X, point.Z - last.Z) or 0
-		point.Width = WorldMap.RiverWidth * (SOURCES[number] and math.clamp(along / 420, 0.3, 1) or 1)
+		point.Width = wide * math.clamp(along / 420, 0.3, 1)
 		if last then
 			riverIndex.Add(last, point)
 		end
@@ -506,7 +483,7 @@ do
 			end
 		end
 	end
-	for _ = 1, 14 do
+	for _ = 1, 26 do
 		for _, points in ipairs(WorldMap.Roads) do
 			for index = 2, #points - 1 do
 				local a, b, c = points[index - 1], points[index], points[index + 1]
@@ -535,6 +512,34 @@ for _, points in ipairs(WorldMap.Roads) do
 			last.Links[point], point.Links[last] = distance, distance
 			roadIndex.Add(last, point)
 		end
+	end
+end
+
+-- Tunely mezi kraji: From, To = kraje, Yaw = kam otvor míří, Out = kde stojí ten, kdo právě přišel, Pair = druhý konec.
+-- Cesty na obou koncích na sebe navazují, takže se trasa najde i přes několik krajů.
+WorldMap.Portals = {}
+do
+	local byKey = {}
+	for _, info in ipairs(Data.Portals) do
+		local node, best = nil, math.huge
+		for _, other in ipairs(nodes) do
+			local distance = length(other.X - info.X, other.Z - info.Z)
+			if distance < best then
+				node, best = other, distance
+			end
+		end
+		local portal = {
+			Id = info.From .. info.To, From = info.From, To = info.To, X = info.X, Z = info.Z, Nx = info.Nx, Nz = info.Nz,
+			Yaw = math.deg(math.atan2(info.Nx, info.Nz)), Height = node.Height, Space = 15, Level = zoneById[info.To].Level, Node = node,
+			Out = { X = info.X + info.Nx * 16, Z = info.Z + info.Nz * 16 },
+		}
+		byKey[portal.Id] = portal
+		node.Portal = portal
+		table.insert(WorldMap.Portals, portal)
+	end
+	for _, portal in ipairs(WorldMap.Portals) do
+		portal.Pair = byKey[portal.To .. portal.From]
+		portal.Node.Links[portal.Pair.Node] = 1
 	end
 end
 
@@ -623,6 +628,8 @@ function WorldMap.FindRoute(fromX, fromZ, toX, toZ)
 	return points[#points] == goal and points or nil
 end
 
+WorldMap.Jump = 400 -- dva body trasy dál od sebe znamenají, že mezi nimi je tunel
+
 -- Trasy z vesnice do zón a k Barkleymu. Along = kolik studů po cestě od středu vesnice.
 local TRACE = 4
 local function newPath(name, toX, toZ)
@@ -632,6 +639,9 @@ local function newPath(name, toX, toZ)
 	for index = 1, #points - 1 do
 		local a, b = points[index], points[index + 1]
 		local size = length(b.X - a.X, b.Z - a.Z)
+		if size > WorldMap.Jump then
+			continue -- tunel do dalšího kraje
+		end
 		while rest < size do
 			table.insert(path.Trace, { a.X + (b.X - a.X) * rest / size, a.Z + (b.Z - a.Z) * rest / size })
 			rest += TRACE
@@ -647,12 +657,21 @@ function WorldMap.PathPoint(path, along)
 	local at = math.clamp(along / TRACE, 0, #path.Trace - 1.001)
 	local index = math.floor(at)
 	local a, b = path.Trace[index + 1], path.Trace[index + 2]
+	if math.abs(a[1] - b[1]) + math.abs(a[2] - b[2]) > WorldMap.Jump then
+		a, b = at - index < 0.5 and a or b, at - index < 0.5 and a or b
+	end
 	return lerp(a[1], b[1], at - index), lerp(a[2], b[2], at - index)
 end
 
 local function direction(path, along)
+	local x, z = WorldMap.PathPoint(path, along)
 	local ax, az = WorldMap.PathPoint(path, along - 8)
 	local bx, bz = WorldMap.PathPoint(path, along + 8)
+	if math.abs(ax - x) + math.abs(az - z) > WorldMap.Jump then
+		ax, az = x, z
+	elseif math.abs(bx - x) + math.abs(bz - z) > WorldMap.Jump then
+		bx, bz = x, z
+	end
 	local size = math.max(0.001, length(bx - ax, bz - az))
 	return (bx - ax) / size, (bz - az) / size
 end
@@ -667,7 +686,7 @@ for _, zone in ipairs(WorldMap.Zones) do
 		for along = path.Length, 0, -2 do
 			local x, z = WorldMap.PathPoint(path, along)
 			if WorldMap.ZoneAt(x, z) ~= zone then
-				path.Stop = along + 2
+				path.Stop = along + 4
 				break
 			end
 		end
@@ -710,7 +729,7 @@ end
 
 -- Voda v zimním kraji je zamrzlá.
 function WorldMap.IsFrozen(x, z)
-	return WorldMap.ZoneAt(x, z).Id == "Frost" and WorldMap.IsInside(x, z, WorldMap.ZoneAt(x, z), 24)
+	return WorldMap.ZoneAt(x, z).Id == "Frost"
 end
 
 ---------------------------------------------------------------- výšky
@@ -743,8 +762,25 @@ WorldMap.Cottage = { X = -284, Z = 308, Height = 10.5, Space = 21, Yaw = 0 }
 -- Vchody do jeskyní (vnitřek popisuje Caves). Yaw = kam otvor míří, tedy k cestě. Space = srovnaný plácek.
 WorldMap.Caves = {
 	WebCave = { X = 216, Z = 24, Height = 12, Space = 17, Yaw = 195 },
-	FrostCave = { X = -114, Z = -1262, Height = 40, Space = 15, Yaw = 345 },
+	FrostCave = { X = -540, Z = -3340, Height = 55, Space = 15, Yaw = 240 },
 }
+
+-- Srovnané plácky podle krajů: { X, Z, Height, Inner, Outer }. Uvnitř Inner je rovina, do Outer přechází do krajiny.
+local flats = {}
+local function flatten(spot, inner, outer)
+	local id = WorldMap.ZoneAt(spot.X, spot.Z).Id
+	flats[id] = flats[id] or {}
+	table.insert(flats[id], { spot.X, spot.Z, spot.Height, inner, outer })
+end
+flatten(WorldMap.Stands[1], 17, 31)
+flatten(WorldMap.Givers.Forest, 20, 38)
+flatten(WorldMap.Cottage, WorldMap.Cottage.Space, WorldMap.Cottage.Space + 20)
+for _, cave in pairs(WorldMap.Caves) do
+	flatten(cave, cave.Space, cave.Space + 16)
+end
+for _, portal in ipairs(WorldMap.Portals) do
+	flatten(portal, portal.Space, portal.Space + 16)
+end
 
 function WorldMap.Height(x, z)
 	local height = gridHeight(x, z)
@@ -756,27 +792,11 @@ function WorldMap.Height(x, z)
 	if pathDistance < 32 then
 		height = lerp(height, pathHeight, smooth(1 - (pathDistance - 7) / 22))
 	end
-	for _, stand in ipairs(WorldMap.Stands) do
-		local distance = length(x - stand.X, z - stand.Z)
-		if distance < 34 then
-			height = lerp(height, stand.Height, smooth(1 - (distance - 17) / 14))
-		end
-	end
-	for _, giver in pairs(WorldMap.Givers) do
-		local distance = length(x - giver.X, z - giver.Z)
-		if distance < giver.Space + 18 then
-			height = lerp(height, giver.Height, smooth(1 - (distance - giver.Space) / 18))
-		end
-	end
-	local cottage = WorldMap.Cottage
-	local away = length(x - cottage.X, z - cottage.Z)
-	if away < cottage.Space + 20 then
-		height = lerp(height, cottage.Height, smooth(1 - (away - cottage.Space) / 20))
-	end
-	for _, cave in pairs(WorldMap.Caves) do
-		local distance = length(x - cave.X, z - cave.Z)
-		if distance < cave.Space + 16 then
-			height = lerp(height, cave.Height, smooth(1 - (distance - cave.Space) / 16))
+	for _, flat in ipairs(flats[WorldMap.ZoneAt(x, z).Id] or {}) do
+		local dx, dz = x - flat[1], z - flat[2]
+		local far = dx * dx + dz * dz
+		if far < flat[5] * flat[5] then
+			height = lerp(height, flat[3], smooth(1 - (math.sqrt(far) - flat[4]) / (flat[5] - flat[4])))
 		end
 	end
 	height = lerp(height, 0, smooth(1 - (radius - WorldMap.HubRadius) / 40))
@@ -825,11 +845,13 @@ for _, zone in ipairs(WorldMap.Zones) do
 			local stand = besideRoad(zone, 26, 170, 24, 17, taken)
 			stand.Zone, stand.Yaw = zone.Id, stand.Yaw - 180
 			table.insert(WorldMap.Stands, stand)
+			flatten(stand, 17, 31)
 			table.insert(taken, stand)
 		end
 		local giver = besideRoad(zone, 50, 230, 17, 9, taken)
 		giver.Id = zone.Id
 		WorldMap.Givers[zone.Id] = giver
+		flatten(giver, giver.Space, giver.Space + 18)
 	end
 end
 
@@ -850,12 +872,10 @@ function WorldMap.IsClear(x, z, space)
 			return false
 		end
 	end
-	for _, zone in ipairs(WorldMap.Zones) do
-		if zone.Distance > 0 then
-			local gateX, gateZ = WorldMap.Entrance(zone, -10)
-			if length(x - gateX, z - gateZ) < 13 + space then
-				return false -- brána do zóny
-			end
+	for _, portal in ipairs(WorldMap.Portals) do
+		-- Vchod do tunelu a prostor před ním.
+		if length(x - portal.X, z - portal.Z) < portal.Space + space or length(x - portal.Out.X, z - portal.Out.Z) < 13 + space then
+			return false
 		end
 	end
 	for _, giver in pairs(WorldMap.Givers) do

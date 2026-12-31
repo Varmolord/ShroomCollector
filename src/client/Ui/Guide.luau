@@ -99,6 +99,11 @@ local function playerPosition()
 	return root and root.Position
 end
 
+local function placeBeacon()
+	local last = Guide.Points[#Guide.Points]
+	beacon.CFrame = CFrame.new(ground(last.X, last.Z) + v(0, BEACON_HEIGHT / 2, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+end
+
 function Guide.Go(id)
 	local position = playerPosition()
 	local points = position and Route.Create(position.X, position.Z, id, movingTarget(id))
@@ -114,11 +119,9 @@ function Guide.Go(id)
 		-- Šipka jsou dvě ramena do V.
 		arrows[number] = { part(v(0.5, 0.12, 2), bright, 0.15), part(v(0.5, 0.12, 2), bright, 0.15) }
 	end
-	local last = points[#points]
-	local base = ground(last.X, last.Z)
 	beacon = part(v(BEACON_HEIGHT, 3.4, 3.4), bright, 0.55)
 	beacon.Shape = Enum.PartType.Cylinder
-	beacon.CFrame = CFrame.new(base + v(0, BEACON_HEIGHT / 2, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+	placeBeacon()
 	label.Text = name
 	Motion.Open(pill)
 	Sounds.Play("Travel")
@@ -138,7 +141,7 @@ local function update()
 	end
 	local away, left
 	index, away, left = Route.Locate(Guide.Points, position.X, position.Z, index)
-	if left < ARRIVED then
+	if left < ARRIVED and not Guide.Points.Portal then
 		Sounds.Play("GuideDone")
 		Guide.Stop()
 		return
@@ -146,21 +149,22 @@ local function update()
 		-- Sešel z cesty, najde se nová odsud.
 		Guide.Points = Route.Create(position.X, position.Z, Guide.Target, movingTarget(Guide.Target))
 		index = 1
+		placeBeacon()
 		return
 	end
 	-- Shelby mezitím popošel: trasa se přepočítá a sloup se posune za ním.
-	local target = os.clock() > nextLook and movingTarget(Guide.Target)
+	local target = os.clock() > nextLook and not Guide.Points.Portal and movingTarget(Guide.Target)
 	if target then
 		nextLook = os.clock() + 1.5
 		local last = Guide.Points[#Guide.Points]
 		if (last.X - target.X) ^ 2 + (last.Z - target.Z) ^ 2 > 24 ^ 2 then
 			Guide.Points = Route.Create(position.X, position.Z, Guide.Target, target)
 			index = 1
-			beacon.Position = ground(target.X, target.Z) + v(0, BEACON_HEIGHT / 2, 0)
+			placeBeacon()
 			return
 		end
 	end
-	label.Text = placeInfo(Guide.Target) .. "  " .. math.max(1, math.floor(left / 10 + 0.5) * 10) .. " m"
+	label.Text = placeInfo(Guide.Target) .. "  " .. math.max(1, math.floor(left / 10 + 0.5) * 10) .. " m" .. (Guide.Points.Portal and " to the tunnel" or "")
 	beacon.Transparency = left < 40 and 0.9 or 0.55 + math.sin(os.clock() * 2) * 0.08
 
 	-- Šipky běží po trase dopředu, na začátku a na konci mizí.

@@ -12,9 +12,10 @@ Sbírej houby na poli, prodej je u stánku, kup vylepšení a dostaň se ke vzá
 
 ## Zóny a levely
 
-Osm zón se odemyká levelem: 1, 3, 6, 10, 15, 20, 26 a 33. Kolem zamčené zóny je bariéra, kterou má každý hráč podle
-svého levelu (`src/client/Ui/Barriers.luau`), a server navíc vrací každého, kdo by se dovnitř dostal jinak
-(`src/server/Services/ZoneGuard.luau`). Do odemčených zón se dá cestovat přes tlačítko Map.
+Deset krajů je deset oddělených světů v jednom place, každý uzavřený horami. Chodí se mezi nimi tunely (`WorldMap.Portals`,
+`src/server/Services/TunnelService.luau`), které hráče nepustí do kraje nad jeho level. Server navíc vrací každého, kdo by se
+dovnitř dostal jinak (`src/server/Services/ZoneGuard.luau`). Mapa ukazuje jen kraj, ve kterém hráč je, a tunely ven.
+Tvar krajů kreslí `assets/source/map/gen.py`, do hry ho vypeče `python3 assets/source/map/bake.py`.
 
 Nový druh houby je jeden řádek `species(...)` na konci `MushroomData.luau` a jeden záznam v zóně ve `WorldMap.luau`.
 

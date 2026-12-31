@@ -1,5 +1,5 @@
--- Mapa světa poskládaná z rámečků podle WorldMap. Kolečkem nebo tlačítky se přibližuje, tažením posouvá.
--- Zdálky ukazuje kraje, zblízka i postavy. Co hráč ještě neobjevil, je pod mlhou nebo na mapě není vůbec.
+-- Mapa kraje, ve kterém hráč právě je, poskládaná z rámečků podle WorldMap. Kolečkem nebo tlačítky se přibližuje, tažením posouvá.
+-- Do ostatních krajů ukazuje jen tunely. Místa a postavy, které hráč ještě neobjevil, na mapě nejsou.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,15 +15,15 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local MapView = {}
 
-local HALF = 2360 -- kolik studů od středu kontinentu mapa ukazuje
+local region = WorldMap.Zones[1] -- kraj, který mapa ukazuje
+local HALF = region.Half -- kolik studů od jeho středu
 local ROWS = 132 -- na kolik řádků se krajina rozdělí
-local MAX_ZOOM = 18
-local PEOPLE_ZOOM, VILLAGE_ZOOM = 2.2, 6.5 -- odkud jsou vidět postavy v krajích a odkud ty natěsnané ve vesnici
-local ZONES_UNTIL = 5 -- potom už cedulky krajů jen překážejí
+local MAX_ZOOM = 10
+local PEOPLE_ZOOM, VILLAGE_ZOOM = 1, 3.4 -- odkud jsou vidět postavy v krajích a odkud ty natěsnané ve vesnici
+local ZONES_UNTIL = 2.4 -- potom už cedulky krajů jen překážejí
 local VILLAGE = 170 -- jak daleko od studny se místo ještě počítá k vesnici
-local FINE_ZOOM, TILES, TILE_CELLS, KEEP_TILES = 7, 20, 24, 36 -- zblízka se krajina dokreslí jemněji po dlaždicích
+local FINE_ZOOM, TILES, TILE_CELLS, KEEP_TILES = 3.6, 11, 24, 36 -- zblízka se krajina dokreslí jemněji po dlaždicích
 local rgb = Color3.fromRGB
-local FOG, FOG_DARK = rgb(70, 88, 94), rgb(62, 79, 86)
 local WATER, SHALLOW, PATH, ICE = rgb(56, 134, 164), rgb(92, 178, 192), rgb(214, 172, 118), rgb(190, 226, 242)
 local GROUND = {
 	Forest = rgb(92, 158, 62), Frost = rgb(232, 240, 244), Canyon = rgb(224, 170, 104), Beach = rgb(240, 220, 162), Grove = rgb(82, 168, 140), Swamp = rgb(122, 128, 66),
@@ -42,16 +42,7 @@ end
 
 -- Kde na mapě místo leží. marginX a marginY drží popisky uvnitř rámečku.
 function MapView.Place(x, z, marginX, marginY)
-	return UDim2.fromScale(math.clamp(share(x, WorldMap.CenterX), marginX or 0, 1 - (marginX or 0)), math.clamp(share(z, WorldMap.CenterZ), marginY or 0, 1 - (marginY or 0)))
-end
-
--- Kam na mapě patří cedulky míst (podíl šířky a výšky), aby se nepřekrývaly.
-local PINS = {
-	Village = { 0.475, 0.47 }, Frost = { 0.5, 0.13 }, Canyon = { 0.17, 0.49 }, Beach = { 0.5, 0.83 }, Grove = { 0.78, 0.51 }, Swamp = { 0.8, 0.71 },
-	Blossom = { 0.2, 0.71 }, Kingdom = { 0.7, 0.35 }, Volcano = { 0.84, 0.22 }, Starfall = { 0.2, 0.24 },
-}
-function MapView.Pin(id)
-	return UDim2.fromScale(PINS[id][1], PINS[id][2])
+	return UDim2.fromScale(math.clamp(share(x, region.CX), marginX or 0, 1 - (marginX or 0)), math.clamp(share(z, region.CZ), marginY or 0, 1 - (marginY or 0)))
 end
 
 local function dot(parent, x, z, size, color, layer)
@@ -108,29 +99,14 @@ local function strips(parent, columns, rows, pick, layer)
 	end
 end
 
-local fogs = {} -- [id kraje] = rámeček s mlhou přes celý kraj
-
 local function createGround()
 	local ground = Theme.New("Frame", { Name = "Ground", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
 	local cell = HALF * 2 / ROWS
-	local owners = {}
 	strips(ground, ROWS, ROWS, function(column, row)
-		local x, z = WorldMap.CenterX - HALF + (column + 0.5) * cell, WorldMap.CenterZ - HALF + (row + 0.5) * cell
-		local color = colorAt(x, z)
-		if color and color ~= SHALLOW then
-			owners[row * ROWS + column] = WorldMap.ZoneAt(x, z).Id
-		end
-		return color
+		return colorAt(region.CX - HALF + (column + 0.5) * cell, region.CZ - HALF + (row + 0.5) * cell)
 	end, 1)
-	for _, zone in ipairs(WorldMap.Zones) do
-		local fog = Theme.New("Frame", { Name = "Fog" .. zone.Id, BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 6 })
-		strips(fog, ROWS, ROWS, function(column, row)
-			return owners[row * ROWS + column] == zone.Id and (math.noise(column / 9, row / 5, 3.5) > 0.08 and FOG_DARK or FOG) or nil
-		end)
-		fogs[zone.Id] = fog
-	end
 	for _, points in ipairs(WorldMap.Roads) do
-		for index = 1, #points - 1 do
+		for index = 1, WorldMap.ZoneAt(points[1].X, points[1].Z) == region and #points - 1 or 0 do
 			local a, b = points[index], points[index + 1]
 			local length = math.sqrt((a.X - b.X) ^ 2 + (a.Z - b.Z) ^ 2)
 			Theme.New("Frame", {
@@ -145,40 +121,43 @@ local function createGround()
 			})
 		end
 	end
-	dot(ground, 0, 0, 96, PATH, 4)
-	-- Domy obchodníků a Finnovo molo jako natočené střechy.
-	for _, building in ipairs(WorldMap.Buildings) do
-		local round = building.Model == "Fountain"
-		local roof = dot(ground, building.X, building.Z, building.Radius * (round and 1.3 or 1.15), ROOFS[building.Model] or PATH, 5)
-		if not round then
-			roof.UICorner.CornerRadius = UDim.new(0.18, 0)
-			roof.Rotation = -building.Yaw
-			Theme.New("Frame", { Name = "Ridge", BackgroundColor3 = (ROOFS[building.Model] or PATH):Lerp(Theme.Ink, 0.3), BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 0.1), Parent = roof })
+	if region.Id == "Forest" then
+		dot(ground, 0, 0, 96, PATH, 4)
+		-- Domy obchodníků a Finnovo molo jako natočené střechy.
+		for _, building in ipairs(WorldMap.Buildings) do
+			local round = building.Model == "Fountain"
+			local roof = dot(ground, building.X, building.Z, building.Radius * (round and 1.3 or 1.15), ROOFS[building.Model] or PATH, 5)
+			if not round then
+				roof.UICorner.CornerRadius = UDim.new(0.18, 0)
+				roof.Rotation = -building.Yaw
+				Theme.New("Frame", { Name = "Ridge", BackgroundColor3 = (ROOFS[building.Model] or PATH):Lerp(Theme.Ink, 0.3), BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 0.1), Parent = roof })
+			end
 		end
+		for _, plank in ipairs({ { 14, -103, 6, 24 }, { 14, -110, 13, 6 } }) do
+			local pier = dot(ground, plank[1], plank[2], 1, rgb(176, 130, 88), 5)
+			pier.UICorner:Destroy()
+			pier.Size = UDim2.fromScale(plank[3] / (HALF * 2), plank[4] / (HALF * 2))
+		end
+	elseif region.Id == "Volcano" then
+		dot(ground, WorldMap.Crater.X, WorldMap.Crater.Z, 120, rgb(255, 138, 42), 4)
 	end
-	for _, plank in ipairs({ { 14, -103, 6, 24 }, { 14, -110, 13, 6 } }) do
-		local pier = dot(ground, plank[1], plank[2], 1, rgb(176, 130, 88), 5)
-		pier.UICorner:Destroy()
-		pier.Size = UDim2.fromScale(plank[3] / (HALF * 2), plank[4] / (HALF * 2))
-	end
-	dot(ground, WorldMap.Crater.X, WorldMap.Crater.Z, 120, rgb(255, 138, 42), 4)
 	-- Náhoda s pevným semínkem, aby mapa vypadala pokaždé stejně.
 	local seed = 7
 	local function random()
 		seed = (seed * 16807) % 2147483647
 		return seed / 2147483647
 	end
-	for _ = 1, 900 do
-		local x, z = WorldMap.CenterX + (random() * 2 - 1) * HALF, WorldMap.CenterZ + (random() * 2 - 1) * HALF
-		local id = WorldMap.ZoneAt(x, z).Id
+	for _ = 1, 320 do
+		local x, z = region.CX + (random() * 2 - 1) * HALF, region.CZ + (random() * 2 - 1) * HALF
+		local id = region.Id
 		if (id == "Forest" or random() < 0.45) and WorldMap.Path(x, z) > 38 and x * x + z * z > 150 ^ 2 and WorldMap.Height(x, z) > WorldMap.WaterLevel + 4 then
-			dot(ground, x, z, 44 + random() * 40, TREES[id]:Lerp(rgb(255, 255, 255), random() * 0.16), 5)
+			dot(ground, x, z, 34 + random() * 30, TREES[id]:Lerp(rgb(255, 255, 255), random() * 0.16), 5)
 		end
 	end
 	return ground
 end
 
-local ground = nil
+local grounds = {} -- [kraj] = nakreslená krajina, kreslí se jen jednou
 
 -- Mapa se staví jen jednou a mezi překresleními okna zůstává, aby se neztratilo přiblížení.
 -- properties = rámeček mapy. Vrací objekt s metodami Show, Focus, Reset a ZoomBy.
@@ -190,10 +169,9 @@ function MapView.Create(properties)
 		end
 	end
 	local map = Theme.New("Frame", values, { Theme.Corner(24), Theme.Stroke(Theme.Ink, 4, true) })
-	-- Kreslí se jen jednou, dál se používá hotová kopie.
-	ground = ground or createGround()
+	grounds[region.Id] = grounds[region.Id] or createGround()
 	local clip = Theme.New("CanvasGroup", { Name = "Clip", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = map }, { Theme.Corner(24) })
-	local land = ground:Clone()
+	local land = grounds[region.Id]:Clone()
 	land.Parent = clip
 	local fine = Theme.New("Frame", { Name = "Fine", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = land })
 	-- Ikony jsou v samostatné vrstvě nad krajinou, posouvají se stejně, ale nezvětšují se.
@@ -247,7 +225,7 @@ function MapView.Create(properties)
 		local size = HALF * 2 / TILES
 		local cell = size / TILE_CELLS
 		strips(tile, TILE_CELLS, TILE_CELLS, function(column, row)
-			return colorAt(WorldMap.CenterX - HALF + bestColumn * size + (column + 0.5) * cell, WorldMap.CenterZ - HALF + bestRow * size + (row + 0.5) * cell)
+			return colorAt(region.CX - HALF + bestColumn * size + (column + 0.5) * cell, region.CZ - HALF + bestRow * size + (row + 0.5) * cell)
 		end)
 		tile.Parent = fine
 		tiles[bestKey], tileCount = tile, tileCount + 1
@@ -260,11 +238,7 @@ function MapView.Create(properties)
 		local position = UDim2.fromScale(0.5 - shown.X * zoom, 0.5 - shown.Y * zoom)
 		land.Size, land.Position, pins.Size, pins.Position = size, position, size, position
 		for id, pin in pairs(zonePins) do
-			pin.Visible = zoom < (id == "Village" and VILLAGE_ZOOM or ZONES_UNTIL)
-		end
-		-- Cedulka vesnice stojí zdálky stranou, zblízka přesně nad vesnicí.
-		if zonePins.Village then
-			zonePins.Village.Position = MapView.Pin("Village"):Lerp(MapView.Place(0, -60), math.clamp((zoom - 1) / 1.2, 0, 1))
+			pin.Visible = id ~= "Village" or zoom < ZONES_UNTIL
 		end
 		for id, person in pairs(people) do
 			local from = person.Near and VILLAGE_ZOOM or PEOPLE_ZOOM
@@ -285,8 +259,27 @@ function MapView.Create(properties)
 	end
 
 	function self.Focus(x, z, zoom)
-		self.Zoom, self.X, self.Y = math.max(self.Zoom, zoom), share(x, WorldMap.CenterX), share(z, WorldMap.CenterZ)
+		self.Zoom, self.X, self.Y = math.max(self.Zoom, zoom), share(x, region.CX), share(z, region.CZ)
 		clamp()
+	end
+
+	-- Přepne mapu na jiný kraj. Krajina se vymění, přiblížení začne od začátku.
+	function self.SetZone(zone)
+		if zone == region then
+			return false
+		end
+		region, HALF = zone, zone.Half
+		grounds[zone.Id] = grounds[zone.Id] or createGround()
+		land:Destroy()
+		land = grounds[zone.Id]:Clone()
+		land.Parent = clip
+		fine = Theme.New("Frame", { Name = "Fine", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = land })
+		tiles, tileCount = {}, 0
+		self.Reset()
+		return true
+	end
+	function self.Zone()
+		return region
 	end
 
 	function self.Reset()
@@ -407,8 +400,9 @@ function MapView.Create(properties)
 		local character = Players.LocalPlayer.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local inside = root and root.Position.Y > 900 -- vnitřky domů jsou vysoko nad mapou
-		you.Visible = root ~= nil and not inside
-		if root and not inside then
+		local there = root ~= nil and not inside and WorldMap.ZoneAt(root.Position.X, root.Position.Z) == region
+		you.Visible = there
+		if there then
 			self.You = root.Position
 			you.Position = MapView.Place(root.Position.X, root.Position.Z)
 		end
@@ -421,7 +415,7 @@ function MapView.Create(properties)
 		if drawn ~= Guide.Points then
 			drawn = Guide.Points
 			trail:ClearAllChildren()
-			for index = 1, #(drawn or {}), 3 do
+			for index = 1, drawn and WorldMap.ZoneAt(drawn[1].X, drawn[1].Z) == region and #drawn or 0, 3 do
 				local spot = dot(trail, drawn[index].X, drawn[index].Z, 1, Theme.Coin, 3)
 				spot.Size = UDim2.fromOffset(7, 7)
 			end
@@ -430,10 +424,10 @@ function MapView.Create(properties)
 
 	---------------------------------------------------------------- cedulky
 	local signature = nil
-	-- places = kraje, state = stav hráče, chosen = id vybraného místa, pick(id) = hráč na něco klikl.
+	-- places = vesnice a kraje, state = stav hráče, chosen = id vybraného místa, pick(id) = hráč na něco klikl.
 	function self.Show(places, state, chosen, pick)
 		local seen = state.Seen or {}
-		local parts = { state.Level, chosen or "" }
+		local parts = { state.Level, chosen or "", region.Id }
 		for id in pairs(seen) do
 			table.insert(parts, id)
 		end
@@ -444,7 +438,7 @@ function MapView.Create(properties)
 		if now == signature then
 			return
 		end
-		signature = now
+		signature, drawn = now, nil
 		for _, pin in pairs(zonePins) do
 			pin:Destroy()
 		end
@@ -459,30 +453,35 @@ function MapView.Create(properties)
 				end
 			end
 		end
-		for _, zone in ipairs(WorldMap.Zones) do
-			local fog = land:FindFirstChild("Fog" .. zone.Id)
-			local hidden = zone.Id ~= "Forest" and not seen[zone.Id]
-			if hidden and not fog then
-				fogs[zone.Id]:Clone().Parent = land
-			elseif fog and not hidden then
-				fog:Destroy()
+		-- Cedulky: vesnice a tunely do sousedních krajů.
+		local spots = { Village = region.Id == "Forest" and MapView.Place(0, -110) or nil }
+		for _, portal in ipairs(WorldMap.Portals) do
+			if portal.From == region.Id then
+				spots[portal.To] = MapView.Place(portal.X, portal.Z, 0.14, 0.13)
+				if portal.To == "Forest" then
+					spots.Forest = nil
+					spots.Village = MapView.Place(portal.X, portal.Z, 0.14, 0.13)
+				end
 			end
 		end
 		for _, info in ipairs(places) do
+			if not spots[info.Id] then
+				continue
+			end
 			local open = state.Level >= info.Level
 			local known = info.Id == "Village" or seen[info.Id] == true
 			local color = known and open and info.Color or rgb(77, 95, 89)
-			local pin, face = Theme.Tile({ Name = info.Id, AnchorPoint = Vector2.new(0.5, 0.5), Position = MapView.Pin(info.Id), Size = UDim2.fromOffset(known and 128 or 104, 38), ZIndex = info.Id == chosen and 7 or 5, Parent = pins }, { Main = color, Dark = color:Lerp(Theme.Ink, 0.35), Light = color:Lerp(Theme.White, 0.35) }, info.Id == chosen, choose(info.Id))
+			local pin, face = Theme.Tile({ Name = info.Id, AnchorPoint = Vector2.new(0.5, 0.5), Position = spots[info.Id], Size = UDim2.fromOffset(known and 128 or 104, 38), ZIndex = info.Id == chosen and 7 or 5, Parent = pins }, { Main = color, Dark = color:Lerp(Theme.Ink, 0.35), Light = color:Lerp(Theme.White, 0.35) }, info.Id == chosen, choose(info.Id))
 			pin.InputBegan:Connect(press)
 			local row = Theme.New("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -6), Parent = face }, { Theme.List("Horizontal", 3, "Center", "Center") })
 			if not open then
 				Icons.Model("IconLock", { LayoutOrder = 1, Size = UDim2.fromOffset(24, 24), Parent = row })
 			end
-			Theme.Label({ Name = "Caption", LayoutOrder = 2, Text = not open and "Level " .. info.Level or known and info.Name:gsub("^Mushroom ", "") or "? ? ?", TextSize = 15, Outline = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Parent = row })
+			Theme.Label({ Name = "Caption", LayoutOrder = 2, Text = not open and "Level " .. info.Level or known and (info.Id == "Village" and region.Id ~= "Forest" and "Mosswood" or info.Name:gsub("^Mushroom ", "")) or "? ? ?", TextSize = 15, Outline = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Parent = row })
 			zonePins[info.Id] = pin
 		end
 		for _, info in ipairs(Landmarks.Order) do
-			if seen[info.Id] then
+			if seen[info.Id] and (info.Zone or "Forest") == region.Id then
 				local set = Theme.Sets[info.Set] or Theme.Sets.Teal
 				local picked = info.Id == chosen
 				local pin = Theme.New("TextButton", { Name = info.Id, Text = "", AutoButtonColor = false, AnchorPoint = Vector2.new(0.5, 0.5), Position = MapView.Place(info.X, info.Z), Size = UDim2.fromOffset(46, 46), BackgroundColor3 = set.Main, BorderSizePixel = 0, ZIndex = picked and 8 or 6, Parent = pins }, {

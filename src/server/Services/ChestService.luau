@@ -29,20 +29,22 @@ local folder = nil
 -- Náhodné místo v některé ze zón do daného levelu. near = { X, Z, Radius } omezí hledání na okolí.
 function ChestService.FindPlace(level, avoid, near, random)
 	random = random or math.random
-	local zones = {}
+	local zones, open = {}, {}
 	for _, zone in ipairs(WorldMap.Zones) do
 		if zone.Level <= level then
 			zones[zone.Id] = true
+			table.insert(open, zone)
 		end
 	end
-	local half = WorldMap.Size / 2 - 60
 	for _ = 1, near and TRIES or TRIES * 6 do
 		local x, z
 		if near then
 			local angle, distance = random() * math.pi * 2, AWAY + random() * (near.Radius - AWAY)
 			x, z = near.X + math.cos(angle) * distance, near.Z + math.sin(angle) * distance
 		else
-			x, z = WorldMap.CenterX + (random() * 2 - 1) * half, WorldMap.CenterZ + (random() * 2 - 1) * half
+			local zone = open[math.min(#open, math.floor(random() * #open) + 1)]
+			local half = zone.Half - 170 -- za tím už jsou hory po obvodu
+			x, z = zone.CX + (random() * 2 - 1) * half, zone.CZ + (random() * 2 - 1) * half
 		end
 		local zone = WorldMap.ZoneAt(x, z)
 		if zones[zone.Id] and WorldMap.IsInside(x, z, zone, 12) and WorldMap.IsClear(x, z, 5) and WorldMap.Height(x, z) > WorldMap.WaterLevel + 2 and not EnemyService.IsSafe(x, z) then

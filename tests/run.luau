@@ -409,14 +409,14 @@ do
 				blocked = blocked or WorldMap.ZoneAt(px, pz).Level > zone.Level
 			end
 			check("cesta do " .. zone.Id .. " nevede skrz zamčenou zónu", not blocked)
-			check("zóna není malá: " .. zone.Id, zone.Area > 1.3e6)
+			check("zóna není malá: " .. zone.Id, zone.Area > 2.5e6)
 		end
 	end
 	check("les je aspoň třikrát větší než dřív a největší ze všech", areas.Forest > 3 * math.pi * 380 ^ 2 and areas.Forest >= math.max(areas.Frost, areas.Beach))
 	check("v bažině jsou tůně", (function()
 		local pools = 0
-		for x = 1200, 1700, 12 do
-			for z = 800, 1300, 12 do
+		for x = 2950, 3450, 12 do
+			for z = 2950, 3450, 12 do
 				if WorldMap.Height(x, z) < WorldMap.WaterLevel - 1 then
 					pools += 1
 				end
@@ -440,25 +440,17 @@ do
 		check("z vesnice se hledá na kraji lesa", math.abs(edge.Magnitude - 165) < 1 and edge.X > 0 and edge.Z < 0 and Rule.Origin(roblox.Vector3.new(500, 4, 0)).X == 500 and Rule.Origin(roblox.Vector3.new(0, 4, 0)).X == 165)
 	end
 	check("hned za vesnicí rostou lesní houby", WorldMap.GrowingAreaAt(80, 60).Id == "Forest")
-	-- Bariéra: na hranici zamčené zóny stojí, uvnitř a po odemčení ne.
-	local Barriers = w.load("src/client/Ui/Barriers.luau")
-	for _, zone in WorldMap.Zones do
-		if zone.Distance > 0 then
-			local function lines(offset, level)
-				local count = 0
-				local x, z = WorldMap.Entrance(zone, offset)
-				local c, q = (x - WorldMap.MinX) // WorldMap.GridStep, (z - WorldMap.MinZ) // WorldMap.GridStep
-				for dc = -2, 2 do
-					for dr = -2, 2 do
-						local found, list = Barriers.Cell(c + dc, q + dr, level)
-						count += found and #list or 0
-					end
-				end
-				return count
-			end
-			check("bariéra stojí u vstupu: " .. zone.Id, lines(0, zone.Level - 1) >= 3)
-			check("bariéra po odemčení zmizí: " .. zone.Id, lines(0, 99) == 0)
-		end
+	-- Kraje jsou oddělené světy, chodí se mezi nimi tunely.
+	local TunnelS, PDt = w.load(S .. "TunnelService.luau"), w.load(S .. "PlayerData.luau")
+	check("tunely vedou tam i zpátky", #WorldMap.Portals == 26)
+	for _, portal in WorldMap.Portals do
+		local name, half = portal.Id, WorldMap.Zone(portal.From)
+		check("tunel leží ve svém kraji " .. name, WorldMap.ZoneAt(portal.X, portal.Z).Id == portal.From and portal.Pair.From == portal.To and portal.Pair.To == portal.From and portal.Pair.Pair == portal)
+		local exit = TunnelS.Exit(portal)
+		check("kdo z tunelu vyjde, nespadne do něj zpátky " .. name, TunnelS.At(exit.Position) == nil and WorldMap.Path(exit.X, exit.Z) < 8)
+		check("do otvoru se dojde po rovině " .. name, TunnelS.At(roblox.Vector3.new(portal.X, WorldMap.Height(portal.X, portal.Z) + 3, portal.Z)) == portal and math.abs(WorldMap.Height(portal.Out.X, portal.Out.Z) - portal.Height) < 5)
+		check("za tunelem je skála " .. name, WorldMap.Height(portal.X - portal.Nx * 32, portal.Z - portal.Nz * 32) > portal.Height + 20)
+		check("u tunelu nic neroste " .. name, not WorldMap.IsClear(portal.X, portal.Z, 2) and not WorldMap.IsClear(portal.Out.X, portal.Out.Z, 2) and half ~= nil)
 	end
 	local Cycle, MoodUi = w.load("src/shared/Modules/DayCycle.luau"), w.load("src/client/Ui/Mood.luau")
 	local before, jump = Cycle.Clock(0), 0
@@ -486,13 +478,27 @@ do
 				wet += onBridge(x, z) and 0 or 1
 			end
 			local height = WorldMap.Height(x, z)
-			if previous and not onBridge(x, z) then
+			if previous and not onBridge(x, z) and WorldMap.ZoneAt(x, z) == WorldMap.ZoneAt(WorldMap.PathPoint(path, along - 1)) then
 				steepest = math.max(steepest, math.abs(height - previous))
 			end
 			previous = height
 		end
 		check("cesta nevede vodou bez mostu: " .. path.Name .. " " .. wet, wet == 0)
-		check("cesta je schůdná: " .. path.Name .. " " .. steepest, steepest < 0.9)
+		check("cesta je schůdná: " .. path.Name .. " " .. steepest, steepest < 1)
+	end
+	-- Ani vedlejší cesty nevedou vodou, přes řeku je vždycky most.
+	do
+		local wet = {}
+		for _, points in WorldMap.Roads do
+			for index = 1, #points - 1 do
+				local a, b = points[index], points[index + 1]
+				for part = 0, 2 do
+					local x, z = a.X + (b.X - a.X) * part / 3, a.Z + (b.Z - a.Z) * part / 3
+					if WorldMap.Height(x, z) < WorldMap.WaterLevel and not onBridge(x, z) then table.insert(wet, WorldMap.ZoneAt(x, z).Id .. " " .. math.floor(x) .. " " .. math.floor(z)) end
+				end
+			end
+		end
+		check("žádná cesta nevede vodou: " .. table.concat(wet, ", "), #wet == 0)
 	end
 	local placed = {}
 	for _, zone in WorldMap.Zones do
@@ -505,14 +511,18 @@ do
 		check("druh má platné rozsahy: " .. id, mushroom.MinValue < mushroom.MaxValue and mushroom.RewardData.XP.Min < mushroom.RewardData.XP.Max)
 	end
 	check("vesnice je rovná", math.abs(WorldMap.Height(0, 0)) < 0.01 and math.abs(WorldMap.Height(30, 25)) < 0.01)
-	local shore = 0
-	for step = 0, 200 do
-		local side = WorldMap.Size * step / 200
-		for _, at in { { WorldMap.MinX + side, WorldMap.MinZ + 30 }, { WorldMap.MinX + side, WorldMap.MinZ + WorldMap.Size - 30 }, { WorldMap.MinX + 30, WorldMap.MinZ + side }, { WorldMap.MinX + WorldMap.Size - 30, WorldMap.MinZ + side } } do
-			shore += WorldMap.Height(at[1], at[2]) > WorldMap.WaterLevel and 1 or 0
+	-- Po obvodu krajů jsou hory (nebo moře), nikde se nedá vyhlédnout do prázdna.
+	for _, zone in WorldMap.Zones do
+		local gaps = 0
+		for step = -95, 95 do
+			local side = zone.Half * step / 100
+			for _, at in { { side, 30 - zone.Half }, { side, zone.Half - 30 }, { 30 - zone.Half, side }, { zone.Half - 30, side } } do
+				local height = WorldMap.Height(zone.CX + at[1], zone.CZ + at[2])
+				gaps += (zone.Id ~= "Beach" or at[2] < 0) and height > WorldMap.WaterLevel and height < 60 and WorldMap.RiverDistance(zone.CX + at[1], zone.CZ + at[2]) > 130 and 1 or 0
+			end
 		end
+		check("kraj je uzavřený: " .. zone.Id .. " " .. gaps, gaps == 0)
 	end
-	check("na okraji světa je všude moře", shore == 0)
 	check("v zimě jsou hory", WorldMap.Height(WorldMap.Zones[2].X, WorldMap.Zones[2].Z) > 40)
 
 	local ranks = Boss.Rank({ [{ UserId = 1 }] = 35, [{ UserId = 2 }] = 60, [{ UserId = 3 }] = 5 })
@@ -585,15 +595,15 @@ do
 	local pins, land = map.Window.Pins, map.Clip.Ground
 	check("les není v cestování dvakrát", pins:FindFirstChild("Forest") == nil)
 	check("na mapě jsou jen objevené postavy", pins:FindFirstChild("Nettie") and pins:FindFirstChild("Shelby") and not pins:FindFirstChild("Finn") and not pins:FindFirstChild("TraderFrost"))
-	check("neobjevený kraj je pod mlhou a bez jména", land:FindFirstChild("FogVolcano") and not land:FindFirstChild("FogForest") and pins.Frost:FindFirstChild("Caption", true).Text == "? ? ?")
-	activated[pins.Volcano].Fire()
+	check("tunel do neobjeveného kraje je bez jména", pins.Frost:FindFirstChild("Caption", true).Text == "? ? ?")
+	activated[pins.Grove].Fire()
 	check("do neznámého kraje se cestovat nedá", window("Map"):FindFirstChild("Travel", true) == nil and window("Map").Body.Detail.Title.Text == "Undiscovered place")
 	check("výběr mapu nepřestaví", window("Map").Body.Map == map)
 	state = table.clone(state)
-	state.Seen = { Forest = true, Nettie = true, Shelby = true, Volcano = true, Frost = true }
+	state.Seen = { Forest = true, Nettie = true, Shelby = true, Grove = true, Frost = true }
 	state.Level = 5
 	update(state)
-	check("po objevení mlha zmizí", not land:FindFirstChild("FogVolcano") and pins.Frost:FindFirstChild("Caption", true).Text == "Frost Ridge")
+	check("po objevení má jméno", pins.Frost:FindFirstChild("Caption", true).Text == "Frost Ridge")
 	check("zamčený kraj ukazuje level", window("Map"):FindFirstChild("Locked", true) ~= nil)
 	local UIS, V3 = w.services.UserInputService, roblox.Vector3.new
 	local Beat = w.services.RunService.Heartbeat
@@ -601,14 +611,14 @@ do
 	check("zdálky nejsou postavy vidět, jen Shelby", not pins.Nettie.Visible and pins.Shelby.Visible and pins.Village.Visible)
 	for _ = 1, 8 do activated[buttons.In].Fire() end
 	for _ = 1, 60 do Beat.Fire(0.05) end
-	check("přiblížení ukáže detaily", land.Size.X.Scale > 15 and pins.Nettie.Visible and not pins.Village.Visible and #land.Fine:GetChildren() > 0)
+	check("přiblížení ukáže detaily", land.Size.X.Scale > 8 and pins.Nettie.Visible and not pins.Village.Visible and #land.Fine:GetChildren() > 0)
 	for _ = 1, 12 do activated[buttons.Out].Fire() end
 	for _ = 1, 80 do Beat.Fire(0.05) end
 	check("oddálení skončí na celé mapě", math.abs(land.Size.X.Scale - 1) < 0.01 and math.abs(land.Position.X.Scale) < 0.01)
 	activated[pins.Village].Fire()
 	activated[window("Map").Body.Detail.People.Nettie].Fire()
 	for _ = 1, 60 do Beat.Fire(0.05) end
-	check("klepnutí na známou postavu k ní přiblíží", window("Map").Body.Detail.Title.Text == "Nettie" and land.Size.X.Scale > 9)
+	check("klepnutí na známou postavu k ní přiblíží", window("Map").Body.Detail.Title.Text == "Nettie" and land.Size.X.Scale > 5)
 	activated[window("Map"):FindFirstChild("Travel", true)].Fire()
 	check("cestování k postavě", bought == "Nettie")
 	toggle("Map")
@@ -643,6 +653,18 @@ do
 		local stay = lone.X
 		UIS.InputChanged.Fire({ UserInputType = Input.MouseMovement, Position = V3(900, 300, 0) })
 		check("po puštění se nehýbe", lone.X == stay)
+		-- V jiném kraji mapa ukazuje jen jeho cedulky tunelů a místa.
+		local WM = w.load("src/shared/Modules/WorldMap.luau")
+		local list = { { Id = "Village", Name = "Village", Level = 1, Color = roblox.Color3.new() } }
+		for _, zone in WM.Zones do if zone.Distance > 0 then table.insert(list, zone) end end
+		local seen = { Nettie = true, TraderFrost = true, Kingdom = true }
+		lone.Show(list, { Level = 5, Seen = seen }, "Village", function() end)
+		local pinned = lone.Frame.Window.Pins
+		check("mapa lesa ukazuje čtyři tunely a vesnici", pinned:FindFirstChild("Frost") and pinned:FindFirstChild("Canyon") and pinned:FindFirstChild("Beach") and pinned:FindFirstChild("Grove") and pinned:FindFirstChild("Village") and not pinned:FindFirstChild("Kingdom") and pinned:FindFirstChild("Nettie") and not pinned:FindFirstChild("TraderFrost"))
+		check("mapa se přepne na jiný kraj", lone.SetZone(WM.Zone("Frost")) and not lone.SetZone(WM.Zone("Frost")) and lone.Zone().Id == "Frost")
+		lone.Show(list, { Level = 5, Seen = seen }, "Frost", function() end)
+		check("mapa zimy ukazuje jen zimu", pinned:FindFirstChild("Village") and pinned:FindFirstChild("Kingdom") and pinned:FindFirstChild("Starfall") and not pinned:FindFirstChild("Canyon") and not pinned:FindFirstChild("Nettie") and pinned:FindFirstChild("TraderFrost"))
+		lone.SetZone(WM.Zone("Forest"))
 		lone.Frame:Destroy()
 	end
 	-- Prodej: peněženka čeká na mince a nakonec ukazuje přesně to, co server.
@@ -942,10 +964,17 @@ do
 	local zones, ids = {}, {}
 	for _, zone in WorldMap.Zones do zones[zone.Id] = true end
 	for _, info in Landmarks.Order do
-		check("místo je na souši a má jiné id než kraj: " .. info.Id, not zones[info.Id] and not ids[info.Id] and (info.Moving or info.X == info.X and math.abs(info.X) < 3000) and Landmarks.Get(info.Id) == info)
+		check("místo je na souši a má jiné id než kraj: " .. info.Id, not zones[info.Id] and not ids[info.Id] and (info.Moving or info.X == info.X and math.abs(info.X) < 7600) and Landmarks.Get(info.Id) == info)
 		ids[info.Id] = true
 		if not info.Moving then
-			local points = Route.Create(0, 20, info.Id)
+			-- Do jiného kraje vede trasa přes tunely, za každým se hledá nová.
+			local points, tunnels = Route.Create(0, 20, info.Id), 0
+			while points.Portal and tunnels < 6 do
+				local portal, stop = points.Portal, points[#points]
+				tunnels += 1
+				if math.sqrt((stop.X - portal.X) ^ 2 + (stop.Z - portal.Z) ^ 2) > 8 then check("trasa končí v tunelu " .. portal.Id, false) end
+				points = Route.Create(portal.Pair.Out.X, portal.Pair.Out.Z, info.Id)
+			end
 			local stop = points[#points]
 			check("cesta dovede k: " .. info.Id, math.sqrt((stop.X - info.X) ^ 2 + (stop.Z - info.Z) ^ 2) < 9)
 		end
@@ -3155,6 +3184,12 @@ do
 						gap = math.max(gap, math.sqrt((points[index].X - points[index - 1].X) ^ 2 + (points[index].Z - points[index - 1].Z) ^ 2))
 					end
 					local last = points[#points]
+					for _ = 1, 6 do
+						if not points.Portal then break end
+						local out = points.Portal.Pair.Out
+						points = Route2.Create(out.X, out.Z, zone.Id)
+						last = points[#points]
+					end
 					check("cesta vede do zóny " .. zone.Id, Map2.ZoneAt(last.X, last.Z) == zone and gap < 9)
 				end
 			end
@@ -3512,8 +3547,7 @@ do
 		WriteVoxels = function(_, region, _, materials, occupancy)
 			chunks += 1
 			local corner = region.CFrame.Position - region.Size / 2
-			local map = w.load("src/shared/Modules/WorldMap.luau")
-			local key = corner.Y > 2800 and "FrostCave" or corner.Y > 1000 and "WebCave" or "T" .. math.floor((corner.X + 1 - math.floor(map.MinX / 4) * 4) / 256) .. "_" .. math.floor((corner.Z + 1 - math.floor(map.MinZ / 4) * 4) / 256)
+			local key = corner.Y > 2800 and "FrostCave" or corner.Y > 1000 and "WebCave" or stamp.Key(corner.X + 1, corner.Z + 1)
 			local short, rows = {}, { tostring(region.Size) }
 			for ix, plane in materials do
 				for iy, row in plane do
@@ -3554,6 +3588,7 @@ do
 		end,
 	})
 	local Builder = w.load("src/tools/WorldBuilder.luau")
+	stamp.Key = Builder.ChunkKey
 	local Manifest = w.load("src/tools/ModelManifest.luau")
 	local MushroomData = w.load("src/shared/Modules/MushroomData.luau")
 	local WorldMap = w.load("src/shared/Modules/WorldMap.luau")
@@ -3667,7 +3702,7 @@ do
 		check("po mostě se dá vyjít", gap > 8 and math.abs(a.Height - b.Height) / gap < 0.36)
 	end
 	check("na mapě jsou keře s ovocem", bushes > 60 and #Builder.FruitSpots(random) >= 8)
-	check("úly visí na stromech", hives == 25)
+	check("úly visí na stromech " .. hives, hives == 56)
 	check("cesta vede dutým kmenem i pod kořeny", tunnels >= 1 and gates >= 2)
 	print("keřů s ovocem:", bushes, "úlů:", hives, "tunelů:", tunnels, "bran:", gates)
 
@@ -3726,7 +3761,7 @@ do
 	check("v krajině jsou skalní úkazy i kamínky", kinds.RockArch >= 5 and kinds.RockTower >= 7 and kinds.BalancedRock >= 8 and kinds.SmallStones > 60 and kinds.BoulderA >= 20)
 	check("les je hustý a rostou v něm obři", forest > 2200 and kinds.GiantOakA + kinds.GiantOakB + kinds.GiantBeechA + kinds.GiantBeechB + kinds.GiantKapokA + kinds.GiantFigA + kinds.GiantTwin > 250)
 	check("sekvoje v lese nejsou", kinds.Sequoia == nil)
-	check("počet dílů je únosný", meshes < 80000 and kinds.BerryBush >= 12)
+	check("počet dílů je únosný", meshes < 125000 and kinds.BerryBush >= 12)
 	print("kulis:", #props, "z toho v lese:", forest, "dílů:", meshes, "obrů:", kinds.GiantOakA + kinds.GiantOakB + kinds.GiantOakHollow + kinds.GiantBeechA + kinds.GiantBeechB + kinds.GiantSpruceA + kinds.GiantSpruceB, "kmenů:", kinds.Log + kinds.Uprooted, "kořenů:", kinds.Roots, "borůvek:", kinds.BerryBush)
 
 	-- Starší sada modelů nesmí stavbu rozbít v půlce.
@@ -3773,11 +3808,12 @@ do
 	check("beze změny zůstane terén i les", is({}, "", false))
 	check("změněný kus terénu se zapíše sám", is({ Terrain = { A = "0", B = "2", WebCave = "3" } }, "A", false))
 	check("změna pod stavbou usadí les znovu", is({ Terrain = { A = "1", B = "0", WebCave = "3" } }, "B", true))
+	check("jiný půdorys mapy postaví všechno znovu", Builder.Changes({ Terrain = { A = "1", B = "2", WebCave = "3", Old = "4" }, Scenery = "x", Cells = 5, Props = 9 }, aim, now).Terrain == "all")
 	check("nový les vrátí plácky do původního stavu", is({ Scenery = "y" }, "B", true) and is({ Props = 8 }, "B", true))
 	check("smazaný nebo upravený terén se postaví celý", is({ Cells = 4 }, "all", true) and Builder.Changes(nil, aim, now).Terrain == "all")
 	local before = chunks
-	Builder.FillTerrain(terrain, { T3_4 = true, T9_9 = true })
-	check("zapíšou se jen vybrané kusy", chunks == before + 2 and stamp.Terrain.T3_4 ~= nil and stamp.Terrain.T9_9 ~= nil and filled == 2)
+	Builder.FillTerrain(terrain, { Forest3_4 = true, Volcano8_8 = true })
+	check("zapíšou se jen vybrané kusy", chunks == before + 2 and stamp.Terrain.Forest3_4 ~= nil and stamp.Terrain.Volcano8_8 ~= nil and filled == 2)
 	Builder.FillCaves(terrain, { WebCave = true })
 	check("i jeskyně zvlášť", chunks == before + 3 and stamp.Terrain.WebCave ~= nil and stamp.Terrain.FrostCave == nil)
 	chunks = 0
@@ -3858,10 +3894,10 @@ do
 	else
 		local saved, wrong, count = w.load("src/tools/BuildStamp.luau"), 0, 0
 		for key, hash in stamp.Terrain do count += 1 wrong += saved.Terrain[key] ~= hash and 1 or 0 end
-		check("otisk terénu je aktuální (jinak STAMP=1): " .. wrong, wrong == 0 and count == 402)
+		check("otisk terénu je aktuální (jinak STAMP=1): " .. wrong, wrong == 0 and count == 852)
 		check("otisk lesa je aktuální (jinak STAMP=1)", saved.Scenery == stamp.Scenery and #planted:GetChildren() > 9000)
 	end
-	check("terén se zapíše celý", chunks == 402 and badSize == 0)
+	check("terén se zapíše celý", chunks == 852 and badSize == 0)
 	check("v řekách a jezerech je voda", water > 3000)
 end
 

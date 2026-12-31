@@ -41,6 +41,11 @@ function HouseService.Send(player, target, title, outside)
 	return send(player, target, title)
 end
 
+-- Přenese hráče na jiné místo venku (tunely mezi kraji).
+function HouseService.Move(player, target, title)
+	return send(player, target, title)
+end
+
 function HouseService.Enter(player, room, outside)
 	if not Interiors.Rooms[room] then
 		return false

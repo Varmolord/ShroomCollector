@@ -25,7 +25,7 @@ Spawning.Zones = {
 }
 
 -- Na kolika obřích stromech v zóně visí úl.
-Spawning.Hives = { Forest = 16, Blossom = 9 }
+Spawning.Hives = { Forest = 36, Blossom = 20 }
 
 -- Co roste na kterém keři a jak dlouho trvá, než dozraje znovu.
 Spawning.Bushes = {

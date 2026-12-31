@@ -26,7 +26,7 @@ local LAYOUT = {
 	Bag = { Title = "Backpack", Icon = "IconPack", Set = Theme.Sets.Red, Width = 960, Height = 540 },
 	Shop = { Title = "Upgrades", Icon = "Stall", Set = Theme.Sets.Gold, Width = 980, Height = 552 },
 	Dex = { Title = "Dex", Icon = "IconBook", Set = Theme.Sets.Blue, Width = 960, Height = 540 },
-	Map = { Title = "Travel", Icon = "ArrowSign", Set = Theme.Sets.Green, Width = 980, Height = 564 },
+	Map = { Title = "Map", Icon = "ArrowSign", Set = Theme.Sets.Green, Width = 980, Height = 564 },
 }
 local UPGRADE_ICONS = { Backpack = "IconPack", Merchant = "IconTag", Speed = "IconBoot", Luck = "IconClover" }
 
@@ -407,6 +407,14 @@ function render.Map(body, _, state, action, view)
 		view.MapObject = map
 	end
 	if view.Opening then
+		-- Mapa vždycky ukazuje kraj, ve kterém hráč je. Uvnitř domů a jeskyní zůstává ten, ze kterého vešel.
+		local character = Players.LocalPlayer.Character
+		local root = character and character:FindFirstChild("HumanoidRootPart")
+		local zone = root and root.Position.Y < 900 and WorldMap.ZoneAt(root.Position.X, root.Position.Z)
+		if zone and map.SetZone(zone) then
+			view.Map = zone.Id == "Forest" and "Village" or zone.Id
+			return render.Map(body, _, state, action, view)
+		end
 		map.Reset()
 	end
 	local function pick(id)
@@ -426,7 +434,7 @@ function render.Map(body, _, state, action, view)
 	if not known then
 		local rows = New("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 50), Size = UDim2.new(1, 0, 0, 40), Parent = panel })
 		line(rows, 1, "IconStar", open and "You can go there now" or "Opens at level " .. place.Level)
-		Theme.Text({ Text = "Nobody has drawn this part of your map yet. Follow the road signs around the village and walk there. Places and people you meet are added to the map.", TextSize = 17, TextColor3 = Theme.White, Position = UDim2.fromOffset(0, 100), Size = UDim2.new(1, 0, 0, 130), Parent = panel })
+		Theme.Text({ Text = "Nobody has drawn this part of your map yet. Follow the road to the tunnel and walk through it. Places and people you meet are added to the map.", TextSize = 17, TextColor3 = Theme.White, Position = UDim2.fromOffset(0, 100), Size = UDim2.new(1, 0, 0, 130), Parent = panel })
 		return
 	end
 	local rows = New("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 46), Size = UDim2.new(1, 0, 0, 30), Parent = panel })
@@ -441,7 +449,9 @@ function render.Map(body, _, state, action, view)
 			if seen[info.Id] then
 				met += 1
 				local tile, face = Theme.Button({ Name = info.Id, LayoutOrder = index, Size = UDim2.fromOffset(52, 54), Parent = friends }, Theme.Sets[info.Set] or Theme.Sets.Teal, { Radius = 15, Lip = 5 }, function()
-					map.Focus(info.X, info.Z, info.Zone == "Forest" and 11 or 6)
+					if (info.Zone or "Forest") == map.Zone().Id then
+						map.Focus(info.X, info.Z, info.Zone == "Forest" and 6 or 3)
+					end
 					pick(info.Id)
 				end)
 				Icons.SpinOnHover(tile, Icons.Model(info.Icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(46, 46), Parent = face }))

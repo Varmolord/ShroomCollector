@@ -449,39 +449,49 @@ function WorldBuilder.SurfaceMaterial(x, z, height, slope)
 	return zone.Id == "Forest" and math.noise(x / 26, z / 26, 8.5) > 0.2 and M.Ground or M.Grass
 end
 
+-- Odkud se kraj dělí na kusy terénu.
+local function corner(zone)
+	return math.floor((zone.CX - zone.Half) / RESOLUTION) * RESOLUTION, math.floor((zone.CZ - zone.Half) / RESOLUTION) * RESOLUTION
+end
+
 -- Klíč kusu terénu, stejný je v otisku (BuildStamp.Terrain).
 local function chunkKey(x, z)
 	local size = CHUNK * RESOLUTION
-	local firstX, firstZ = math.floor(WorldMap.MinX / RESOLUTION) * RESOLUTION, math.floor(WorldMap.MinZ / RESOLUTION) * RESOLUTION
-	return "T" .. math.floor((x - firstX) / size) .. "_" .. math.floor((z - firstZ) / size)
+	local zone = WorldMap.ZoneAt(x, z)
+	local firstX, firstZ = corner(zone)
+	return zone.Id .. math.floor((x - firstX) / size) .. "_" .. math.floor((z - firstZ) / size)
 end
 
+WorldBuilder.ChunkKey = chunkKey
+
 -- wanted = které kusy se mají zapsat ([klíč] = true), nil = všechny.
-function WorldBuilder.FillTerrain(terrain, wanted)
+local function fillZone(terrain, zone, wanted)
 	local size = CHUNK * RESOLUTION
-	local firstX, firstZ = math.floor(WorldMap.MinX / RESOLUTION) * RESOLUTION, math.floor(WorldMap.MinZ / RESOLUTION) * RESOLUTION
-	for startX = firstX, WorldMap.MinX + WorldMap.Size - 1, size do
-		for startZ = firstZ, WorldMap.MinZ + WorldMap.Size - 1, size do
+	local firstX, firstZ = corner(zone)
+	for startX = firstX, zone.CX + zone.Half - 1, size do
+		for startZ = firstZ, zone.CZ + zone.Half - 1, size do
 			if wanted and not wanted[chunkKey(startX + 1, startZ + 1)] then
 				continue
 			end
-			local heights, highest = {}, WorldMap.WaterLevel
+			local heights, highest, lowest = {}, WorldMap.WaterLevel, math.huge
 			for ix = 0, CHUNK + 1 do
 				heights[ix] = {}
 				for iz = 0, CHUNK + 1 do
 					local height = WorldMap.Height(startX + (ix - 0.5) * RESOLUTION, startZ + (iz - 0.5) * RESOLUTION)
 					heights[ix][iz] = height
-					highest = math.max(highest, height)
+					highest, lowest = math.max(highest, height), math.min(lowest, height)
 				end
 			end
 			-- Nad nejvyšším kopcem v kusu už nic není, zapisuje se jen potřebná výška.
 			local levels = math.ceil((highest - BOTTOM) / RESOLUTION) + 1
 
+			-- Hluboko pod povrchem je všude skála, tam se jednotlivé sloupce počítat nemusí.
+			local solid = math.max(0, math.floor((lowest - 16 - BOTTOM) / RESOLUTION))
 			local materials, occupancy = {}, {}
 			for ix = 1, CHUNK do
 				materials[ix], occupancy[ix] = {}, {}
 				for iy = 1, levels do
-					materials[ix][iy], occupancy[ix][iy] = table.create(CHUNK, M.Air), table.create(CHUNK, 0)
+					materials[ix][iy], occupancy[ix][iy] = table.create(CHUNK, iy <= solid and M.Rock or M.Air), table.create(CHUNK, iy <= solid and 1 or 0)
 				end
 				for iz = 1, CHUNK do
 					local x, z = startX + (ix - 0.5) * RESOLUTION, startZ + (iz - 0.5) * RESOLUTION
@@ -494,7 +504,7 @@ function WorldBuilder.FillTerrain(terrain, wanted)
 					-- Jezera a řeky v horách jsou zamrzlé a kloužou.
 					local frozen = height < WorldMap.WaterLevel and WorldMap.IsFrozen(x, z)
 					local top = math.min(levels, math.max(math.ceil((height - BOTTOM) / RESOLUTION), math.ceil((WorldMap.WaterLevel - BOTTOM) / RESOLUTION)))
-					for iy = 1, top do
+					for iy = solid + 1, top do
 						local bottom = BOTTOM + (iy - 1) * RESOLUTION
 						local fill = math.clamp((height - bottom) / RESOLUTION, 0, 1)
 						if fill > 0 then
@@ -517,8 +527,14 @@ function WorldBuilder.FillTerrain(terrain, wanted)
 			terrain:WriteVoxels(region, RESOLUTION, materials, occupancy)
 			task.wait()
 		end
+	end
+end
+
+function WorldBuilder.FillTerrain(terrain, wanted)
+	for index, zone in ipairs(WorldMap.Zones) do
+		fillZone(terrain, zone, wanted)
 		if not wanted then
-			print(string.format("[WorldBuilder] Terrain %d %%", math.min(100, (startX + size - firstX) / WorldMap.Size * 100)))
+			print(string.format("[WorldBuilder] Terrain %d %%, %s", index / #WorldMap.Zones * 100, zone.Name))
 		end
 	end
 end
@@ -709,7 +725,7 @@ local LAYERS = {
 	{ Name = "Mid", Grid = 41, Jitter = 14 },
 	{ Name = "Small", Grid = 38, Jitter = 14 },
 	{ Name = "Detail", Grid = 31, Jitter = 13 },
-	{ Name = "Thicket", Grid = 19, Jitter = 9, Tight = 0.6, Clump = 3 }, -- houština mezi vším ostatním, jen v pralese a v bažině
+	{ Name = "Thicket", Grid = 22, Jitter = 10, Tight = 0.6, Clump = 3, Grove = 0.2 }, -- houština mezi vším ostatním, jen v pralese a v bažině
 }
 
 -- Chance = jaká část míst v mřížce se osadí. Jména v seznamu se losují stejnou vahou.
@@ -784,6 +800,9 @@ local BIOMES = {
 local LANDMARKS = {
 	{ Zone = "Canyon", Apart = 300, "Cabin", "Wagon", "Well", "Cabin", "Wagon", "Cabin" },
 }
+
+-- Počty níž a ve Spawning.Plants jsou na původní velikost kraje, dnešní kraje jsou asi třikrát větší.
+local MORE = 2.2
 
 -- Obří spadlé kmeny a pařezy: { druh, kolik }.
 local OLD_WOOD = {
@@ -895,12 +914,9 @@ function WorldBuilder.PathFeatures()
 				return false
 			end
 		end
-		for _, zone in ipairs(WorldMap.Zones) do
-			if zone.Distance > 0 then
-				local gateX, gateZ = WorldMap.Entrance(zone, -10)
-				if (gateX - x) ^ 2 + (gateZ - z) ^ 2 < 70 ^ 2 then
-					return false
-				end
+		for _, portal in ipairs(WorldMap.Portals) do
+			if (portal.X - x) ^ 2 + (portal.Z - z) ^ 2 < 80 ^ 2 then
+				return false
 			end
 		end
 		for _, other in ipairs(result) do
@@ -944,6 +960,7 @@ function WorldBuilder.PathFeatures()
 end
 
 -- Seznam všeho, co se má rozmístit. Cesty, vesnice, stánky, tábor i voda zůstávají volné.
+local RIM = 150 -- tak široké jsou hory po obvodu kraje, rostou na nich jen stromy
 function WorldBuilder.PlanProps(random)
 	local props = {}
 	local cells = {}
@@ -1071,31 +1088,22 @@ function WorldBuilder.PlanProps(random)
 	end
 
 	-- Obří kmeny, keře s plody: přesný počet na zónu, stejné druhy daleko od sebe.
-	local nodes = {}
-	local step = WorldMap.GridStep
-	for column = 0, WorldMap.Size / step do
-		for row = 0, WorldMap.Size / step do
-			local id = WorldMap.GridZone(column, row).Id
-			nodes[id] = nodes[id] or {}
-			table.insert(nodes[id], { WorldMap.MinX + column * step, WorldMap.MinZ + row * step })
-		end
-	end
 	for _, zone in ipairs(WorldMap.Zones) do
 		local wanted = table.clone(OLD_WOOD[zone.Id] or {})
 		for _, plant in ipairs(Spawning.Zones[zone.Id].Plants) do
 			table.insert(wanted, plant)
 		end
 		for _, plant in ipairs(wanted) do
-			local asset, count = plant[1], plant[2]
+			local asset, count = plant[1], math.ceil(plant[2] * MORE)
 			local info = WorldBuilder.Assets[asset]
 			local apart = math.sqrt(zone.Area / count) * 0.55
 			local placed = 0
-			for _ = 1, count * (info.Lies and 400 or 60) do
+			for _ = 1, count * (info.Lies and 400 or 80) do
 				if placed == count then
 					break
 				end
-				local node = nodes[zone.Id][random:NextInteger(1, #nodes[zone.Id])]
-				local x, z = node[1] + random:NextNumber(-step / 2, step / 2), node[2] + random:NextNumber(-step / 2, step / 2)
+				local half = zone.Half - RIM
+				local x, z = zone.CX + random:NextNumber(-half, half), zone.CZ + random:NextNumber(-half, half)
 				local height = WorldMap.Height(x, z)
 				local slope = math.max(math.abs(WorldMap.Height(x + 4, z) - height), math.abs(WorldMap.Height(x, z + 4) - height))
 				if height > WorldMap.WaterLevel + 2.5 and slope < 1.8 and not isLava(x, z) and isAllowed(info, x, z) and isClear(x, z, info.Radius * info.Scale[2]) and isFarFromSame(asset, x, z, apart) then
@@ -1133,28 +1141,32 @@ function WorldBuilder.PlanProps(random)
 		end
 	end
 
-	for _, layer in ipairs(LAYERS) do
-		tight = layer.Tight or 1
-		for gridX = WorldMap.MinX, WorldMap.MinX + WorldMap.Size, layer.Grid do
-			for gridZ = WorldMap.MinZ, WorldMap.MinZ + WorldMap.Size, layer.Grid do
-				local x = gridX + random:NextNumber(-layer.Jitter, layer.Jitter)
-				local z = gridZ + random:NextNumber(-layer.Jitter, layer.Jitter)
-				local roll, pick = random:NextNumber(), random:NextNumber()
-				local ground = WorldMap.Height(x, z)
-				if ground > WorldMap.WaterLevel + 2 and not isLava(x, z) then
-					local biome = WorldMap.ZoneAt(x, z).Id
-					local options = BIOMES[biome][layer.Name] or { Chance = 0 }
+	for _, zone in ipairs(WorldMap.Zones) do
+		local biome = zone.Id
+		for _, layer in ipairs(LAYERS) do
+			local options = BIOMES[biome][layer.Name]
+			if not options then
+				continue
+			end
+			tight = layer.Tight or 1
+			local half = zone.Half - (layer.Name == "Giant" and 40 or RIM)
+			for gridX = zone.CX - half, zone.CX + half, layer.Grid do
+				for gridZ = zone.CZ - half, zone.CZ + half, layer.Grid do
+					local x = gridX + random:NextNumber(-layer.Jitter, layer.Jitter)
+					local z = gridZ + random:NextNumber(-layer.Jitter, layer.Jitter)
+					local roll, pick = random:NextNumber(), random:NextNumber()
+					local chance = options.Chance
+					if layer.Grove and math.noise(x / 130, z / 130, 12.5) < -0.12 then
+						chance *= layer.Grove -- světlinky mezi houštinami
+					end
 					local asset = options[math.min(#options, math.floor(pick * #options) + 1)]
-					if asset and roll < options.Chance then
+					if asset and roll < chance and WorldMap.Height(x, z) > WorldMap.WaterLevel + 2 and not isLava(x, z) then
 						plant(asset, biome, x, z, pick)
 						-- Houština roste v trsech: ke každé rostlině ještě pár stejných vedle.
 						for _ = 2, random:NextInteger(1, layer.Clump or 1) do
 							local angle = random:NextNumber(0, math.pi * 2)
 							local reach = WorldBuilder.Assets[asset].Radius * random:NextNumber(1.6, 2.4)
-							local nearX, nearZ = x + math.cos(angle) * reach, z + math.sin(angle) * reach
-							if WorldMap.ZoneAt(nearX, nearZ).Id == biome then
-								plant(asset, biome, nearX, nearZ, pick)
-							end
+							plant(asset, biome, x + math.cos(angle) * reach, z + math.sin(angle) * reach, pick)
 						end
 					end
 				end
@@ -1585,14 +1597,29 @@ local function buildSignpost(models, parent, exit)
 	model.Parent = parent
 end
 
--- Brána u vstupu do zóny, hráč pod ní prochází.
-local function buildGate(models, parent, zone)
-	local x, z = WorldMap.Entrance(zone, -10)
+-- Tunel do sousedního kraje: otvor ve skále, před ním brána se jménem a levelem.
+local function buildTunnel(models, parent, portal)
+	local target = WorldMap.Zone(portal.To)
+	local yaw = CFrame.Angles(0, math.rad(portal.Yaw), 0)
+	local at = CFrame.new(portal.X, surface(portal.X, portal.Z, 8) - 0.6, portal.Z) * yaw * CFrame.new(0, 0, -5)
+	local mouth = create(models, portal.From == "Frost" and "IceMouth" or "CaveMouth", at, { Parent = parent, Scale = 1.25, Colors = table.clone(PALETTES[portal.From] or PALETTES.Forest) })
+	mouth.Name = "Tunnel" .. portal.Id
+	-- Uvnitř svítí barva kraje, do kterého tunel vede.
+	local glow = part(parent, { Name = "Glow", Shape = Enum.PartType.Ball, Size = Vector3.new(1.4, 1.4, 1.4), CFrame = at * CFrame.new(0, 9, 1), Color = target.Color:Lerp(rgb(255, 255, 255), 0.35), Material = M.Neon, CanCollide = false, CanQuery = false, CastShadow = false })
+	local light = Instance.new("PointLight")
+	light.Color, light.Range, light.Brightness, light.Parent = glow.Color, 34, 2.4, glow
+	for _, side in ipairs({ -1, 1 }) do
+		local spot = at * Vector3.new(side * 11, 0, 10)
+		local torch = create(models, "CaveTorch", CFrame.new(spot.X, surface(spot.X, spot.Z), spot.Z), { Parent = parent })
+		local flame = Instance.new("PointLight")
+		flame.Color, flame.Range, flame.Brightness, flame.Parent = rgb(255, 160, 80), 22, 1.4, torch.PrimaryPart
+	end
+	local x, z = portal.X + portal.Nx * 27, portal.Z + portal.Nz * 27
 	local position = Vector3.new(x, surface(x, z), z)
-	local at = CFrame.lookAt(position, position + Vector3.new(zone.DirX, 0, zone.DirZ))
-	local model = create(models, "ZoneGate", at, { Parent = parent, Colors = { ["#3fa0a0"] = zone.Color } })
-	paintText(model, at * CFrame.new(0, 11.4, 0), Vector3.new(11.6, 2.8, 0), { zone.Name, "Level " .. zone.Level })
-	model.Text.Size = Vector3.new(11.6, 2.8, 0.6)
+	local front = CFrame.lookAt(position, position - Vector3.new(portal.Nx, 0, portal.Nz))
+	local gate = create(models, "ZoneGate", front, { Parent = parent, Colors = { ["#3fa0a0"] = target.Color } })
+	paintText(gate, front * CFrame.new(0, 11.4, 0), Vector3.new(11.6, 2.8, 0), { target.Name, "Level " .. target.Level })
+	gate.Text.Size = Vector3.new(11.6, 2.8, 0.6)
 end
 
 -- Zadavatel úkolů v biomu, s lucernou a nástěnkou.
@@ -2746,19 +2773,21 @@ local function buildCanopy(models, parent)
 end
 
 
--- Neviditelné stěny daleko na moři, za kterými končí terén.
+-- Neviditelné stěny kolem každého kraje, za kterými končí terén.
 local function buildEdge(parent)
-	local half = WorldMap.Size / 2 - 24
-	for _, side in ipairs({ { half, 0 }, { -half, 0 }, { 0, half }, { 0, -half } }) do
-		local along = side[1] == 0
-		part(parent, {
-			Name = "Edge",
-			Size = Vector3.new(along and half * 2 or 4, 700, along and 4 or half * 2),
-			CFrame = CFrame.new(WorldMap.CenterX + side[1], 200, WorldMap.CenterZ + side[2]),
-			Transparency = 1,
-			CanQuery = false,
-			CastShadow = false,
-		})
+	for _, zone in ipairs(WorldMap.Zones) do
+		local half = zone.Half - 24
+		for _, side in ipairs({ { half, 0 }, { -half, 0 }, { 0, half }, { 0, -half } }) do
+			local along = side[1] == 0
+			part(parent, {
+				Name = "Edge",
+				Size = Vector3.new(along and half * 2 or 4, 1100, along and 4 or half * 2),
+				CFrame = CFrame.new(zone.CX + side[1], 300, zone.CZ + side[2]),
+				Transparency = 1,
+				CanQuery = false,
+				CastShadow = false,
+			})
+		end
 	end
 end
 
@@ -2769,7 +2798,7 @@ local function terrainGround(terrain)
 	params.FilterDescendantsInstances = { terrain }
 	params.IgnoreWater = true
 	return function(x, z)
-		local hit = workspace:Raycast(Vector3.new(x, 420, z), Vector3.new(0, -600, 0), params)
+		local hit = workspace:Raycast(Vector3.new(x, 700, z), Vector3.new(0, -900, 0), params)
 		if hit then
 			return hit.Position, hit.Normal
 		end
@@ -2881,10 +2910,8 @@ function WorldBuilder.BuildPlaces(models)
 	for _, bridge in ipairs(WorldMap.Bridges) do
 		buildBridge(models, places, bridge)
 	end
-	for _, zone in ipairs(WorldMap.Zones) do
-		if zone.Distance > 0 then
-			buildGate(models, places, zone)
-		end
+	for _, portal in ipairs(WorldMap.Portals) do
+		buildTunnel(models, places, portal)
 	end
 	buildCottage(places)
 	buildCanopy(models, places)
@@ -2935,6 +2962,11 @@ function WorldBuilder.Changes(old, stamp, now)
 	for key, hash in pairs(stamp.Terrain) do
 		if old.Terrain[key] ~= hash then
 			wanted[key] = true
+		end
+	end
+	for key in pairs(old.Terrain) do
+		if stamp.Terrain[key] == nil then
+			return { Terrain = "all", Scenery = true } -- mapa má jiný půdorys, starý terén by zůstal stát
 		end
 	end
 	local flattened = old.Flattened or {}
