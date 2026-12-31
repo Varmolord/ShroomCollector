@@ -8,6 +8,9 @@ local M = Enum.Material
 -- Zones = kde to roste nebo leží (zóny i jeskyně) a jak často.
 Materials.List = {
 	Stone = { Name = "Stone", Job = "Mining", Level = 1, XP = 6, Value = 6, Hits = 5, Color = rgb(150, 148, 150), Rock = true, Zones = { Forest = 5, Frost = 3, Canyon = 4, Beach = 3, Grove = 2, Swamp = 3, Blossom = 2, Kingdom = 3, Volcano = 3, Starfall = 2, WebCave = 3, FrostCave = 3 } },
+	Pebble = { Name = "Pebble", Job = "Mining", Level = 1, XP = 2, Value = 3, Hits = 1, Color = rgb(168, 172, 174), Rock = true, Hand = true },
+	IceShard = { Name = "Ice shard", Job = "Mining", Level = 3, XP = 10, Value = 14, Hits = 5, Color = rgb(170, 220, 248), Glow = true, Rock = true },
+	CrystalShard = { Name = "Crystal shard", Job = "Mining", Level = 11, XP = 26, Value = 55, Hits = 10, Color = rgb(196, 120, 232), Glow = true, Rock = true },
 	Copper = { Name = "Copper ore", Job = "Mining", Level = 1, XP = 9, Value = 14, Hits = 6, Color = rgb(222, 128, 72), Rock = true, Zones = { Forest = 2, Frost = 2, WebCave = 5 } },
 	Coal = { Name = "Coal", Job = "Mining", Level = 4, XP = 13, Value = 20, Hits = 7, Color = rgb(52, 50, 56), Rock = true, Zones = { Frost = 1, Canyon = 2, Volcano = 2, WebCave = 3, FrostCave = 3 } },
 	Iron = { Name = "Iron ore", Job = "Mining", Level = 8, XP = 20, Value = 38, Hits = 10, Color = rgb(186, 160, 150), Rock = true, Zones = { Canyon = 2, Beach = 1, WebCave = 2, FrostCave = 4 } },
@@ -17,12 +20,29 @@ Materials.List = {
 
 	Branch = { Name = "Branch", Job = "Woodcutting", Level = 1, XP = 2, Value = 4, Color = rgb(140, 98, 62) },
 	OakLog = { Name = "Oak log", Job = "Woodcutting", Level = 1, XP = 9, Value = 12, Hits = 8, Color = rgb(150, 106, 66) },
+	BeechLog = { Name = "Beech log", Job = "Woodcutting", Level = 2, XP = 11, Value = 16, Hits = 9, Color = rgb(206, 178, 142) },
+	AcaciaLog = { Name = "Acacia log", Job = "Woodcutting", Level = 6, XP = 17, Value = 29, Hits = 11, Color = rgb(206, 122, 62) },
+	GlowLog = { Name = "Glowwood log", Job = "Woodcutting", Level = 11, XP = 26, Value = 52, Hits = 13, Color = rgb(134, 104, 190), Glow = true },
+	StarLog = { Name = "Starwood log", Job = "Woodcutting", Level = 30, XP = 84, Value = 280, Hits = 22, Color = rgb(96, 88, 176), Glow = true },
 	PineLog = { Name = "Pine log", Job = "Woodcutting", Level = 4, XP = 14, Value = 22, Hits = 10, Color = rgb(178, 128, 82) },
+	KapokLog = { Name = "Kapok log", Job = "Woodcutting", Level = 5, XP = 15, Value = 25, Hits = 11, Color = rgb(196, 190, 176) },
+	FigLog = { Name = "Fig log", Job = "Woodcutting", Level = 3, XP = 13, Value = 20, Hits = 10, Color = rgb(168, 124, 98) },
+	MahoganyLog = { Name = "Mahogany log", Job = "Woodcutting", Level = 9, XP = 23, Value = 44, Hits = 14, Color = rgb(150, 62, 44) },
 	PalmLog = { Name = "Palm log", Job = "Woodcutting", Level = 8, XP = 20, Value = 36, Hits = 12, Color = rgb(196, 160, 110) },
 	SwampLog = { Name = "Mossy log", Job = "Woodcutting", Level = 14, XP = 32, Value = 70, Hits = 15, Color = rgb(108, 112, 74) },
 	CherryLog = { Name = "Cherry log", Job = "Woodcutting", Level = 19, XP = 46, Value = 120, Hits = 17, Color = rgb(196, 108, 100) },
 	CharredLog = { Name = "Charred log", Job = "Woodcutting", Level = 24, XP = 62, Value = 180, Hits = 20, Color = rgb(82, 72, 70) },
 
+	DaisyFlower = { Name = "Daisy", Job = "Herbalism", Level = 1, XP = 4, Value = 5, Color = rgb(255, 250, 240), Core = rgb(255, 204, 64), Herb = "Flower" },
+	TulipFlower = { Name = "Tulip", Job = "Herbalism", Level = 1, XP = 5, Value = 6, Color = rgb(232, 90, 110), Core = rgb(196, 60, 84), Herb = "Flower" },
+	Bluebell = { Name = "Bluebell", Job = "Herbalism", Level = 1, XP = 5, Value = 7, Color = rgb(120, 130, 226), Herb = "Spike" },
+	Heliconia = { Name = "Heliconia", Job = "Herbalism", Level = 2, XP = 9, Value = 12, Color = rgb(232, 53, 60), Core = rgb(255, 198, 46), Herb = "Spike" },
+	WildOrchid = { Name = "Wild orchid", Job = "Herbalism", Level = 4, XP = 13, Value = 19, Color = rgb(200, 106, 216), Core = rgb(255, 224, 138), Herb = "Flower" },
+	Bromeliad = { Name = "Bromeliad", Job = "Herbalism", Level = 1, XP = 7, Value = 9, Color = rgb(232, 69, 60), Herb = "Leaf" },
+	PitcherPlant = { Name = "Pitcher plant", Job = "Herbalism", Level = 5, XP = 16, Value = 26, Color = rgb(168, 200, 74), Core = rgb(200, 73, 58), Herb = "Leaf" },
+	TitanBloom = { Name = "Titan bloom", Job = "Herbalism", Level = 8, XP = 26, Value = 60, Color = rgb(194, 58, 52), Core = rgb(255, 207, 106), Herb = "Flower" },
+	WaterLily = { Name = "Water lily", Job = "Herbalism", Level = 2, XP = 9, Value = 13, Color = rgb(255, 214, 230), Core = rgb(255, 214, 90), Herb = "Flower" },
+	GlowBlossom = { Name = "Glow blossom", Job = "Herbalism", Level = 10, XP = 22, Value = 38, Color = rgb(143, 240, 224), Core = rgb(255, 255, 255), Glow = true, Herb = "Flower" },
 	Chamomile = { Name = "Chamomile", Job = "Herbalism", Level = 1, XP = 9, Value = 10, Color = rgb(255, 246, 220), Core = rgb(255, 204, 64), Herb = "Flower", Zones = { Forest = 4, Kingdom = 2 } },
 	Nettle = { Name = "Stinging nettle", Job = "Herbalism", Level = 3, XP = 12, Value = 16, Color = rgb(92, 158, 70), Herb = "Leaf", Zones = { Forest = 3, Swamp = 1 } },
 	FrostMint = { Name = "Frost mint", Job = "Herbalism", Level = 6, XP = 17, Value = 28, Color = rgb(160, 232, 222), Herb = "Leaf", Zones = { Frost = 4 } },
@@ -35,18 +55,50 @@ Materials.List = {
 	Stardrop = { Name = "Stardrop", Job = "Herbalism", Level = 37, XP = 100, Value = 420, Color = rgb(160, 190, 255), Glow = true, Herb = "Spike", Zones = { Starfall = 4 } },
 }
 Materials.Order = {
-	"Stone", "Copper", "Coal", "Iron", "Silver", "Gold", "Moonstone",
-	"Branch", "OakLog", "PineLog", "PalmLog", "SwampLog", "CherryLog", "CharredLog",
-	"Chamomile", "Nettle", "FrostMint", "DesertSage", "SeaHolly", "MoonOrchid", "BogMyrtle", "SilkPeony", "FireLily", "Stardrop",
+	"Pebble", "Stone", "IceShard", "CrystalShard", "Copper", "Coal", "Iron", "Silver", "Gold", "Moonstone",
+	"Branch", "OakLog", "BeechLog", "FigLog", "PineLog", "KapokLog", "MahoganyLog", "AcaciaLog", "PalmLog", "GlowLog", "SwampLog", "CherryLog", "CharredLog", "StarLog",
+	"DaisyFlower", "TulipFlower", "Bluebell", "Bromeliad", "Heliconia", "WaterLily", "WildOrchid", "PitcherPlant", "TitanBloom", "GlowBlossom", "Chamomile", "Nettle", "FrostMint", "DesertSage", "SeaHolly", "MoonOrchid", "BogMyrtle", "SilkPeony", "FireLily", "Stardrop",
 }
 
--- Jaké dřevo je z kterého stromu. Obři se nekácejí.
+-- Co se dá v krajině zpracovat: který strom dává jaké dřevo, který kámen se těží a kterou květinu jde utrhnout.
+-- Všechno z těchto seznamů označí stavitel světa a obsluhuje GatherService.
 Materials.Trees = {
-	Oak = "OakLog", Beech = "OakLog", Linden = "OakLog", BirchA = "OakLog", BirchB = "OakLog", Acacia = "OakLog", Walnut = "OakLog",
-	Spruce = "PineLog", SpruceSnow = "PineLog", Fir = "PineLog", FirSnow = "PineLog", Pine = "PineLog", PineSnow = "PineLog", Larch = "PineLog",
-	PalmA = "PalmLog", PalmB = "PalmLog", Willow = "SwampLog", Cypress = "SwampLog", Cherry = "CherryLog", DeadTree = "CharredLog", DryTree = "CharredLog",
+	GiantOakA = "OakLog", GiantOakB = "OakLog", GiantOakHollow = "OakLog", GiantBeechA = "BeechLog", GiantBeechB = "BeechLog",
+	GiantSpruceA = "PineLog", GiantSpruceB = "PineLog", GiantSpruceSnow = "PineLog", GiantAcacia = "AcaciaLog", GiantPalmA = "PalmLog", GiantPalmB = "PalmLog",
+	GiantKapokA = "KapokLog", GiantKapokB = "KapokLog", GiantFigA = "FigLog", GiantFigB = "FigLog", GiantTwin = "MahoganyLog",
+	GiantCypress = "SwampLog", GiantCherry = "CherryLog", GiantDead = "CharredLog",
 }
+-- Spadlé kmeny a pařezy: dřeva je málo a někdo v nich může bydlet.
+Materials.Fallen = { Log = true, Uprooted = true, Stump = true, MossLogA = true, MossLogB = true, HollowLogA = true, HollowLogB = true, FallenGiant = true, OldStump = true, Roots = true, BrokenTreeA = true, BrokenTreeB = true, SplitLog = true, LogPile = true }
+local ZONE_WOOD = { Forest = "OakLog", Frost = "PineLog", Canyon = "AcaciaLog", Beach = "PalmLog", Grove = "GlowLog", Swamp = "SwampLog", Blossom = "CherryLog", Kingdom = "BeechLog", Volcano = "CharredLog", Starfall = "StarLog" }
+-- V některých krajích rostou zvláštní stromy ze zvláštního dřeva.
+function Materials.Wood(asset, zone)
+	if Materials.Fallen[asset] then
+		return ZONE_WOOD[zone]
+	end
+	return Materials.Trees[asset] and ((zone == "Grove" or zone == "Starfall") and ZONE_WOOD[zone] or Materials.Trees[asset]) or nil
+end
+Materials.Nature = {
+	RockA = "Stone", RockB = "Stone", MossRockA = "Stone", MossRockB = "Stone", Spire = "Stone", Crystal = "CrystalShard", GiantCrystal = "CrystalShard", IceSpikes = "IceShard",
+	BoulderA = "Stone", BoulderB = "Stone", RockArch = "Stone", RockTower = "Stone", BalancedRock = "Stone", SmallStones = "Pebble",
+	Bromeliad = "Bromeliad", Heliconia = "Heliconia", WildOrchid = "WildOrchid", Pitcher = "PitcherPlant", TitanBloom = "TitanBloom",
+	Daisies = "DaisyFlower", Tulips = "TulipFlower", Bells = "Bluebell", GlowBloom = "GlowBlossom", Lily = "WaterLily",
+}
+Materials.TreeFruit = { GiantOakA = "Acorn", GiantOakB = "Acorn", GiantOakHollow = "Acorn", GiantPalmA = "PalmNut", GiantPalmB = "PalmNut" } -- co spadne spolu se stromem
+Materials.Endless = { RockArch = true, RockTower = true, BalancedRock = true } -- skalní úkazy: dá se v nich těžit pořád dokola a nezmizí
+Materials.OreChance = 0.22 -- jak často je v obyčejném kameni i ruda
+Materials.Regrow = { Rock = 12 * 60, Herb = 6 * 60, Fallen = 15 * 60 }
+Materials.Bugs = { Chance = 0.35, Count = { 2, 4 } } -- mravenci z rozsekaného kmene
 Materials.TreeRegrow = 20 * 60
+
+-- Místo na kmeni (nebo střed kamene), které je k hráči nejblíž. along = polovina délky ležícího kmene, jinak nil.
+function Materials.Closest(base, along, at)
+	if not along then
+		return base
+	end
+	local t = ((at.X - base.X) * along.X + (at.Z - base.Z) * along.Z) / math.max(0.01, along.X ^ 2 + along.Z ^ 2)
+	return base + along * math.clamp(t, -1, 1)
+end
 
 -- Co leží nebo roste v zóně (nebo jeskyni): { { id, váha } }.
 function Materials.In(place)
@@ -177,11 +229,12 @@ function Materials.Stump(id, at, radius, parent)
 	local model = Instance.new("Model")
 	model.Name = "Stump"
 	local up = CFrame.Angles(0, 0, math.pi / 2)
-	local trunk = add(model, ROUND, v(2.2, radius * 2, radius * 2), at * CFrame.new(0, 0.4, 0) * up, color:Lerp(rgb(40, 28, 22), 0.35), M.Wood)
+	local extra = radius > 3 and radius * 0.35 or 0 -- po obrovi zůstane i vysoký pařez
+	local trunk = add(model, ROUND, v(2.2 + extra * 2, radius * 2, radius * 2), at * CFrame.new(0, 0.4, 0) * up, color:Lerp(rgb(40, 28, 22), 0.35), M.Wood)
 	trunk.CanCollide = true
-	add(model, ROUND, v(0.12, radius * 1.8, radius * 1.8), at * CFrame.new(0, 1.52, 0) * up, color:Lerp(rgb(255, 236, 200), 0.45), M.Wood)
-	add(model, ROUND, v(0.14, radius * 1.1, radius * 1.1), at * CFrame.new(0, 1.53, 0) * up, color, M.Wood)
-	add(model, ROUND, v(0.16, radius * 0.5, radius * 0.5), at * CFrame.new(0, 1.54, 0) * up, color:Lerp(rgb(255, 236, 200), 0.3), M.Wood)
+	add(model, ROUND, v(0.12, radius * 1.8, radius * 1.8), at * CFrame.new(0, 1.52 + extra, 0) * up, color:Lerp(rgb(255, 236, 200), 0.45), M.Wood)
+	add(model, ROUND, v(0.14, radius * 1.1, radius * 1.1), at * CFrame.new(0, 1.53 + extra, 0) * up, color, M.Wood)
+	add(model, ROUND, v(0.16, radius * 0.5, radius * 0.5), at * CFrame.new(0, 1.54 + extra, 0) * up, color:Lerp(rgb(255, 236, 200), 0.3), M.Wood)
 	for index = 1, 4 do
 		add(model, BLOCK, v(0.6, 0.7, radius * 1.3), at * CFrame.Angles(0, index * 1.7, 0) * CFrame.new(0, 0.1, radius * 0.9) * CFrame.Angles(0.35, 0, 0), color:Lerp(rgb(40, 28, 22), 0.4), M.Wood)
 	end

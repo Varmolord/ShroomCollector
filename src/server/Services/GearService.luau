@@ -9,6 +9,7 @@ local Climate = require(Modules:WaitForChild("Climate"))
 local DayCycle = require(Modules:WaitForChild("DayCycle"))
 local Gear = require(Modules:WaitForChild("Gear"))
 local Pets = require(Modules:WaitForChild("Pets"))
+local Supplies = require(Modules:WaitForChild("Supplies"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
@@ -135,10 +136,32 @@ function GearService.SetOutfit(player, id)
 	return true
 end
 
-function GearService.Buy(player, id)
+local function isAtNettie(player)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local nettie = WorldMap.Nettie
-	if not root or (root.Position.X - nettie.X) ^ 2 + (root.Position.Z - nettie.Z) ^ 2 > TALK_DISTANCE ^ 2 then
+	return root ~= nil and (root.Position.X - nettie.X) ^ 2 + (root.Position.Z - nettie.Z) ^ 2 <= TALK_DISTANCE ^ 2
+end
+
+-- Skleničky na med se prodávají po třech.
+GearService.JarPack = 3
+function GearService.BuyJars(player)
+	local data = PlayerData.Get(player)
+	local cost = Supplies.List.Jar.Cost * GearService.JarPack
+	if not data or not isAtNettie(player) then
+		return false
+	elseif data.Coins < cost then
+		Economy.Popup(player, "Not enough coins", "warn")
+		return false
+	elseif Economy.AddSupply(player, "Jar", GearService.JarPack) == 0 then
+		return false
+	end
+	data.Coins -= cost
+	Economy.MarkDirty(player)
+	return true
+end
+
+function GearService.Buy(player, id)
+	if not isAtNettie(player) then
 		return false
 	end
 	return Economy.BuyGear(player, id)

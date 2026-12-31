@@ -20,7 +20,7 @@ QuestGivers.List = {
 			{ Kind = "Collect", Target = "Cactus", Goal = 12, Level = 0, Text = "Howdy, partner. Name's Dusty. I need Cactus shrooms, and I ain't fond of spikes." },
 			{ Kind = "Collect", Target = "PricklyPear", Goal = 8, Level = 0, Text = "Prickly pears make the finest juice this side of the mesa. Mind your fingers." },
 			{ Kind = "Collect", Target = "Dune", Goal = 18, Level = 1, Text = "Sand's been creepin' into town. Dune shrooms soak it right up." },
-			{ Kind = "Collect", Target = "Fig", Goal = 10, Level = 1, Text = "Shake them fig trees till your arms hurt. Then bring me what falls." },
+			{ Kind = "Collect", Target = "Fig", Goal = 10, Level = 1, Text = "Them figs grow on the big bushes. Pick me a good handful." },
 			{ Kind = "Collect", Target = "Fossil", Goal = 8, Level = 3, Text = "Found a big old bone once. Turned out to be a mushroom. I want more of those." },
 		},
 		Jobs = { "Sun's high, work's waiting. You in?", "Got a job for a pair of steady hands." },

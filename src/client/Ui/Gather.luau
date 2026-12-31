@@ -22,30 +22,65 @@ local Gather = {}
 local New = Theme.New
 local v = Vector3.new
 local EVERY = 0.72
-local REACH = { Tree = 9.5, Rock = 9, Herb = 8, Page = 9 }
-local FALL_SECONDS, LIE_SECONDS = 1.6, 1.4
+local REACH = { Tree = 8, Fallen = 7, Rock = 9, Herb = 8, Page = 9 }
+local FALL_SECONDS, LIE_SECONDS = 3, 1.6 -- stromy jsou obří, padají pomalu
 
-local spots = {} -- [model] = { Position, Kind, Item }
+local CELL = 48
+local spots = {} -- [čtverec mapy] = { [model] = { Position, Kind, Item, Wide, Along } }. V lese jsou jich tisíce, hledá se jen kolem hráče.
 local falling = {}
 local shaken = {} -- [model stromu] = { Start, Parts }
 
-local function watch(model, tree)
-	local position = model:GetAttribute(tree and "Base" or "Spot")
+local function cellKey(x, z)
+	return math.floor(x / CELL) * 10000 + math.floor(z / CELL)
+end
+
+local function watch(model, isNature)
+	local position = model:GetAttribute(isNature and "Base" or "Spot")
 	if position then
-		spots[model] = { Position = position, Kind = tree and "Tree" or model:GetAttribute("Kind"), Item = model:GetAttribute(tree and "Wood" or "Item"), Wide = tree and (model:GetAttribute("Thick") or 1) or 0 }
+		local info = { Position = position, Kind = model:GetAttribute("Kind"), Item = model:GetAttribute("Item"), Wide = isNature and model:GetAttribute("Girth") or 0, Along = model:GetAttribute("Along") }
+		local key = cellKey(position.X, position.Z)
+		spots[key] = spots[key] or {}
+		spots[key][model] = info
 	end
 end
 
--- Co je hráči nejblíž. at = kde stojí. Vrací model a jeho údaje.
+local function forget(model, isNature)
+	local position = model:GetAttribute(isNature and "Base" or "Spot")
+	local cell = position and spots[cellKey(position.X, position.Z)]
+	if cell then
+		cell[model] = nil
+	end
+end
+
+-- Co je hráči nejblíž. at = kde stojí. Vrací model, jeho údaje a místo, na které hráč dosáhne.
 function Gather.Nearest(at, list)
-	local best, bestInfo, bestDistance = nil, nil, math.huge
+	local best, bestInfo, bestSpot, bestDistance = nil, nil, nil, math.huge
 	for model, info in pairs(list) do
-		local distance = math.sqrt((info.Position.X - at.X) ^ 2 + (info.Position.Z - at.Z) ^ 2)
-		if distance < REACH[info.Kind] + info.Wide * 1.5 and distance < bestDistance and math.abs(info.Position.Y - at.Y) < 12 and not model:GetAttribute("Felled") then
-			best, bestInfo, bestDistance = model, info, distance
+		local spot = Materials.Closest(info.Position, info.Along, at)
+		local distance = math.sqrt((spot.X - at.X) ^ 2 + (spot.Z - at.Z) ^ 2) - info.Wide
+		if distance < REACH[info.Kind] and distance < bestDistance and math.abs(spot.Y - at.Y) < 12 and not model:GetAttribute("Felled") then
+			best, bestInfo, bestSpot, bestDistance = model, info, spot, distance
 		end
 	end
-	return best, bestInfo
+	return best, bestInfo, bestSpot
+end
+
+-- Totéž ze všeho kolem hráče.
+function Gather.Around(at)
+	local best, bestInfo, bestSpot, bestDistance = nil, nil, nil, math.huge
+	for dx = -1, 1 do
+		for dz = -1, 1 do
+			local cell = spots[cellKey(at.X + dx * CELL, at.Z + dz * CELL)]
+			if cell then
+				local model, info, spot = Gather.Nearest(at, cell)
+				local distance = model and math.sqrt((spot.X - at.X) ^ 2 + (spot.Z - at.Z) ^ 2) - info.Wide or math.huge
+				if distance < bestDistance then
+					best, bestInfo, bestSpot, bestDistance = model, info, spot, distance
+				end
+			end
+		end
+	end
+	return best, bestInfo, bestSpot
 end
 
 -- Text nápovědy a jestli na to hráč stačí.
@@ -59,10 +94,12 @@ function Gather.Describe(state, info)
 		return item.Name, item.Job .. " level " .. item.Level, false
 	end
 	local tool = Professions.Get(item.Job).Tool
-	if tool and not Equipment.Worn(state, tool) then
+	if item.Hand then
+		return item.Name, "Pick up", true
+	elseif tool and not Equipment.Worn(state, tool) then
 		return item.Name, "You need " .. (tool == "Axe" and "an axe" or "a pickaxe"), false
 	end
-	return item.Name, info.Kind == "Tree" and "Chop" or info.Kind == "Rock" and "Mine" or "Pick", true
+	return item.Name, (info.Kind == "Tree" or info.Kind == "Fallen") and "Chop" or info.Kind == "Rock" and "Mine" or "Pick", true
 end
 
 ---------------------------------------------------------------- co je vidět
@@ -118,7 +155,7 @@ end
 
 function Gather.Fall(info)
 	local model = info.Model
-	if not model or not model.Parent or (info.Base - workspace.CurrentCamera.CFrame.Position).Magnitude > 320 then
+	if not model or not model.Parent or (info.Base - workspace.CurrentCamera.CFrame.Position).Magnitude > 500 then
 		return
 	end
 	-- Padá kopie, skutečný strom už server schoval.
@@ -172,18 +209,19 @@ function Gather.Create(gui, isBusy)
 
 	-- Jeden krok kontroly: co je poblíž a jestli hráč drží tlačítko.
 	function self.Tick(at, now)
-		local model, info = nil, nil
+		local model, info, spot = nil, nil, nil
 		if at and self.State and not isBusy() then
-			model, info = Gather.Nearest(at, spots)
+			model, info, spot = Gather.Around(at)
 		end
 		plate.Enabled = model ~= nil
-		if model ~= target then
-			target = model
-			if model then
-				anchor.Parent = workspace.Terrain
-				anchor.WorldPosition = info.Position + v(0, info.Kind == "Tree" and 5.5 or info.Kind == "Rock" and 4.4 or 3.8, 0)
-			end
+		if model and (model ~= target or info.Along) then
+			anchor.Parent = workspace.Terrain
+			-- Nápověda visí na kraji věci, který je k hráči blíž.
+			local side = v(at.X - spot.X, 0, at.Z - spot.Z)
+			local edge = side.Magnitude > 0.1 and side.Unit * math.min(side.Magnitude * 0.8, info.Wide) or Vector3.zero
+			anchor.WorldPosition = spot + edge + v(0, (info.Kind == "Tree" or info.Kind == "Fallen") and 5.5 or info.Kind == "Rock" and 4.4 or 3.8, 0)
 		end
+		target = model
 		if not model then
 			return
 		end
@@ -212,16 +250,16 @@ function Gather.Create(gui, isBusy)
 end
 
 function Gather.Start(self)
-	for _, tag in ipairs({ "WoodTree", "GatherNode" }) do
-		local tree = tag == "WoodTree"
+	for _, tag in ipairs({ "Nature", "GatherNode" }) do
+		local isNature = tag == "Nature"
 		CollectionService:GetInstanceAddedSignal(tag):Connect(function(model)
-			watch(model, tree)
+			watch(model, isNature)
 		end)
 		CollectionService:GetInstanceRemovedSignal(tag):Connect(function(model)
-			spots[model] = nil
+			forget(model, isNature)
 		end)
 		for _, model in ipairs(CollectionService:GetTagged(tag)) do
-			watch(model, tree)
+			watch(model, isNature)
 		end
 	end
 	local nextLook = 0
@@ -254,9 +292,9 @@ function Gather.Start(self)
 			end
 			if t > FALL_SECONDS and not tree.Landed then
 				tree.Landed = true
-				Sounds.At("BossSlam", tree.Base.Position + tree.Way * 8, 0.9, 0.8)
-				for step = 1, 4 do
-					Chests.Burst(tree.Base.Position + tree.Way * step * 5 + v(0, 1, 0), { Color3.fromRGB(150, 116, 80), Color3.fromRGB(120, 170, 90) }, 7, 8)
+				Sounds.At("BossSlam", tree.Base.Position + tree.Way * 20, 0.75)
+				for step = 1, 7 do
+					Chests.Burst(tree.Base.Position + tree.Way * step * 11 + v(0, 1, 0), { Color3.fromRGB(150, 116, 80), Color3.fromRGB(120, 170, 90) }, 7, 8)
 				end
 			end
 			if gone >= 1 then

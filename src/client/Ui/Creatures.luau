@@ -149,6 +149,11 @@ local function add(body)
 		return
 	end
 	local model = createModel(data.Model or body.Name, Vector3.new(2, 3, 3), Color3.fromRGB(196, 98, 45))
+	for _, item in ipairs(data.Tint and model:GetDescendants() or {}) do
+		if item:IsA("BasePart") then
+			item.Color = item.Color:Lerp(data.Tint, 0.45)
+		end
+	end
 	if data.Scale and model.PrimaryPart then
 		model:ScaleTo(data.Scale)
 	end

@@ -40,7 +40,6 @@ Items.Goods = {
 	Plum = {
 		Name = "Plum",
 		Source = "Plum trees",
-		Tree = "Plum tree",
 		Level = 1,
 		Rarity = "Tree fruit",
 		RarityColor = Color3.fromRGB(98, 58, 142),
@@ -55,7 +54,6 @@ Items.Goods = {
 	Apple = {
 		Name = "Apple",
 		Source = "Apple trees",
-		Tree = "Apple tree",
 		Level = 1,
 		Rarity = "Tree fruit",
 		RarityColor = Color3.fromRGB(168, 40, 38),
@@ -70,7 +68,6 @@ Items.Goods = {
 	Pear = {
 		Name = "Pear",
 		Source = "Pear trees",
-		Tree = "Pear tree",
 		Level = 1,
 		Rarity = "Tree fruit",
 		RarityColor = Color3.fromRGB(120, 124, 30),
@@ -85,7 +82,6 @@ Items.Goods = {
 	Walnut = {
 		Name = "Walnut",
 		Source = "Walnut trees",
-		Tree = "Walnut tree",
 		Level = 1,
 		Rarity = "Tree fruit",
 		RarityColor = Color3.fromRGB(128, 86, 50),
@@ -100,7 +96,6 @@ Items.Goods = {
 	Cherry = {
 		Name = "Cherries",
 		Source = "Cherry trees",
-		Tree = "Cherry tree",
 		Level = 1,
 		Rarity = "Tree fruit",
 		RarityColor = Color3.fromRGB(176, 24, 50),
@@ -182,26 +177,26 @@ local MORE = {
 	{ "Grapes", "Grapes", "Royal vineyards", false, 24, 340, 640, 110, 160, Color3.fromRGB(122, 63, 168) },
 	{ "Emberberry", "Emberberries", "Ember bushes", false, 28, 420, 800, 140, 200, Color3.fromRGB(255, 138, 42) },
 	{ "Starberry", "Starberries", "Starberry bushes", false, 33, 700, 1300, 230, 320, Color3.fromRGB(255, 232, 138) },
-	{ "BeeHoney", "Honey", "Bee hives", false, 1, 60, 120, 14, 22, Color3.fromRGB(255, 181, 46) },
-	{ "Chestnut", "Chestnut", "Chestnut trees", "Chestnut tree", 1, 20, 38, 5, 9, Color3.fromRGB(122, 66, 36) },
-	{ "SnowPear", "Snow pear", "Snow pear trees", "Snow pear tree", 3, 36, 70, 11, 18, Color3.fromRGB(214, 236, 246) },
-	{ "Fig", "Fig", "Fig trees", "Fig tree", 6, 70, 140, 22, 34, Color3.fromRGB(108, 60, 110) },
-	{ "Lemon", "Lemon", "Lemon trees", "Lemon tree", 6, 60, 120, 20, 32, Color3.fromRGB(250, 214, 50) },
-	{ "PalmNut", "Coconut", "Coconut palms", "Coconut palm", 8, 95, 180, 28, 42, Color3.fromRGB(122, 79, 48) },
-	{ "Mango", "Mango", "Mango trees", "Mango tree", 8, 100, 190, 30, 44, Color3.fromRGB(255, 160, 60) },
-	{ "Orange", "Orange", "Orange trees", "Orange tree", 10, 130, 250, 38, 56, Color3.fromRGB(255, 140, 30) },
-	{ "Pawpaw", "Pawpaw", "Pawpaw trees", "Pawpaw tree", 15, 180, 340, 56, 82, Color3.fromRGB(168, 190, 70) },
-	{ "Peach", "Peach", "Peach trees", "Peach tree", 20, 300, 560, 94, 136, Color3.fromRGB(255, 176, 130) },
-	{ "Pomegranate", "Pomegranate", "Pomegranate trees", "Pomegranate tree", 24, 380, 720, 118, 170, Color3.fromRGB(204, 46, 66) },
-	{ "Dragonfruit", "Dragonfruit", "Dragonfruit trees", "Dragonfruit tree", 28, 500, 950, 150, 215, Color3.fromRGB(236, 50, 130) },
-	{ "Starfruit", "Starfruit", "Starfruit trees", "Starfruit tree", 33, 850, 1600, 250, 345, Color3.fromRGB(250, 220, 90) },
+	{ "BeeHoney", "Honey", "Hives in giant trees", false, 1, 60, 120, 14, 22, Color3.fromRGB(255, 181, 46) },
+	{ "Stinger", "Bee stinger", "Angry bees", false, 1, 14, 26, 4, 7, Color3.fromRGB(70, 58, 54) },
+	{ "Chestnut", "Chestnut", "Chestnut bushes", "Chestnut tree", 1, 20, 38, 5, 9, Color3.fromRGB(122, 66, 36) },
+	{ "SnowPear", "Snow pear", "Snow pear bushes", "Snow pear tree", 3, 36, 70, 11, 18, Color3.fromRGB(214, 236, 246) },
+	{ "Fig", "Fig", "Fig bushes", "Fig tree", 6, 70, 140, 22, 34, Color3.fromRGB(108, 60, 110) },
+	{ "Lemon", "Lemon", "Lemon bushes", "Lemon tree", 6, 60, 120, 20, 32, Color3.fromRGB(250, 214, 50) },
+	{ "PalmNut", "Coconut", "Giant palms", "Coconut palm", 8, 95, 180, 28, 42, Color3.fromRGB(122, 79, 48) },
+	{ "Mango", "Mango", "Mango bushes", "Mango tree", 8, 100, 190, 30, 44, Color3.fromRGB(255, 160, 60) },
+	{ "Orange", "Orange", "Orange bushes", "Orange tree", 10, 130, 250, 38, 56, Color3.fromRGB(255, 140, 30) },
+	{ "Pawpaw", "Pawpaw", "Pawpaw bushes", "Pawpaw tree", 15, 180, 340, 56, 82, Color3.fromRGB(168, 190, 70) },
+	{ "Peach", "Peach", "Peach bushes", "Peach tree", 20, 300, 560, 94, 136, Color3.fromRGB(255, 176, 130) },
+	{ "Pomegranate", "Pomegranate", "Pomegranate bushes", "Pomegranate tree", 24, 380, 720, 118, 170, Color3.fromRGB(204, 46, 66) },
+	{ "Dragonfruit", "Dragonfruit", "Dragonfruit bushes", "Dragonfruit tree", 28, 500, 950, 150, 215, Color3.fromRGB(236, 50, 130) },
+	{ "Starfruit", "Starfruit", "Starfruit bushes", "Starfruit tree", 33, 850, 1600, 250, 345, Color3.fromRGB(250, 220, 90) },
 }
 for _, info in ipairs(MORE) do
 	local id, tree, color = info[1], info[4], info[10]
 	Items.Goods[id] = {
 		Name = info[2],
 		Source = info[3],
-		Tree = tree or nil,
 		Level = info[5],
 		Rarity = tree and "Tree fruit" or "Forest fruit",
 		RarityColor = color:Lerp(Color3.new(0, 0, 0), 0.25),
@@ -215,6 +210,8 @@ for _, info in ipairs(MORE) do
 	}
 	table.insert(Items.GoodsOrder, id)
 end
+
+Items.Goods.Stinger.Rarity = "Sharp find"
 
 -- Ryby (viz Fishing). Kupuje je jen rybář Finn.
 Items.FishOrder = Fishing.Order
@@ -300,7 +297,7 @@ function Items.Category(id)
 		return mushroom.MinHP and "Bosses" or "Mushrooms"
 	end
 	local item = Items.Goods[id]
-	return item.Material and "Materials" or item.Meal and "Meals" or (item.Lost or item.Stolen) and "Items" or item.Fish and "Fish" or "Fruit"
+	return item.Material and "Materials" or item.Meal and "Meals" or (item.Lost or item.Stolen or id == "Stinger") and "Items" or item.Fish and "Fish" or "Fruit"
 end
 
 function Items.IsMushroom(id)

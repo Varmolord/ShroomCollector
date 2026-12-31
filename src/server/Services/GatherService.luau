@@ -12,13 +12,16 @@ local Professions = require(Modules:WaitForChild("Professions"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
+local EnemyService = require(script.Parent:WaitForChild("EnemyService"))
 local ForageService = require(script.Parent:WaitForChild("ForageService"))
+local HiveService = require(script.Parent:WaitForChild("HiveService"))
 local JobService = require(script.Parent:WaitForChild("JobService"))
 local MushroomSpawner = require(script.Parent:WaitForChild("MushroomSpawner"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
 local GatherService = {}
 
+GatherService.FallSeconds = 3.1 -- jak dlouho padá obr
 GatherService.Every = 0.7 -- jak rychle se dá sekat
 local REACH = 14
 local CHECK = 2.5
@@ -29,7 +32,7 @@ local PAGE_AGAIN = 420 -- jak často se v kraji objeví list s receptem
 
 local folder = nil
 local nodes = {} -- [model] = { Id, HP, Position, Kind }
-local trees = {} -- [model] = { Wood, HP, Most }
+local nature = setmetatable({}, { __mode = "k" }) -- [model z krajiny] = { Item, Kind, HP, Most, Base, Along, Girth, Zone }
 local swings = setmetatable({}, { __mode = "k" })
 local pages = {} -- [zóna] = kdy tam smí být další list
 
@@ -55,7 +58,7 @@ local function allowed(player, data, id)
 		Economy.Popup(player, info.Name .. " needs " .. info.Job .. " level " .. info.Level .. ". You have " .. level, "warn")
 		return false
 	end
-	local power = GatherService.Power(data, info.Job)
+	local power = info.Hand and 1 or GatherService.Power(data, info.Job)
 	if not power then
 		local tool = Professions.Get(info.Job).Tool:lower()
 		Economy.Popup(player, "You need " .. (tool == "axe" and "an " or "a ") .. tool .. ". Bram can help you make one", "warn")
@@ -147,99 +150,232 @@ function GatherService.AddNode(id, position, zone)
 	return model
 end
 
----------------------------------------------------------------- stromy
-function GatherService.AddTree(model)
-	local wood = model:GetAttribute("Wood")
-	if not Materials.Has(wood) or not model:GetAttribute("Base") then
-		return
+---------------------------------------------------------------- krajina: stromy, kmeny, kameny a květiny postavené stavitelem
+local TREE_HITS, FALLEN_HITS = 2.6, 0.8 -- obr vydrží víc ran, než by řeklo samotné dřevo
+
+-- Kolik ran věc vydrží.
+function GatherService.HitsFor(kind, item, thick, girth)
+	if kind == "Herb" then
+		return 1
 	end
-	local hits = Materials.List[wood].Hits * math.clamp(model:GetAttribute("Thick") or 1, 0.7, 1.6)
-	trees[model] = { Wood = wood, HP = hits, Most = hits }
+	local hits = Materials.List[item].Hits
+	if kind == "Tree" then
+		return hits * TREE_HITS * math.clamp(thick, 0.7, 1.3)
+	elseif kind == "Fallen" then
+		return hits * FALLEN_HITS * math.clamp(girth / 4, 0.7, 1.6)
+	end
+	return hits * math.clamp(thick, 0.7, 1.8)
 end
 
-local function setTree(model, tree, standing)
-	if not standing then
-		tree.Look = {}
+-- Údaje se počítají až při první ráně, v lese jsou takových věcí tisíce.
+local function natureOf(model)
+	local entry = nature[model]
+	if not entry then
+		local item, kind = model:GetAttribute("Item"), model:GetAttribute("Kind")
+		if not Materials.Has(item) or not model:GetAttribute("Base") then
+			return nil
+		end
+		local hits = GatherService.HitsFor(kind, item, model:GetAttribute("Thick") or 1, model:GetAttribute("Girth") or 1)
+		entry = { Item = item, Kind = kind, HP = hits, Most = hits, Base = model:GetAttribute("Base"), Along = model:GetAttribute("Along"), Girth = model:GetAttribute("Girth") or 1, Zone = model:GetAttribute("Zone") }
+		nature[model] = entry
+	end
+	return entry
+end
+
+local function show(model, entry, visible)
+	if visible then
+		for item, look in pairs(entry.Look) do
+			item.Transparency, item.CanCollide, item.CanQuery = look[1], look[2], look[3]
+		end
+		return
+	end
+	entry.Look = {}
+	for _, item in ipairs(model:GetDescendants()) do
+		if item:IsA("BasePart") then
+			entry.Look[item] = { item.Transparency, item.CanCollide, item.CanQuery }
+			item.Transparency, item.CanCollide, item.CanQuery = 1, false, false
+		elseif item:IsA("Light") then
+			item.Enabled = false
+		end
+	end
+end
+
+-- Stojí někdo tam, kde má věc znovu vyrůst? Pak se počká, jinak by v ní uvízl.
+function GatherService.IsOccupied(entry, positions)
+	for _, at in ipairs(positions) do
+		local near = Materials.Closest(entry.Base, entry.Along, at)
+		if (near.X - at.X) ^ 2 + (near.Z - at.Z) ^ 2 < (entry.Girth + 5) ^ 2 and math.abs(near.Y - at.Y) < 40 then
+			return true
+		end
+	end
+	return false
+end
+
+local function regrow(model, entry, stump)
+	local positions = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root then
+			table.insert(positions, root.Position)
+		end
+	end
+	if GatherService.IsOccupied(entry, positions) then
+		task.delay(8, regrow, model, entry, stump)
+		return
+	end
+	if stump then
+		stump:Destroy()
+	end
+	if model.Parent then
+		show(model, entry, true)
 		for _, item in ipairs(model:GetDescendants()) do
-			if item:IsA("BasePart") then
-				tree.Look[item] = { item.Transparency, item.CanCollide, item.CanQuery }
-				item.Transparency, item.CanCollide, item.CanQuery = 1, false, false
-			elseif item:IsA("ProximityPrompt") then
-				item.Enabled = false
+			if item:IsA("Light") then
+				item.Enabled = true
 			end
 		end
-		return
-	end
-	for item, look in pairs(tree.Look) do
-		item.Transparency, item.CanCollide, item.CanQuery = look[1], look[2], look[3]
-	end
-	for _, item in ipairs(model:GetDescendants()) do
-		if item:IsA("ProximityPrompt") then
-			item.Enabled = true
-		end
+		entry.HP = entry.Most
+		model:SetAttribute("Left", 1)
+		model:SetAttribute("Felled", nil)
 	end
 end
 
-local function fell(player, data, model, tree)
-	local base, thick = model:GetAttribute("Base"), model:GetAttribute("Thick") or 1
-	local root = player.Character.HumanoidRootPart
+local function hide(model, entry, seconds, stump)
+	model:SetAttribute("Felled", true)
+	show(model, entry, false)
+	task.delay(seconds, regrow, model, entry, stump)
+end
+
+local function dropAt(id, x, z)
+	local ground = MushroomSpawner.GroundAt(x, z)
+	if ground then
+		ForageService.Drop(id, ground, 90)
+	end
+end
+
+local function fell(player, data, model, tree, root)
+	local base = tree.Base
 	-- Strom padá pryč od hráče.
 	local away = Vector3.new(base.X - root.Position.X, 0, base.Z - root.Position.Z)
 	away = away.Magnitude > 0.1 and away.Unit or Vector3.new(0, 0, -1)
-	model:SetAttribute("Felled", true)
 	Remotes.Effect:FireAllClients("TreeFall", { Model = model, Base = base, Direction = away })
-	setTree(model, tree, false)
-	local stump = Materials.Stump(tree.Wood, CFrame.new(base), math.clamp(1.15 * thick, 0.8, 2.2), folder)
-	local job = "Woodcutting"
-	local logs, twigs = GatherService.Yield(data, job, math.random(2, 3)), math.random(1, 3)
-	JobService.Add(player, job, Materials.List[tree.Wood].XP * logs)
-	local loot = {}
+	hide(model, tree, Materials.TreeRegrow, Materials.Stump(tree.Item, CFrame.new(base), tree.Girth * 0.8, folder))
+	local logs, twigs = GatherService.Yield(data, "Woodcutting", math.random(5, 7)), math.random(2, 4)
+	JobService.Add(player, "Woodcutting", Materials.List[tree.Item].XP * logs)
+	local loot, start = {}, tree.Girth + 5
 	for index = 1, logs do
-		table.insert(loot, { tree.Wood, 4 + index * 3 })
+		table.insert(loot, { tree.Item, start + index * 4 })
 	end
 	for index = 1, twigs do
-		table.insert(loot, { "Branch", 5 + index * 3.6 })
+		table.insert(loot, { "Branch", start + 6 + index * 5 })
 	end
 	local fruit = model:GetAttribute("Fruit")
 	for index = 1, fruit and math.random(2, 4) or 0 do
-		table.insert(loot, { fruit, 10 + index * 1.5 })
+		table.insert(loot, { fruit, start + 14 + index * 3 })
+	end
+	local hive = model:GetAttribute("Hive")
+	if hive then
+		task.delay(GatherService.FallSeconds, HiveService.Break, player, HiveService.Landing(base, away, hive))
 	end
 	-- Dřevo leží tam, kam strom dopadl, a sebrat ho musí hráč sám.
-	task.delay(1.7, function()
+	task.delay(GatherService.FallSeconds, function()
 		for index, info in ipairs(loot) do
-			local side = (index % 3 - 1) * 2.2
-			local x, z = base.X + away.X * info[2] - away.Z * side, base.Z + away.Z * info[2] + away.X * side
-			local ground = MushroomSpawner.GroundAt(x, z)
-			if ground then
-				ForageService.Drop(info[1], ground, 90)
-			end
-		end
-	end)
-	task.delay(Materials.TreeRegrow, function()
-		stump:Destroy()
-		if model.Parent then
-			setTree(model, tree, true)
-			tree.HP = tree.Most
-			model:SetAttribute("Left", 1)
-			model:SetAttribute("Felled", nil)
+			local side = (index % 3 - 1) * 4
+			dropAt(info[1], base.X + away.X * info[2] - away.Z * side, base.Z + away.Z * info[2] + away.X * side)
 		end
 	end)
 end
 
-local function chop(player, data, model)
-	local tree = trees[model]
+-- Starý kmen: dřeva je málo, zato v něm může někdo bydlet.
+function GatherService.Bugs(player, zone, position, random)
+	random = random or math.random
+	if random() >= Materials.Bugs.Chance then
+		return 0
+	end
+	local level = 1
+	for _, info in ipairs(WorldMap.Zones) do
+		level = info.Id == zone and info.Level or level
+	end
+	local count = Materials.Bugs.Count[1] + math.floor(random() * (Materials.Bugs.Count[2] - Materials.Bugs.Count[1] + 0.99))
+	local came = EnemyService.Swarm(player, level >= 16 and "FireAnt" or "Ant", position, count)
+	if came > 0 then
+		Economy.Popup(player, "You broke their home! The ants are angry", "warn")
+	end
+	return came
+end
+
+local function breakUp(player, data, model, log, near)
+	hide(model, log, Materials.Regrow.Fallen)
+	Remotes.Effect:FireAllClients("Mined", { Position = near + Vector3.new(0, 2, 0) })
+	local logs = log.Girth > 3.5 and 2 or 1
+	JobService.Add(player, "Woodcutting", Materials.List[log.Item].XP * logs)
+	for index = 1, logs do
+		dropAt(log.Item, near.X + index * 2.5 - 3, near.Z + 2)
+	end
+	if math.random() < 0.5 then
+		dropAt("Branch", near.X - 1, near.Z - 2.5)
+	end
+	GatherService.Bugs(player, log.Zone, near)
+end
+
+-- Kámen nebo květina z krajiny jde rovnou do batohu.
+local function collect(player, data, model, entry, near)
+	local info = Materials.List[entry.Item]
+	local count = GatherService.Yield(data, info.Job, info.Hand and math.random(1, 3) or info.Rock and math.random(2, 3) + math.min(4, math.floor(entry.Girth / 4)) or 1)
+	local got = 0
+	for _ = 1, count do
+		got += Economy.Collect(player, entry.Item, value(entry.Item)) and 1 or 0
+	end
+	if got == 0 then
+		entry.HP = 0.5 -- plný batoh
+		return false
+	end
+	if entry.Item == "Stone" and math.random() < Materials.OreChance then
+		for _ = 1, 6 do
+			local ore = Materials.Pick(entry.Zone, math.random())
+			if ore and ore ~= "Stone" and Materials.List[ore].Rock and Professions.Level(data, "Mining") >= Materials.List[ore].Level then
+				Economy.Collect(player, ore, value(ore))
+				Economy.Popup(player, "There was " .. Materials.List[ore].Name:lower() .. " inside!", "good")
+				break
+			end
+		end
+	end
+	JobService.Add(player, info.Job, info.XP * got)
+	Economy.Popup(player, "+" .. got .. " " .. info.Name:lower(), "good")
+	Remotes.Effect:FireAllClients("Mined", { Position = near + Vector3.new(0, 1.5, 0) })
+	if model:GetAttribute("Endless") then
+		entry.HP = entry.Most
+		model:SetAttribute("Left", 1)
+		return true
+	end
+	hide(model, entry, Materials.Regrow[entry.Kind])
+	return true
+end
+
+local function workNature(player, data, model, entry, root)
 	if model:GetAttribute("Felled") then
 		return false
 	end
-	local power = allowed(player, data, tree.Wood)
+	local power = allowed(player, data, entry.Item)
 	if not power then
 		return false
 	end
-	tree.HP -= power
-	model:SetAttribute("Left", math.max(0, tree.HP / tree.Most))
-	Remotes.Effect:FireAllClients("Work", { By = player, Kind = "Axe", Base = Equipment.Worn(data, "Axe").Base, Position = model:GetAttribute("Base") + Vector3.new(0, 2.6, 0), Color = Materials.List[tree.Wood].Color, Tree = model })
-	if tree.HP <= 0 then
-		fell(player, data, model, tree)
+	local info = Materials.List[entry.Item]
+	local near = Materials.Closest(entry.Base, entry.Along, root.Position)
+	entry.HP -= power
+	model:SetAttribute("Left", math.max(0, entry.HP / entry.Most))
+	-- Třísky lítají z kraje, na který hráč dosáhne, ne zevnitř kmene.
+	local side = Vector3.new(root.Position.X - near.X, 0, root.Position.Z - near.Z)
+	local edge = near + (side.Magnitude > 0.1 and side.Unit * math.min(side.Magnitude, entry.Girth) or Vector3.zero)
+	local tool = not info.Hand and Professions.Get(info.Job).Tool or nil
+	Remotes.Effect:FireAllClients("Work", { By = player, Kind = tool or "Hand", Base = tool and Equipment.Worn(data, tool).Base or nil, Position = edge + Vector3.new(0, entry.Kind == "Herb" and 1.5 or 2.6, 0), Color = info.Color, Tree = entry.Kind == "Tree" and model or nil })
+	if entry.HP > 0 then
+		return true
+	elseif entry.Kind == "Tree" then
+		fell(player, data, model, entry, root)
+	elseif entry.Kind == "Fallen" then
+		breakUp(player, data, model, entry, near)
+	else
+		return collect(player, data, model, entry, near)
 	end
 	return true
 end
@@ -249,15 +385,19 @@ function GatherService.Work(player, model)
 	local data = PlayerData.Get(player)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if not data or not root or not humanoid or humanoid.Health <= 0 or typeof(model) ~= "Instance" or not (nodes[model] or trees[model]) then
+	if not data or not root or not humanoid or humanoid.Health <= 0 or typeof(model) ~= "Instance" then
 		return false
 	end
 	local now = os.clock()
 	if now - (swings[player] or -math.huge) < GatherService.Every * 0.85 then
 		return false
 	end
-	local spot = nodes[model] and nodes[model].Position or model:GetAttribute("Base")
-	local reach = REACH + (trees[model] and 2 * (model:GetAttribute("Thick") or 1) or 0)
+	local entry = not nodes[model] and CollectionService:HasTag(model, "Nature") and natureOf(model) or nil
+	if not nodes[model] and not entry then
+		return false
+	end
+	local spot = entry and Materials.Closest(entry.Base, entry.Along, root.Position) or nodes[model].Position
+	local reach = REACH + (entry and entry.Girth or 0)
 	if (Vector3.new(root.Position.X, 0, root.Position.Z) - Vector3.new(spot.X, 0, spot.Z)).Magnitude > reach or math.abs(root.Position.Y - spot.Y) > 14 then
 		return false
 	end
@@ -265,7 +405,7 @@ function GatherService.Work(player, model)
 	if nodes[model] then
 		return gather(player, data, model)
 	end
-	return chop(player, data, model)
+	return workNature(player, data, model, entry, root)
 end
 
 ---------------------------------------------------------------- kde se co objeví
@@ -329,7 +469,8 @@ function GatherService.Populate(position, now, random)
 			for _ = 1, 8 do
 				local id = Materials.Pick(place, random())
 				local info = id and Materials.List[id]
-				if info and (info.Rock and "Rock" or "Herb") == wanted then
+				-- Obyčejného kamení leží v krajině dost, přidávají se jen rudy. V jeskyni i kámen.
+				if info and (info.Rock and "Rock" or "Herb") == wanted and (cave or id ~= "Stone") then
 					return GatherService.AddNode(id, ground, place)
 				end
 			end
@@ -342,9 +483,6 @@ function GatherService.Run()
 	folder = Instance.new("Folder")
 	folder.Name = "Gathering"
 	folder.Parent = workspace
-	for _, model in ipairs(CollectionService:GetTagged("WoodTree")) do
-		GatherService.AddTree(model)
-	end
 	Remotes.Fight.OnServerEvent:Connect(function(player, what, target)
 		if what == "Gather" then
 			GatherService.Work(player, target)

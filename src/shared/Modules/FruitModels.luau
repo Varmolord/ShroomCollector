@@ -214,6 +214,12 @@ SHAPES.PricklyPear = {
 	{ "Ball", Vector3.new(0.8, 0.8, 0.8), Vector3.new(0, 0.3, 0), rgb(236, 84, 124) },
 	{ "Block", Vector3.new(0.4, 0.12, 0.4), Vector3.new(0, 0.7, 0), rgb(106, 161, 92) },
 }
+SHAPES.Stinger = {
+	{ "Ball", Vector3.new(0.6, 0.6, 0.6), Vector3.new(0, 0.5, 0), rgb(255, 198, 46) },
+	{ "Cylinder", Vector3.new(0.5, 0.42, 0.42), Vector3.new(0, 0.1, 0), rgb(43, 32, 32), Vector3.new(0, 0, 90) },
+	{ "Cylinder", Vector3.new(0.5, 0.26, 0.26), Vector3.new(0, -0.35, 0), rgb(70, 58, 54), Vector3.new(0, 0, 90) },
+	{ "Cylinder", Vector3.new(0.5, 0.11, 0.11), Vector3.new(0, -0.8, 0), rgb(120, 104, 96), Vector3.new(0, 0, 90) },
+}
 SHAPES.Rosehip = {
 	{ "Ball", Vector3.new(0.75, 0.75, 0.75), Vector3.new(-0.35, 0, 0), rgb(240, 86, 46) },
 	{ "Ball", Vector3.new(0.75, 0.75, 0.75), Vector3.new(0.4, -0.15, 0.1), rgb(228, 70, 40) },

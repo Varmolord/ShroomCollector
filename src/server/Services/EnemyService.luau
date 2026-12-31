@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Caves = require(Modules:WaitForChild("Caves"))
 local DungeonBosses = require(Modules:WaitForChild("DungeonBosses"))
+local Gear = require(Modules:WaitForChild("Gear"))
 local EnemyData = require(Modules:WaitForChild("EnemyData"))
 local Spawning = require(Modules:WaitForChild("Spawning"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
@@ -118,6 +119,12 @@ local function hurt(target, damage)
 		Remotes.Effect:FireClient(target.Player, "Hurt", { Position = target.Root.Position, Damage = dealt })
 	end
 	return dealt
+end
+
+-- Včelařský klobouk od Nettie zeslabí žihadla.
+function EnemyService.Bite(data, owner)
+	local veil = data.Stings and owner and Gear.Best(owner.Owned, "Bees")
+	return data.BiteDamage / (veil and veil.Factor or 1)
 end
 
 local function throw(enemy, target)
@@ -302,7 +309,7 @@ local function update(enemy, targets)
 	if enemy.Strike and now >= enemy.Strike.At then
 		local victim = enemy.Strike.Target
 		enemy.Strike = nil
-		if victim.Root.Parent and victim.Humanoid.Health > 0 and (victim.Root.Position - enemy.Position).Magnitude < data.BiteRange * 1.25 and hurt(victim, data.BiteDamage) > 0 and data.Effect then
+		if victim.Root.Parent and victim.Humanoid.Health > 0 and (victim.Root.Position - enemy.Position).Magnitude < data.BiteRange * 1.25 and hurt(victim, EnemyService.Bite(data, PlayerData.Get(victim.Player))) > 0 and data.Effect then
 			AuraService.Give(victim.Player, data.Effect)
 		end
 	end
@@ -360,6 +367,20 @@ function EnemyService.Ambush(cave, kind, position)
 			spawn(kind, ground, cave)
 		end
 	end
+end
+
+-- Hráč rozbil baráček: jeho obyvatelé vylezou a jdou rovnou po něm. Vrací, kolik jich bylo.
+function EnemyService.Swarm(player, kind, position, count)
+	local came = 0
+	for index = 1, folder and count or 0 do
+		local angle = index / count * math.pi * 2 + math.random()
+		local ground = MushroomSpawner.GroundAt(position.X + math.cos(angle) * 4, position.Z + math.sin(angle) * 4)
+		if ground and #enemies < MAX_TOTAL + 8 then
+			spawn(kind, ground).Provoked = player
+			came += 1
+		end
+	end
+	return came
 end
 
 -- V jeskyni se objevují v síních kousek od hráče a u truhly stojí strážce.

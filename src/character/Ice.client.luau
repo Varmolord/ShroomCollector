@@ -19,6 +19,10 @@ RunService.Heartbeat:Connect(function(dt)
 	if (player:GetAttribute("Webbed") or 0) > workspace:GetServerTimeNow() then
 		slow = Caves.WebSlow
 	end
+	-- Rozlitý med lepí na podrážky.
+	if (player:GetAttribute("Sticky") or 0) > workspace:GetServerTimeNow() then
+		slow = math.max(slow or 0, 0.55)
+	end
 	if player:GetAttribute("WebSlow") ~= slow then
 		player:SetAttribute("WebSlow", slow)
 	end

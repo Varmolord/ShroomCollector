@@ -115,4 +115,21 @@ return {
 		BiteRange = 5.5, BiteDamage = 46, BiteCooldown = 1.6,
 		ThrowRange = { 12, 34 }, ThrowDamage = 27, ThrowCooldown = 3.6, ThrowSpeed = 32, ThrowHitRadius = 3.2,
 	},
+	-- Bydlí ve spadlých kmenech a vylezou, až jim je někdo rozseká (GatherService). Sami se nikde neobjevují.
+	Ant = {
+		Name = "Angry ant", Model = "FoeAnt", Scale = 0.55, HP = 22, Level = 2, XP = 10, Zones = {}, PeacefulBelow = 999,
+		SightRange = 40, LeashRange = 80, WanderSpeed = 7, ChaseSpeed = 17,
+		BiteRange = 4, BiteDamage = 6, BiteCooldown = 1.3,
+	},
+	FireAnt = {
+		Name = "Fire ant", Model = "FoeAnt", Scale = 0.7, Tint = Color3.fromRGB(255, 96, 40), HP = 190, Level = 20, XP = 90, Zones = {}, PeacefulBelow = 999,
+		SightRange = 40, LeashRange = 80, WanderSpeed = 8, ChaseSpeed = 18.5,
+		BiteRange = 4.4, BiteDamage = 24, BiteCooldown = 1.3,
+	},
+	-- Vyletí z úlu, který spadl i se stromem (HiveService).
+	Bee = {
+		Name = "Angry bee", Model = "MiniBee", Scale = 2.2, Body = 0.7, Hover = 6.7, HP = 24, Level = 3, XP = 9, Zones = {}, PeacefulBelow = 999, Stings = true,
+		Loot = "Stinger", LootCount = { 1, 1 }, SightRange = 50, LeashRange = 95, WanderSpeed = 8, ChaseSpeed = 18,
+		BiteRange = 4.4, BiteDamage = 7, BiteCooldown = 1.2,
+	},
 }

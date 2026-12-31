@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Gear = require(Modules:WaitForChild("Gear"))
+local Supplies = require(Modules:WaitForChild("Supplies"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
@@ -13,6 +14,7 @@ local GearShop = {}
 
 local New = Theme.New
 local CLOSE_DISTANCE = 30
+local JARS = 3 -- stejně jako GearService.JarPack
 local KINDS = {
 	Cold = { "Cold", "Blue" },
 	Heat = { "Heat", "Crimson" },
@@ -68,6 +70,18 @@ function GearShop.Create(gui, action, onToggle)
 				Motion.PopIn(card, 0.06 + index * 0.04)
 			end
 		end
+		-- Poslední místo: skleničky na med, ty se kupují pořád dokola.
+		local jar, cost = Supplies.List.Jar, Supplies.List.Jar.Cost * JARS
+		local cell = New("Frame", { Name = "Jar", LayoutOrder = 99, BackgroundTransparency = 1, Parent = grid })
+		local card = Theme.Block({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Parent = cell }, Theme.Sets.Card, 22, 0)
+		local slot = New("Frame", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(84, 84), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Parent = card }, { Theme.Corner(16) })
+		Icons.SpinOnHover(card, Icons.Supply("Jar", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(78, 78), Parent = slot }))
+		Theme.Label({ Text = JARS .. " honey jars", TextSize = 18, TextWrapped = true, Position = UDim2.fromOffset(102, 12), Size = UDim2.new(1, -110, 0, 44), Parent = card })
+		Theme.Pill({ Name = "Have", Position = UDim2.fromOffset(102, 62), Parent = card }, { Text = "You have " .. Supplies.Count(state, "Jar"), TextSize = 15, Height = 26 })
+		Theme.Text({ Text = "For honey from hives that fall down with a tree", TextSize = 14, Position = UDim2.fromOffset(14, 100), Size = UDim2.new(1, -28, 0, 40), Parent = card })
+		Theme.Button({ Name = "Buy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -24, 0, 50), Parent = card }, state.Coins >= cost and Theme.Sets.Green or Theme.Sets.Grey, { Text = Theme.Number(cost), Icon = "Coin", TextSize = 21 }, function()
+			action("buyJars")
+		end)
 	end
 
 	task.spawn(function()

@@ -15,7 +15,7 @@ local TIPS = {
 	"Mr. Porcini only buys mushrooms. Shelby takes fruit and nuts.",
 	"Rare variants of a mushroom are worth much more.",
 	"Old Reefback's wave can be jumped over.",
-	"Shake fruit trees and see what falls down.",
+	"Careful when you chop a fallen log. Somebody may live inside.",
 	"Bring warm clothes to the Frost, or stay near a campfire.",
 	"Shelby gets new goods every ten minutes.",
 	"Some mushrooms fight back. Read the hint above them.",

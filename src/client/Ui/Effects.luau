@@ -11,6 +11,7 @@ local FishingFx = require(script.Parent:WaitForChild("FishingFx"))
 local FishingGame = require(script.Parent:WaitForChild("FishingGame"))
 local Payout = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Payout"))
 local Chests = require(script.Parent:WaitForChild("Chests"))
+local Birds = require(script.Parent:WaitForChild("Birds"))
 local PetView = require(script.Parent:WaitForChild("PetView"))
 local ClassFx = require(script.Parent:WaitForChild("ClassFx"))
 local Danger = require(script.Parent:WaitForChild("Danger"))
@@ -25,7 +26,6 @@ local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local Voices = require(ReplicatedStorage.Modules:WaitForChild("MushroomVoices"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 local Trader = require(script.Parent:WaitForChild("Trader"))
-local Trees = require(script.Parent:WaitForChild("Trees"))
 
 local Effects = {}
 
@@ -239,7 +239,7 @@ function Effects.Play(kind, info)
 			Npcs.PayOut(info)
 		end
 	elseif kind == "FruitFall" then
-		Trees.Fall(info)
+		Creatures.Throw(info)
 	elseif kind == "BossAttack" then
 		BossFx.Play(info)
 		if Effects.Bosses then
@@ -267,7 +267,12 @@ function Effects.Play(kind, info)
 	elseif kind == "Work" then
 		Gather.Work(info)
 	elseif kind == "TreeFall" then
+		Birds.Startle(info.Base, 130)
 		Gather.Fall(info)
+	elseif kind == "HiveBreak" then
+		Sounds.At("BossSlam", info.Position, 1.5, 0.7)
+		Sounds.At("BossSplash", info.Position, 1.2)
+		Chests.Burst(info.Position + Vector3.new(0, 2, 0), { Color3.fromRGB(224, 168, 62), Color3.fromRGB(255, 181, 46), Color3.fromRGB(106, 77, 58) }, 26, 14)
 	elseif kind == "PetHelp" then
 		PetView.Help(info)
 	elseif kind == "Ability" then

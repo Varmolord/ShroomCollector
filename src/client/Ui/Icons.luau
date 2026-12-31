@@ -255,6 +255,12 @@ local SUPPLIES = {
 		{ BALL, v(0.5, 0.5, 0.5), v(0.95, 0.95, 0.4), v(0, 0, 0), rgb(255, 255, 255), Enum.Material.Neon },
 		{ BALL, v(0.3, 0.3, 0.3), v(-1, -0.7, 0.5), v(0, 0, 0), rgb(255, 255, 255), Enum.Material.Neon },
 	},
+	Jar = {
+		{ ROUND, v(2, 1.9, 1.9), v(0, -0.2, 0), v(0, 0, 90), rgb(206, 236, 244), Enum.Material.SmoothPlastic },
+		{ ROUND, v(1.1, 1.94, 1.94), v(0, -0.6, 0), v(0, 0, 90), rgb(255, 181, 46), Enum.Material.SmoothPlastic },
+		{ ROUND, v(0.5, 2.1, 2.1), v(0, 1, 0), v(0, 0, 90), rgb(214, 104, 72), Enum.Material.SmoothPlastic },
+		{ BLOCK, v(0.9, 0.8, 0.1), v(0, -0.2, 0.96), v(0, 0, 0), rgb(255, 246, 226), Enum.Material.SmoothPlastic },
+	},
 	IconPaw = {
 		{ BALL, v(1.5, 1.5, 1.5), v(0, -0.45, 0), v(0, 0, 0), rgb(255, 214, 178), Enum.Material.SmoothPlastic },
 		{ BALL, v(1.1, 1.1, 1.1), v(-0.45, -0.7, 0), v(0, 0, 0), rgb(255, 214, 178), Enum.Material.SmoothPlastic },
@@ -296,6 +302,7 @@ for index, turn in ipairs({ -28, 4, 34 }) do
 	table.insert(SUPPLIES.Nails, { ROUND, v(0.18, 0.72, 0.72), (lean * CFrame.new(0, 1.02, 0)).Position, v(0, 0, turn + 90), rgb(198, 208, 218), Enum.Material.Metal })
 end
 VIEWS.IconPaw, VIEWS.Pet, VIEWS.Egg = { 0.25, 0.08, 1 }, { math.pi + 0.5, 0.12, 1 }, { 0.3, 0.1, 1 }
+VIEWS.Jar = { 0.3, 0.16, 1 }
 VIEWS.Rope, VIEWS.Nails, VIEWS.Map, VIEWS.Dust, VIEWS.Gem = { 0.25, 0.15, 1 }, { 0.2, 0.1, 1 }, { 0.2, 0.12, 1 }, { 0.3, 0.12, 1 }, { 0.3, 0.12, 1 }
 
 function Icons.BuildSupply(id)

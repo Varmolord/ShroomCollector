@@ -685,7 +685,7 @@ do
 	local Climate, Gear, Givers, Quests = w.load(M .. "Climate.luau"), w.load(M .. "Gear.luau"), w.load(M .. "QuestGivers.luau"), w.load(M .. "Quests.luau")
 	local Map, Items, Mushrooms, Spawning = w.load(M .. "WorldMap.luau"), w.load(M .. "Items.luau"), w.load(M .. "MushroomData.luau"), w.load(M .. "Spawning.luau")
 	local Auras, Fruits, Manifest = w.load(M .. "Auras.luau"), w.load(M .. "FruitModels.luau"), w.load("src/tools/ModelManifest.luau")
-	local GS, Bees = w.load(S .. "GearService.luau"), w.load(S .. "BeeService.luau")
+	local GS, Foes, Enemies = w.load(S .. "GearService.luau"), w.load(M .. "EnemyData.luau"), w.load(S .. "EnemyService.luau")
 
 	-- Podnebí
 	local frost = Climate.At("Frost", 0)
@@ -719,10 +719,15 @@ do
 	check("nosí se to nejlepší pro dané místo", GS.Choose(data.Owned, "Frost") == "FurHat" and GS.Choose(data.Owned, "Volcano") == "IceCrown" and GS.Choose(data.Owned, "Swamp") == "Firefly" and GS.Choose(data.Owned, "Forest") == nil and GS.Choose(data.Owned, "Forest", true) == "Veil")
 
 	-- Včely
-	check("včely honí, bodnou a vzdají to", Bees.Decide(20, 1, false, true) == "chase" and Bees.Decide(3, 1, false, true) == "sting" and Bees.Decide(3, 1, false, false) == "wait" and Bees.Decide(3, 1, true, true) == "leave" and Bees.Decide(3, 99, false, true) == "leave" and Bees.Decide(200, 1, false, true) == "leave")
-	check("včelám se dá utéct sprintem, ne chůzí", Bees.Speed > 16 and Bees.Speed < 25)
+	check("klobouk zeslabí žihadla", Enemies.Bite(Foes.Bee, { Owned = {} }) == Foes.Bee.BiteDamage and Enemies.Bite(Foes.Bee, data) == Foes.Bee.BiteDamage / 4 and Enemies.Bite(Foes.Ant, data) == Foes.Ant.BiteDamage)
+	check("včelám se dá utéct sprintem, ne chůzí", Foes.Bee.ChaseSpeed > 16 and Foes.Bee.ChaseSpeed < 25)
+	local coins = data.Coins
+	check("skleničky se kupují po třech", GS.BuyJars(p) and data.Supplies.Jar == 3 and data.Coins == coins - 120)
+	data.Coins = 5
+	check("bez mincí nic", not GS.BuyJars(p) and data.Supplies.Jar == 3)
+	data.Coins = coins
 	for index = 1, 12 do
-		check("včela se drží roje", w.load("src/client/Ui/Bees.luau").Path(index, index * 7.3, index % 2 == 0).Magnitude < 5)
+		check("včela se drží roje", w.load("src/client/Ui/Bees.luau").Path(index, index * 7.3).Magnitude < 6.5)
 	end
 
 	-- Co kde roste
@@ -746,20 +751,14 @@ do
 			check("zóna má zadavatele: " .. zone.Id, giver ~= nil and giver.Id == zone.Id and Map.Givers[zone.Id] ~= nil and Manifest[giver.Model] ~= nil and Folk.Acts[zone.Id] ~= nil)
 			check("zadavatel stojí ve své zóně: " .. zone.Id, Map.ZoneAt(Map.Givers[zone.Id].X, Map.Givers[zone.Id].Z).Id == zone.Id)
 			for index, quest in giver.Quests do
-				local fine = quest.Target == "BeeHoney" and grows[zone.Id].BeeHive == true or quest.Kind == "Boss" and zone.Boss ~= nil
+				local fine = quest.Target == "BeeHoney" and (Spawning.Hives[zone.Id] or 0) > 0 or quest.Kind == "Boss" and zone.Boss ~= nil
 				for _, spawn in zone.Mushrooms or {} do
 					fine = fine or spawn.id == quest.Target
 				end
 				for bush, id in Spawning.Bushes do
 					fine = fine or id == quest.Target and grows[zone.Id][bush] == true
 				end
-				local item = Items.Get(quest.Target)
-				if item and item.Tree then
-					local tree = item.Tree:lower():gsub(" ", "")
-					for plant in grows[zone.Id] do
-						fine = fine or plant:lower() == tree
-					end
-				end
+				for _, fruit in w.load(M .. "Materials.luau").TreeFruit do fine = fine or fruit == quest.Target end
 				check("úkol je z vlastního kraje: " .. zone.Id .. " " .. index .. " " .. quest.Target, fine)
 			end
 		end
@@ -2223,6 +2222,10 @@ do
 	for _ in Mats.List do listed += 1 end
 	check("seznam materiálů sedí", listed == #Mats.Order)
 	for asset, wood in Mats.Trees do check("strom dává dřevo: " .. asset, Mats.List[wood].Hits ~= nil) end
+	for asset, id in Mats.Nature do check("z krajiny se něco získá: " .. asset, Mats.List[id] ~= nil and Mats.List[id].Job ~= "Woodcutting") end
+	for _, zone in Map.Zones do check("kmen v zóně dává dřevo: " .. zone.Id, Mats.List[Mats.Wood("Log", zone.Id)].Hits ~= nil) end
+	check("zvláštní kraje mají zvláštní dřevo", Mats.Wood("GiantOakA", "Forest") == "OakLog" and Mats.Wood("GiantBeechA", "Forest") == "BeechLog" and Mats.Wood("GiantOakA", "Grove") == "GlowLog" and Mats.Wood("GiantSpruceA", "Starfall") == "StarLog" and Mats.Wood("Skull", "Canyon") == nil)
+	check("nejbližší místo na kmeni", (Mats.Closest(V(0, 0, 0), V(10, 0, 0), V(6, 0, 3)) - V(6, 0, 0)).Magnitude < 0.01 and (Mats.Closest(V(0, 0, 0), V(10, 0, 0), V(60, 0, 3)) - V(10, 0, 0)).Magnitude < 0.01 and Mats.Closest(V(1, 0, 0), nil, V(6, 0, 3)) == V(1, 0, 0))
 	for _, zone in Map.Zones do
 		local rocks, herbs = 0, 0
 		for _, info in Mats.In(zone.Id) do if Mats.List[info[1]].Rock then rocks += 1 else herbs += 1 end end
@@ -2242,7 +2245,7 @@ do
 	w.env.workspace = gathering
 	w.services.CollectionService.GetTagged = function() return {} end
 	local Drops, delayed = {}, {}
-	w.env.task.delay = function(seconds, fn) table.insert(delayed, { seconds, fn }) end
+	w.env.task.delay = function(seconds, fn, ...) table.insert(delayed, { seconds, fn, ... }) end
 	local Forage, Spawner, G = w.load(S .. "ForageService.luau"), w.load(S .. "MushroomSpawner.luau"), w.load(S .. "GatherService.luau")
 	Forage.Drop = function(id) table.insert(Drops, id) end
 	Spawner.GroundAt = function(x, z) return V(x, Map.Height(x, z), z), V(0, 1, 0) end
@@ -2273,23 +2276,71 @@ do
 	check("z dálky se netěží", not G.Work(p, hard) and not G.Work(p, "x") and not G.Work(p, nil))
 	root.Position = V(0, 3, 0)
 	-- Strom: spadne, nechá pařez a po dvaceti minutách je zpátky.
-	local tree = roblox.Instance.new("Model")
-	local trunk, crown = roblox.Instance.new("Part"), roblox.Instance.new("Part")
-	trunk.Transparency, trunk.CanCollide, trunk.Parent = 0, true, tree
-	crown.Transparency, crown.CanCollide, crown.Parent = 0, false, tree
-	tree.Parent = gathering
-	for name, value in { Wood = "OakLog", Base = V(6, 0, 0), Thick = 1 } do tree:SetAttribute(name, value) end
-	G.AddTree(tree)
-	hits = 0
-	for _ = 1, 30 do w.clock += 1 if G.Work(p, tree) then hits += 1 end end
-	check("strom padne po několika ranách " .. hits, hits >= 5 and hits <= 9 and tree:GetAttribute("Felled") == true and trunk.Transparency == 1 and not trunk.CanCollide)
-	local stump = gathering:FindFirstChild("Gathering"):FindFirstChild("Stump")
-	check("zůstane pařez", stump ~= nil)
+	local tagged = {}
+	w.services.CollectionService.HasTag = function(_, item, tag) return tag == "Nature" and tagged[item] == true end
+	local function scene(kind, item, base, more)
+		local model = roblox.Instance.new("Model")
+		local solid, soft = roblox.Instance.new("Part"), roblox.Instance.new("Part")
+		solid.Transparency, solid.CanCollide, solid.Parent = 0, true, model
+		soft.Transparency, soft.CanCollide, soft.Parent = 0, false, model
+		model.Parent = gathering
+		for name, value in { Kind = kind, Item = item, Base = base, Thick = 1, Girth = 2, Zone = "Forest" } do model:SetAttribute(name, value) end
+		for name, value in more or {} do model:SetAttribute(name, value) end
+		tagged[model] = true
+		return model, solid, soft
+	end
+	local function work(model)
+		local hits = 0
+		for _ = 1, 60 do w.clock += 1 if G.Work(p, model) then hits += 1 end end
+		return hits
+	end
+	local Swarms, Broken = {}, {}
+	w.load(S .. "EnemyService.luau").Swarm = function(_, kind, _, count) table.insert(Swarms, { kind, count }) return count end
+	w.load(S .. "HiveService.luau").Break = function(_, position) table.insert(Broken, position) end
+	local tree, trunk, crown = scene("Tree", "OakLog", V(6, 0, 0), { Girth = 4, Fruit = "Acorn", Hive = V(6, 17, 3) })
+	hits = work(tree)
+	check("obr padne po mnoha ranách " .. hits, hits >= 14 and hits <= 26 and tree:GetAttribute("Felled") == true and trunk.Transparency == 1 and not trunk.CanCollide)
+	check("zůstane pařez", gathering:FindFirstChild("Gathering"):FindFirstChild("Stump") ~= nil)
 	local regrow = nil
-	for _, info in delayed do if info[1] < 5 then info[2]() elseif info[1] == 1200 then regrow = info[2] end end
-	check("na zemi leží dřevo a větve", table.find(Drops, "OakLog") ~= nil and table.find(Drops, "Branch") ~= nil)
-	regrow()
-	check("po dvaceti minutách strom doroste", tree:GetAttribute("Felled") == nil and trunk.Transparency == 0 and trunk.CanCollide and not crown.CanCollide and gathering.Gathering:FindFirstChild("Stump") == nil and (function() w.clock += 1 return G.Work(p, tree) end)())
+	for _, info in delayed do if info[1] < 5 then info[2](table.unpack(info, 3)) elseif info[1] == 1200 then regrow = info end end
+	local logs = 0
+	for _, id in Drops do logs += id == "OakLog" and 1 or 0 end
+	check("na zemi leží dřevo, větve a žaludy", logs >= 5 and table.find(Drops, "Branch") ~= nil and table.find(Drops, "Acorn") ~= nil)
+	check("s kmenem spadne i úl", #Broken == 1)
+	local entry = { Base = V(6, 0, 0), Girth = 4 }
+	check("nevyroste pod hráčem", G.IsOccupied(entry, { V(9, 3, 0) }) and not G.IsOccupied(entry, { V(40, 3, 0) }) and not G.IsOccupied(entry, {}))
+	root.Position = V(60, 3, 0)
+	w.services.Players.GetPlayers = function() return { p } end
+	regrow[2](table.unpack(regrow, 3))
+	check("po dvaceti minutách strom doroste", tree:GetAttribute("Felled") == nil and trunk.Transparency == 0 and trunk.CanCollide and not crown.CanCollide and gathering.Gathering:FindFirstChild("Stump") == nil)
+	root.Position = V(0, 3, 0)
+	-- Dlouhý kmen se dá sekat z kteréhokoli konce a dřeva dá málo.
+	table.clear(Drops)
+	table.clear(delayed)
+	local log = scene("Fallen", "OakLog", V(18, 0, 4), { Along = V(18, 0, 0), Girth = 1.8 })
+	hits = work(log)
+	logs = 0
+	for _, id in Drops do logs += id == "OakLog" and 1 or 0 end
+	check("spadlý kmen dá jen trochu dřeva " .. hits, hits >= 3 and hits <= 9 and logs == 1 and log:GetAttribute("Felled"))
+	table.clear(Swarms)
+	check("mravenci vylezou jen někdy", G.Bugs(p, "Forest", V(0, 0, 0), function() return 0.9 end) == 0 and #Swarms == 0 and G.Bugs(p, "Forest", V(0, 0, 0), function() return 0.1 end) == 2 and Swarms[1][1] == "Ant" and G.Bugs(p, "Volcano", V(0, 0, 0), function() return 0.1 end) == 2 and Swarms[2][1] == "FireAnt")
+	data.Inventory = {}
+	local stone = scene("Rock", "Stone", V(4, 0, 0), { Thick = 1.4 })
+	hits = work(stone)
+	check("každý kámen jde vytěžit " .. hits, hits >= 3 and data.Inventory.Stone.Count >= 2 and stone:GetAttribute("Felled"))
+	data.Inventory = {}
+	data.Inventory = {}
+	local tower = scene("Rock", "Stone", V(4, 0, 0), { Thick = 1, Girth = 6, Endless = true })
+	work(tower)
+	check("skalní úkaz se dá těžit pořád", data.Inventory.Stone.Count >= 12 and not tower:GetAttribute("Felled"))
+	data.Inventory, data.Worn.Pickaxe = {}, nil
+	local small = scene("Rock", "Pebble", V(4, 0, 0))
+	w.clock += 1
+	check("kamínky jdou sebrat rukou", G.Work(p, small) and data.Inventory.Pebble.Count >= 1)
+	data.Inventory, data.Worn.Pickaxe = {}, "a"
+	local flower, petal = scene("Herb", "Bluebell", V(4, 0, 0))
+	w.clock += 1
+	check("každá květina jde utrhnout", G.Work(p, flower) and data.Inventory.Bluebell.Count >= 1 and petal.Transparency == 1 and not G.Work(p, flower))
 	-- List s receptem.
 	local before = 0
 	for _ in data.Recipes do before += 1 end
@@ -2324,10 +2375,47 @@ do
 	local w2 = newWorld()
 	w2.services.CollectionService.GetTagged = function() return {} end
 	local Ga = w2.load("src/client/Ui/Gather.luau")
-	check("strom padá čím dál rychleji a zůstane ležet", Ga.FallAngle(0) == 0 and Ga.FallAngle(0.8) < math.rad(20) and math.deg(Ga.FallAngle(1.6)) > 80 and math.deg(Ga.FallAngle(5)) > 80)
+	check("strom padá čím dál rychleji a zůstane ležet", Ga.FallAngle(0) == 0 and Ga.FallAngle(1.5) < math.rad(20) and math.deg(Ga.FallAngle(3)) > 80 and math.deg(Ga.FallAngle(7)) > 80)
 	local near, far = roblox.Instance.new("Model"), roblox.Instance.new("Model")
 	local best = Ga.Nearest(V(0, 0, 0), { [near] = { Position = V(5, 0, 0), Kind = "Rock", Wide = 0 }, [far] = { Position = V(50, 0, 0), Kind = "Rock", Wide = 0 } })
 	check("nabídne se nejbližší kámen", best == near)
+	local long = roblox.Instance.new("Model")
+	local found, _, spot = Ga.Nearest(V(14, 0, 3), { [long] = { Position = V(0, 0, 0), Along = V(16, 0, 0), Kind = "Fallen", Wide = 2 } })
+	check("u kmene se počítá nejbližší místo", found == long and math.abs(spot.X - 14) < 0.01)
+
+	-- Úl na zemi: med do skleničky, bez ní nic, a kdo do něj šlápne, lepí se.
+	local w5 = newWorld()
+	local space = roblox.Instance.new("Folder")
+	w5.env.workspace = space
+	local PD5, Hive, Ground, Swarm = w5.load(S .. "PlayerData.luau"), w5.load(S .. "HiveService.luau"), w5.load(S .. "MushroomSpawner.luau"), w5.load(S .. "EnemyService.luau")
+	Ground.GroundAt = function(x, z) return V(x, 0, z), V(0, 1, 0) end
+	Swarm.Swarm = function(_, kind, _, count) return kind == "Bee" and count or 0 end
+	w5.env.task.wait = function() error("stop") end
+	pcall(Hive.Run)
+	local keeper = w5.join(5)
+	PD5.Open(keeper)
+	local goods = PD5.Get(keeper)
+	check("úl spadne tam, kam strom", (Hive.Landing(V(0, 0, 0), V(1, 0, 0), V(0, 17, 0)) - V(19, 0, 0)).Magnitude < 0.01)
+	check("z úlu vyletí včely", Hive.Break(keeper, V(0, 0, 0)) >= 4 and #space.Honey:GetChildren() == 3 and keeper:GetAttribute("Chased"))
+	check("med lepí jen toho, kdo v něm stojí", Hive.IsSticky(V(1, 3, 0)) and not Hive.IsSticky(V(40, 3, 0)) and not Hive.IsSticky(V(1, 30, 0)))
+	local puddle = space.Honey:GetChildren()[1]
+	check("bez skleničky med nenabere", not Hive.Scoop(keeper, puddle) and goods.Inventory.BeeHoney == nil)
+	goods.Supplies.Jar = 5
+	check("se skleničkou ano a louže dojde", Hive.Scoop(keeper, puddle) and Hive.Scoop(keeper, puddle) and not Hive.Scoop(keeper, puddle) and goods.Inventory.BeeHoney.Count == 2 and goods.Supplies.Jar == 3 and #space.Honey:GetChildren() == 2)
+
+	-- Ptáci: sedí nahoře na větvích, létají plynule a mají místa na všech stromech.
+	local Birds, Perches = w2.load("src/client/Ui/Birds.luau"), w2.load(M .. "Perches.luau")
+	for asset in Mats.Trees do check("na stromě je kde sedět: " .. asset, Perches[asset] ~= nil and #Perches[asset] >= 4 and Perches[asset][1].Y > 15) end
+	for _, zone in Map.Zones do
+		local day = 0
+		for _, kind in Birds.Zones[zone.Id] do day += Birds.Kinds[kind].Night and 0 or 1 end
+		check("v kraji žijí ptáci: " .. zone.Id, day >= 1)
+	end
+	for kind in Birds.Kinds do check("pták má model: " .. kind, #Birds.Build(kind) >= 11) end
+	local from, to, last, jump = V(0, 50, 0), V(60, 70, 30), V(0, 50, 0), 0
+	for step = 1, 100 do local at = Birds.Flight(from, to, step / 100, 12) jump = math.max(jump, (at - last).Magnitude) last = at end
+	check("let začne a skončí na větvi a neskáče", (last - to).Magnitude < 0.01 and (Birds.Flight(from, to, 0, 12) - from).Magnitude < 0.01 and jump < 2)
+	check("hejno krouží nad korunami", (function() for t = 0, 200, 5 do for index = 1, 7 do if Birds.Circle(V(0, 0, 0), index, t).Y < 118 then return false end end end return true end)())
 	local _, text, ready = Ga.Describe({ Jobs = {}, Gears = {}, Worn = {} }, { Kind = "Tree", Item = "OakLog" })
 	check("řekne, že chybí sekera", not ready and text == "You need an axe")
 	local gui = roblox.Instance.new("ScreenGui")
@@ -2459,10 +2547,13 @@ do
 	local drops = {}
 	w.services.CollectionService.AddTag = function() end
 	local PetS, Forage = w.load(S .. "PetService.luau"), w.load(S .. "ForageService.luau")
+	data.Chests.Nest1 = nil
 	check("první vejce je jisté a jen jednou", PetS.FirstEgg(p) and not PetS.FirstEgg(p) and #data.Eggs == 1)
 	check("chůze líhne", PetS.Walk(p, 100, always(0)) == nil and data.Eggs[1].Walked == 100)
 	local pet = PetS.Walk(p, 1e5, always(0))
 	check("první pet jde rovnou ven", pet.Kind == "Squirrel" and #data.Eggs == 0 and #data.PetsOut == 1 and data.Pets[data.PetsOut[1]] == pet and PetS.Walk(p, 100) == nil)
+	check("hnízdo dá vejce jednou za čas", PetS.Nest(p, "Nest1") and not PetS.Nest(p, "Nest1") and #data.Eggs == 1 and data.Eggs[1].Kind == "Forest")
+	data.Eggs = {}
 	for _ = 1, Pets.MaxEggs do PetS.GiveEgg(p, "Star") end
 	check("vejce mají strop", not PetS.GiveEgg(p, "Star") and not PetS.GiveEgg(p, "Nope"))
 	data.Eggs[3].Kind = "Cave"
@@ -2918,13 +3009,9 @@ do
 	E.Emit(p, "Enemy", "Squirrel", 1)
 	check("zahnaná veverka se počítá do úkolu", data.Quests.Active.Progress == 1)
 
-	local Trees, Fruits = w.load(S .. "FruitTreeService.luau"), w.load("src/shared/Modules/FruitModels.luau")
-	check("smůla nic neshodí", Trees.Roll(0.95, 0.5) == 0)
-	check("počet ovoce je 1 až 5", Trees.Roll(0.1, 0) == 1 and Trees.Roll(0.1, 0.9999) == 5)
-	check("během klikání se strom neuklidní", Trees.Decay(0.5, 0.2, 0.1) == 0.5)
-	check("bez klikání se strom uklidní", Trees.Decay(0.5, 2, 0.1) < 0.5 and Trees.Decay(0.01, 2, 0.1) == 0)
+	local Fruits = w.load("src/shared/Modules/FruitModels.luau")
 	for _, id in { "Apple", "Pear", "Plum", "Walnut", "Cherry" } do
-		check("ovoce jde sebrat a má model: " .. id, E.Collect(p, id, 10) and Fruits.Has(id) and Items.Get(id).Tree ~= nil)
+		check("ovoce jde sebrat a má model: " .. id, E.Collect(p, id, 10) and Fruits.Has(id))
 		check("model ovoce se vytvoří: " .. id, Fruits.Create(id).PrimaryPart ~= nil)
 	end
 	E.SellAll(p, "Goods")
@@ -3392,7 +3479,7 @@ do
 			if key == "GetChildren" then return function() return storage:GetChildren() end end
 		end,
 	})
-	w.modulePaths = { TraderRoute = "src/shared/Modules/TraderRoute.luau", WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau", Items = "src/shared/Modules/Items.luau", QuestGivers = "src/shared/Modules/QuestGivers.luau", Spawning = "src/shared/Modules/Spawning.luau", Caves = "src/shared/Modules/Caves.luau", CraftProps = "src/shared/Modules/CraftProps.luau", Cooking = "src/shared/Modules/Cooking.luau", Materials = "src/shared/Modules/Materials.luau", Interiors = "src/shared/Modules/Interiors.luau" }
+	w.modulePaths = { TraderRoute = "src/shared/Modules/TraderRoute.luau", WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau", Items = "src/shared/Modules/Items.luau", QuestGivers = "src/shared/Modules/QuestGivers.luau", Spawning = "src/shared/Modules/Spawning.luau", Caves = "src/shared/Modules/Caves.luau", CraftProps = "src/shared/Modules/CraftProps.luau", Cooking = "src/shared/Modules/Cooking.luau", Materials = "src/shared/Modules/Materials.luau", Interiors = "src/shared/Modules/Interiors.luau", Canopy = "src/shared/Modules/Canopy.luau" }
 	local replicated, modulesFolder, mapModule = Instance.new("Folder"), Instance.new("Folder"), Instance.new("ModuleScript")
 	modulesFolder.Name, mapModule.Name = "Modules", "WorldMap"
 	mapModule.Parent, modulesFolder.Parent = modulesFolder, replicated
@@ -3405,7 +3492,7 @@ do
 	local routeModule = Instance.new("ModuleScript")
 	routeModule.Name = "TraderRoute"
 	routeModule.Parent = modulesFolder
-	for _, name in { "Items", "QuestGivers", "Spawning", "Interiors", "Caves", "CraftProps", "Cooking", "Materials" } do
+	for _, name in { "Items", "QuestGivers", "Spawning", "Interiors", "Caves", "CraftProps", "Cooking", "Materials", "Canopy" } do
 		local extra = Instance.new("ModuleScript")
 		extra.Name = name
 		extra.Parent = modulesFolder
@@ -3523,7 +3610,7 @@ do
 	for name, info in Builder.Assets do
 		if info.Tree then
 			shortestTree = math.min(shortestTree, heights[info.Model or name] * info.Scale[1])
-		elseif name:find("Shroom") and name ~= "GiantShroom" then
+		elseif name:find("Shroom") then
 			tallestMushroom = math.max(tallestMushroom, heights[name] * info.Scale[2])
 		end
 	end
@@ -3540,21 +3627,49 @@ do
 	for _, prop in props do
 		kinds[prop.Asset] = (kinds[prop.Asset] or 0) + 1
 		local info = Builder.Assets[prop.Asset]
-		meshes += #Manifest[info.Model or prop.Asset].Parts + (info.Fruit and 21 or 0)
+		meshes += #Manifest[info.Model or prop.Asset].Parts + (info.Fruit and 26 or 0)
 		if prop.Biome == "Forest" then forest += 1 end
 	end
 	for name in Builder.Assets do
 		check("na mapě je " .. name, (kinds[name] or 0) > 0)
 	end
-	local fruitTrees = 0
+	local bushes, hives, tunnels, gates = 0, 0, 0, 0
 	for _, prop in props do
-		fruitTrees += Builder.Assets[prop.Asset].Fruit and 1 or 0
+		bushes += Builder.Assets[prop.Asset].Fruit and 1 or 0
+		hives += prop.Hive and 1 or 0
+		if prop.OnPath then
+			if prop.Asset == "HollowLogA" then tunnels += 1 else gates += 1 end
+			local at = prop.CFrame.Position
+			check("brána stojí na cestě", WorldMap.Path(at.X, at.Z) < 2.5 and prop.Biome == "Forest")
+		end
+		check("malé stromy, velké houby a ruiny jsou pryč", not Builder.Assets[prop.Asset].Tree or prop.Asset:find("^Giant") ~= nil)
 	end
-	check("na mapě jsou ovocné stromy", fruitTrees > 60)
-	for _, model in { "Walnut", "Linden", "Cherry" } do
-		check("ovoce má na stromě místo: " .. model, #Builder.FruitSpots(model, random) == 9)
+	-- Vesnička v korunách a vyhlídky: nic velkého jim neroste do cesty a lana někam vedou.
+	local Canopy = w.load("src/shared/Modules/Canopy.luau")
+	local blocked = 0
+	for _, prop in props do
+		local at, info = prop.CFrame.Position, Builder.Assets[prop.Asset]
+		if (info.Tree or info.Radius >= 9) and not Canopy.IsFree(at.X, at.Z, 0) and not prop.OnPath then blocked += 1 end
 	end
-	print("ovocných stromů:", fruitTrees)
+	check("ve vesničce nestojí cizí strom ani skála " .. blocked, blocked == 0)
+	for _, list in { Canopy.Trees, Canopy.Lookouts } do
+		for index, tree in list do
+			check("strom vesničky stojí v lese mimo cestu", WorldMap.ZoneAt(tree.X, tree.Z).Id == "Forest" and WorldMap.Path(tree.X, tree.Z) > 12 and WorldMap.RiverDistance(tree.X, tree.Z) > 14)
+			if tree.Vine then
+				local x, z = Canopy.VineSpot(tree)
+				check("liána vede k plošině a není moc dlouhá", tree.Height - WorldMap.Height(x, z) > 20 and tree.Height - WorldMap.Height(x, z) < 62 and WorldMap.Height(x, z) > WorldMap.WaterLevel + 1)
+			end
+		end
+	end
+	for _, pair in Canopy.Bridges do
+		local a, b = Canopy.Trees[pair[1]], Canopy.Trees[pair[2]]
+		local gap = math.sqrt((a.X - b.X) ^ 2 + (a.Z - b.Z) ^ 2) - a.Deck - b.Deck
+		check("po mostě se dá vyjít", gap > 8 and math.abs(a.Height - b.Height) / gap < 0.36)
+	end
+	check("na mapě jsou keře s ovocem", bushes > 60 and #Builder.FruitSpots(random) >= 8)
+	check("úly visí na stromech", hives == 25)
+	check("cesta vede dutým kmenem i pod kořeny", tunnels >= 1 and gates >= 2)
+	print("keřů s ovocem:", bushes, "úlů:", hives, "tunelů:", tunnels, "bran:", gates)
 
 	-- Skutečný povrch je jinde, než říká výpočet, a je nakloněný: květina musí stát na něm.
 	local slope = Vector3.new(0.3, 1, -0.2).Unit
@@ -3564,7 +3679,7 @@ do
 	local flower = Builder.Settle({ Asset = "Tulips", Scale = 1.5, CFrame = CFrame.new(5, 3, 7) * CFrame.Angles(0, 1, 0) }, fakeGround)
 	check("květina stojí na povrchu", (flower.Position - (fakeGround(5, 7))).Magnitude < 0.01)
 	check("květina se naklání se svahem", flower.UpVector:Dot(slope) > 0.999 and flower.RightVector:Cross(flower.UpVector):Dot(-flower.LookVector) > 0.99)
-	local tree = Builder.Settle({ Asset = "Oak", Scale = 1, CFrame = CFrame.new(5, 3, 7) }, fakeGround)
+	local tree = Builder.Settle({ Asset = "GiantOakA", Scale = 1, CFrame = CFrame.new(5, 3, 7) }, fakeGround)
 	check("strom zůstává svislý", tree.UpVector.Y > 0.999 and tree.Position.Y < (fakeGround(5, 7)).Y)
 	local rock = Builder.Settle({ Asset = "RockA", Scale = 1, CFrame = CFrame.new(5, 3, 7) }, fakeGround)
 	check("kámen není utopený v zemi", rock.Position.Y > (fakeGround(5, 7)).Y)
@@ -3582,17 +3697,17 @@ do
 	end
 	check("žádný strom nevisí ve vzduchu", floating == 0)
 	-- Stavby patří jen do své zóny a stejné nestojí vedle sebe.
-	local home = { Cabin = "Canyon", Wagon = "Canyon", Well = "Canyon", Fence = "Canyon", Skull = "Canyon", DryBush = "Canyon", DryTree = "Canyon", Ruin = "Forest", Arch = "Forest", GiantAcacia = "Canyon", GlowCaps = "Forest", PalmA = "Beach", ShellPile = "Beach", Topiary = "Kingdom", HayBale = "Kingdom", IceSpikes = "Frost", GlowBloom = "Grove" }
+	local home = { Cabin = "Canyon", Wagon = "Canyon", Well = "Canyon", Fence = "Canyon", Skull = "Canyon", DryBush = "Canyon", GiantAcacia = "Canyon", GiantPalmA = "Beach", HollowLogA = nil, ShellPile = "Beach", HayBale = "Kingdom", IceSpikes = "Frost", GlowBloom = "Grove" }
 	local strays, onPath, close = 0, 0, 0
 	for index, prop in props do
 		local at = prop.CFrame.Position
 		if home[prop.Asset] and prop.Biome ~= home[prop.Asset] then
 			strays += 1
 				end
-		if WorldMap.Path(at.X, at.Z) < WorldMap.PathClearance then
+		if WorldMap.Path(at.X, at.Z) < WorldMap.PathClearance and not prop.OnPath then
 			onPath += 1
 		end
-		if prop.Asset == "Cabin" or prop.Asset == "Wagon" or prop.Asset == "Ruin" then
+		if prop.Asset == "Cabin" or prop.Asset == "Wagon" then
 			check(prop.Asset .. " stojí na rovném místě", math.abs(WorldMap.Height(at.X + 6, at.Z) - WorldMap.Height(at.X - 6, at.Z)) < 6)
 			for other = index + 1, #props do
 				if props[other].Asset == prop.Asset and (props[other].CFrame.Position - at).Magnitude < 125 then
@@ -3606,11 +3721,13 @@ do
 	check("stejné stavby nestojí vedle sebe", close == 0)
 	local pathX, pathZ = WorldMap.PathPoint(WorldMap.Paths[1], 120)
 	check("houby nerostou na cestě", not WorldMap.IsClear(pathX, pathZ, 2) and WorldMap.IsClear(pathX + 25, pathZ, 2))
-	check("srub, vozík i ruiny na mapě jsou", kinds.Cabin >= 2 and kinds.Wagon >= 1 and kinds.Well == 1 and kinds.Ruin >= 3 and kinds.Arch >= 3)
-	check("les je hustý a rostou v něm obři", forest > 2200 and kinds.GiantOakA + kinds.GiantOakB + kinds.GiantBeechA + kinds.GiantBeechB > 250)
+	check("srub i vozík na mapě jsou", kinds.Cabin >= 2 and kinds.Wagon >= 1 and kinds.Well == 1)
+	check("v lese leží staré kmeny", kinds.HollowLogA >= 6 and kinds.HollowLogB >= 6 and kinds.FallenGiant >= 4 and kinds.OldStump >= 10 and kinds.BrokenTreeA + kinds.BrokenTreeB >= 12)
+	check("v krajině jsou skalní úkazy i kamínky", kinds.RockArch >= 5 and kinds.RockTower >= 7 and kinds.BalancedRock >= 8 and kinds.SmallStones > 60 and kinds.BoulderA >= 20)
+	check("les je hustý a rostou v něm obři", forest > 2200 and kinds.GiantOakA + kinds.GiantOakB + kinds.GiantBeechA + kinds.GiantBeechB + kinds.GiantKapokA + kinds.GiantFigA + kinds.GiantTwin > 250)
 	check("sekvoje v lese nejsou", kinds.Sequoia == nil)
-	check("počet dílů je únosný", meshes < 60000 and kinds.BerryBush >= 12 and kinds.BeeHive >= 15)
-	print("kulis:", #props, "z toho v lese:", forest, "dílů:", meshes, "obrů:", kinds.GiantOakA + kinds.GiantOakB + kinds.GiantOakHollow + kinds.GiantBeechA + kinds.GiantBeechB + kinds.GiantSpruceA + kinds.GiantSpruceB, "kmenů:", kinds.Log + kinds.Uprooted, "kořenů:", kinds.Roots, "ruin:", kinds.Ruin, "borůvek:", kinds.BerryBush)
+	check("počet dílů je únosný", meshes < 80000 and kinds.BerryBush >= 12)
+	print("kulis:", #props, "z toho v lese:", forest, "dílů:", meshes, "obrů:", kinds.GiantOakA + kinds.GiantOakB + kinds.GiantOakHollow + kinds.GiantBeechA + kinds.GiantBeechB + kinds.GiantSpruceA + kinds.GiantSpruceB, "kmenů:", kinds.Log + kinds.Uprooted, "kořenů:", kinds.Roots, "borůvek:", kinds.BerryBush)
 
 	-- Starší sada modelů nesmí stavbu rozbít v půlce.
 	local kept = storage:FindFirstChild("ShroomModels")
@@ -3722,7 +3839,7 @@ do
 		table.insert(row, table.concat(keys, ","))
 		table.insert(rows, table.concat(row, " "))
 	end
-	local used = {}
+	local used = { BeeHive = Manifest.BeeHive.Hash }
 	for _, prop in props do
 		local name = Builder.Assets[prop.Asset].Model or prop.Asset
 		used[name] = Manifest[name].Hash

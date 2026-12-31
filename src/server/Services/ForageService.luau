@@ -31,7 +31,17 @@ end
 
 local function setupBush(bush)
 	local prompt = bush:FindFirstChildWhichIsA("ProximityPrompt", true)
-	local berries = bush:FindFirstChild("Berries")
+	local berries, all = bush:FindFirstChild("Berries", true), {}
+	for _, item in ipairs(bush:GetDescendants()) do
+		if item.Name == "Berries" and item:IsA("BasePart") then
+			table.insert(all, item)
+		end
+	end
+	local function show(visible)
+		for _, item in ipairs(all) do
+			item.Transparency = visible and 0 or 1
+		end
+	end
 	local id = bush:GetAttribute("Item") or "Blueberry"
 	if not prompt or not berries or not Items.Get(id) then
 		return
@@ -52,9 +62,9 @@ local function setupBush(bush)
 		end
 		showCollect(player, berries.Position, id, picked)
 		prompt.Enabled = false
-		berries.Transparency = 1
+		show(false)
 		task.delay(Spawning.BushRegrow, function()
-			berries.Transparency = 0
+			show(true)
 			prompt.Enabled = true
 		end)
 	end)

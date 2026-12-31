@@ -1,8 +1,10 @@
 -- Vejce a peti na serveru: odkud vejce padají, líhnutí chůzí, kdo je venku a čím pomáhá.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Canopy = require(Modules:WaitForChild("Canopy"))
 local Classes = require(Modules:WaitForChild("Classes"))
 local EnemyData = require(Modules:WaitForChild("EnemyData"))
 local Pets = require(Modules:WaitForChild("Pets"))
@@ -38,6 +40,24 @@ function PetService.GiveEgg(player, kind)
 	Economy.Popup(player, "You found a " .. Pets.Eggs[kind].Name:lower() .. "! Walk with it and it will hatch", "good")
 	Remotes.Effect:FireClient(player, "EggFound", { Kind = kind })
 	Economy.MarkDirty(player)
+	return true
+end
+
+-- Hnízdo na vyhlídce v korunách: vejce si každý hráč může vzít jednou za čas.
+function PetService.Nest(player, id)
+	local data = PlayerData.Get(player)
+	if not data then
+		return false
+	end
+	local left = (data.Chests[id] or -math.huge) + Canopy.NestSeconds - os.time()
+	if left > 0 then
+		Economy.Popup(player, "The nest is empty. Come back in " .. (left > 3600 and math.ceil(left / 3600) .. " h" or math.ceil(left / 60) .. " min"), "info")
+		return false
+	elseif not PetService.GiveEgg(player, "Forest") then
+		Economy.Popup(player, "You carry too many eggs already", "warn")
+		return false
+	end
+	data.Chests[id] = os.time()
 	return true
 end
 
@@ -254,6 +274,11 @@ end
 
 function PetService.Run()
 	Economy.OnFlush(PetService.Publish)
+	for _, prompt in ipairs(CollectionService:GetTagged("NestPrompt")) do
+		prompt.Triggered:Connect(function(player)
+			PetService.Nest(player, prompt:GetAttribute("Nest"))
+		end)
+	end
 	Economy.OnEvent(function(player, kind, target, amount)
 		if kind == "Quest" and PetService.FirstEgg(player) then
 			return

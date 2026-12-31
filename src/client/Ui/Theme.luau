@@ -52,6 +52,7 @@ Theme.Rarity = {
 	["Stolen"] = { Main = rgb(122, 54, 100), Dark = rgb(86, 34, 72), Light = rgb(176, 96, 150) },
 	["Meal"] = { Main = rgb(196, 122, 74), Dark = rgb(146, 86, 48), Light = rgb(232, 172, 124) },
 	["Fine meal"] = Theme.Sets.Gold,
+	["Sharp find"] = { Main = rgb(224, 178, 60), Dark = rgb(166, 126, 32), Light = rgb(250, 214, 120) },
 	["Tree fruit"] = { Main = rgb(214, 104, 92), Dark = rgb(165, 70, 62), Light = rgb(242, 152, 140) },
 }
 
