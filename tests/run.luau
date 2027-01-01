@@ -3811,6 +3811,25 @@ do
 	check("koupený prášek se vždycky připíše", mine.Supplies.StarPowder == Supplies.Max + 5)
 end
 
+---------------------------------------------------------------- strom z plamene
+do
+	local w = newWorld()
+	local Tree, Mood = w.load("src/client/Ui/FlameTree.luau"), w.load("src/client/Ui/Mood.luau")
+	local parts, seen = w.load("src/tools/ModelManifest.luau").FlameTree.Parts, {}
+	for _, info in parts do
+		seen[info.Joint] = true
+		local size = Tree.Grow(info.Joint, 0)
+		check("na začátku strom není: " .. info.Joint, size <= 0.001)
+		check("a pak je celý: " .. info.Joint, math.abs(Tree.Grow(info.Joint, 4.2) - 1) < 0.001)
+		check("svítí: " .. info.Joint, info.Glow == true)
+	end
+	for index = 1, 8 do check("větev i listí " .. index, seen["Bough" .. index] and seen["Leaf" .. index]) end
+	check("hoří jen s práškem", Tree.Burning("FireHerbs,900;FireStar,500", 499) and not Tree.Burning("FireStar,500", 501) and not Tree.Burning("FireHerbs,900", 1) and not Tree.Burning(nil, 1))
+	check("po dohoření jde do země", Tree.Age(0, 100, 100) == 4.2 and Tree.Age(0, 100, 102.6) < 0.001)
+	check("tma jen u ohně", Tree.Shade(10) == 1 and Tree.Shade(70) == 0 and Tree.Shade(44) > 0.3 and Tree.Shade(44) < 0.7)
+	check("stmívání jde k nejbližší půlnoci", Mood.Dusk(14, 0) == 14 and Mood.Dusk(14, 1) == 0 and Mood.Dusk(18, 0.5) == 21 and Mood.Dusk(6, 0.5) == 3)
+end
+
 ---------------------------------------------------------------- okno tábora
 do
 	local w = newWorld()

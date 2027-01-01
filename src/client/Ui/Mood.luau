@@ -35,6 +35,12 @@ local NIGHT_AIR, NIGHT_FAR, NIGHT_SHADE = rgb(40, 92, 104), rgb(14, 40, 58), rgb
 -- Bažina je zahalená hustou mlhou. S brýlemi od Nettie hráč vidí dál: 0 = bez výbavy, 1 = brýle, 2 = světlušky.
 Mood.Fog = { [0] = { Density = 0.8, Haze = 8 }, [1] = { Density = 0.56, Haze = 4 }, [2] = { Density = 0.36, Haze = 1.8 } }
 Mood.Owned = nil
+Mood.Dark = 0 -- tma u stromu z plamene (Ui/FlameTree): 0 = nic, 1 = hluboká noc
+
+-- Hodiny posunuté k nejbližší půlnoci.
+function Mood.Dusk(clock, dark)
+	return (clock + ((clock > 12 and 24 or 0) - clock) * dark) % 24
+end
 
 -- Hodnoty osvětlení pro zónu a míru noci (0 až 1).
 function Mood.Mix(zoneId, night, owned)
@@ -74,7 +80,7 @@ function Mood.Start()
 	atmosphere.Parent = Lighting
 	local now, before = nil, nil
 	while true do
-		local clock = DayCycle.Clock(workspace:GetServerTimeNow())
+		local clock = Mood.Dusk(DayCycle.Clock(workspace:GetServerTimeNow()), Mood.Dark)
 		local character = Players.LocalPlayer.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local zone = root and WorldMap.ZoneAt(root.Position.X, root.Position.Z)
@@ -98,7 +104,7 @@ function Mood.Start()
 		Lighting.Ambient = now.Shade:Lerp(Color3.new(), 0.25)
 		atmosphere.Color, atmosphere.Decay = now.Air, now.Far
 		atmosphere.Density, atmosphere.Haze = now.Density, now.Haze
-		task.wait(STEP)
+		task.wait(Mood.Dark > 0 and Mood.Dark < 0.99 and 0.03 or STEP) -- stmívání má být plynulé
 	end
 end
 
