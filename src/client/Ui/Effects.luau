@@ -66,7 +66,7 @@ function Effects.CreatePopups(gui)
 		local label = Theme.Label({
 			LayoutOrder = counter,
 			Text = text,
-			Font = Theme.Title,
+			FontFace = Theme.Title,
 			TextSize = 20,
 			TextColor3 = Theme.White,
 			Outline = 2,
@@ -103,7 +103,7 @@ local function floatText(position, text, color, size)
 	anchor.WorldPosition = position + Vector3.new(math.random() * 2 - 1, 2, math.random() * 2 - 1)
 	local label = Theme.Label({
 		Text = text,
-		Font = Theme.Title,
+		FontFace = Theme.Title,
 		TextColor3 = color,
 		TextSize = size,
 		TextXAlignment = Enum.TextXAlignment.Center,

@@ -254,11 +254,11 @@ function FishingService.ToggleBait(player)
 	return true
 end
 
-function FishingService.Sell(player)
+function FishingService.Sell(player, picks)
 	if not nearFinn(player) then
 		return false
 	end
-	local coins = Economy.SellAll(player, "Fish")
+	local coins = Economy.Sell(player, "Fish", nil, picks)
 	if coins > 0 then
 		Remotes.Effect:FireAllClients("FishSold", { Coins = coins, By = player, Plan = Payout.Plan(coins).Duration })
 	end

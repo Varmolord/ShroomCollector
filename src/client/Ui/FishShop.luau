@@ -38,22 +38,25 @@ function FishShop.Create(gui, action, onToggle)
 	local function renderSell()
 		local panel = New("Frame", { Name = "Sell", Size = UDim2.new(0, 270, 1, 0), BackgroundColor3 = Theme.PanelDark, BorderSizePixel = 0, Parent = body }, { Theme.Corner(24), Theme.Padding(18, 16) })
 		Theme.Label({ Text = "Sell your catch", TextSize = 24, Center = true, Size = UDim2.new(1, 0, 0, 30), Parent = panel })
-		local slots = New("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, ScrollBarImageColor3 = Theme.Muted, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Position = UDim2.fromOffset(-6, 42), Size = UDim2.new(1, 12, 1, -124), Parent = panel }, {
+		local slots = New("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, ScrollBarImageColor3 = Theme.Muted, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Position = UDim2.fromOffset(-6, 42), Size = UDim2.new(1, 12, 1, -160), Parent = panel }, {
 			New("UIGridLayout", { CellSize = UDim2.fromOffset(104, 92), CellPadding = UDim2.fromOffset(10, 10), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
-		local value = Sale.Of(state.Inventory, state.Quest, "Fish").Value
+		local value = Sale.Of(state.Inventory, state.Quest, "Fish", nil, nil, state.Keep).Value
 		for index, id in ipairs(Items.FishOrder) do
 			local entry = state.Inventory[id]
 			if entry then
-				local slot = Theme.Block({ Name = id, LayoutOrder = index, Parent = slots }, Theme.Rarity[Items.Get(id).Rarity], 18, 6)
+				local slot = Theme.Block({ Name = id, LayoutOrder = index, Parent = slots }, Theme.SlotOf(Theme.Rarity[Items.Get(id).Rarity]), 18, 6)
 				Icons.Item(id, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(84, 74), Parent = slot })
 				Theme.Label({ Text = "x" .. entry.Count, TextSize = 20, Outline = 2.5, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -7), Size = UDim2.fromOffset(60, 22), Parent = slot })
 			end
 		end
 		if value > 0 then
 			local coins = math.floor(value * state.SellMultiplier + 0.5)
-			Theme.Button({ Name = "SellFish", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 62), Parent = panel }, Theme.Sets.Gold, { Text = "Sell all " .. Theme.Number(coins), Icon = "Coin", TextSize = 23 }, function()
-				action("sellFish")
+			Theme.Button({ Name = "Choose", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -60), Size = UDim2.new(1, 0, 0, 48), Parent = panel }, Theme.Sets.Line, { Text = "Choose what to sell", TextSize = 18 }, function()
+				action("openSell", { Kind = "Fish" })
+			end)
+			Theme.Button({ Name = "SellAll", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 52), Parent = panel }, Theme.Sets.Gold, { Text = "Sell all " .. Theme.Number(coins), Icon = "Coin", TextSize = 21 }, function()
+				action("sell", { Kind = "Fish" })
 				close()
 			end)
 		else

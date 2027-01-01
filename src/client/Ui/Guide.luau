@@ -230,7 +230,7 @@ function Guide.Resume()
 end
 
 function Guide.Create(gui)
-	pill = New("Frame", { Name = "Guide", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 10), Size = UDim2.fromOffset(380, 56), BackgroundColor3 = Theme.Ink, BorderSizePixel = 0, Visible = false, ZIndex = 8, Parent = gui }, {
+	pill = New("Frame", { Name = "Guide", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 80), Size = UDim2.fromOffset(380, 56), BackgroundColor3 = Theme.Ink, BorderSizePixel = 0, Visible = false, ZIndex = 8, Parent = gui }, {
 		New("UIScale", { Name = "Scale" }),
 		Theme.Corner(28),
 		Theme.Stroke(Theme.Track, 2.5, true),

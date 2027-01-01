@@ -76,6 +76,15 @@ local function colorAt(x, z)
 	return color
 end
 
+-- Pro minimapu: stejné barvy, cesty se přimíchají rovnou. nil = hluboká voda.
+function MapView.ColorAt(x, z, roads)
+	local color = colorAt(x, z)
+	if color and roads and WorldMap.Path(x, z) < 9 and WorldMap.Height(x, z) > WorldMap.WaterLevel then
+		return PATH
+	end
+	return color
+end
+
 -- Krajina po řádcích, sousední políčka stejné hodnoty se spojí do jednoho pruhu.
 local function strips(parent, columns, rows, pick, layer)
 	for row = 0, rows - 1 do

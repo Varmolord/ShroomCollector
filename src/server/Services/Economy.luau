@@ -134,6 +134,7 @@ function Economy.Snapshot(player)
 		Recipes = data.Recipes,
 		Shelby = data.Shelby,
 		Slots = data.Slots,
+		Keep = data.Keep,
 		Loot = data.Loot,
 		Seen = data.Seen,
 		NewPlayer = data.Tutorial == "start" or data.Tutorial == "" and data.Stats.Collected == 0,
@@ -371,6 +372,17 @@ function Economy.SetSlot(player, info)
 	return true
 end
 
+-- Zamkne věc, aby se nikdy neprodala, nebo ji zase odemkne.
+function Economy.SetKeep(player, id)
+	local data = PlayerData.Get(player)
+	if not data or type(id) ~= "string" or not Items.Get(id) then
+		return false
+	end
+	data.Keep[id] = not data.Keep[id] or nil
+	dirty[player] = true
+	return true
+end
+
 -- Barkley si vezme, co k úkolu ještě chybí. Vrací počet kusů.
 function Economy.Deliver(player)
 	local data = PlayerData.Get(player)
@@ -389,6 +401,8 @@ end
 local function refusal(data, kind, zoneId, sale)
 	if sale.Kept > 0 then
 		return "Those are for " .. Quests.GiverOf(data.Quests.Active).Name .. "'s quest"
+	elseif sale.Locked > 0 then
+		return "Everything here is locked. Unlock it in the list first"
 	elseif not next(data.Inventory) then
 		return "Your backpack is empty. Go pick something in the forest"
 	elseif kind == "Fish" then
@@ -401,15 +415,16 @@ local function refusal(data, kind, zoneId, sale)
 	return "Mr. Porcini only buys mushrooms. Shelby takes fruit and nuts, Finn takes fish"
 end
 
+-- picks = { [id] = kolik kusů }, nil = prodá se všechno, co není zamčené.
 -- kind: "Mushrooms" kupuje obchodník zóny zoneId (bez ní Mr. Porcini), "Goods" (ovoce, bobule, žaludy) šnek Shelby.
-function Economy.SellAll(player, kind, zoneId)
+function Economy.Sell(player, kind, zoneId, picks)
 	local data = PlayerData.Get(player)
 	if not data or (kind ~= "Mushrooms" and kind ~= "Goods" and kind ~= "Fish") then
 		return 0
 	end
 	zoneId = Traders.List[zoneId] and zoneId or Traders.Village
-	local sale = Sale.Of(data.Inventory, data.Quests.Active, kind, zoneId)
-	if kind == "Goods" then
+	local sale = Sale.Of(data.Inventory, data.Quests.Active, kind, zoneId, picks, data.Keep)
+	if kind == "Goods" and not picks then
 		for _, id in ipairs(Items.StolenOrder) do
 			if data.Inventory[id] then
 				warnPopup(player, "Shelby: Funny. I have exactly the same " .. Items.Get(id).Name:lower() .. " at home")
@@ -438,6 +453,10 @@ function Economy.SellAll(player, kind, zoneId)
 		Economy.Popup(player, "Kept " .. sale.Kept .. " for " .. Quests.GiverOf(data.Quests.Active).Name .. "'s quest", "info")
 	end
 	return coins
+end
+
+function Economy.SellAll(player, kind, zoneId)
+	return Economy.Sell(player, kind, zoneId)
 end
 
 function Economy.Buy(player, upgradeId)

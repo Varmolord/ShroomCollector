@@ -9,7 +9,7 @@ local Classes = require(Modules:WaitForChild("Classes"))
 local Looks = require(Modules:WaitForChild("Looks"))
 local Premium = require(Modules:WaitForChild("Premium"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
-local EquipPanel = require(script.Parent:WaitForChild("EquipPanel"))
+local HeroView = require(script.Parent:WaitForChild("HeroView"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -113,7 +113,7 @@ function PremiumShop.Create(gui, action, onToggle)
 		local camera = New("Camera", { FieldOfView = 40, CFrame = CFrame.lookAt(Vector3.new(0, 1.2, -11), Vector3.new(0, 0, 0)), Parent = screen })
 		screen.CurrentCamera = camera
 		local character = player.Character
-		local copy = character and character:FindFirstChild("HumanoidRootPart") and EquipPanel.Copy(character)
+		local copy = character and character:FindFirstChild("HumanoidRootPart") and HeroView.Copy(character)
 		if copy then
 			copy:PivotTo(CFrame.new())
 			copy.Parent = world

@@ -53,6 +53,7 @@ local TEMPLATE = {
 	Market = {}, -- nabídky na tržišti: { Key, Id, Count, Value, Price }
 	Loot = {}, -- [věc ze Shelbyho domečku] = kdy ji hráč naposledy vzal
 	Seen = {}, -- [id biomu nebo postavy] = true, co už má hráč na mapě (viz Landmarks)
+	Keep = {}, -- [id věci] = true, co si hráč zamkl, aby to omylem neprodal
 	Slots = {}, -- ["1" až "9"] = co si hráč dal do rychlé lišty
 	Slime = 0, -- skleničky šnečího slizu
 	Quests = { Story = 1, Zones = {} }, -- Active = právě přijatý úkol, Zones = [biom] = kolik úkolů má hráč hotových

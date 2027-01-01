@@ -58,7 +58,7 @@ end
 
 -- Dlaždice s kusem výbavy. info = { Selected, Worn, Size }.
 function GearView.Tile(properties, item, info, onActivated)
-	local tile, face = Theme.Tile(properties, (GearView.Rarity(item)), info.Selected, onActivated)
+	local tile, face = Theme.Tile(properties, Theme.SlotOf((GearView.Rarity(item))), info.Selected, onActivated)
 	local size = info.Size or 72
 	Icons.SpinOnHover(tile, Icons.Gear(item, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -4), Size = UDim2.fromOffset(size, size), Parent = face }))
 	local plus = 0

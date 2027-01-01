@@ -1,4 +1,5 @@
--- Obrazovka při hře: dřevěná lišta s životy, batohem, levelem a rychlými sloty, vedle ní tlačítka oken a mince.
+-- Obrazovka při hře: dole kouzla a rychlé sloty se zkušenostmi, vedle nich efekty, kolem postavy oblouky života a energie,
+-- vpravo dole mince a tlačítka oken, vpravo nahoře úkol. Levý horní roh patří chatu Robloxu.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -6,6 +7,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local Items = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Items"))
 local Backpacks = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Backpacks"))
+local EnemyData = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("EnemyData"))
+local Classes = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Classes"))
 local Auras = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Auras"))
 local Equipment = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Equipment"))
 local Hotbar = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Hotbar"))
@@ -19,67 +22,95 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 local Hud = {}
 
 local New = Theme.New
--- { okno, barva, ikona, klávesa }
+-- { okno, ikona, klávesa }
 local BUTTONS = {
-	{ "Bag", "Red", "IconPack", "B" },
-	{ "Character", "Purple", "ThornSword", "C" },
-	{ "Jobs", "Wood", "StonePickaxe", "K" },
-	{ "Dex", "Blue", "IconBook", "J" },
-	{ "Map", "Green", "ArrowSign", "M" },
-	{ "Settings", "Grey", "IconGear", "P" },
-	{ "Premium", "Purple", "Gem", "O" },
-	{ "Camp", "Gold", "MiniFlame", "N" },
+	{ "Bag", "IconPack", "B" },
+	{ "Jobs", "StonePickaxe", "K" },
+	{ "Dex", "IconBook", "J" },
+	{ "Map", "ArrowSign", "M" },
+	{ "Premium", "Gem", "O" },
+	{ "Settings", "IconGear", "P" },
 }
 local DIGITS = { "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine" }
-local WIDTH, HEIGHT = 620, 120 -- dřevěná lišta
-local SLOT, GAP = 57, 7
-local BUTTON = 48
-local BEADS = 22 -- z kolika dílků je kroužek odpočtu
+local SLOT, GAP = 48, 5
+local WIDTH = Hotbar.Size * SLOT + (Hotbar.Size - 1) * GAP + 24 -- panel s rychlými sloty
+local PANEL = 88
+local SPELL = 62 -- místa na kouzla nad panelem
+local BUTTON = 46
+-- Oblouky života a energie kolem postavy.
+local ARC = { Radius = 126, Spread = math.rad(43), Dots = 30, Thick = 11 }
+local FOE_SECONDS, FOE_DISTANCE = 7, 90 -- jak dlouho a jak daleko se ukazuje nepřítel nahoře
+local REST = 2.5 -- kolik sekund po boji ještě zůstanou vidět
 -- Kolik mincí na obrazovce vyletí z jedné mince, měšce a pytle, a jakou část výdělku nesou.
 local BURST = { Coin = 1, CoinPouch = 4, CoinSack = 7 }
 local WEIGHT = { Coin = 1, CoinPouch = 10, CoinSack = 30 }
 
+-- Oblouk z krátkých natočených dílků. side = -1 vlevo, 1 vpravo. Vrací funkci, která ho naplní (0 až 1, odspodu).
+function Hud.Arc(parent, side, color, track)
+	local holder = New("Frame", { Name = side < 0 and "Left" or "Right", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = parent })
+	local function ring(count, thick, shade, layer, inset, transparency)
+		local list = {}
+		for index = 1, count do
+			local angle = ((index - 0.5) / count * 2 - 1) * ARC.Spread -- odspodu nahoru
+			local length = ARC.Radius * ARC.Spread * 2 / count
+			list[index] = New("Frame", { Name = "Dot", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, side * math.cos(angle) * (ARC.Radius + inset), 0.5, -math.sin(angle) * (ARC.Radius + inset)), Size = UDim2.fromOffset(thick, length + 2), Rotation = -side * math.deg(angle), BackgroundColor3 = shade, BackgroundTransparency = transparency or 0, BorderSizePixel = 0, ZIndex = layer, Parent = holder })
+		end
+		return list
+	end
+	ring(14, ARC.Thick + 5, Theme.Ink, 1, 0)
+	ring(14, ARC.Thick, track, 2, 0)
+	local dots = ring(ARC.Dots, ARC.Thick, color, 3, 0)
+	local shine = ring(ARC.Dots, 3, Color3.new(1, 1, 1), 4, 2.5, 0.72)
+	for _, way in ipairs({ -1, 1 }) do
+		New("Frame", { Name = "Cap", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, side * math.cos(ARC.Spread) * ARC.Radius, 0.5, way * math.sin(ARC.Spread) * ARC.Radius), Size = UDim2.fromOffset(13, 13), BackgroundColor3 = Color3.fromRGB(224, 183, 101), BorderSizePixel = 0, ZIndex = 5, Parent = holder }, { Theme.Corner(7), Theme.Stroke(Theme.Ink, 2, true) })
+	end
+	return function(share)
+		for index, dot in ipairs(dots) do
+			local part = math.clamp(share * ARC.Dots - index + 1, 0, 1)
+			dot.BackgroundTransparency = 1 - part
+			shine[index].BackgroundTransparency = 1 - part * 0.28
+		end
+	end
+end
+
+-- Mají být oblouky vidět? Jen když hráči něco chybí nebo nedávno bojoval.
+function Hud.NeedsVitals(health, most, energy, energyMost, calm)
+	return health < most - 0.5 or energy < energyMost - 0.5 or calm < REST
+end
+
 function Hud.Create(gui, onButton, action)
 	local touch = UserInputService.TouchEnabled
-	---------------------------------------------------------------- dřevěná lišta
-	local bar = New("Frame", { Name = "Status", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(WIDTH, HEIGHT), BackgroundTransparency = 1, ZIndex = 2, Parent = gui }, { New("UIScale", { Name = "Scale" }) })
-	-- Prkna sahají pod okraj obrazovky, takže spodní rohy nejsou vidět.
-	local wood = Theme.Block({ Name = "Wood", Size = UDim2.fromOffset(WIDTH, HEIGHT + 40), Parent = bar }, Theme.Sets.Wood, 22, 8, 4)
-	for x = 103, WIDTH - 50, 104 do
-		New("Frame", { Name = "Gap", BackgroundColor3 = Theme.Sets.Wood.Dark, BackgroundTransparency = 0.35, BorderSizePixel = 0, Position = UDim2.fromOffset(x, 4), Size = UDim2.fromOffset(3, HEIGHT), Parent = wood })
-	end
-	Icons.Mushroom("Red", { Name = "LeftShroom", Position = UDim2.fromOffset(-28, -28), Size = UDim2.fromOffset(62, 66), Rotation = -13, ZIndex = 4, Parent = bar })
-	Icons.Mushroom("Rainbow", { Name = "RightShroom", Position = UDim2.fromOffset(WIDTH - 32, -24), Size = UDim2.fromOffset(54, 60), Rotation = 12, ZIndex = 4, Parent = bar })
+	---------------------------------------------------------------- dole uprostřed: kouzla, rychlé sloty a zkušenosti
+	local bar = New("Frame", { Name = "Status", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -14), Size = UDim2.fromOffset(WIDTH, PANEL + SPELL + 10), BackgroundTransparency = 1, ZIndex = 2, Parent = gui }, { New("UIScale", { Name = "Scale" }) })
+	local board = Theme.Brassed({ Name = "Board", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromOffset(WIDTH, PANEL), BackgroundTransparency = 0.1, Parent = bar }, 12)
+	-- Místa na kouzla. Schopnost classy si do prvního sedne sama (Ui/ClassFx).
+	New("Frame", { Name = "Spells", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, SPELL), Parent = bar }, { Theme.List("Horizontal", 9, "Center", "Bottom") })
 
-	local healthBar, healthFill, healthText = Theme.Bar({ Name = "Health", Position = UDim2.fromOffset(44, 7), Size = UDim2.fromOffset(222, 23), ZIndex = 3, Parent = bar }, Theme.Sets.Crimson.Main, Theme.Sets.Crimson.Light, 16)
-	-- Energie na úskoky, blok a kouzla.
-	local energyBar, energyFill = Theme.Bar({ Name = "Energy", Position = UDim2.fromOffset(58, 32), Size = UDim2.fromOffset(208, 11), ZIndex = 3, Parent = bar }, Theme.Sets.Gold.Main, Theme.Sets.Gold.Light, 1)
-	local heart = Icons.Model("MiniHeart", { Position = UDim2.fromOffset(-16, -9), Size = UDim2.fromOffset(44, 44), ZIndex = 4, Parent = healthBar })
-	local bagBar, bagFill, bagText = Theme.Bar({ Name = "Pack", Position = UDim2.fromOffset(WIDTH - 266, 12), Size = UDim2.fromOffset(222, 28), ZIndex = 3, Parent = bar }, Theme.Sets.Blue.Main, Theme.Sets.Blue.Light, 17)
-	local PACK_PLACE = { Position = UDim2.new(1, -30, 0, -10), Size = UDim2.fromOffset(46, 46), ZIndex = 4 }
-	local function packIcon(model)
-		local properties = table.clone(PACK_PLACE)
-		properties.Parent = bagBar
-		return Icons.Model(model, properties)
+	local xpTrack = New("TextButton", { Name = "XP", Text = "", AutoButtonColor = false, Position = UDim2.fromOffset(12, PANEL - 23), Size = UDim2.fromOffset(WIDTH - 24, 14), BackgroundColor3 = Theme.Ink, BorderSizePixel = 0, ZIndex = 3, Parent = board }, { Theme.Corner(4) })
+	local xpFill = New("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(80, 142, 184), BorderSizePixel = 0, Parent = xpTrack }, { Theme.Corner(4) })
+	local level = Theme.Label({ Name = "Level", Text = "", TextSize = 13, Outline = 1.5, Center = true, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = xpTrack })
+	local xpText, xpHover = { "", "" }, false
+	local function showXp()
+		level.Text = xpText[xpHover and 2 or 1]
 	end
-	local bagIcon = packIcon("IconPack")
+	xpTrack.MouseEnter:Connect(function()
+		xpHover = true
+		showXp()
+	end)
+	xpTrack.MouseLeave:Connect(function()
+		xpHover = false
+		showXp()
+	end)
 
-	-- Level uprostřed nahoře, zkušenosti jako proužek podél spodního okraje. Přesné číslo se ukáže po najetí myší.
-	local badge = New("TextButton", { Name = "Level", Text = "", AutoButtonColor = false, BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -32), Size = UDim2.fromOffset(84, 84), ZIndex = 5, Parent = bar })
-	local star = Icons.Model("IconStar", { Size = UDim2.fromScale(1, 1), Parent = badge })
-	local level = Theme.Label({ Name = "Number", Text = "1", TextSize = 28, Outline = 3, Center = true, Position = UDim2.fromOffset(0, 5), Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = badge })
-	local xpTrack = New("Frame", { Name = "XP", Position = UDim2.fromOffset(0, HEIGHT - 9), Size = UDim2.fromOffset(WIDTH, 9), BackgroundColor3 = Theme.Ink, BorderSizePixel = 0, ZIndex = 3, Parent = bar })
-	local xpFill = New("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Theme.Gold, BorderSizePixel = 0, Parent = xpTrack })
-	local xpNote = Theme.Pill({ Name = "Note", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -4), Visible = false, Parent = badge }, { Text = "", TextSize = 17, Height = 32 })
-	badge.MouseEnter:Connect(function()
-		xpNote.Visible = true
-	end)
-	badge.MouseLeave:Connect(function()
-		xpNote.Visible = false
-	end)
+	---------------------------------------------------------------- oblouky kolem postavy
+	local vitals = New("CanvasGroup", { Name = "Vitals", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 34), Size = UDim2.fromOffset(360, 250), BackgroundTransparency = 1, GroupTransparency = 1, Parent = gui }, { New("UIScale", { Name = "Scale" }) })
+	local fillHealth = Hud.Arc(vitals, -1, Color3.fromRGB(216, 67, 74), Color3.fromRGB(59, 21, 24))
+	local fillEnergy = Hud.Arc(vitals, 1, Color3.fromRGB(233, 174, 56), Color3.fromRGB(58, 44, 13))
+	local healthText = Theme.Label({ Name = "Health", Text = "", TextSize = 21, Outline = 2, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.5, -184, 0, 14), Size = UDim2.fromOffset(84, 24), ZIndex = 6, Parent = vitals })
+	local energyText = Theme.Label({ Name = "Energy", Text = "", TextSize = 21, Outline = 2, Position = UDim2.new(0.5, 102, 0, 14), Size = UDim2.fromOffset(78, 24), ZIndex = 6, Parent = vitals })
 
 	---------------------------------------------------------------- rychlé sloty
-	local hud = { QuestHidden = false }
+	local hud = { QuestHidden = false, Spells = bar.Spells }
 	local slots, layout, places, eatenAt = {}, {}, {}, 0
 
 	local function useSlot(index)
@@ -103,14 +134,14 @@ function Hud.Create(gui, onButton, action)
 	end
 
 	for index = 1, Hotbar.Size do
-		local button, face = Theme.Button({ Name = "Slot" .. index, Position = UDim2.fromOffset((WIDTH - Hotbar.Size * SLOT - (Hotbar.Size - 1) * GAP) / 2 + (index - 1) * (SLOT + GAP), 47), Size = UDim2.fromOffset(SLOT, SLOT), ZIndex = 3, Parent = bar }, Theme.Sets.Slot, { Radius = 12, Lip = 3 }, function()
+		local button, face = Theme.Button({ Name = "Slot" .. index, Position = UDim2.fromOffset(12 + (index - 1) * (SLOT + GAP), SPELL + 10 + 11), Size = UDim2.fromOffset(SLOT, SLOT), ZIndex = 3, Parent = bar }, Theme.Sets.Slot, { Radius = 10, Lip = 0 }, function()
 			useSlot(index)
 		end)
-		local picture = New("Frame", { Name = "Picture", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(46, 46), ZIndex = 2, Parent = face })
-		local shade = New("Frame", { Name = "Shade", BackgroundColor3 = Color3.fromRGB(10, 18, 16), BackgroundTransparency = 0.4, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), Visible = false, ZIndex = 3, Parent = face }, { Theme.Corner(12) })
-		local amount = Theme.Label({ Name = "Count", Text = "", TextSize = 17, TextXAlignment = Enum.TextXAlignment.Right, Outline = 2.5, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -5, 1, -2), Size = UDim2.fromOffset(46, 20), ZIndex = 4, Parent = face })
+		local picture = New("Frame", { Name = "Picture", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(40, 40), ZIndex = 2, Parent = face })
+		local shade = New("Frame", { Name = "Shade", BackgroundColor3 = Color3.fromRGB(10, 18, 16), BackgroundTransparency = 0.4, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), Visible = false, ZIndex = 3, Parent = face }, { Theme.Corner(10) })
+		local amount = Theme.Label({ Name = "Count", Text = "", TextSize = 16, TextXAlignment = Enum.TextXAlignment.Right, Outline = 2.5, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4, 1, -1), Size = UDim2.fromOffset(44, 18), ZIndex = 4, Parent = face })
 		if not touch then
-			Theme.Label({ Name = "Key", Text = tostring(index), TextSize = 14, Outline = 2, Position = UDim2.fromOffset(6, 2), Size = UDim2.fromOffset(14, 16), ZIndex = 4, Parent = face })
+			Theme.Label({ Name = "Key", Text = tostring(index), TextSize = 13, TextColor3 = Theme.Muted, Outline = 1.5, Position = UDim2.fromOffset(4, 1), Size = UDim2.fromOffset(14, 16), ZIndex = 4, Parent = face })
 		end
 		slots[index] = { Button = button, Face = face, Picture = picture, Shade = shade, Count = amount, Home = button.Position }
 	end
@@ -160,7 +191,7 @@ function Hud.Create(gui, onButton, action)
 			if slot.Chosen ~= chosen then
 				slot.Chosen = chosen
 				Theme.Paint(slot.Face, chosen and Theme.Sets.Chosen or Theme.Sets.Slot)
-				slot.Button.Position = slot.Home - UDim2.fromOffset(0, chosen and 6 or 0)
+				slot.Button.Position = slot.Home - UDim2.fromOffset(0, chosen and 4 or 0)
 			end
 		end
 	end
@@ -169,30 +200,27 @@ function Hud.Create(gui, onButton, action)
 		showCooldowns()
 	end
 
-	---------------------------------------------------------------- tlačítka oken a mince
-	-- Na dotyku musí dole zůstat místo pro palce, proto jsou tlačítka i mince vlevo nahoře.
+	---------------------------------------------------------------- vpravo dole: mince, místo v batohu a tlačítka oken
+	-- Vlevo nahoře je chat Robloxu. Na dotyku musí dole zůstat místo pro palce, proto je tam sloupec vpravo nahoře.
+	local across = #BUTTONS * BUTTON + (#BUTTONS - 1) * 7
 	local column = New("Frame", {
 		Name = "Hud",
-		AnchorPoint = touch and Vector2.new(0, 0) or Vector2.new(0.5, 1),
-		Position = touch and UDim2.fromOffset(16, 4) or UDim2.fromScale(0.5, 1),
-		Size = touch and UDim2.fromOffset(408, 110) or UDim2.fromOffset(WIDTH, HEIGHT),
+		AnchorPoint = touch and Vector2.new(1, 0) or Vector2.new(1, 1),
+		Position = touch and UDim2.new(1, -16, 0, 4) or UDim2.new(1, -22, 1, -14),
+		Size = UDim2.fromOffset(across, BUTTON + 46),
 		BackgroundTransparency = 1,
 		Parent = gui,
 	}, { New("UIScale", { Name = "Scale" }) })
-
-	local pursePlace = touch and UDim2.fromOffset(22, 4) or UDim2.fromOffset(WIDTH + 40, 14)
-	local purse = New("Frame", { Name = "Purse", Position = pursePlace, Size = UDim2.fromOffset(142, 38), BackgroundColor3 = Theme.Ink, BorderSizePixel = 0, Parent = column }, { Theme.Corner(19) })
-	local purseCoin = Icons.Model("Coin", { Position = UDim2.fromOffset(-20, -7), Size = UDim2.fromOffset(52, 52), ZIndex = 3, Parent = purse })
-	local coins = Theme.Label({ Name = "Coins", Text = "0", TextSize = 23, TextColor3 = Theme.Coin, Position = UDim2.fromOffset(38, 0), Size = UDim2.new(1, -44, 1, 0), ZIndex = 3, Parent = purse })
+	local purse = Theme.Brassed({ Name = "Purse", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, touch and BUTTON + 8 or 0), Size = UDim2.fromOffset(232, 36), BackgroundTransparency = 0.1, Parent = column }, 9)
+	local purseCoin = Icons.Model("Coin", { Position = UDim2.fromOffset(8, 3), Size = UDim2.fromOffset(30, 30), ZIndex = 3, Parent = purse })
+	local coins = Theme.Label({ Name = "Coins", Text = "0", TextSize = 18, Position = UDim2.fromOffset(42, 0), Size = UDim2.new(0, 80, 1, 0), ZIndex = 3, Parent = purse })
+	local bagText = Theme.Label({ Name = "Pack", Text = "", TextSize = 16, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.new(0, 110, 1, 0), ZIndex = 3, Parent = purse })
+	local pursePlace = UDim2.new(1, -232, 0, touch and BUTTON + 8 or 0)
 
 	local news, newsText = nil, nil
-	local showPack = nil -- vymění batoh na tlačítku
+	local bagIcon, showPack = nil, nil -- obrázek batohu na tlačítku a jeho výměna
 	for index, info in ipairs(BUTTONS) do
-		local place = UDim2.fromOffset((index - 1) * (BUTTON + 10), 54)
-		if not touch then
-			place = UDim2.fromOffset(index >= 6 and WIDTH + 18 + (index - 6) * (BUTTON + 9) or (index - 6) * (BUTTON + 9) - 9, HEIGHT - BUTTON - 16)
-		end
-		local button, face = Theme.Button({ Name = info[1], Position = place, Size = UDim2.fromOffset(BUTTON, BUTTON), Parent = column }, Theme.Sets[info[2]], { Radius = 13, Lip = 5 }, function()
+		local button, face = Theme.Button({ Name = info[1], Position = UDim2.fromOffset((index - 1) * (BUTTON + 7), touch and 0 or 46), Size = UDim2.fromOffset(BUTTON, BUTTON), Parent = column }, { Main = Theme.Base, Dark = Theme.Ink, Edge = Theme.Brass }, { Radius = 10, Lip = 0 }, function()
 			onButton(info[1])
 		end)
 		local picture = nil
@@ -200,22 +228,22 @@ function Hud.Create(gui, onButton, action)
 			if picture then
 				picture:Destroy()
 			end
-			picture = Icons.Model(model, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(40, 40), ZIndex = 2, Parent = face })
+			picture = Icons.Model(model, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 1, 0.5, 2), Size = UDim2.fromOffset(36, 36), ZIndex = 2, Parent = face })
 			Icons.SpinOnHover(button, picture)
+			if info[1] == "Bag" then
+				bagIcon = picture
+			end
 		end
-		draw(info[3])
+		draw(info[2])
 		if info[1] == "Bag" then
 			showPack = draw
 		end
 		if not touch then
-			Theme.Label({ Name = "Key", Text = info[4], TextSize = 15, Outline = 2.5, Center = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -9), Size = UDim2.fromOffset(30, 18), ZIndex = 3, Parent = face })
+			Theme.Label({ Name = "Key", Text = info[3], TextSize = 13, Outline = 1.5, Position = UDim2.fromOffset(4, 0), Size = UDim2.fromOffset(20, 16), ZIndex = 3, Parent = face })
 		end
 		if info[1] == "Dex" then
-			news = New("Frame", { Name = "New", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -3, 0, 2), Size = UDim2.fromOffset(22, 22), BackgroundColor3 = Theme.Sets.Crimson.Main, BorderSizePixel = 0, Visible = false, ZIndex = 4, Parent = face }, {
-				Theme.Corner(11),
-				Theme.Stroke(Theme.Ink, 2.5, true),
-			})
-			newsText = Theme.Label({ Text = "", TextSize = 14, Center = true, Size = UDim2.fromScale(1, 1), Parent = news })
+			news = New("Frame", { Name = "New", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -2, 0, 2), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Theme.Sets.Crimson.Main, BorderSizePixel = 0, Visible = false, ZIndex = 4, Parent = face }, { Theme.Corner(10, true), Theme.Stroke(Theme.Ink, 2, true) })
+			newsText = Theme.Label({ Text = "", TextSize = 13, Center = true, Size = UDim2.fromScale(1, 1), Parent = news })
 		end
 	end
 
@@ -225,7 +253,7 @@ function Hud.Create(gui, onButton, action)
 			return
 		end
 		for _, info in ipairs(BUTTONS) do
-			if input.KeyCode == Enum.KeyCode[info[4]] then
+			if input.KeyCode == Enum.KeyCode[info[3]] then
 				Sounds.Play("UiClick", Sounds.Vary(0.05))
 				onButton(info[1])
 				return
@@ -250,31 +278,64 @@ function Hud.Create(gui, onButton, action)
 		end
 	end)
 
-	-- Úkol vpravo, pod seznamem hráčů.
+	-- Úkol vpravo pod minimapou.
 	local onQuestToggle = nil
-	local quest = New("Frame", {
-		Name = "Quest",
-		AnchorPoint = Vector2.new(1, 0),
-		Position = touch and UDim2.new(1, -16, 0, 40) or UDim2.new(1, -20, 0.36, 0),
-		Size = UDim2.fromOffset(300, 54),
-		BackgroundTransparency = 1,
-		Visible = false,
-		Parent = gui,
-	}, { New("UIScale", { Name = "Scale" }) })
-	-- Jen text s obrysem: od koho úkol je, co se má udělat a kolik už je hotovo.
+	local quest = Theme.Brassed({ Name = "Quest", AnchorPoint = Vector2.new(1, 0), Position = touch and UDim2.new(1, -16, 0, 104) or UDim2.new(1, -22, 0, 222), Size = UDim2.fromOffset(236, 92), BackgroundTransparency = 0.1, Visible = false, Parent = gui }, 10)
+	New("UIScale", { Name = "Scale", Parent = quest })
 	local questTabIcon, questGiver = nil, nil
-	local right = { AnchorPoint = Vector2.new(1, 0), AutomaticSize = Enum.AutomaticSize.X, TextXAlignment = Enum.TextXAlignment.Right }
-	local function questLabel(properties)
-		for name, value in pairs(right) do
-			properties[name] = value
-		end
-		return Theme.Label(properties)
+	local questTitle = Theme.Heading({ Name = "Giver", Text = "", TextSize = 15, TextColor3 = Theme.Coin, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(13, 8), Size = UDim2.new(1, -50, 0, 22), Parent = quest })
+	local questIcon = New("Frame", { Name = "Target", BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 36), Size = UDim2.fromOffset(30, 30), Parent = quest })
+	local questName = Theme.Label({ Name = "Task", Text = "", TextSize = 16, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(46, 38), Size = UDim2.new(1, -124, 0, 26), Parent = quest })
+	local questCount = Theme.Label({ Name = "Count", Text = "", TextSize = 16, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -13, 0, 38), Size = UDim2.fromOffset(74, 26), Parent = quest })
+	local questTrack = New("Frame", { Name = "Track", BackgroundColor3 = Theme.Track, BorderSizePixel = 0, Position = UDim2.new(0, 13, 1, -17), Size = UDim2.new(1, -26, 0, 6), Parent = quest }, { Theme.Corner(3) })
+	local questFill = New("Frame", { Name = "Fill", BackgroundColor3 = Theme.Good, BorderSizePixel = 0, Size = UDim2.fromScale(0, 1), Parent = questTrack }, { Theme.Corner(3) })
+
+	---------------------------------------------------------------- nepřítel, se kterým hráč bojuje
+	local target_ = New("Frame", { Name = "Target", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.fromOffset(310, 58), BackgroundTransparency = 1, Visible = false, Parent = gui }, { New("UIScale", { Name = "Scale" }) })
+	local foeFace = Theme.Brassed({ Name = "Face", Size = UDim2.fromOffset(58, 58), BackgroundColor3 = Color3.fromRGB(66, 54, 46), ZIndex = 2, Parent = target_ }, 9)
+	local foeBoard = Theme.Brassed({ Name = "Board", Position = UDim2.fromOffset(54, 4), Size = UDim2.fromOffset(256, 50), BackgroundTransparency = 0.1, Parent = target_ }, 9)
+	local foeName = Theme.Heading({ Name = "Title", Text = "", TextSize = 15, Position = UDim2.fromOffset(14, 4), Size = UDim2.new(1, -90, 0, 21), Parent = foeBoard })
+	local foeLevel = Theme.Label({ Name = "Level", Text = "", TextSize = 14, TextColor3 = Theme.Coin, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -11, 0, 4), Size = UDim2.fromOffset(80, 21), Parent = foeBoard })
+	local _, foeFill, foeText = Theme.Bar({ Name = "HP", Position = UDim2.fromOffset(12, 26), Size = UDim2.new(1, -23, 0, 18), Parent = foeBoard }, Color3.fromRGB(196, 58, 64), Color3.new(1, 1, 1), 12)
+	local foeShown, foe, foeSeen = nil, nil, 0
+
+	-- Hráč nepřítele právě zasáhl.
+	function hud.Fighting(body)
+		foe, foeSeen = body, os.clock()
+		hud.Hurt = os.clock()
 	end
-	local questTitle = questLabel({ Name = "Giver", Text = "", TextSize = 19, Outline = 2.5, TextColor3 = Theme.Teal, Position = UDim2.new(1, -36, 0, 0), Size = UDim2.fromOffset(0, 24), Parent = quest })
-	local questRow = New("Frame", { Name = "Row", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 25), Size = UDim2.new(1, 0, 0, 28), Parent = quest }, { Theme.List("Horizontal", 7, "Right", "Center") })
-	local questIcon = New("Frame", { Name = "Target", LayoutOrder = 1, BackgroundTransparency = 1, Size = UDim2.fromOffset(30, 30), Parent = questRow })
-	local questName = Theme.Label({ Name = "Task", LayoutOrder = 2, Text = "", TextSize = 20, Outline = 2.5, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 28), Parent = questRow })
-	local questCount = Theme.Label({ Name = "Count", LayoutOrder = 3, Text = "", TextSize = 20, Outline = 2.5, TextColor3 = Theme.Coin, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 28), Parent = questRow })
+
+	-- Zmizí, když nepřítel padne, uteče daleko nebo se na něj chvíli neútočí. Bossové mají vlastní pruh.
+	function hud.TickTarget(position)
+		local data = foe and EnemyData[foe.Name]
+		local hp = foe and foe:GetAttribute("HP")
+		if not data or data.Guardian or not foe.Parent or not hp or hp <= 0 or os.clock() - foeSeen > FOE_SECONDS or (foe.Position - position).Magnitude > FOE_DISTANCE then
+			foe = nil
+			hud.UpdateTarget(nil)
+			return
+		end
+		hud.UpdateTarget({ Name = data.Name, Level = data.Level, Model = data.Model or foe.Name, HP = hp, MaxHP = foe:GetAttribute("MaxHP") or hp })
+	end
+
+	-- info = { Name, Level, Model, HP, MaxHP } nebo nil.
+	function hud.UpdateTarget(info)
+		target_.Visible = info ~= nil
+		if not info then
+			foeShown = nil
+			return
+		end
+		if foeShown ~= info.Name then
+			foeShown = info.Name
+			if foeFace:FindFirstChild("Picture") then
+				foeFace.Picture:Destroy()
+			end
+			local picture = Icons.Model(info.Model, { Position = UDim2.fromOffset(4, 4), Size = UDim2.new(1, -8, 1, -8), ZIndex = 3, Parent = foeFace })
+			picture.Name = "Picture"
+			foeName.Text, foeLevel.Text = info.Name, "Level " .. info.Level
+		end
+		foeText.Text = math.ceil(info.HP) .. " / " .. math.ceil(info.MaxHP)
+		Theme.Fill(foeFill, info.HP / info.MaxHP)
+	end
 
 	---------------------------------------------------------------- mince
 	-- target = skutečný stav, wallet = co peněženka právě ukazuje. Při prodeji se čeká, až mince doletí.
@@ -288,7 +349,7 @@ function Hud.Create(gui, onButton, action)
 		TweenService:Create(wallet, TweenInfo.new(seconds, style or Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Value = value }):Play()
 	end
 	local function floatGain(text, color)
-		local label = Theme.Label({ Name = "Gain", Text = text, TextSize = 28, TextColor3 = color, Outline = 3, Position = pursePlace + UDim2.fromOffset(38, touch and 34 or -30), Size = UDim2.fromOffset(200, 32), ZIndex = 9, Parent = column })
+		local label = Theme.Label({ Name = "Gain", Text = text, TextSize = 28, TextColor3 = color, Outline = 3, Position = pursePlace + UDim2.fromOffset(40, touch and 34 or -30), Size = UDim2.fromOffset(200, 32), ZIndex = 9, Parent = column })
 		TweenService:Create(label, TweenInfo.new(1.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = pursePlace + UDim2.fromOffset(38, touch and 54 or -58), TextTransparency = 1 }):Play()
 		TweenService:Create(label.UIStroke, TweenInfo.new(1.3), { Transparency = 1 }):Play()
 		task.delay(1.3, function()
@@ -309,10 +370,10 @@ function Hud.Create(gui, onButton, action)
 	local seen, questKey, questStage = nil, nil, nil
 
 	-- Úkol jde schovat, zůstane po něm jen Barkleyho hlava s počítadlem. Kliknutím na ni se zase rozbalí.
-	Theme.Button({ Name = "Hide", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.fromOffset(28, 24), ZIndex = 4, Parent = quest }, Theme.Sets.Grey, { Text = "-", TextSize = 18, Radius = 8, Lip = 3 }, function()
+	Theme.Button({ Name = "Hide", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -8, 0, 7), Size = UDim2.fromOffset(28, 22), ZIndex = 4, Parent = quest }, Theme.Sets.Line, { Text = "-", TextSize = 17, Radius = 7, Lip = 0 }, function()
 		onQuestToggle(true)
 	end)
-	local questTab, questTabFace = Theme.Button({ Name = "QuestTab", AnchorPoint = Vector2.new(1, 0), Position = quest.Position, Size = UDim2.fromOffset(74, 74), Visible = false, Parent = gui }, Theme.Sets.Panel, { Radius = 24, Lip = 7 }, function()
+	local questTab, questTabFace = Theme.Button({ Name = "QuestTab", AnchorPoint = Vector2.new(1, 0), Position = quest.Position, Size = UDim2.fromOffset(66, 66), Visible = false, Parent = gui }, { Main = Theme.Base, Dark = Theme.Ink, Edge = Theme.Brass }, { Radius = 10, Lip = 0 }, function()
 		onQuestToggle(false)
 	end)
 	New("UIScale", { Name = "Scale", Parent = questTab })
@@ -326,10 +387,10 @@ function Hud.Create(gui, onButton, action)
 			questTabIcon:Destroy()
 		end
 		local model = QuestGivers.Get(id).Model
-		questTabIcon = Icons.Model(model, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, -10), Size = UDim2.fromOffset(62, 62), Parent = questTabFace })
+		questTabIcon = Icons.Model(model, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(50, 50), Parent = questTabFace })
 	end
 	setGiver("Forest")
-	local questMini = Theme.Label({ Name = "Count", Text = "", TextSize = 15, Outline = 2.5, Center = true, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -8), Size = UDim2.new(1, 0, 0, 20), ZIndex = 3, Parent = questTabFace })
+	local questMini = Theme.Label({ Name = "Count", Text = "", TextSize = 15, Outline = 2.5, Center = true, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -2), Size = UDim2.new(1, 0, 0, 20), ZIndex = 3, Parent = questTabFace })
 	local function countDex(state)
 		local count = 0
 		for _ in pairs(state.Dex) do
@@ -371,31 +432,28 @@ function Hud.Create(gui, onButton, action)
 				Motion.Bump(purseCoin, 0.2)
 			end
 		end
-		level.Text = tostring(state.Level)
-		level.TextSize = state.Level >= 100 and 23 or 28
-		xpNote.Caption.Text = Theme.Number(state.XP) .. " / " .. Theme.Number(state.XPNeeded) .. " XP"
+		local class = Classes.Get(state.Class)
+		xpText[1] = (class and class.Name .. "  ·  " or "") .. "Level " .. state.Level .. "  ·  " .. math.floor(math.clamp(state.XP / state.XPNeeded, 0, 1) * 100) .. "%"
+		xpText[2] = Theme.Number(state.XP) .. " / " .. Theme.Number(state.XPNeeded) .. " XP"
+		showXp()
 		TweenService:Create(xpFill, TweenInfo.new(0.3), { Size = UDim2.fromScale(math.clamp(state.XP / state.XPNeeded, 0, 1), 1) }):Play()
 
 		-- Ikona batohu je ten, který má hráč na zádech.
 		local wearing = Backpacks.For(state.Upgrades or {}).Model
 		if wearing ~= pack then
 			pack = wearing
-			bagIcon:Destroy()
-			bagIcon = packIcon(pack)
 			showPack(pack)
 		end
 
 		local full = state.Count >= state.Capacity
-		bagText.Text = full and "Bag full" or (state.Count .. " / " .. state.Capacity)
-		bagFill.BackgroundColor3 = full and Theme.Sets.Red.Main or Theme.Sets.Blue.Main
-		Theme.Fill(bagFill, state.Count / state.Capacity)
+		bagText.Text = "Bag " .. state.Count .. " / " .. state.Capacity
+		bagText.TextColor3 = full and Theme.Sets.Red.Light or Theme.Muted
 		if hud.Count and state.Count ~= hud.Count then
 			Motion.Bump(bagIcon, state.Count > hud.Count and 0.3 or 0.15)
 		end
 		hud.Count = state.Count
 		if hud.Level and state.Level > hud.Level then
-			Motion.Bump(star, 0.6)
-			Motion.Bump(level, 0.6)
+			Motion.Bump(xpTrack, 0.12)
 		end
 		hud.Level = state.Level
 
@@ -419,6 +477,8 @@ function Hud.Create(gui, onButton, action)
 			questName.Text = done and "Return to " .. giver.Name or Hud.QuestName(info)
 			questCount.Text = Theme.Number(info.Progress) .. " / " .. Theme.Number(info.Goal)
 			questCount.Visible = not done
+			questName.Size = UDim2.new(1, done and -60 or -124, 0, 26)
+			questFill.Size = UDim2.fromScale(math.clamp(info.Progress / math.max(1, info.Goal), 0, 1), 1)
 			questMini.Text = done and "Done!" or questCount.Text
 			-- Nový nebo splněný úkol se sám ukáže, i když ho má hráč schovaný.
 			local stage = info.Kind .. tostring(info.Target) .. info.Goal .. tostring(done)
@@ -436,31 +496,51 @@ function Hud.Create(gui, onButton, action)
 		end
 	end
 
-	function hud.UpdateEnergy(energy, most)
-		if hud.Energy ~= energy then
-			hud.Energy = energy
-			Theme.Fill(energyFill, energy / most)
-			energyFill.BackgroundTransparency = energy < 28 and 0.4 or 0
+	local shownVitals = false
+	local function showVitals()
+		local wanted = Hud.NeedsVitals(hud.Health or 1, hud.HealthMost or 1, hud.Energy or 1, hud.EnergyMost or 1, os.clock() - (hud.Hurt or -math.huge))
+		if wanted ~= shownVitals then
+			shownVitals = wanted
+			TweenService:Create(vitals, TweenInfo.new(wanted and 0.15 or 0.8), { GroupTransparency = wanted and 0 or 1 }):Play()
 		end
 	end
 
-	-- Životy. Když jich je málo, srdce tepe.
+	function hud.UpdateEnergy(energy, most)
+		if hud.Energy ~= energy or hud.EnergyMost ~= most then
+			hud.Energy, hud.EnergyMost = energy, most
+			fillEnergy(energy / most)
+			energyText.Text = tostring(math.floor(energy))
+			energyText.TextColor3 = energy < 28 and Theme.Bad or Theme.White
+		end
+		showVitals()
+	end
+
+	-- Životy. Když jich je málo, číslo zčervená a poskakuje.
 	function hud.UpdateHealth(health, most)
 		local before = hud.Health
-		hud.Health, hud.Healthy = health, health >= most
-		healthText.Text = math.ceil(health) .. " / " .. math.floor(most)
+		hud.Health, hud.HealthMost, hud.Healthy = health, most, health >= most
+		healthText.Text = tostring(math.ceil(health))
+		local low = health <= most * 0.3
+		healthText.TextColor3 = low and Theme.Bad or Theme.White
 		if before ~= health then
-			Theme.Fill(healthFill, health / most)
+			fillHealth(health / most)
 		end
 		if before and health < before - 1 then
-			Motion.Shake(healthBar)
-		elseif before and health > before + 4 or health <= most * 0.3 and health > 0 then
-			Motion.Bump(heart, 0.3)
+			hud.Hurt = os.clock()
+			Motion.Shake(healthText)
+		elseif low and health > 0 then
+			Motion.Bump(healthText, 0.25)
 		end
+		showVitals()
+	end
+
+	-- Schová nebo ukáže všechno, co kreslí hra při hraní (rozhovor potřebuje čistou obrazovku).
+	function hud.Show(visible)
+		bar.Visible, column.Visible, vitals.Visible = visible, visible, visible
 	end
 
 	-- Výdrž v zimě a v horku, nad lištou vpravo. Ukáže se, jen když není plná.
-	local comfort = New("Frame", { Name = "Comfort", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -36, 0, -12), Size = UDim2.fromOffset(200, 28), BackgroundTransparency = 1, Visible = false, Parent = bar })
+	local comfort = New("Frame", { Name = "Comfort", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0, -16, 1, -116), Size = UDim2.fromOffset(190, 26), BackgroundTransparency = 1, Visible = false, Parent = bar })
 	local comfortBar, comfortFill, comfortText = Theme.Bar({ Size = UDim2.fromScale(1, 1), Parent = comfort }, Theme.Sets.Blue.Main, Theme.Sets.Blue.Light, 15)
 	local comfortIcons = {
 		Cold = Icons.Model("MiniFlake", { Position = UDim2.fromOffset(-24, -9), Size = UDim2.fromOffset(46, 46), ZIndex = 4, Parent = comfortBar }),
@@ -486,37 +566,39 @@ function Hud.Create(gui, onButton, action)
 		end
 	end
 
-	-- Efekty hub nad lištou vlevo: kolečko s houbou, ze kterého ubývá, a po najetí myší (a chvíli po získání) popis.
-	local effects = New("Frame", { Name = "Effects", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromOffset(42, -10), Size = UDim2.fromOffset(220, 48), BackgroundTransparency = 1, Parent = bar }, { Theme.List("Horizontal", 9, "Left", "Bottom") })
-	local about = Theme.Pill({ Name = "About", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromOffset(42, -66), Visible = false, Parent = bar }, { Text = "", TextSize = 16, Height = 32 })
-	local chips = {} -- [id houby] = { Frame, Beads, Clock }
+	-- Co na hráče právě působí, vlevo vedle slotů. Špatné efekty jsou červené a první, dobré zelené. Po najetí myší (a chvíli po získání) popis.
+	local effects = New("Frame", { Name = "Effects", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0, -16, 1, 0), Size = UDim2.fromOffset(330, 64), BackgroundTransparency = 1, Parent = bar }, { Theme.List("Horizontal", 9, "Right", "Bottom") })
+	local about = Theme.Pill({ Name = "About", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0, -16, 1, -72), Visible = false, ZIndex = 5, Parent = bar }, { Text = "", TextSize = 15, Height = 30, Border = true })
+	local chips = {} -- [id houby] = { Frame, Clock }
 	local aboutId, aboutUntil = nil, 0
 
 	local function explain(effect, seconds)
 		aboutId, aboutUntil = effect.Id, os.clock() + seconds
 		about.Caption.Text = effect.Status.Name .. ": " .. effect.Status.Text
-		about.Caption.TextColor3 = (Auras.IsBad(effect.Status) and Theme.Sets.Crimson or Theme.Sets.Teal).Light
+		about.Caption.TextColor3 = Auras.IsBad(effect.Status) and Theme.Sets.Crimson.Light or Theme.Sets.Green.Light
 		about.Visible = true
 	end
 
 	local function createChip(effect)
 		local bad = Auras.IsBad(effect.Status)
-		local set = bad and Theme.Sets.Crimson or Theme.Sets.Teal
-		local frame = New("TextButton", { Name = effect.Id, Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(46, 46), BackgroundColor3 = Theme.Ink, BorderSizePixel = 0, Parent = effects }, { Theme.Corner(23) })
-		New("Frame", { Name = "Plate", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(35, 35), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Parent = frame }, { Theme.Corner(18) })
-		local beads = {}
-		for index = 1, BEADS do
-			local angle = (index - 0.5) / BEADS * math.pi * 2
-			beads[index] = New("Frame", { Name = "Bead", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, math.sin(angle) * 20, 0.5, -math.cos(angle) * 20), Size = UDim2.fromOffset(6.5, 4), Rotation = math.deg(angle), BackgroundColor3 = set.Main, BorderSizePixel = 0, ZIndex = 2, Parent = frame })
-		end
-		local place = { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(34, 34), ZIndex = 3, Parent = frame }
+		local color = bad and Theme.Bad or Theme.Good
+		local frame = New("TextButton", { Name = effect.Id, Text = "", AutoButtonColor = false, Size = UDim2.fromOffset(44, 64), BackgroundTransparency = 1, Parent = effects })
+		local plate = New("Frame", { Name = "Plate", Size = UDim2.fromOffset(44, 44), BackgroundColor3 = bad and Color3.fromRGB(53, 26, 25) or Color3.fromRGB(26, 42, 34), BorderSizePixel = 0, Parent = frame }, { Theme.Corner(9), Theme.Stroke(color, 2.5, true) })
+		local place = { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(36, 36), ZIndex = 2, Parent = plate }
 		if effect.Id:sub(1, 4) == "Fire" then
 			Icons.Model("MiniFlame", place) -- bonus od ohně v tábořišti
-		else
+		elseif Items.IsMushroom(effect.Id) then
 			Icons.Mushroom(effect.Id, place)
+		else
+			Icons.Item(effect.Id, place)
 		end
-		local clock = Theme.Label({ Name = "Left", Text = "", TextSize = 14, Outline = 2.5, Center = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -11), Size = UDim2.fromOffset(46, 16), ZIndex = 4, Parent = frame })
-		local chip = { Frame = frame, Beads = beads, Clock = clock }
+		-- Plus nebo minus v rohu, aby se dobré a špatné poznalo i bez barev.
+		local badge = New("Frame", { Name = "Badge", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(1, -2, 0, 2), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = color, BorderSizePixel = 0, ZIndex = 3, Parent = plate }, { Theme.Corner(8), Theme.Stroke(Theme.Ink, 2, true) })
+		for _, size in ipairs(bad and { { 8, 2.5 } } or { { 8, 2.5 }, { 2.5, 8 } }) do
+			New("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(size[1], size[2]), BackgroundColor3 = Theme.Ink, BorderSizePixel = 0, ZIndex = 4, Parent = badge })
+		end
+		local clock = Theme.Label({ Name = "Left", Text = "", TextSize = 14, Outline = 2, Center = true, Position = UDim2.fromOffset(-4, 47), Size = UDim2.fromOffset(52, 17), Parent = frame })
+		local chip = { Frame = frame, Clock = clock, Bad = bad }
 		frame.MouseEnter:Connect(function()
 			explain(effect, math.huge)
 		end)
@@ -527,7 +609,7 @@ function Hud.Create(gui, onButton, action)
 			explain(effect, 4)
 		end)
 		explain(effect, 4)
-		Motion.PopIn(frame)
+		Motion.PopIn(plate)
 		Sounds.Play(bad and "AuraBad" or "AuraGood")
 		return chip
 	end
@@ -539,12 +621,8 @@ function Hud.Create(gui, onButton, action)
 			keep[effect.Id] = true
 			local chip = chips[effect.Id] or createChip(effect)
 			chips[effect.Id] = chip
-			chip.Frame.LayoutOrder = index
-			local shown = math.ceil(effect.Left / effect.Total * BEADS)
-			for number, bead in ipairs(chip.Beads) do
-				bead.Visible = number <= shown
-			end
-			chip.Clock.Text = math.ceil(effect.Left) .. "s"
+			chip.Frame.LayoutOrder = (chip.Bad and 0 or 100) + index
+			chip.Clock.Text = effect.Left < 100 and math.ceil(effect.Left) .. "s" or math.ceil(effect.Left / 60) .. "m"
 		end
 		for id, chip in pairs(chips) do
 			if not keep[id] then

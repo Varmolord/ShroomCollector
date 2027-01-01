@@ -1,4 +1,4 @@
--- Tábořiště hráčů: stavění, oheň, který po půl hodině dohoří, posezení, přísady do ohně pro všechny okolo, kotlík na jedno vaření,
+-- Tábořiště hráčů: stavění, oheň, který po půl hodině dohoří, posezení, přísady položené kolem ohně pro všechny okolo, kotlík na jedno vaření,
 -- spánek na podložce a okrádání spáčů.
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
@@ -10,7 +10,6 @@ local CampModels = require(Modules:WaitForChild("CampModels"))
 local Camps = require(Modules:WaitForChild("Camps"))
 local Items = require(Modules:WaitForChild("Items"))
 local Materials = require(Modules:WaitForChild("Materials"))
-local Supplies = require(Modules:WaitForChild("Supplies"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local AuraService = require(script.Parent:WaitForChild("AuraService"))
 local CombatService = require(script.Parent:WaitForChild("CombatService"))
@@ -46,15 +45,6 @@ local function bodyOf(player)
 	return nil
 end
 
-local function find(id)
-	for _, fire in ipairs(fires) do
-		if fire.Id == id then
-			return fire
-		end
-	end
-	return nil
-end
-
 -- Kolik podložek má hráč právě rozložených.
 function CampService.Used(player)
 	local count = 0
@@ -67,7 +57,8 @@ function CampService.Used(player)
 end
 
 -- Vezme hráči, co stavba nebo přísada stojí. Vrací false, když to nemá.
-function CampService.Pay(player, item)
+-- first = bylina, kterou si hráč vybral, ta se vezme jako první.
+function CampService.Pay(player, item, first)
 	local data = PlayerData.Get(player)
 	if not Camps.Has(item, data, isHerb, item.Keep and CampService.Used(player) or 0) then
 		return false
@@ -85,6 +76,9 @@ function CampService.Pay(player, item)
 			end
 		end
 		table.sort(herbs, function(a, b)
+			if (a == first) ~= (b == first) then
+				return a == first
+			end
 			return Materials.List[a].Value < Materials.List[b].Value
 		end)
 		for _, id in ipairs(herbs) do
@@ -286,7 +280,7 @@ function Place.Campfire(player, at)
 			CampService.Extinguish(old, "Your old campfire went out")
 		end
 	end
-	local fire = { Id = HttpService:GenerateGUID(false), Owner = player, Position = at.Position, Ends = workspace:GetServerTimeNow() + Camps.Seconds, Folder = Instance.new("Folder"), Pieces = {}, Mats = {}, Seats = {}, Boosts = {} }
+	local fire = { Id = HttpService:GenerateGUID(false), Owner = player, Position = at.Position, Ends = workspace:GetServerTimeNow() + Camps.Seconds, Folder = Instance.new("Folder"), Pieces = {}, Mats = {}, Seats = {}, Boosts = {}, Offers = {} }
 	fire.Folder.Name = "Camp"
 	CampModels.Place(CampModels.Create("Campfire"), at).Parent = fire.Folder
 	fire.Core = anchor(fire.Folder, "Core", at * CFrame.new(0, 1.6, 0))
@@ -300,13 +294,9 @@ function Place.Campfire(player, at)
 		spot = Vector3.new(spot.X, ground and ground.Y or spot.Y, spot.Z)
 		addSeat(fire, CFrame.lookAt(spot, Vector3.new(at.X, spot.Y, at.Z)) * CFrame.new(0, 0.25, 0))
 	end
-	prompt(fire.Core, "Sit down", "Campfire", 0.2, 11).Triggered:Connect(function(who)
+	fire.Prompt = prompt(fire.Core, "Sit down", "Campfire", 0.2, 11)
+	fire.Prompt.Triggered:Connect(function(who)
 		CampService.Sit(who, fire)
-	end)
-	local add = prompt(anchor(fire.Folder, "Feed", at * CFrame.new(0, 3.2, 0)), "Add to the fire", "Campfire", 0.2, 11)
-	add.KeyboardKeyCode, add.GamepadKeyCode, add.Exclusivity = Enum.KeyCode.H, Enum.KeyCode.ButtonY, Enum.ProximityPromptExclusivity.AlwaysShow
-	add.Triggered:Connect(function(who)
-		Remotes.Effect:FireClient(who, "OpenFire", { Camp = fire.Id })
 	end)
 	fire.Folder.Parent = folder
 	table.insert(fires, fire)
@@ -344,10 +334,52 @@ function Place.Bench(_, at, fire)
 	end
 end
 
--- info = { Id, X, Z, Yaw }. Výšku a sklon si server zjistí sám.
+-- Přísada položená do kruhu kolem ohně. Leží tam a doutná, dokud její bonus trvá.
+local function offer(player, at, fire, boost)
+	local now = workspace:GetServerTimeNow()
+	local ends = now + (boost.Fuel or Camps.BoostSeconds)
+	if boost.Fuel then
+		fire.Ends = math.min(now + Camps.Seconds, fire.Ends + boost.Fuel)
+	else
+		fire.Boosts[boost.Id] = ends
+		-- Oheň musí vydržet aspoň tak dlouho, jak hoří přísada, aby o ni nikdo nepřišel.
+		fire.Ends = math.max(fire.Ends, ends)
+	end
+	local model = CampModels.Place(CampModels.Create(boost.Id), at)
+	local flame = Instance.new("Fire")
+	flame.Size, flame.Heat, flame.Color, flame.SecondaryColor = 2, 3, boost.Color, Color3.fromRGB(255, 204, 84)
+	flame.Parent = model.PrimaryPart
+	model.Parent = fire.Folder
+	table.insert(fire.Offers, { Id = boost.Id, Model = model, At = at.Position, Ends = ends })
+	publish(fire)
+	Remotes.Effect:FireAllClients("FireFed", { Position = at.Position, Color = boost.Color })
+	for _, other in ipairs(Players:GetPlayers()) do
+		local body = bodyOf(other)
+		if body and (body.Position - fire.Position).Magnitude < Camps.BoostReach then
+			givenAt[other] = nil
+			Economy.Popup(other, (other == player and "You" or player.DisplayName or player.Name) .. " put by the fire: " .. boost.Name:lower() .. ". " .. boost.Text, "good")
+		end
+	end
+end
+
+-- Přísada dohořela.
+local function burnOut(fire, item)
+	item.Model:Destroy()
+	table.remove(fire.Offers, table.find(fire.Offers, item))
+	local places = fire.Pieces[item.Id]
+	for index, place in ipairs(places or {}) do
+		if (place - item.At).Magnitude < 0.1 then
+			table.remove(places, index)
+			break
+		end
+	end
+	fire.Core:SetAttribute(item.Id, places and #places > 0 and #places or nil)
+end
+
+-- info = { Id, X, Z, Yaw, Item }. Item = kterou bylinu hráč drží. Výšku a sklon si server zjistí sám.
 function CampService.Build(player, info)
 	local root = bodyOf(player)
-	local item = type(info) == "table" and type(info.Id) == "string" and Camps.Get(info.Id)
+	local item = type(info) == "table" and type(info.Id) == "string" and Camps.Piece(info.Id)
 	if not root or not item or type(info.X) ~= "number" or type(info.Z) ~= "number" or info.X ~= info.X or info.Z ~= info.Z or math.abs(info.X) > 20000 or math.abs(info.Z) > 20000 or sleepers[player] then
 		return false
 	end
@@ -366,15 +398,22 @@ function CampService.Build(player, info)
 	elseif not problem and item.Id == "Campfire" and #fires >= Camps.Most then
 		problem = "There are too many campfires in this world already"
 	end
+	if not problem and item.Fuel and fire.Ends - workspace:GetServerTimeNow() > Camps.Seconds - 60 then
+		problem = "The fire is already as big as it gets"
+	end
 	if problem then
 		Economy.Popup(player, problem, "warn")
 		return false
-	elseif not CampService.Pay(player, item) then
+	elseif not CampService.Pay(player, item, info.Item) then
 		Economy.Popup(player, "You don't have everything you need for this", "warn")
 		return false
 	end
 	local at = CFrame.new(ground) * CFrame.Angles(0, yaw, 0)
-	Place[item.Id](player, at, fire)
+	if item.Boost then
+		offer(player, at, fire, item)
+	else
+		Place[item.Id](player, at, fire)
+	end
 	fire = fire or fires[#fires]
 	if item.Id ~= "Campfire" then
 		fire.Pieces[item.Id] = fire.Pieces[item.Id] or {}
@@ -384,45 +423,6 @@ function CampService.Build(player, info)
 	player:SetAttribute("MatsUsed", CampService.Used(player))
 	Economy.AddXP(player, 8)
 	Remotes.Effect:FireAllClients("Built", { Position = ground })
-	return true
-end
-
----------------------------------------------------------------- přísady do ohně
--- info = { Camp, Id }
-function CampService.Feed(player, info)
-	local root = bodyOf(player)
-	local fire = type(info) == "table" and find(info.Camp)
-	local boost = fire and type(info.Id) == "string" and Camps.Boost(info.Id)
-	if not root or not boost or (root.Position - fire.Position).Magnitude > Camps.Reach then
-		return false
-	end
-	local now = workspace:GetServerTimeNow()
-	if boost.Fuel and fire.Ends - now > Camps.Seconds - 60 then
-		Economy.Popup(player, "The fire is already as big as it gets", "info")
-		return false
-	elseif not boost.Fuel and (fire.Boosts[boost.Id] or 0) - now > 60 then
-		Economy.Popup(player, "This is already burning in the fire. Wait until it burns out", "info")
-		return false
-	elseif not CampService.Pay(player, boost) then
-		Economy.Popup(player, "You don't have what this needs", "warn")
-		return false
-	end
-	if boost.Fuel then
-		fire.Ends = math.min(now + Camps.Seconds, fire.Ends + boost.Fuel)
-	else
-		fire.Boosts[boost.Id] = now + Camps.BoostSeconds
-		-- Oheň musí vydržet aspoň tak dlouho, jak hoří přísada, aby o ni nikdo nepřišel.
-		fire.Ends = math.max(fire.Ends, fire.Boosts[boost.Id])
-	end
-	publish(fire)
-	Remotes.Effect:FireAllClients("FireFed", { Position = fire.Position, Color = boost.Color })
-	for _, other in ipairs(Players:GetPlayers()) do
-		local body = bodyOf(other)
-		if body and (body.Position - fire.Position).Magnitude < Camps.BoostReach then
-			givenAt[other] = nil
-			Economy.Popup(other, (other == player and "You" or player.DisplayName or player.Name) .. " added to the fire: " .. boost.Name:lower(), "good")
-		end
-	end
 	return true
 end
 
@@ -481,6 +481,17 @@ function CampService.Step(now)
 			end
 		elseif fire.Warned and fire.Ends - now > 150 then
 			fire.Warned = nil
+		end
+		-- U nabídky "Sit down" je vidět, jak dlouho bude ještě hořet.
+		local minutes = math.ceil((fire.Ends - now) / 60)
+		if fire.Minutes ~= minutes then
+			fire.Minutes = minutes
+			fire.Prompt.ObjectText = "Campfire, " .. minutes .. " min left"
+		end
+		for at = #fire.Offers, 1, -1 do
+			if now >= fire.Offers[at].Ends then
+				burnOut(fire, fire.Offers[at])
+			end
 		end
 		for id, ends in pairs(fire.Boosts) do
 			if now >= ends then

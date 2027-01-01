@@ -206,7 +206,7 @@ local function newWorld()
 	services.ReplicatedStorage = node("src/shared", { Icons = iconFolder(), Modules = node("src/shared/Modules"), Remotes = remotes })
 
 	local env = {}
-	for _, name in { "Instance", "Vector2", "Vector3", "CFrame", "Color3", "UDim", "UDim2", "Enum", "TweenInfo", "BrickColor", "ColorSequence", "NumberSequence", "NumberSequenceKeypoint", "NumberRange" } do
+	for _, name in { "Instance", "Vector2", "Vector3", "CFrame", "Color3", "UDim", "UDim2", "Enum", "TweenInfo", "BrickColor", "ColorSequence", "NumberSequence", "NumberSequenceKeypoint", "NumberRange", "Font" } do
 		env[name] = roblox[name]
 	end
 	env.TweenInfo = { new = function(seconds) return { Time = seconds or 1 } end }
@@ -672,17 +672,32 @@ do
 	check("úkol jde zase ukázat", gui.Quest.Visible and not gui.QuestTab.Visible)
 	hud.UpdateHealth(100, 100)
 	hud.UpdateHealth(42, 100)
-	check("životy jsou vidět", gui.Status.Health.Value.Text == "42 / 100" and gui.Status.Pack.Value.Text == "Bag full")
+	check("životy a místo v batohu jsou vidět", gui.Vitals.Health.Text == "42" and gui.Hud.Purse.Pack.Text == "Bag 20 / 20")
+	check("oblouky jen když je potřeba", Hud.NeedsVitals(42, 100, 100, 100, 60) and Hud.NeedsVitals(100, 100, 50, 100, 60) and Hud.NeedsVitals(100, 100, 100, 100, 1) and not Hud.NeedsVitals(100, 100, 100, 100, 60))
+	hud.UpdateTarget({ Name = "Grumpy Squirrel", Level = 7, Model = "Squirrel", HP = 12, MaxHP = 90 })
+	check("nepřítel nahoře", gui.Target.Visible and gui.Target.Board.Title.Text == "Grumpy Squirrel")
+	hud.TickTarget(roblox.Vector3.zero)
+	check("bez boje zmizí", not gui.Target.Visible)
+	do
+		local MiniMap = w.load("src/client/Ui/MiniMap.luau")
+		local mini = MiniMap.Create(gui)
+		mini.Update({ Seen = { Porcini = true } })
+		mini.Place(roblox.Vector3.new(0, 5, 0), 1)
+		check("minimapa zná kraj", mini.Root.Place.Caption.Text == "Mosswood Forest" and mini.Root.Plate.View.Land.Visible)
+		mini.Place(roblox.Vector3.new(0, 1500, 0), 1)
+		check("uvnitř mapu neukazuje", mini.Root.Place.Caption.Text == "Inside" and not mini.Root.Plate.View.Land.Visible)
+		check("body drží v kruhu", MiniMap.Spot(10, 0, 0, 0) ~= nil and MiniMap.Spot(400, 0, 0, 0) == nil)
+	end
 	check("okna mají tlačítka, obchod ne", gui.Hud:FindFirstChild("Bag") and gui.Hud:FindFirstChild("Map") and gui.Hud:FindFirstChild("Settings") and not gui.Hud:FindFirstChild("Shop"))
 	check("plody jsou samy v lište", gui.Status.Slot1.Face.Count.Text == "1" and gui.Status.Slot2.Face.Count.Text == "1" and gui.Status.Slot3.Face.Count.Text == "")
 	update(state)
 	local Motion = w.load("src/client/Ui/Motion.luau")
 	local function window(name) return gui:FindFirstChild("Panel" .. name) end
-	for _, name in { "Bag", "Shop", "Dex", "Map" } do
+	for _, name in { "Shop", "Dex", "Map" } do
 		toggle(name)
 		check("panel " .. name, Motion.IsOpen(window(name)) and #window(name).Body:GetDescendants() > 20)
 	end
-	check("otevřené je jen jedno okno", not Motion.IsOpen(window("Bag")) and not Motion.IsOpen(window("Shop")))
+	check("otevřené je jen jedno okno", not Motion.IsOpen(window("Dex")) and not Motion.IsOpen(window("Shop")))
 	toggle("Shop")
 	activated[window("Shop"):FindFirstChild("Merchant", true)].Fire()
 	check("tlačítko nákupu", bought == "Merchant")
@@ -731,7 +746,7 @@ do
 	state.Seen = nil
 	state.Inventory, state.RarityPass = {}, true
 	update(state)
-	toggle("Bag")
+	toggle("Dex")
 	-- Kolečko a tažení: místo pod myší zůstane na místě a pohled neujede za okraj.
 	do
 		local lone = w.load("src/client/Ui/MapView.luau").Create({ Size = roblox.UDim2.fromOffset(500, 500), Parent = gui })
@@ -791,7 +806,7 @@ do
 	check("vyprodané se nekupuje", activated[stall:FindFirstChild("Buy2", true)] == nil)
 	check("houby u Shelbyho nejsou", stall:FindFirstChild("Red", true) == nil and stall:FindFirstChild("Blueberry", true) ~= nil)
 	activated[stall:FindFirstChild("SellAll", true)].Fire()
-	check("prodej plodů", goods.sellGoods == true and not Motion.IsOpen(stall))
+	check("prodej plodů", goods.sell.Kind == "Goods" and goods.sell.Items == nil and not Motion.IsOpen(stall))
 	local openQuest = w.load("src/client/Ui/QuestDialog.luau").Create(gui, function(name) goods.quest = name end)
 	openQuest({ Mode = "offer", Text = "Hello", Task = "Collect 10x Red shroom", Kind = "Collect", Target = "Red", Progress = 0, Goal = 10, Coins = 5, XP = 5 })
 	activated[gui.QuestDialog:FindFirstChild("Confirm", true)].Fire()
@@ -1336,8 +1351,14 @@ do
 	check("čaj pošle serveru", sent.tool == "LostMug")
 	local panel = w.load("src/client/Ui/MarketPanel.luau").Create(gui, function(name, info) sent[name] = info end, function() end)
 	panel.Update({ Coins = 1000, Level = 1, Upgrades = {}, Inventory = { StolenVase = { Count = 2, Value = 1200 }, Red = { Count = 30, Value = 300 } } })
-	panel.Open({ { Key = "a", Id = "Apple", Count = 3, Price = 90, Seller = 1, Name = "Adam" }, { Key = "b", Id = "Red", Count = 1, Price = 9, Seller = 2, Name = "Me" } })
-	check("nabídky ostatních", gui.Market.Body.Offers:FindFirstChild("a") and not gui.Market.Body.Offers:FindFirstChild("b"))
+	panel.Open({ { Key = "a", Id = "Apple", Count = 3, Price = 90, Seller = 1, Name = "Adam" }, { Key = "b", Id = "Red", Count = 1, Price = 9, Seller = 2, Name = "Me" }, { Key = "c", Id = "Apple", Count = 10, Price = 200, Seller = 3, Name = "Nikol" }, { Key = "d", Id = "Apple", Count = 1, Price = 0, Want = { Id = "Red", Count = 2 }, Seller = 4, Name = "Tom" } })
+	local market = gui.Market.Body
+	check("stejná věc od víc hráčů je v přehledu jednou", market.Goods:FindFirstChild("Apple") and not market.Goods:FindFirstChild("Red") and market.Goods.Apple:FindFirstChild("Sellers", true).Text == "3 sellers" and market.Goods.Apple:FindFirstChild("Value", true).Text == "20 each")
+	activated[market.Goods.Apple.Open].Fire()
+	check("prodejci od nejlevnějšího, výměna nakonec", market.Offers.c.LayoutOrder == 1 and market.Offers.a.LayoutOrder == 2 and market.Offers.d.LayoutOrder == 3 and market.Offers.c.Seller.Text == "Nikol" and market.Offers.c.Amount.Text == "10 pieces" and market.Offers.c.Each.Text == "20 for one")
+	activated[market.Head.BackToAll].Fire()
+	check("a zpátky na všechno zboží", market:FindFirstChild("Goods") and not market:FindFirstChild("Offers"))
+	activated[market.Goods.Apple.Open].Fire()
 	activated[gui.Market.Body.Offers.a:FindFirstChild("Buy", true)].Fire()
 	check("koupit", sent.marketBuy.Key == "a" and sent.marketBuy.Price == 90 and sent.marketBuy.Seller == 1)
 	activated[gui.Market.Body.TabStall].Fire()
@@ -1584,8 +1605,10 @@ do
 	check("Finn vykupuje jen ryby", gui.FishShop:FindFirstChild("FishTrout", true) ~= nil and gui.FishShop:FindFirstChild("Red", true) == nil)
 	activated[gui.FishShop:FindFirstChild("BambooRod", true):FindFirstChild("Buy", true)].Fire()
 	check("prut se dá koupit", sent.buyRod == "BambooRod")
-	activated[gui.FishShop:FindFirstChild("SellFish", true)].Fire()
-	check("ryby se dají prodat", sent.sellFish == true)
+	activated[gui.FishShop:FindFirstChild("Choose", true)].Fire()
+	check("dá se vybrat, co prodat", sent.openSell.Kind == "Fish")
+	activated[gui.FishShop:FindFirstChild("SellAll", true)].Fire()
+	check("ryby se dají prodat", sent.sell.Kind == "Fish")
 	local Game, Fx = w.load("src/client/Ui/FishingGame.luau"), w.load("src/client/Ui/FishingFx.luau")
 	local ui = Game.Create(gui)
 	ui.Update(state)
@@ -2206,18 +2229,79 @@ do
 	w2.services.Players.LocalPlayer = hero
 	w2.env.task.delay = function() end
 	local gui, sent = roblox.Instance.new("ScreenGui"), {}
-	local panel = w2.load("src/client/Ui/EquipPanel.luau").Create(gui, function(name, value) sent[name] = value end, function() end)
-	panel.Update({ Level = 12, Coins = 5, Slime = 2, Dust = 3, Supplies = { Map = 1 }, Inventory = {}, Gears = data.Gears, Worn = { Weapon = "a" }, Upgrades = {}, Owned = { GearScarf = true }, Outfit = "" })
+	w2.services.CollectionService.GetTagged = function() return {} end
+	local View = w2.load("src/client/Ui/BagView.luau")
+	local Bag = w2.load("src/client/Ui/BagPanel.luau")
+	local built, tab = nil, nil
+	local panel = Bag.Create(gui, function(name, value) sent[name] = value end, function() end, { Build = function(id) built = id end, Tab = function(name) tab = name end })
+	local state = { Level = 12, Coins = 5, Slime = 2, Dust = 3, Supplies = { Map = 1, Mat = 1 }, Inventory = { Apple = { Count = 5, Value = 90 }, Red = { Count = 30, Value = 300 }, Branch = { Count = 9, Value = 9 }, Pebble = { Count = 2, Value = 2 } }, Count = 46, Capacity = 50, SellMultiplier = 1, Gears = data.Gears, Worn = { Weapon = "a" }, Upgrades = {}, Owned = { GearScarf = true }, Outfit = "" }
+	panel.Update(state)
 	panel.Toggle()
-	local box = gui.Character.Body.Parts
+	local box = gui.PanelBag.Body.Parts
+	local function tiles() return box.Middle.Tiles end
+	local function empty()
+		local count = 0
+		for _, item in tiles():GetChildren() do count += item.Name == "Empty" and 1 or 0 end
+		return count
+	end
 	check("okno postavy má všechny sloty", box:FindFirstChild("SlotWeapon") and box:FindFirstChild("SlotOutfit") and box:FindFirstChild("SlotShield") and box:FindFirstChild("Totals"))
-	activated[box.Choices.c].Fire()
-	activated[gui.Character.Body.Parts.Detail.Wear].Fire()
+	check("prázdná místa jen opravdu volná", empty() == 4)
+	state.Count = 50
+	panel.Update(state)
+	check("plný batoh nemá žádné prázdné místo", empty() == 0 and box.Middle.Space.Count.Text:find("Bag full") ~= nil)
+	check("volných nikdy není víc než míst", View.Free({ Count = 60, Capacity = 50 }, 3, 42) == 0 and View.Free({ Count = 0, Capacity = 500 }, 3, 42) == 39 and View.Free({ Count = 0, Capacity = 500 }, 60, 42) == 0)
+	activated[tiles().c].Fire()
+	activated[box.Detail.Wear].Fire()
 	check("zbraň jde nasadit", sent.wear == "c")
-	activated[gui.Character.Body.Parts.SlotOutfit].Fire()
-	activated[gui.Character.Body.Parts.Choices.HatScarf].Fire()
-	activated[gui.Character.Body.Parts.Detail.Wear].Fire()
+	activated[box.SlotOutfit].Fire()
+	activated[tiles().Scarf].Fire()
+	activated[box.Detail.Wear].Fire()
 	check("oblečení jde vybrat", sent.outfit == "Scarf")
+	activated[box.Middle.Filters.Food].Fire()
+	check("filtr jídla", tiles():FindFirstChild("Apple") and not tiles():FindFirstChild("Red") and empty() == 0)
+	activated[tiles().Apple].Fire()
+	activated[box.Detail.Eat].Fire()
+	check("jídlo jde sníst", sent.eat == "Apple")
+	activated[box.Detail.Slot].Fire()
+	activated[box.Detail.Picture.Slots.Slot4].Fire()
+	check("a dát do rychlé lišty", sent.slot.Slot == 4 and sent.slot.Id == "Apple")
+	activated[box.Detail.Amount.More].Fire()
+	activated[box.Detail.Drop].Fire()
+	check("zahodí se zvolený počet", sent.drop.Apple == 2)
+	activated[box.Middle.Filters.All].Fire()
+	activated[box.Middle.Space.Many].Fire()
+	activated[tiles().Red].Fire()
+	activated[tiles().Branch].Fire()
+	activated[box.Detail.Rows.Red.Amount.Less].Fire()
+	activated[tiles().Branch].Fire()
+	activated[box.Detail.Drop].Fire()
+	check("zahodit jde víc věcí najednou", sent.drop.Red == 29 and sent.drop.Branch == nil and sent.drop.Apple == nil)
+	activated[tiles().Branch].Fire()
+	check("větve patří k ohni, jinde položit nejdou", box.Detail:FindFirstChild("Place") and activated[box.Detail.Place] == nil)
+	local Camp = w2.load("src/client/Ui/CampPanel.luau")
+	local near = Camp.Near
+	Camp.Near = function() return {} end
+	panel.Update(state)
+	activated[box.Detail.Place].Fire()
+	check("u ohně ano", built == "FireFuel")
+	panel.Open("Craft")
+	check("výroba ukazuje, kolik chybí", box.Detail.Title.Text == "Campfire" and box.Detail.Needs.Pebble.Count.Text == "2 / 4" and box.Detail.Needs.Pebble.More.Text == "2 more" and box.Detail.Needs.Branch.More.Text == "Enough" and activated[box.Detail.Build] == nil)
+	state.Inventory.Pebble.Count = 4
+	panel.Update(state)
+	activated[box.Detail.Build].Fire()
+	check("a postaví se rovnou z batohu", built == "Campfire" and not w2.load("src/client/Ui/Motion.luau").IsOpen(gui.PanelBag))
+	panel.Open("Craft", "StonePickaxe")
+	activated[box.Detail.Show].Fire()
+	check("ke kováři ukáže cestu", sent.travel == "Bram")
+	panel.Open("Bag")
+	activated[gui.PanelBag.Tabs.Jobs].Fire()
+	check("záložky vedou do ostatních oken", tab == "Jobs")
+	local Crafts = w2.load("src/shared/Modules/Crafts.luau")
+	for _, info in Crafts.All(state) do
+		check("u výroby je vidět, co chybí: " .. info.Id, #info.Needs > 0 and info.Name ~= "" and (info.Make > 0 or Crafts.Missing(info) ~= "" or info.Coins ~= nil or info.Level ~= nil))
+		for _, need in info.Needs do check("a kde to sehnat: " .. need.Id, #Crafts.Where(need) > 8) end
+	end
+	Camp.Near = near
 end
 
 ---------------------------------------------------------------- ruční výroba
@@ -3702,6 +3786,7 @@ do
 		for _, need in item.Needs or {} do check("surovina existuje " .. need[1], Items.Get(need[1]) ~= nil) end
 	end
 	for _, boost in Camps.Boosts do
+		check("přísada leží na zemi a má model: " .. boost.Id, #Models.Create(boost.Id):GetChildren() >= 4)
 		check("přísada něco dělá: " .. boost.Id, boost.Fuel or Auras.StatusOf(boost.Id) == boost.Status and Auras.Duration(boost.Id) == Camps.StaySeconds)
 		for _, need in boost.Needs or {} do check("přísada existuje " .. need[1], Items.Get(need[1]) ~= nil) end
 	end
@@ -3765,18 +3850,21 @@ do
 	-- Přísady: bonus má každý okolo.
 	local friend, theirs, friendRoot = someone(932, here + V(4, 3, 4))
 	theirs.Level = 5
-	check("byliny se berou od nejlevnějších", Camp.Feed(owner, { Camp = built.Id, Id = "FireHerbs" }) and mine.Inventory.Chamomile == nil and mine.Inventory.SilkPeony.Count == 3)
-	check("stejná přísada se nepřidává dvakrát", not Camp.Feed(owner, { Camp = built.Id, Id = "FireHerbs" }) and mine.Inventory.SilkPeony.Count == 3)
-	check("prášek se spotřebuje", Camp.Feed(owner, { Camp = built.Id, Id = "FireStar" }) and mine.Supplies.StarPowder == nil)
+	local function put(who, id, dx, dz, held) return Camp.Build(who, { Id = id, X = x + dx, Z = z + dz, Item = held }) end
+	check("přísada patří jen do kruhu kolem ohně", not put(owner, "FireHerbs", 3, 0) and not put(owner, "FireHerbs", 0, 14) and Camps.Problem("FireHerbs", here + V(0, 0, 8), up, from, {}) ~= nil)
+	check("vezme se vybraná bylina, zbytek od nejlevnějších", put(owner, "FireHerbs", 0, 8, "SilkPeony") and mine.Inventory.SilkPeony.Count == 1 and mine.Inventory.Chamomile.Count == 2)
+	check("leží tam a hoří", #built.Offers == 1 and built.Offers[1].Model.Parent == built.Folder and built.Core:GetAttribute("Boosts"):find("FireHerbs") ~= nil)
+	check("stejná přísada se nepřidává dvakrát", not put(owner, "FireHerbs", 0, -8) and mine.Inventory.SilkPeony.Count == 1)
+	check("prášek se spotřebuje", put(owner, "FireStar", -8, 0) and mine.Supplies.StarPowder == nil)
 	w.clock += 100
-	check("dřevo oheň prodlouží, ale ne přes půl hodiny", Camp.Feed(owner, { Camp = built.Id, Id = "FireFuel" }) and built.Ends - w.clock == 1800 and mine.Inventory.Branch.Count == 11 and not Camp.Feed(owner, { Camp = built.Id, Id = "FireFuel" }))
+	check("dřevo oheň prodlouží, ale ne přes půl hodiny", put(owner, "FireFuel", 0, -8) and built.Ends - w.clock == 1800 and mine.Inventory.Branch.Count == 11 and not put(owner, "FireFuel", 5, -6))
 	Camp.Step(w.clock)
 	check("bonus mají i ostatní", (friend:GetAttribute("Effects") or ""):find("FireStar") ~= nil and (friend:GetAttribute("Effects") or ""):find("FireHerbs") ~= nil)
 	local before = theirs.XP
 	Economy.AddXP(friend, 10)
 	check("a dostávají víc zkušeností", theirs.XP - before == 15)
 	check("oheň hoří aspoň tak dlouho jako přísada", built.Ends >= w.clock + Camps.BoostSeconds - 1)
-	check("z dálky přikládat nejde", (function() friendRoot.Position = here + V(90, 0, 0) return not Camp.Feed(friend, { Camp = built.Id, Id = "FireFuel" }) end)())
+	check("z dálky přikládat nejde", (function() friendRoot.Position = here + V(90, 0, 0) return not put(friend, "FireFuel", 5, -6) end)())
 	friendRoot.Position = here + V(9, 3, 1)
 
 	-- Spánek a krádež.
@@ -3800,6 +3888,10 @@ do
 		check("krade se s mírou " .. total, total >= 1 and total <= Camps.StealMost)
 	end
 	check("prázdné kapsy", #Camps.Loot({}, function() return true end) == 0)
+	built.Ends += 2000
+	w.clock += Camps.BoostSeconds + 1
+	Camp.Step(w.clock)
+	check("dohořelé přísady zmizí a uvolní místo", #built.Offers == 0 and #(built.Pieces.FireStar or {}) == 0 and built.Core:GetAttribute("FireStar") == nil and next(built.Boosts) == nil)
 	w.clock = built.Ends + 1
 	Camp.Step(w.clock)
 	check("oheň dohoří a všechno zmizí", #Camp.Fires == 0 and Camp.Used(owner) == 0 and mine.Supplies.Mat == 1)
@@ -3830,27 +3922,82 @@ do
 	check("stmívání jde k nejbližší půlnoci", Mood.Dusk(14, 0) == 14 and Mood.Dusk(14, 1) == 0 and Mood.Dusk(18, 0.5) == 21 and Mood.Dusk(6, 0.5) == 3)
 end
 
----------------------------------------------------------------- okno tábora
+---------------------------------------------------------------- prodej a zahazování
 do
 	local w = newWorld()
-	local gui = roblox.Instance.new("ScreenGui")
-	local sent = {}
-	w.env.OverlapParams = { new = function() return {} end }
-	w.services.Players.LocalPlayer.GetAttribute = function() end
-	local Panel = w.load("src/client/Ui/CampPanel.luau")
-	local panel = Panel.Create(gui, function(name, argument) sent[name] = argument or true end, function() end)
-	local state = { Coins = 10, Inventory = { Branch = { Count = 9, Value = 1 }, Pebble = { Count = 4, Value = 1 } }, Supplies = { Mat = 1 } }
+	local S, M, V = "src/server/Services/", "src/shared/Modules/", roblox.Vector3.new
+	local Sale = w.load(M .. "Sale.luau")
+	local bag = { Red = { Count = 10, Value = 100 }, Button = { Count = 4, Value = 20 }, Apple = { Count = 3, Value = 30 } }
+	local picked = Sale.Of(bag, nil, "Mushrooms", "Forest", { Red = 3 })
+	check("prodají se jen označené kusy", picked.Count == 3 and picked.Value == 30 and #picked.Lines == 1)
+	check("víc než hráč má prodat nejde", Sale.Of(bag, nil, "Mushrooms", "Forest", { Red = 99 }).Count == 10)
+	check("zamčené se neprodá ani označené", Sale.Of(bag, nil, "Mushrooms", "Forest", { Red = 3 }, { Red = true }).Count == 0 and Sale.Of(bag, nil, "Mushrooms", "Forest", nil, { Red = true }).Count == 4 and Sale.Of(bag, nil, "Mushrooms", "Forest", nil, { Red = true }).Locked == 10)
+	local quest = { Kind = "Collect", Target = "Red", Goal = 8, Progress = 0 }
+	check("věci na úkol zůstanou", Sale.Of(bag, quest, "Mushrooms", "Forest", { Red = 10 }).Count == 2)
+	check("nesmysl od klienta", Sale.Picks(nil) == nil and Sale.Picks({}) == nil and Sale.Picks({ Red = -1 }) == nil and Sale.Picks({ Red = 0 / 0 }) == nil and Sale.Picks({ Red = "5" }) == nil and Sale.Picks({ [1] = 5 }) == nil and Sale.Picks({ Red = math.huge }) == nil and Sale.Picks({ Red = 2.7 }).Red == 2)
+
+	w.env.workspace = setmetatable({ Raycast = function(_, from, way) return way.Y < -1 and { Position = V(from.X, 0, from.Z) } or nil end, GetServerTimeNow = function() return w.clock end, GetAttribute = function() end }, { __index = function() return nil end })
+	w.env.RaycastParams = { new = function() return {} end }
+	w.services.CollectionService.AddTag = function() end
+	local PD, E, Drop = w.load(S .. "PlayerData.luau"), w.load(S .. "Economy.luau"), w.load(S .. "DropService.luau")
+	local p = w.join(41)
+	local data = PD.Open(p)
+	data.Inventory = { Red = { Count = 10, Value = 100 }, Button = { Count = 4, Value = 20 }, Apple = { Count = 3, Value = 30 } }
+	E.SetKeep(p, "Button")
+	check("zámek se uloží", data.Keep.Button == true and not E.SetKeep(p, "Hack") and not E.SetKeep(p, nil))
+	local coins = E.Sell(p, "Mushrooms", "Forest", { Red = 4, Button = 4, Apple = 3 })
+	check("server prodá jen to, co smí", coins > 0 and data.Inventory.Red.Count == 6 and data.Inventory.Button.Count == 4 and data.Inventory.Apple.Count == 3)
+	check("prodat všechno nechá zamčené být", E.SellAll(p, "Mushrooms", "Forest") > 0 and data.Inventory.Red == nil and data.Inventory.Button.Count == 4)
+	check("jen zamčené: vysvětlí proč", E.SellAll(p, "Mushrooms", "Forest") == 0)
+	E.SetKeep(p, "Button")
+	check("odemčení", data.Keep.Button == nil)
+
+	-- Zahození a sebrání.
+	local root = { Position = V(0, 3, 0), CFrame = roblox.CFrame.new(0, 3, 0) }
+	p.Character = { FindFirstChild = function(_, name) return name == "HumanoidRootPart" and root or nil end, FindFirstChildOfClass = function() return { Health = 50 } end }
+	check("zahodit jde jen to, co hráč má", not Drop.Drop(p, { Golden = 1 }) and not Drop.Drop(p, "x") and not Drop.Drop(p, { Apple = -2 }))
+	local done, pile, prompt, inside = nil, nil, nil, nil
+	done, pile, inside = Drop.Drop(p, { Apple = 2, Button = 99 })
+	check("věci leží na zemi", done and data.Inventory.Apple.Count == 1 and data.Inventory.Button == nil and inside.Button.Count == 4 and pile:GetAttribute("Items") == "Apple,2;Button,4")
+	prompt = pile:FindFirstChildOfClass("ProximityPrompt")
+	local finder = w.join(42)
+	local theirs = PD.Open(finder)
+	theirs.Inventory = {}
+	guiSignals[prompt].Triggered.Fire(finder)
+	check("sebere je kdokoli i s cenou", theirs.Inventory.Apple.Count == 2 and theirs.Inventory.Apple.Value == 20 and theirs.Inventory.Button.Value == 20 and next(inside) == nil)
+	guiSignals[prompt].Triggered.Fire(finder)
+	check("podruhé už nic", theirs.Inventory.Apple.Count == 2)
+	data.Inventory.Apple = { Count = 50, Value = 500 }
+	local made = 0
+	for _ = 1, 20 do made += Drop.Drop(p, { Apple = 1 }) and 1 or 0 end
+	check("hromádek má jeden hráč omezeně", made == Drop.Most and data.Inventory.Apple.Count == 50 - made)
+	local Fx = w.load("src/client/Ui/DropFx.luau")
+	local list = Fx.Parse("Apple,5;Red,2")
+	check("klient pozná, co nakreslit", #list == 2 and list[1].Id == "Apple" and list[2].Count == 2 and #Fx.Parse(nil) == 0 and Fx.Spot(1, 3).Magnitude == 0 and (Fx.Spot(2, 3) - Fx.Spot(3, 3)).Magnitude > 1)
+
+	-- Okno prodeje.
+	local w2 = newWorld()
+	local gui, sent = roblox.Instance.new("ScreenGui"), {}
+	w2.services.Players.LocalPlayer = {}
+	w2.env.task.spawn = function() end
+	local panel = w2.load("src/client/Ui/SellPanel.luau").Create(gui, function(name, value) sent[name] = value end, function() end)
+	local state = { Coins = 5, SellMultiplier = 1, Keep = { Golden = true }, Inventory = { Red = { Count = 10, Value = 100 }, Golden = { Count = 1, Value = 400 }, Apple = { Count = 3, Value = 30 } } }
 	panel.Update(state)
-	panel.Toggle()
-	local body = gui.CampPanel.Body
-	check("okno ukáže všechny stavby", body:FindFirstChild("Campfire") and body:FindFirstChild("Pot") and body:FindFirstChild("Mat") and body:FindFirstChild("Bench"))
-	check("na oheň hráč má, k ostatnímu chybí oheň", activated[body.Campfire.Build] ~= nil and body.Mat.Build:FindFirstChildWhichIsA("TextLabel", true).Text == "Needs a fire")
-	check("cena je vidět", body.Campfire.Need1.Text == "+ 4x Branch" and body.Pot.Need1.Text:sub(1, 1) == "-")
-	panel.Open("Fire")
-	check("bez ohně není kam přikládat", body:FindFirstChild("None") ~= nil)
-	check("hodiny ohně", Panel.Clock(125.7) == "2:05" and Panel.Clock(-3) == "0:00")
-	panel.Toggle()
-	check("okno se zavře", not w.load("src/client/Ui/Motion.luau").IsOpen(gui.CampPanel))
+	panel.Open({ Kind = "Mushrooms", Zone = "Forest" })
+	local body = gui.SellPanel.Body
+	check("nabídne jen houby", body.Cards:FindFirstChild("Red") and not body.Cards:FindFirstChild("Apple") and body:FindFirstChild("Leaves") and activated[body.Cards.Golden] == nil)
+	check("bez označení se neprodává", activated[body.Marked.SellMarked] == nil)
+	activated[body.Cards.Red].Fire()
+	activated[body.Marked.Rows.Red.Amount.Less].Fire()
+	check("cena označených", body.Marked.Total.Caption.Text == "90")
+	activated[body.Marked.SellMarked].Fire()
+	check("odejde jen označené", sent.sell.Items.Red == 9 and sent.sell.Kind == "Mushrooms" and sent.sell.Zone == "Forest")
+	activated[body.Cards.Golden:FindFirstChild("Keep", true)].Fire()
+	check("zámek jde odemknout", sent.keep == "Golden")
+	activated[body.Marked.SellAll].Fire()
+	check("prodat všechno", sent.sell.Items == nil)
+	panel.Open({ Kind = "Goods" })
+	check("Shelby chce ovoce", gui.SellPanel.Title.Text == "Shelby" and body.Cards:FindFirstChild("Apple") and not body.Cards:FindFirstChild("Red"))
 end
 
 ---------------------------------------------------------------- stavitel světa

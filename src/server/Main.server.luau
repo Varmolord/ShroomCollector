@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Equipment = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Equipment"))
+local Sale = require(ReplicatedStorage.Modules:WaitForChild("Sale"))
 local Services = script.Parent:WaitForChild("Services")
 local AuraService = require(Services:WaitForChild("AuraService"))
 local BackpackService = require(Services:WaitForChild("BackpackService"))
@@ -18,6 +19,7 @@ local ClassService = require(Services:WaitForChild("ClassService"))
 local CraftService = require(Services:WaitForChild("CraftService"))
 local GatherService = require(Services:WaitForChild("GatherService"))
 local DeathService = require(Services:WaitForChild("DeathService"))
+local DropService = require(Services:WaitForChild("DropService"))
 local EquipmentService = require(Services:WaitForChild("EquipmentService"))
 local FishingService = require(Services:WaitForChild("FishingService"))
 local DiscoveryService = require(Services:WaitForChild("DiscoveryService"))
@@ -79,6 +81,28 @@ local function onPlayerAdded(player)
 	end
 end
 
+-- Prodej: info = { Kind, Zone, Items = { [id] = počet } }. Bez Items se prodá všechno, co není zamčené.
+local function sell(player, info)
+	if type(info) ~= "table" then
+		return false
+	end
+	local picks = nil
+	if info.Items ~= nil then
+		picks = Sale.Picks(info.Items)
+		if not picks then
+			return false
+		end
+	end
+	if info.Kind == "Mushrooms" then
+		return SellStand.Sell(player, info.Zone, picks) > 0
+	elseif info.Kind == "Goods" then
+		return TraderService.Sell(player, picks) > 0
+	elseif info.Kind == "Fish" then
+		return FishingService.Sell(player, picks)
+	end
+	return false
+end
+
 Remotes.Action.OnServerInvoke = function(player, action, argument)
 	if action == "ready" then
 		return Economy.Snapshot(player)
@@ -102,12 +126,14 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return GearService.BuySupply(player, argument)
 	elseif action == "build" then
 		return CampService.Build(player, argument)
-	elseif action == "feedFire" then
-		return CampService.Feed(player, argument)
 	elseif action == "wake" then
 		return CampService.Wake(player)
-	elseif action == "sellGoods" then
-		return TraderService.Sell(player) > 0
+	elseif action == "sell" then
+		return sell(player, argument)
+	elseif action == "keep" then
+		return Economy.SetKeep(player, argument)
+	elseif action == "drop" then
+		return DropService.Drop(player, argument)
 	elseif action == "buyOffer" then
 		return TraderService.Buy(player, argument)
 	elseif action == "returnLost" or action == "sellLost" then
@@ -120,8 +146,6 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return FishingService.Land(player, argument)
 	elseif action == "buyRod" then
 		return FishingService.BuyRod(player, argument)
-	elseif action == "sellFish" then
-		return FishingService.Sell(player)
 	elseif action == "eat" then
 		return FoodService.Eat(player, argument)
 	elseif action == "tool" then
@@ -206,6 +230,7 @@ LootService.Start()
 EquipmentService.Start()
 CaveService.Start()
 DeathService.Start()
+DropService.Start()
 CombatService.Start()
 CraftService.Start()
 ClassService.Start()

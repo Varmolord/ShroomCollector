@@ -30,7 +30,8 @@ function Camps.Get(id)
 	return byId[id]
 end
 
--- Co se dá přihodit do ohně. Bonus dostane každý, kdo je u ohně, a chvíli mu zůstane i po odchodu.
+-- Přísady: věci z batohu, které se pokládají na zem do kruhu kolem ohně (Offer). Bonus dostane každý, kdo je u ohně, a chvíli mu zůstane i po odchodu.
+-- Položená věc tam leží, dokud její bonus hoří.
 -- Any = libovolná bylina, dohromady tolik kusů. Fuel = o kolik sekund déle oheň hoří. Aura = barva jisker.
 Camps.Boosts = {
 	{ Id = "FireFuel", Name = "More wood", Text = "The fire burns 10 minutes longer", Needs = { { "Branch", 5 } }, Fuel = 600, Color = rgb(150, 106, 66) },
@@ -43,12 +44,33 @@ Camps.Boosts = {
 Camps.BoostSeconds = 15 * 60 -- jak dlouho přísada hoří
 Camps.StaySeconds = 240 -- jak dlouho bonus zůstane po odchodu od ohně
 Camps.BoostReach = 26
+Camps.Offer = { 6, 10.5 } -- jak daleko od ohně přísady leží
 local boosts = {}
 for _, item in ipairs(Camps.Boosts) do
 	boosts[item.Id] = item
+	item.Boost, item.Space, item.Most = true, 0.9, item.Fuel and 3 or 1
 end
 function Camps.Boost(id)
 	return boosts[id]
+end
+
+-- Stavba nebo přísada.
+function Camps.Piece(id)
+	return byId[id] or boosts[id]
+end
+
+-- Kterou přísadou je věc z batohu nebo zásoba (bylina platí jakákoli), a kolik kusů je potřeba.
+function Camps.BoostOf(id, isHerb)
+	for _, item in ipairs(Camps.Boosts) do
+		if item.Supply == id then
+			return item, 1
+		elseif item.Needs and item.Needs[1][1] == id then
+			return item, item.Needs[1][2]
+		elseif item.Any and isHerb(id) then
+			return item, item.Count
+		end
+	end
+	return nil
 end
 
 -- Odpočinek: podíl z plného zdraví a energie za sekundu.
@@ -94,7 +116,7 @@ end
 
 -- Proč tam věc nejde postavit, nebo nil. from = kde stojí hráč, normal = sklon země. Druhá hodnota je oheň, ke kterému patří.
 function Camps.Problem(id, at, normal, from, fires)
-	local item = byId[id]
+	local item = Camps.Piece(id)
 	if not item then
 		return "You can't build this"
 	elseif from.Y > 600 then
@@ -124,17 +146,18 @@ function Camps.Problem(id, at, normal, from, fires)
 		end
 		return nil
 	end
-	local fire = Camps.FireNear(fires, at, Camps.Around[2])
+	local ring = item.Boost and Camps.Offer or Camps.Around
+	local fire = Camps.FireNear(fires, at, ring[2])
 	if not fire then
-		return "Put it next to a campfire"
-	elseif flat(fire.Position, at) < Camps.Around[1] + item.Space * 0.6 then
+		return item.Boost and "Put it in the circle around a campfire" or "Put it next to a campfire"
+	elseif flat(fire.Position, at) < (item.Boost and ring[1] or ring[1] + item.Space * 0.6) then
 		return "Too close to the fire"
 	elseif #(fire.Pieces[id] or {}) >= item.Most then
-		return "No more fit around this fire"
+		return item.Boost and not item.Fuel and "This is already burning here" or "No more fit around this fire"
 	end
 	for kind, places in pairs(fire.Pieces) do
-		for _, place in ipairs(byId[kind].Snap and {} or places) do
-			if flat(place, at) < item.Space + byId[kind].Space then
+		for _, place in ipairs(Camps.Piece(kind).Snap and {} or places) do
+			if flat(place, at) < item.Space + Camps.Piece(kind).Space then
 				return "Something is already there"
 			end
 		end
@@ -144,7 +167,7 @@ end
 
 -- Stojí na místě strom, kámen nebo stavba? Tráva a kapradí nevadí.
 function Camps.Blocked(id, at)
-	local item = byId[id]
+	local item = Camps.Piece(id)
 	if item.Snap then
 		return false
 	end

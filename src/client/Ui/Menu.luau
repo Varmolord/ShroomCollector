@@ -17,6 +17,7 @@ local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local Options = require(script.Parent:WaitForChild("Options"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local PlayerList = require(script.Parent:WaitForChild("PlayerList"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local Menu = {}
@@ -224,6 +225,9 @@ function Menu.Create(hudGui, onToggle, onPlay)
 			-- Životy a sloty 1 až 9 má hra vlastní.
 			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Health, false)
 			StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack, false)
+			if PlayerList.Own() then
+				StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+			end
 		end)
 		local walk = controls()
 		if walk then

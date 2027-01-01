@@ -51,7 +51,7 @@ function ClassPanel.Create(gui, ask, onToggle, onMore)
 		Theme.Label({ Name = "Rarity", Text = class.Rarity .. (note and ", " .. note or ""), TextSize = 16, TextColor3 = set.Light, Center = true, Position = UDim2.fromOffset(0, 170), Size = UDim2.new(1, 0, 0, 20), Parent = frame })
 		Theme.Text({ Name = "Perks", Text = class.Perks .. ".", TextSize = 16, TextColor3 = Theme.White, Center = true, Position = UDim2.fromOffset(16, 196), Size = UDim2.new(1, -32, 0, 42), Parent = frame })
 		local box = New("Frame", { Name = "Ability", Position = UDim2.fromOffset(14, 246), Size = UDim2.new(1, -28, 0, 92), BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Parent = frame }, { Theme.Corner(16) })
-		Theme.Label({ Text = "[V] " .. class.Ability.Name, TextSize = 18, TextColor3 = Theme.Gold, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -28, 0, 22), Parent = box })
+		Theme.Label({ Text = "[Z] " .. class.Ability.Name, TextSize = 18, TextColor3 = Theme.Gold, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -28, 0, 22), Parent = box })
 		Theme.Text({ Text = class.Ability.Text .. ". Every " .. class.Ability.Wait .. " s.", TextSize = 15, TextColor3 = Theme.White, Position = UDim2.fromOffset(14, 32), Size = UDim2.new(1, -28, 0, 54), Parent = box })
 		return frame
 	end

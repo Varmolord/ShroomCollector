@@ -7,6 +7,8 @@ local Ui = script.Parent:WaitForChild("Ui")
 local Ambience = require(Ui:WaitForChild("Ambience"))
 local Places = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Places"))
 local Auras = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Auras"))
+local BagPanel = require(Ui:WaitForChild("BagPanel"))
+local BagTabs = require(Ui:WaitForChild("BagTabs"))
 local Bees = require(Ui:WaitForChild("Bees"))
 local FishingFx = require(Ui:WaitForChild("FishingFx"))
 local FishingGame = require(Ui:WaitForChild("FishingGame"))
@@ -35,21 +37,24 @@ local PetPanel = require(Ui:WaitForChild("PetPanel"))
 local PetView = require(Ui:WaitForChild("PetView"))
 local ClassPanel = require(Ui:WaitForChild("ClassPanel"))
 local CraftScene = require(Ui:WaitForChild("CraftScene"))
+local DropFx = require(Ui:WaitForChild("DropFx"))
 local Danger = require(Ui:WaitForChild("Danger"))
-local EquipPanel = require(Ui:WaitForChild("EquipPanel"))
 local Fight = require(Ui:WaitForChild("Fight"))
 local Effects = require(Ui:WaitForChild("Effects"))
 local Guide = require(Ui:WaitForChild("Guide"))
 local Hud = require(Ui:WaitForChild("Hud"))
 local MarketPanel = require(Ui:WaitForChild("MarketPanel"))
 local Menu = require(Ui:WaitForChild("Menu"))
+local MiniMap = require(Ui:WaitForChild("MiniMap"))
 local Motion = require(Ui:WaitForChild("Motion"))
 local Npcs = require(Ui:WaitForChild("Npcs"))
 local Options = require(Ui:WaitForChild("Options"))
 local Panels = require(Ui:WaitForChild("Panels"))
 local Plates = require(Ui:WaitForChild("Plates"))
+local PlayerList = require(Ui:WaitForChild("PlayerList"))
 local Prompts = require(Ui:WaitForChild("Prompts"))
 local QuestDialog = require(Ui:WaitForChild("QuestDialog"))
+local SellPanel = require(Ui:WaitForChild("SellPanel"))
 local Shrooms = require(Ui:WaitForChild("Shrooms"))
 local Slime = require(Ui:WaitForChild("Slime"))
 local Sounds = require(Ui:WaitForChild("Sounds"))
@@ -68,7 +73,7 @@ gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-local fishing, tools, handcraft, classPanel, petPanel, premium, camp
+local fishing, tools, handcraft, classPanel, petPanel, jobPanel, premium, camp, bag, sell
 local function action(name, argument)
 	if name == "rod" then
 		fishing.Use()
@@ -82,6 +87,9 @@ local function action(name, argument)
 		return
 	elseif name == "openPremium" then
 		premium.Open(argument)
+		return
+	elseif name == "openSell" then
+		sell.Open(argument)
 		return
 	elseif name == "openPets" then
 		petPanel.Toggle()
@@ -112,6 +120,7 @@ local dim = Theme.New("Frame", {
 	Parent = gui,
 })
 
+local hud
 -- Otevřené může být jen jedno okno. Každé hlásí, že se otevřelo (jméno), nebo zavřelo (nil).
 local open = nil
 local closers = {}
@@ -129,11 +138,10 @@ local function onToggle(source)
 		-- Rozhovor a ruční výroba potřebují čistou obrazovku.
 		local bare = open == "Quest" or open == "Craft"
 		Motion.Dim(dim, open ~= nil and not bare)
-		gui.Status.Visible, gui.Hud.Visible = not bare, not bare
+		hud.Show(not bare)
 	end
 end
 
-local hud
 local tutorial = Tutorial.Create(gui, function(how)
 	action("tutorial", how)
 end)
@@ -149,8 +157,28 @@ closers.Settings = menu.CloseSettings
 menu.Start()
 local togglePanel, updatePanel
 togglePanel, updatePanel, closers.Panels = Panels.Create(gui, action, onToggle("Panels"))
-local equipPanel = EquipPanel.Create(gui, action, onToggle("Character"))
-closers.Character = equipPanel.Close
+-- Záložky v záhlaví přepínají mezi batohem, classou, mazlíčky a profesemi.
+local function openTab(name)
+	if name == "Class" then
+		classPanel.Open()
+	elseif name == "Pets" then
+		if open ~= "Pets" then
+			petPanel.Toggle()
+		end
+	elseif name == "Jobs" then
+		if open ~= "Jobs" then
+			jobPanel.Toggle()
+		end
+	else
+		bag.Open(name)
+	end
+end
+bag = BagPanel.Create(gui, action, onToggle("Bag"), { Tab = openTab, Build = function(id, item)
+	camp.Begin(id, item)
+end })
+closers.Bag = bag.Close
+sell = SellPanel.Create(gui, action, onToggle("Sell"))
+closers.Sell = sell.Close
 classPanel = ClassPanel.Create(gui, function(name, argument)
 	return Remotes.Action:InvokeServer(name, argument)
 end, onToggle("Class"), function()
@@ -161,8 +189,11 @@ premium = PremiumShop.Create(gui, action, onToggle("Premium"))
 closers.Premium = premium.Close
 petPanel = PetPanel.Create(gui, action, onToggle("Pets"))
 closers.Pets = petPanel.Close
-local jobPanel = JobPanel.Create(gui, onToggle("Jobs"))
+jobPanel = JobPanel.Create(gui, onToggle("Jobs"))
 closers.Jobs = jobPanel.Close
+for name, window in pairs({ Class = gui.Class, Pets = gui.Pets, Jobs = gui.Jobs }) do
+	BagTabs.Add(window, window.Body, name, openTab)
+end
 hud = Hud.Create(gui, function(name)
 	if name == "Settings" then
 		menu.OpenSettings()
@@ -171,8 +202,8 @@ hud = Hud.Create(gui, function(name)
 	if name == "Dex" then
 		hud.SeenDex()
 	end
-	if name == "Character" then
-		equipPanel.Toggle()
+	if name == "Bag" then
+		bag.Toggle()
 		return
 	elseif name == "Premium" then
 		premium.Open()
@@ -180,14 +211,10 @@ hud = Hud.Create(gui, function(name)
 	elseif name == "Jobs" then
 		jobPanel.Toggle()
 		return
-	elseif name == "Camp" then
-		camp.Toggle()
-		return
 	end
 	togglePanel(name)
 end, action)
-camp = CampPanel.Create(gui, action, onToggle("Camp"))
-closers.Camp = camp.Close
+camp = CampPanel.Create(gui, action)
 local shop = TraderShop.Create(gui, action, onToggle("Trader"))
 closers.Trader = shop.Close
 local gearShop = GearShop.Create(gui, action, onToggle("Gear"))
@@ -228,6 +255,8 @@ local gather = Gather.Create(gui, function()
 	return open ~= nil or not gui.Enabled or fishing.Busy() or camp.Busy()
 end)
 local bossBar = BossBar.Create(gui)
+local miniMap = MiniMap.Create(gui)
+PlayerList.Create(gui)
 Effects.Bosses = bossBar
 Coins.Arrived = function(player, kind, position)
 	if player == Players.LocalPlayer then
@@ -236,7 +265,7 @@ Coins.Arrived = function(player, kind, position)
 end
 
 -- Na malých displejích se UI zmenší, na velkých mírně zvětší. Okna se navíc musí vejít na výšku celá.
-local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true, Market = true, Forge = true, Enchant = true, Character = true, Jobs = true, Class = true, Pets = true, PremiumShop = true, Kitchen = true, CampPanel = true }
+local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true, Market = true, Forge = true, Enchant = true, SellPanel = true, Jobs = true, Class = true, Pets = true, PremiumShop = true, Kitchen = true }
 local function rescale()
 	local size = workspace.CurrentCamera.ViewportSize
 	local hudScale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.65, 1.3)
@@ -259,6 +288,7 @@ local function onState(state)
 	-- Teď už je co ukázat, načítací obrazovka (ReplicatedFirst) může zmizet.
 	Players.LocalPlayer:SetAttribute("MenuReady", true)
 	hud.Update(state)
+	miniMap.Update(state)
 	updatePanel(state)
 	shop.Update(state)
 	gearShop.Update(state)
@@ -267,11 +297,11 @@ local function onState(state)
 	forge.Update(state)
 	enchant.Update(state)
 	kitchen.Update(state)
-	equipPanel.Update(state)
+	bag.Update(state)
+	sell.Update(state)
 	jobPanel.Update(state)
 	classPanel.Update(state)
 	petPanel.Update(state)
-	camp.Update(state)
 	premium.Update(state)
 	ability.Update(state)
 	gather.Update(state)
@@ -305,8 +335,8 @@ Remotes.Effect.OnClientEvent:Connect(function(kind, info)
 		forge.Open()
 	elseif kind == "OpenKitchen" then
 		kitchen.Open(info and info.X and info or nil)
-	elseif kind == "OpenFire" then
-		camp.Open("Fire")
+	elseif kind == "OpenSell" then
+		sell.Open(info)
 	elseif kind == "OpenEnchant" then
 		enchant.Open()
 	elseif kind == "EggHatch" then
@@ -318,6 +348,9 @@ Remotes.Effect.OnClientEvent:Connect(function(kind, info)
 	elseif kind == "OpenFish" then
 		fishShop.Open()
 	else
+		if kind == "EnemyHit" and info.By == Players.LocalPlayer and info.Body then
+			hud.Fighting(info.Body)
+		end
 		Effects.Play(kind, info)
 	end
 end)
@@ -339,6 +372,7 @@ Fight.Start(fight)
 Gather.Start(gather)
 ClassFx.Start(ability)
 PetView.Start()
+DropFx.Start()
 Birds.Start()
 LookFx.Start()
 Danger.Start()
@@ -356,6 +390,7 @@ bossBar.Start()
 ChallengeFx.Start()
 FishingFx.Start()
 fishing.Start()
+miniMap.Start()
 tools.Start()
 AuraFx.Start()
 -- Efekty hub a výdrž v zimě a horku se na obrazovce obnovují průběžně.
@@ -368,6 +403,10 @@ task.spawn(function()
 		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if humanoid then
 			hud.UpdateHealth(humanoid.Health, humanoid.MaxHealth)
+		end
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+		if root then
+			hud.TickTarget(root.Position)
 		end
 		hud.UpdateComfort(player:GetAttribute("Climate"), player:GetAttribute("Comfort") or 100)
 		task.wait(0.2)

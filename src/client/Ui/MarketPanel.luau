@@ -28,9 +28,57 @@ for _, id in ipairs(Items.GoodsOrder) do
 	table.insert(everything, id)
 end
 
+-- Sloučí nabídky stejné věci: { { Key, Name, Count, Sellers, Low (nejnižší cena za kus), Offers (od nejlevnější) } }.
+-- Výbava se slučuje podle druhu, každý kus má svoje staty. Nabídky jen na výměnu jsou až za těmi za mince.
+function MarketPanel.Groups(offers)
+	local groups, list = {}, {}
+	local function each(offer)
+		return not offer.Want and offer.Price / (offer.Count or 1) or nil
+	end
+	for _, offer in ipairs(offers) do
+		local key = offer.Gear and "Gear" .. offer.Gear.Base or offer.Id
+		local group = groups[key]
+		if not group then
+			local name = offer.Gear and Equipment.Bases[offer.Gear.Base].Name or Market.Name(offer)
+			group = { Key = key, Name = name:sub(1, 1):upper() .. name:sub(2), Count = 0, Sellers = 0, Names = {}, Offers = {} }
+			groups[key] = group
+			table.insert(list, group)
+		end
+		group.Count += offer.Count or 1
+		if not group.Names[offer.Seller] then
+			group.Names[offer.Seller] = true
+			group.Sellers += 1
+		end
+		local price = each(offer)
+		group.Low = price and math.min(price, group.Low or math.huge) or group.Low
+		table.insert(group.Offers, offer)
+	end
+	for _, group in ipairs(list) do
+		table.sort(group.Offers, function(a, b)
+			local first, second = each(a) or math.huge, each(b) or math.huge
+			if first ~= second then
+				return first < second
+			elseif a.Price ~= b.Price then
+				return a.Price < b.Price
+			end
+			return tostring(a.Key) < tostring(b.Key)
+		end)
+	end
+	table.sort(list, function(a, b)
+		return a.Name < b.Name
+	end)
+	return list
+end
+
+-- Cena za kus: malé ceny s desetinným místem, aby se daly porovnat.
+function MarketPanel.Each(value)
+	return value < 100 and value % 1 > 0.049 and string.format("%.1f", value) or Theme.Number(math.floor(value + 0.5))
+end
+
 function MarketPanel.Create(gui, action, onToggle)
 	local state, listings = nil, {}
 	local tab, picked, count, price = "Buy", nil, 1, nil
+	local chosen = nil -- věc, jejíž prodejce hráč prohlíží
 	local want, wantCount, choosing = nil, 1, false -- co chce prodávající na výměnu
 	local window, body, side
 	local function close()
@@ -55,7 +103,7 @@ function MarketPanel.Create(gui, action, onToggle)
 	-- Obrázek věci s počtem v barvě vzácnosti. offer = { Id, Count } nebo { Gear }.
 	local function picture(parent, offer, size, position)
 		local set = offer.Gear and GearView.Rarity(offer.Gear) or Theme.Rarity[Items.Get(offer.Id).Rarity]
-		local slot = Theme.Block({ Name = "Picture", Position = position, Size = size, Parent = parent }, set, 16, 6)
+		local slot = Theme.Block({ Name = "Picture", Position = position, Size = size, Parent = parent }, Theme.SlotOf(set), 16, 0)
 		local place = { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.new(0.86, 0, 0.86, 0), Parent = slot }
 		if offer.Gear then
 			Icons.Gear(offer.Gear, place)
@@ -91,6 +139,75 @@ function MarketPanel.Create(gui, action, onToggle)
 		return state.Coins >= offer.Price and (not offer.Want or entry ~= nil and entry.Count >= offer.Want.Count)
 	end
 
+	-- Přehled věcí na trhu. Stejná věc od víc hráčů je jen jednou, po kliknutí se ukážou její prodejci.
+	local function renderGoods(groups, opening)
+		local grid = scroll(body, { Name = "Goods", Position = UDim2.fromOffset(-5, 62), Size = UDim2.new(1, 14, 1, -62) }, 3, 104)
+		for index, group in ipairs(groups) do
+			local first = group.Offers[1]
+			local cell = New("Frame", { Name = group.Key, LayoutOrder = index, BackgroundTransparency = 1, Parent = grid })
+			local _, card = Theme.Button({ Name = "Open", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Parent = cell }, Theme.Sets.Panel, { Radius = 12, Lip = 0 }, function()
+				chosen = group.Key
+				refresh(true)
+			end)
+			picture(card, first.Gear and { Gear = first.Gear } or { Id = first.Id, Count = group.Count }, UDim2.fromOffset(82, 82), UDim2.fromOffset(11, 11))
+			Theme.Label({ Name = "Title", Text = group.Name, TextSize = 17, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(106, 12), Size = UDim2.new(1, -116, 0, 24), Parent = card })
+			Theme.Label({ Name = "Sellers", Text = group.Sellers == 1 and "1 seller" or group.Sellers .. " sellers", TextSize = 15, TextColor3 = Theme.Teal, Position = UDim2.fromOffset(106, 37), Size = UDim2.new(1, -116, 0, 20), Parent = card })
+			local row = New("Frame", { Name = "From", BackgroundTransparency = 1, Position = UDim2.fromOffset(106, 62), Size = UDim2.new(1, -112, 0, 26), Parent = card }, { Theme.List("Horizontal", 4, "Left", "Center") })
+			if group.Low then
+				Theme.Label({ LayoutOrder = 1, Text = "from", TextSize = 15, TextColor3 = Theme.Muted, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Parent = row })
+				Icons.Model("Coin", { LayoutOrder = 2, Size = UDim2.fromOffset(22, 22), Parent = row })
+				Theme.Label({ Name = "Value", LayoutOrder = 3, Text = MarketPanel.Each(group.Low) .. (first.Gear and "" or " each"), TextSize = 16, TextColor3 = Theme.Coin, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Parent = row })
+			else
+				Theme.Label({ Name = "Value", Text = "Only for trade", TextSize = 15, TextColor3 = Theme.Muted, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Parent = row })
+			end
+			if opening then
+				Motion.PopIn(card, 0.05 + math.min(index, 12) * 0.03)
+			end
+		end
+	end
+
+	-- Stránka jedné věci: kdo ji prodává, kolik jich má, za kolik a vpravo tlačítko na koupi.
+	local function renderSellers(group, opening)
+		local first = group.Offers[1]
+		local head = New("Frame", { Name = "Head", Position = UDim2.fromOffset(0, 62), Size = UDim2.new(1, 0, 0, 92), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Parent = body }, { Theme.Corner(12, true), Theme.Stroke(Theme.Track, 2, true) })
+		picture(head, first.Gear and { Gear = first.Gear } or { Id = first.Id, Count = group.Count }, UDim2.fromOffset(74, 74), UDim2.fromOffset(9, 9))
+		Theme.Heading({ Name = "Title", Text = group.Name, TextSize = 25, Position = UDim2.fromOffset(100, 14), Size = UDim2.new(1, -290, 0, 34), Parent = head })
+		Theme.Label({ Name = "Sellers", Text = (group.Sellers == 1 and "1 player sells it" or group.Sellers .. " players sell it. The cheapest is on top"), TextSize = 16, TextColor3 = Theme.Muted, Position = UDim2.fromOffset(100, 49), Size = UDim2.new(1, -290, 0, 24), Parent = head })
+		Theme.Button({ Name = "BackToAll", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(150, 46), Parent = head }, Theme.Sets.Line, { Text = "All goods", TextSize = 18, Radius = 10, Lip = 0 }, function()
+			chosen = nil
+			refresh(true)
+		end)
+		local tall = first.Gear and 106 or 74
+		local list = scroll(body, { Name = "Offers", Position = UDim2.fromOffset(-5, 160), Size = UDim2.new(1, 14, 1, -160) }, 1, tall)
+		for index, offer in ipairs(group.Offers) do
+			local row = New("Frame", { Name = offer.Key, LayoutOrder = index, BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Parent = list }, { Theme.Corner(11, true), Theme.Stroke(Theme.Track, 2, true) })
+			local left = 20
+			if offer.Gear then
+				picture(row, offer, UDim2.fromOffset(tall - 20, tall - 20), UDim2.fromOffset(10, 10))
+				left = tall + 4
+				Theme.Label({ Name = "Title", Text = Equipment.Name(offer.Gear), TextSize = 15, TextColor3 = GearView.Rarity(offer.Gear).Light, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(left, 34), Size = UDim2.fromOffset(230, 20), Parent = row })
+				GearView.Stats(row, offer.Gear, UDim2.fromOffset(left + 246, 8), UDim2.fromOffset(190, 0), { Size = 13, Gap = 15, Compare = Equipment.Worn(state, Equipment.Bases[offer.Gear.Base].Kind) })
+				Theme.Label({ Name = "Level", Text = "Level " .. offer.Gear.Level, TextSize = 14, TextColor3 = Theme.Muted, Position = UDim2.fromOffset(left, 56), Size = UDim2.fromOffset(200, 18), Parent = row })
+			else
+				Theme.Label({ Name = "Amount", Text = offer.Count .. (offer.Count == 1 and " piece" or " pieces"), TextSize = 18, Position = UDim2.fromOffset(300, 0), Size = UDim2.new(0, 120, 1, 0), Parent = row })
+			end
+			Theme.Label({ Name = "Seller", Text = offer.Name, TextSize = 19, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(left, offer.Gear and 10 or 0), Size = UDim2.new(0, 240, offer.Gear and 0 or 1, offer.Gear and 24 or 0), Parent = row })
+			local price = cost(row, offer, 20)
+			price.AnchorPoint, price.Position, price.Size = Vector2.new(1, 0), UDim2.new(1, -176, 0, offer.Gear and 0 or 8), UDim2.new(0, 250, offer.Gear and 1 or 0, offer.Gear and 0 or 34)
+			price.UIListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+			if not offer.Gear and offer.Count > 1 then
+				Theme.Label({ Name = "Each", Text = offer.Want and "for all " .. offer.Count or MarketPanel.Each(offer.Price / offer.Count) .. " for one", TextSize = 14, TextColor3 = Theme.Muted, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -176, 0, 43), Size = UDim2.fromOffset(200, 18), Parent = row })
+			end
+			local can = affordable(offer)
+			Theme.Button({ Name = "Buy", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -14, 0.5, 0), Size = UDim2.fromOffset(142, 50), Parent = row }, can and Theme.Sets.Green or Theme.Sets.Grey, { Text = can and (offer.Price > 0 and "Buy" or "Trade") or offer.Want and state.Coins >= offer.Price and "Need items" or "Need coins", TextSize = 19, Radius = 11, Lip = 3 }, function()
+				action("marketBuy", { Seller = offer.Seller, Key = offer.Key, Price = offer.Price })
+			end)
+			if opening then
+				Motion.PopIn(row, 0.05 + math.min(index, 10) * 0.03)
+			end
+		end
+	end
+
 	local function renderBuy(opening)
 		local offers = {}
 		for _, offer in ipairs(listings) do
@@ -98,33 +215,20 @@ function MarketPanel.Create(gui, action, onToggle)
 				table.insert(offers, offer)
 			end
 		end
-		table.sort(offers, function(a, b)
-			return a.Price < b.Price
-		end)
-		if #offers == 0 then
+		local groups = MarketPanel.Groups(offers)
+		if #groups == 0 then
+			chosen = nil
 			Theme.Text({ Name = "Empty", Text = "Nobody is selling anything right now. Put something on your own stall and say what you want for it: coins, items or both.", TextSize = 19, TextColor3 = Theme.White, Center = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.55), Size = UDim2.fromOffset(560, 110), Parent = body })
 			return
 		end
-		local grid = scroll(body, { Name = "Offers", Position = UDim2.fromOffset(-5, 66), Size = UDim2.new(1, 14, 1, -66) }, 4, 236)
-		for index, offer in ipairs(offers) do
-			local cell = New("Frame", { Name = offer.Key, LayoutOrder = index, BackgroundTransparency = 1, Parent = grid })
-			local card = Theme.Block({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Parent = cell }, Theme.Sets.Card, 20, 0)
-			picture(card, offer, UDim2.fromOffset(84, 84), UDim2.fromOffset(10, 10))
-			Theme.Label({ Name = "Title", Text = Market.Name(offer), TextSize = 16, TextWrapped = true, Position = UDim2.fromOffset(102, 8), Size = UDim2.new(1, -108, 0, 52), Parent = card })
-			Theme.Label({ Name = "Seller", Text = offer.Name, TextSize = 14, TextColor3 = Theme.Teal, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(102, 66), Size = UDim2.new(1, -108, 0, 18), Parent = card })
-			if offer.Gear then
-				GearView.Stats(card, offer.Gear, UDim2.fromOffset(14, 102), UDim2.new(1, -28, 0, 0), { Size = 14, Gap = 18, Compare = Equipment.Worn(state, Equipment.Bases[offer.Gear.Base].Kind) })
-			elseif offer.Want then
-				Theme.Text({ Text = "Wants " .. offer.Want.Count .. "x " .. Items.Get(offer.Want.Id).Name, TextSize = 14, Center = true, Position = UDim2.fromOffset(12, 112), Size = UDim2.new(1, -24, 0, 40), Parent = card })
-			end
-			local _, face = Theme.Button({ Name = "Buy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -20, 0, 52), Parent = card }, affordable(offer) and Theme.Sets.Green or Theme.Sets.Grey, { Radius = 18, Lip = 7 }, function()
-				action("marketBuy", { Seller = offer.Seller, Key = offer.Key, Price = offer.Price })
-			end)
-			cost(face, offer, 20)
-			if opening then
-				Motion.PopIn(card, 0.05 + index * 0.03)
+		for _, group in ipairs(groups) do
+			if group.Key == chosen then
+				renderSellers(group, opening)
+				return
 			end
 		end
+		chosen = nil -- poslední kus se právě prodal
+		renderGoods(groups, opening)
 	end
 
 	local function renderStall()
@@ -181,7 +285,7 @@ function MarketPanel.Create(gui, action, onToggle)
 		Theme.Label({ Name = "Question", Text = choosing and "What do you want for it?" or "Your bag", TextSize = 18, TextColor3 = choosing and Theme.Coin or Theme.Muted, Position = UDim2.fromOffset(346, 62), Size = UDim2.new(1, -622, 0, 24), Parent = body })
 		local bag = scroll(body, { Name = "Bag", Position = UDim2.fromOffset(340, 88), Size = UDim2.new(1, -616, 1, -88) }, 3, 88)
 		for index, id in ipairs(ids) do
-			local tile, face = Theme.Tile({ Name = id, LayoutOrder = index, Parent = bag }, Theme.Rarity[Items.Get(id).Rarity], id == (choosing and want or picked), function()
+			local tile, face = Theme.Tile({ Name = id, LayoutOrder = index, Parent = bag }, Theme.SlotOf(Theme.Rarity[Items.Get(id).Rarity]), id == (choosing and want or picked), function()
 				if choosing then
 					want, wantCount, choosing = id, 1, false
 				else
@@ -226,7 +330,7 @@ function MarketPanel.Create(gui, action, onToggle)
 				draw({ LayoutOrder = 1, Size = UDim2.fromOffset(30, 30), Parent = middle })
 			end
 			if write then
-				local box = New("TextBox", { Name = "Value", LayoutOrder = 2, BackgroundTransparency = 1, Font = Theme.Title, Text = text, TextSize = 20, TextColor3 = Theme.White, ClearTextOnFocus = true, Size = UDim2.new(1, -40, 1, 0), Parent = middle })
+				local box = New("TextBox", { Name = "Value", LayoutOrder = 2, BackgroundTransparency = 1, FontFace = Theme.Title, Text = text, TextSize = 20, TextColor3 = Theme.White, ClearTextOnFocus = true, Size = UDim2.new(1, -40, 1, 0), Parent = middle })
 				box.FocusLost:Connect(function()
 					local number = tonumber((box.Text:gsub("[^%d]", "")))
 					if number then
@@ -294,7 +398,7 @@ function MarketPanel.Create(gui, action, onToggle)
 		Theme.Pill({ Parent = side }, { Icon = "Coin", Text = Theme.Number(state.Coins), TextSize = 26, Height = 48, Color = Theme.Coin })
 		for index, info in ipairs({ { "Buy", "Buy" }, { "Stall", "My stall" } }) do
 			Theme.Button({ Name = "Tab" .. info[1], Position = UDim2.fromOffset((index - 1) * 172, 0), Size = UDim2.fromOffset(160, 52), Parent = body }, tab == info[1] and Theme.Sets.Gold or Theme.Sets.Card, { Text = info[2], TextSize = 21, Radius = 16, Lip = 6 }, function()
-				tab = info[1]
+				tab, chosen = info[1], nil
 				refresh(true)
 			end)
 		end
@@ -324,7 +428,7 @@ function MarketPanel.Create(gui, action, onToggle)
 		Open = function(current)
 			listings = current or listings
 			tab = "Buy"
-			picked, price, want, choosing = nil, nil, nil, false
+			picked, price, want, choosing, chosen = nil, nil, nil, false, nil
 			-- Kdo má něco kradeného a nikdo nic nenabízí, chce nejspíš prodávat.
 			if #listings == 0 then
 				tab = "Stall"

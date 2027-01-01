@@ -1,20 +1,17 @@
--- Okna: batoh, vylepšení, ShroomDex a mapa. Otevřené je vždy nejvýš jedno.
+-- Okna: vylepšení, ShroomDex a mapa. Otevřené je vždy nejvýš jedno.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
-local Hotbar = require(Modules:WaitForChild("Hotbar"))
 local Items = require(Modules:WaitForChild("Items"))
 local Landmarks = require(Modules:WaitForChild("Landmarks"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
 local Upgrades = require(Modules:WaitForChild("Upgrades"))
 local Backpacks = require(Modules:WaitForChild("Backpacks"))
-local Sale = require(Modules:WaitForChild("Sale"))
 local Traders = require(Modules:WaitForChild("Traders"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Variants = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Variants"))
-local QuestGivers = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("QuestGivers"))
 local MapView = require(script.Parent:WaitForChild("MapView"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -23,7 +20,6 @@ local Panels = {}
 
 local New = Theme.New
 local LAYOUT = {
-	Bag = { Title = "Backpack", Icon = "IconPack", Set = Theme.Sets.Red, Width = 960, Height = 540 },
 	Shop = { Title = "Upgrades", Icon = "Stall", Set = Theme.Sets.Gold, Width = 980, Height = 552 },
 	Dex = { Title = "Dex", Icon = "IconBook", Set = Theme.Sets.Blue, Width = 960, Height = 540 },
 	Map = { Title = "Map", Icon = "ArrowSign", Set = Theme.Sets.Green, Width = 980, Height = 564 },
@@ -120,123 +116,7 @@ local function line(parent, order_, icon, text)
 	Theme.Label({ Text = text, TextSize = 18, Position = UDim2.fromOffset(40, 0), Size = UDim2.new(1, -40, 1, 0), Parent = row })
 end
 
--- Mřížka 1 až 9 místo obrázku: do kterého slotu rychlé lišty věc patří.
-local function slotPicker(picture, id, state, action, view)
-	local holder = New("Frame", { Name = "Slots", BackgroundTransparency = 1, Position = UDim2.fromOffset(10, 8), Size = UDim2.new(1, -20, 1, -24), Parent = picture }, {
-		New("UIGridLayout", { CellSize = UDim2.new(1 / 3, -6, 1 / 3, -5), CellPadding = UDim2.fromOffset(8, 7), SortOrder = Enum.SortOrder.LayoutOrder }),
-	})
-	for slot = 1, Hotbar.Size do
-		local saved = (state.Slots or {})[tostring(slot)]
-		Theme.Button({ Name = "Slot" .. slot, LayoutOrder = slot, Parent = holder }, saved == id and Theme.Sets.Gold or saved and Theme.Sets.Wood or Theme.Sets.Slot, { Text = tostring(slot), TextSize = 21, Radius = 10, Lip = 4 }, function()
-			action("slot", { Slot = slot, Id = id })
-			view.Assign = nil
-			view.Select("Bag", id)
-		end)
-	end
-end
-
 local render = {}
-
-function render.Bag(body, side, state, action, view)
-	Theme.Pill({ Name = "Count", LayoutOrder = 3, Parent = side }, { Text = state.Count .. " / " .. state.Capacity, TextSize = 21, Height = 46, Color = state.Count >= state.Capacity and Theme.Sets.Red.Light or Theme.White })
-	local top = New("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -78), Parent = body })
-	local tiles = grid(top, 586, 5, 106)
-	local mushrooms = Sale.Of(state.Inventory, state.Quest, "Mushrooms").Value
-	local goods, shown = Sale.Of(state.Inventory, state.Quest, "Goods").Value, 0
-	if not state.Inventory[view.Bag] then
-		view.Bag = nil
-	end
-	for index, id in ipairs(bagOrder) do
-		local entry = state.Inventory[id]
-		if entry then
-			shown += 1
-			view.Bag = view.Bag or id
-			local tile, face = Theme.Tile({ Name = id, LayoutOrder = index, Parent = tiles }, Theme.Rarity[Items.Get(id).Rarity], id == view.Bag, function()
-				view.Assign = nil
-				view.Select("Bag", id)
-			end)
-			view.Enter(face, id == view.Bag)
-			Icons.SpinOnHover(tile, Icons.Item(id, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, -4, 0, 4), Size = UDim2.fromOffset(82, 82), Parent = face }))
-			Theme.Label({ Text = "x" .. entry.Count, TextSize = 24, Outline = 2.5, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -8, 1, -7), Size = UDim2.fromOffset(80, 28), Parent = face })
-		end
-	end
-	for index = shown + 1, 15 do
-		New("Frame", { LayoutOrder = 1000 + index, BackgroundColor3 = Theme.PanelDark, BorderSizePixel = 0, Parent = tiles }, { Theme.Corner(18) })
-	end
-
-	local footer = New("Frame", { Name = "Buyers", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 62), BackgroundColor3 = Theme.Ink, BorderSizePixel = 0, Parent = body }, { Theme.Corner(20) })
-	local function buyer(x, icon, text, value)
-		Icons.Model(icon, { Position = UDim2.new(x, 12, 0, -6), Size = UDim2.fromOffset(68, 68), Parent = footer })
-		local row = New("Frame", { BackgroundTransparency = 1, Position = UDim2.new(x, 88, 0, 0), Size = UDim2.new(1 / 3, -90, 1, 0), Parent = footer }, { Theme.List("Horizontal", 10, "Left", "Center") })
-		Theme.Label({ LayoutOrder = 1, Text = text, TextSize = 19, TextColor3 = Theme.Muted, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Parent = row })
-		Theme.Pill({ LayoutOrder = 2, Parent = row }, { Icon = "Coin", Text = Theme.Number(math.floor(value * state.SellMultiplier + 0.5)), TextSize = 26, Height = 44, Color = Theme.Coin })
-	end
-	buyer(0, "Merchant", "Mr. Porcini", mushrooms)
-	buyer(0.36, "Trader", "Shelby", goods)
-	buyer(0.68, "FolkFinn", "Finn", Sale.Of(state.Inventory, state.Quest, "Fish").Value)
-
-	local selected = view.Bag
-	if selected then
-		local data, entry = Items.Get(selected), state.Inventory[selected]
-		local set = Theme.Rarity[data.Rarity]
-		local frame, picture = detail(top, set)
-		local food, tool = Hotbar.Food(selected), Hotbar.Tools[selected]
-		local usable = food or tool
-		if usable then
-			picture.Size = UDim2.new(1, 0, 0, 132)
-		end
-		if usable and view.Assign then
-			slotPicker(picture, selected, state, action, view)
-		else
-			local size = usable and 118 or 144
-			Icons.SpinAlways(Icons.Item(selected, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(size, size), Parent = picture }))
-		end
-		Theme.Label({ LayoutOrder = 2, Text = data.Name, TextSize = 26, Center = true, Size = UDim2.new(1, 0, 0, 30), Parent = frame })
-		chip(frame, 3, data.Rarity, set)
-		-- Tlačítko na použití a na zařazení do rychlé lišty.
-		local function useRow(caption, use)
-			local row = New("Frame", { Name = "Use", LayoutOrder = 6, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 46), Parent = frame })
-			Theme.Button({ Name = "Eat", Size = UDim2.new(0.5, -5, 1, 0), Parent = row }, Theme.Sets.Green, { Text = caption, TextSize = 20, Radius = 14, Lip = 5 }, use)
-			Theme.Button({ Name = "Slot", AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.5, -5, 1, 0), Parent = row }, view.Assign and Theme.Sets.Grey or Theme.Sets.Gold, { Text = view.Assign and "Back" or "Quick slot", TextSize = 17, Radius = 14, Lip = 5 }, function()
-				view.Assign = not view.Assign
-				view.Select("Bag", selected)
-			end)
-		end
-		if data.Lost then
-			Theme.Text({ LayoutOrder = 4, Text = (tool and tool.Text .. ". " or "") .. "Shelby dropped this. Give it back for a reward, or keep it.", TextSize = 16, Center = true, Size = UDim2.new(1, 0, 0, 80), Parent = frame })
-			if tool then
-				useRow(tool.Button, function()
-					action("useTool", selected)
-				end)
-			end
-			return
-		elseif data.Stolen then
-			Theme.Text({ LayoutOrder = 4, Text = "Stolen from somebody's house. Traders won't touch it, but the market in the village asks no questions.", TextSize = 16, Center = true, Size = UDim2.new(1, 0, 0, 110), Parent = frame })
-			return
-		end
-		Theme.Pill({ LayoutOrder = 4, Parent = frame }, { Icon = "Coin", Text = Theme.Number(math.floor(entry.Value * state.SellMultiplier + 0.5)), TextSize = 30, Height = 48, Color = Theme.Coin, Back = Theme.PanelDark })
-		if food then
-			line(frame, 5, food.Heal and "MiniHeart" or "IconStar", food.Heal and "Heals " .. food.Heal .. " health" or food.Status.Text)
-			useRow("Eat", function()
-				action("eat", selected)
-			end)
-			return
-		end
-		Theme.Label({ LayoutOrder = 5, Text = entry.Count == 1 and "for one" or ("for all " .. entry.Count), TextSize = 17, TextColor3 = Theme.Muted, Center = true, Size = UDim2.new(1, 0, 0, 20), Parent = frame })
-		-- Kdo dá nejvíc, případně že je věc slíbená Barkleymu.
-		if state.Quest and state.Quest.Target == selected and state.Quest.Kind == "Collect" then
-			local giver = QuestGivers.Get(state.Quest.Giver or "Forest")
-			line(frame, 6, giver.Model, giver.Name .. " is waiting")
-		elseif Items.IsMushroom(selected) then
-			local buyer = Traders.Best(selected)[1] or Traders.Village
-			line(frame, 6, buyer == Traders.Village and "Merchant" or "Trader" .. buyer, "Sell to " .. Traders.List[buyer].Name)
-		elseif data.Fish then
-			line(frame, 6, "FolkFinn", "Sell to Finn")
-		end
-	else
-		Theme.Text({ Text = "Nothing here yet. Walk into the forest, find a mushroom and do what it asks for.", TextSize = 18, Center = true, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 130), Size = UDim2.fromOffset(248, 120), Parent = top })
-	end
-end
 
 function render.Shop(body, side, state, action, view)
 	Theme.Pill({ Name = "Coins", Parent = side }, { Icon = "Coin", Text = Theme.Number(state.Coins), TextSize = 26, Height = 48, Color = Theme.Coin })
@@ -552,18 +432,8 @@ function Panels.Create(gui, action, onToggle)
 		windows[name] = Theme.Window(gui, { Name = "Panel" .. name, Title = info.Title, Icon = info.Icon, Set = info.Set, Width = info.Width, Height = info.Height }, view.Close)
 	end
 
-	-- V záhlaví batohu je ten, který má hráč na zádech.
-	local wearing = nil
 	return toggle, function(newState)
 		state = newState
-		local pack = Backpacks.For(state.Upgrades or {}).Model
-		if pack ~= wearing then
-			wearing = pack
-			local old = windows.Bag.Emblem
-			local emblem = Icons.Model(pack, { Name = "Emblem", Position = old.Position, Size = old.Size, ZIndex = old.ZIndex, Parent = windows.Bag })
-			Icons.SpinOnHover(emblem, emblem)
-			old:Destroy()
-		end
 		refresh()
 	end, view.Close
 end

@@ -1,4 +1,4 @@
--- Stavění tábora u hráče: okno se stavbami a přísadami do ohně, náhled na zemi (zelený = jde to, červený = nejde), plápolající ohně a spánek.
+-- Stavění tábora u hráče: pokládání staveb a přísad z batohu (viz Ui/BagPanel a Ui/CraftTab), náhled na zemi (zelený = jde to, červený = nejde), plápolající ohně a spánek.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,11 +9,8 @@ local UserInputService = game:GetService("UserInputService")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local CampModels = require(Modules:WaitForChild("CampModels"))
 local Camps = require(Modules:WaitForChild("Camps"))
-local Items = require(Modules:WaitForChild("Items"))
 local Materials = require(Modules:WaitForChild("Materials"))
-local Supplies = require(Modules:WaitForChild("Supplies"))
 local Chests = require(script.Parent:WaitForChild("Chests"))
-local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -49,63 +46,56 @@ function CampPanel.Fires()
 	return list
 end
 
--- Řádek s cenou: { text, má to hráč? }
-function CampPanel.Cost(item, state, used)
-	if item.Supply then
-		local count = Supplies.Count(state, item.Supply) - (item.Keep and used or 0)
-		return { { Supplies.List[item.Supply].Name .. (item.Keep and " (you keep it)" or ""), count > 0 } }
-	elseif item.Any then
-		return { { item.Count .. "x any herb", Camps.Has(item, state, CampPanel.IsHerb) } }
-	end
-	local rows = {}
-	for _, need in ipairs(item.Needs) do
-		local entry = state.Inventory[need[1]]
-		table.insert(rows, { need[2] .. "x " .. Items.Get(need[1]).Name, entry ~= nil and entry.Count >= need[2] })
-	end
-	return rows
-end
-
-function CampPanel.Clock(seconds)
-	seconds = math.max(0, math.floor(seconds))
-	return string.format("%d:%02d", seconds // 60, seconds % 60)
-end
-
-function CampPanel.Create(gui, action, onToggle)
+-- Ohniště, u kterého hráč stojí.
+function CampPanel.Near()
 	local player = Players.LocalPlayer
-	local state, view = nil, { Tab = "Build", Camp = nil }
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local best, bestDistance = nil, Camps.Reach
+	for _, core in ipairs(root and CollectionService:GetTagged("Campfire") or {}) do
+		local distance = (core.Position - root.Position).Magnitude
+		if distance < bestDistance then
+			best, bestDistance = core, distance
+		end
+	end
+	return best
+end
+
+-- Dva kruhy z teček na zemi: odkud a kam se smí pokládat.
+function CampPanel.Ring(center, ring, ray)
+	local folder = New("Folder", { Name = "CampRing" })
+	for _, radius in ipairs(ring) do
+		local count = math.floor(radius * 4.2)
+		for index = 1, count do
+			local angle = index / count * math.pi * 2
+			local spot = center + v(math.cos(angle) * radius, 0, math.sin(angle) * radius)
+			local hit = workspace:Raycast(spot + v(0, 12, 0), v(0, -30, 0), ray)
+			local dot = Instance.new("Part")
+			dot.Name, dot.Size, dot.Material, dot.Color, dot.Transparency = "Dot", v(0.34, 0.12, 0.9), Enum.Material.Neon, Theme.Coin, 0.25
+			dot.Anchored, dot.CanCollide, dot.CanTouch, dot.CanQuery, dot.CastShadow = true, false, false, false, false
+			dot.CFrame = CFrame.new(hit and hit.Position + v(0, 0.08, 0) or spot) * CFrame.Angles(0, -angle, 0)
+			dot.Parent = folder
+		end
+	end
+	folder.Parent = workspace
+	return folder
+end
+
+function CampPanel.Create(gui, action)
+	local player = Players.LocalPlayer
 	local ghost = nil -- { Id, Model, Yaw, At, Problem }
 	local self = {}
 
-	local window, body, side
-	local function close()
-		if Motion.IsOpen(window) then
-			Motion.Close(window)
-			onToggle(nil)
-		end
-	end
-	self.Close = close
-	window, body, side = Theme.Window(gui, { Name = "CampPanel", Title = "Camp", Icon = "MiniFlame", Set = Theme.Sets.Gold, Width = 1000, Height = 500 }, close)
-
-	local function nearCore()
-		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-		local best, bestDistance = nil, Camps.Reach
-		for _, core in ipairs(root and CollectionService:GetTagged("Campfire") or {}) do
-			local distance = (core.Position - root.Position).Magnitude
-			if distance < bestDistance then
-				best, bestDistance = core, distance
-			end
-		end
-		return best
-	end
-
 	---------------------------------------------------------------- náhled na zemi
-	local hint = New("Frame", { Name = "Placing", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -150), Size = UDim2.fromOffset(520, 112), BackgroundTransparency = 1, Visible = false, ZIndex = 8, Parent = gui }, { New("UIScale", { Name = "Scale" }) })
+	local hint = New("Frame", { Name = "Placing", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -192), Size = UDim2.fromOffset(520, 112), BackgroundTransparency = 1, Visible = false, ZIndex = 8, Parent = gui }, { New("UIScale", { Name = "Scale" }) })
 	local why = Theme.Pill({ Name = "Why", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Parent = hint }, { Text = "", TextSize = 19, Height = 38, Outline = 2, Border = true })
 	local buttons = New("Frame", { Name = "Buttons", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 50), Size = UDim2.new(1, 0, 0, 58), Parent = hint }, { Theme.List("Horizontal", 10, "Center", "Center") })
 
 	local function stop()
 		if ghost then
 			ghost.Model:Destroy()
+			if ghost.Ring then
+				ghost.Ring:Destroy()
+			end
 			ghost = nil
 		end
 		hint.Visible = false
@@ -120,7 +110,7 @@ function CampPanel.Create(gui, action, onToggle)
 			Sounds.Play("UiError")
 			return
 		end
-		local place = { Id = ghost.Id, X = ghost.At.X, Z = ghost.At.Z, Yaw = ghost.Yaw }
+		local place = { Id = ghost.Id, X = ghost.At.X, Z = ghost.At.Z, Yaw = ghost.Yaw, Item = ghost.Item }
 		stop()
 		action("build", place)
 	end
@@ -132,18 +122,18 @@ function CampPanel.Create(gui, action, onToggle)
 	end
 	Theme.Button({ Name = "Place", LayoutOrder = 1, Size = UDim2.fromOffset(170, 54), Parent = buttons }, Theme.Sets.Green, { Text = "Place", TextSize = 22 }, confirm)
 	Theme.Button({ Name = "Turn", LayoutOrder = 2, Size = UDim2.fromOffset(140, 54), Parent = buttons }, Theme.Sets.Blue, { Text = "Turn  [R]", TextSize = 19 }, turn)
-	Theme.Button({ Name = "Cancel", LayoutOrder = 3, Size = UDim2.fromOffset(150, 54), Parent = buttons }, Theme.Sets.Grey, { Text = "Cancel  [Z]", TextSize = 19 }, stop)
+	Theme.Button({ Name = "Cancel", LayoutOrder = 3, Size = UDim2.fromOffset(150, 54), Parent = buttons }, Theme.Sets.Grey, { Text = "Cancel  [N]", TextSize = 19 }, stop)
 
-	function self.Begin(id)
+	-- id = stavba nebo přísada, held = kterou bylinu hráč drží.
+	function self.Begin(id, held)
 		stop()
-		close()
 		local model = CampModels.Create(id)
 		for _, item in ipairs(model:GetChildren()) do
 			item.CanCollide, item.CanQuery, item.CastShadow, item.Transparency, item.Material = false, false, false, 0.45, Enum.Material.SmoothPlastic
 			item:SetAttribute("Rest", item.CFrame)
 		end
 		model.Parent = workspace
-		ghost = { Id = id, Model = model, Yaw = 0 }
+		ghost = { Id = id, Item = held, Model = model, Yaw = 0 }
 		hint.Visible = true
 		Motion.PopIn(hint)
 	end
@@ -177,13 +167,22 @@ function CampPanel.Create(gui, action, onToggle)
 			why.Caption.Text = ghost.Problem
 			return
 		end
-		local at, item = hit.Position, Camps.Get(ghost.Id)
+		local at, item = hit.Position, Camps.Piece(ghost.Id)
 		local fires = CampPanel.Fires()
 		if item.Snap then
 			local fire = Camps.FireNear(fires, at, 9)
 			at = fire and fire.Position or at
 		end
 		ghost.At = at
+		-- Kam se věc smí položit, ukážou dva svítící kruhy kolem nejbližšího ohně.
+		local home = not item.Snap and ghost.Id ~= "Campfire" and Camps.FireNear(fires, root.Position, Camps.Reach) or nil
+		if home ~= nil and ghost.Home ~= home.Core then
+			ghost.Home = home.Core
+			if ghost.Ring then
+				ghost.Ring:Destroy()
+			end
+			ghost.Ring = CampPanel.Ring(home.Position, item.Boost and Camps.Offer or { Camps.Around[1] + item.Space * 0.6, Camps.Around[2] }, ray)
+		end
 		ghost.Problem = Camps.Problem(ghost.Id, at, hit.Normal, root.Position, fires) or Camps.Blocked(ghost.Id, at) and "Something is in the way" or nil
 		local base, color = CFrame.new(at) * CFrame.Angles(0, ghost.Yaw, 0), ghost.Problem and BAD or GOOD
 		for _, part in ipairs(ghost.Model:GetChildren()) do
@@ -201,114 +200,10 @@ function CampPanel.Create(gui, action, onToggle)
 			confirm()
 		elseif input.KeyCode == Enum.KeyCode.R or input.KeyCode == Enum.KeyCode.ButtonL1 then
 			turn()
-		elseif input.KeyCode == Enum.KeyCode.Z or input.KeyCode == Enum.KeyCode.ButtonB then
+		elseif input.KeyCode == Enum.KeyCode.N or input.KeyCode == Enum.KeyCode.ButtonB then
 			stop()
 		end
 	end)
-
-	---------------------------------------------------------------- okno
-	local refresh
-	local function costRows(card, item, used, top)
-		for index, row in ipairs(CampPanel.Cost(item, state, used)) do
-			Theme.Label({ Name = "Need" .. index, Text = (row[2] and "+ " or "- ") .. row[1], TextSize = 15, TextColor3 = row[2] and Theme.Sets.Green.Light or Theme.Sets.Crimson.Light, Position = UDim2.fromOffset(14, top + (index - 1) * 20), Size = UDim2.new(1, -28, 0, 20), Parent = card })
-		end
-	end
-
-	local function drawBuild()
-		local core = nearCore()
-		local used = player:GetAttribute("MatsUsed") or 0
-		for index, item in ipairs(Camps.List) do
-			local card = Theme.Block({ Name = item.Id, Position = UDim2.new((index - 1) / 4, 0, 0, 58), Size = UDim2.new(0.25, -12, 1, -58), Parent = body }, Theme.Sets.Card, 22, 0)
-			local slot = New("Frame", { Name = "Slot", Position = UDim2.fromOffset(12, 12), Size = UDim2.new(1, -24, 0, 116), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Parent = card }, { Theme.Corner(16) })
-			Icons.SpinOnHover(card, Icons.Show(item.Id, CampModels.Create(item.Id), { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(112, 112), Parent = slot }))
-			Theme.Label({ Name = "Title", Text = item.Name, TextSize = 20, Position = UDim2.fromOffset(14, 134), Size = UDim2.new(1, -28, 0, 24), Parent = card })
-			Theme.Text({ Name = "About", Text = item.Text, TextSize = 14, TextWrapped = true, Position = UDim2.fromOffset(14, 160), Size = UDim2.new(1, -28, 0, 52), Parent = card })
-			costRows(card, item, used, 216)
-			local has = Camps.Has(item, state, CampPanel.IsHerb, item.Keep and used or 0)
-			local ready = has and (item.Id == "Campfire" or core ~= nil)
-			Theme.Button({ Name = "Build", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -24, 0, 50), Parent = card }, ready and Theme.Sets.Green or Theme.Sets.Grey, { Text = ready and "Build" or not has and (item.Supply and "Shelby or Nettie" or "Need more") or "Needs a fire", TextSize = 18 }, ready and function()
-				self.Begin(item.Id)
-			end or nil)
-		end
-	end
-
-	local function drawFire(core)
-		if not core then
-			Theme.Text({ Name = "None", Text = "There is no campfire around. Build one and add things to it. Everybody who sits nearby gets the bonus.", TextSize = 18, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Center, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(520, 80), Parent = body })
-			return
-		end
-		local burning = {}
-		for id, ends in (core:GetAttribute("Boosts") or ""):gmatch("(%w+),(%d+)") do
-			burning[id] = tonumber(ends) - workspace:GetServerTimeNow()
-		end
-		for index, boost in ipairs(Camps.Boosts) do
-			local card = Theme.Block({ Name = boost.Id, Position = UDim2.new((index - 1) % 3 / 3, 0, index > 3 and 0.5 or 0, index > 3 and 34 or 58), Size = UDim2.new(1 / 3, -12, 0.5, -42), Parent = body }, Theme.Sets.Card, 20, 0)
-			New("Frame", { Name = "Color", Position = UDim2.fromOffset(12, 12), Size = UDim2.fromOffset(26, 26), BackgroundColor3 = boost.Color, BorderSizePixel = 0, Parent = card }, { Theme.Corner(13), Theme.Stroke(Theme.Ink, 2.5, true) })
-			Theme.Label({ Name = "Title", Text = boost.Name, TextSize = 19, Position = UDim2.fromOffset(48, 12), Size = UDim2.new(1, -60, 0, 26), Parent = card })
-			Theme.Text({ Name = "About", Text = boost.Text, TextSize = 14, TextWrapped = true, Position = UDim2.fromOffset(14, 44), Size = UDim2.new(1, -28, 0, 36), Parent = card })
-			local has, left = Camps.Has(boost, state, CampPanel.IsHerb), burning[boost.Id]
-			costRows(card, boost, 0, 80)
-			local paid = boost.Supply == "StarPowder" and not has
-			local text = left and left > 60 and "Burning " .. CampPanel.Clock(left) or paid and "Get it (Robux)" or has and "Add" or "Need more"
-			Theme.Button({ Name = "Add", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -8), Size = UDim2.new(1, -24, 0, 42), Parent = card }, Theme.Sets[left and left > 60 and "Blue" or paid and "Purple" or has and "Green" or "Grey"], { Text = text, TextSize = 17 }, not (left and left > 60) and (paid and function()
-				action("openPremium", "Camp")
-			end or has and function()
-				action("feedFire", { Camp = core:GetAttribute("Camp"), Id = boost.Id })
-			end) or nil)
-		end
-	end
-
-	function refresh()
-		if not state or not Motion.IsOpen(window) then
-			return
-		end
-		for _, holder in ipairs({ body, side }) do
-			for _, child in ipairs(holder:GetChildren()) do
-				if child:IsA("GuiObject") then
-					child:Destroy()
-				end
-			end
-		end
-		local core = nearCore()
-		for index, tab in ipairs({ { "Build", "Build" }, { "Fire", "Add to the fire" } }) do
-			local on = view.Tab == tab[1]
-			Theme.Button({ Name = "Tab" .. tab[1], Position = UDim2.fromOffset((index - 1) * 216, 0), Size = UDim2.fromOffset(206, 46), Parent = body }, on and Theme.Sets.Gold or Theme.Sets.Card, { Text = tab[2], TextSize = 18, Radius = 15, Lip = 5 }, function()
-				view.Tab = tab[1]
-				refresh()
-			end)
-		end
-		if core then
-			Theme.Pill({ Name = "Ends", Parent = side }, { Icon = "MiniFlame", Text = CampPanel.Clock((core:GetAttribute("Ends") or 0) - workspace:GetServerTimeNow()), TextSize = 22, Height = 44, Color = Theme.Coin })
-		end
-		if view.Tab == "Build" then
-			drawBuild()
-		else
-			drawFire(core)
-		end
-	end
-
-	function self.Open(tab)
-		view.Tab = tab or "Build"
-		stop()
-		if not Motion.IsOpen(window) then
-			Motion.Open(window)
-			onToggle("Camp")
-		end
-		refresh()
-	end
-	function self.Toggle()
-		if ghost then
-			stop()
-		elseif Motion.IsOpen(window) then
-			close()
-		else
-			self.Open("Build")
-		end
-	end
-	function self.Update(newState)
-		state = newState
-		refresh()
-	end
 
 	---------------------------------------------------------------- spánek
 	local night = New("Frame", { Name = "Night", Position = UDim2.fromOffset(0, -100), Size = UDim2.new(1, 0, 1, 200), BackgroundColor3 = rgb(10, 14, 34), BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, ZIndex = 7, Parent = gui })
@@ -324,8 +219,6 @@ function CampPanel.Create(gui, action, onToggle)
 			task.delay(0.8, function()
 				night.Visible = player:GetAttribute("Sleeping") ~= nil
 			end)
-		else
-			close()
 		end
 	end
 

@@ -1,4 +1,4 @@
--- Schopnosti class u hráče: klávesa V, tlačítko s odpočtem a efekty ve světě.
+-- Schopnosti class u hráče: klávesa Z, první místo na kouzla nad rychlými sloty, tlačítko s odpočtem a efekty ve světě.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -17,6 +17,7 @@ local ClassFx = {}
 local New = Theme.New
 local v = Vector3.new
 local SEE = 160
+local KEYS = { "Z", "X", "C", "V" } -- klávesy na kouzla
 
 local folder = nil
 local moving = {} -- co letí nebo drží na hráči: { Update = function(t) -> hotovo?, Start }
@@ -206,27 +207,39 @@ function ClassFx.Create(gui, fight, isBusy)
 	local player = Players.LocalPlayer
 	local self = {}
 	local touch = UserInputService.TouchEnabled
-	local button, face = Theme.Button({ Name = "Ability", AnchorPoint = touch and Vector2.new(1, 1) or Vector2.new(0.5, 1), Position = touch and UDim2.new(1, -230, 1, -172) or UDim2.new(0.5, 436, 1, -72), Size = UDim2.fromOffset(66, 66), Visible = false, Parent = gui }, Theme.Sets.Slot, { Radius = 33, Lip = 5 }, function()
+	local row = not touch and gui:FindFirstChild("Status") and gui.Status:FindFirstChild("Spells") or nil
+	local button, face = Theme.Button({ Name = "Ability", LayoutOrder = 1, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -230, 1, -172), Size = UDim2.fromOffset(58, 58), Visible = false, Parent = row or gui }, Theme.Sets.Slot, { Radius = 14, Lip = 3 }, function()
 		self.Use()
 	end)
-	New("UIScale", { Name = "Scale", Parent = button })
-	local shade = New("Frame", { Name = "Shade", BackgroundColor3 = Theme.Ink, BackgroundTransparency = 0.35, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), ZIndex = 3, Parent = face }, { Theme.Corner(33) })
+	if not row then
+		New("UIScale", { Name = "Scale", Parent = button })
+	end
+	-- Zbylá místa čekají na další kouzla. Ukážou se až hráči, který má classu.
+	local empty = {}
+	for index = 2, row and #KEYS or 1 do
+		empty[index - 1] = New("Frame", { Name = "Empty" .. index, LayoutOrder = index, Size = UDim2.fromOffset(58, 58), BackgroundColor3 = Theme.Base, BackgroundTransparency = 0.45, BorderSizePixel = 0, Visible = false, Parent = row }, { Theme.Corner(14), Theme.Stroke(Theme.Edge, 2, true) })
+		Theme.Label({ Name = "Key", Text = KEYS[index], TextSize = 14, TextColor3 = Theme.Muted, Outline = 1.5, Position = UDim2.fromOffset(6, 1), Size = UDim2.fromOffset(20, 18), Parent = empty[index - 1] })
+	end
+	local shade = New("Frame", { Name = "Shade", BackgroundColor3 = Theme.Ink, BackgroundTransparency = 0.35, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), ZIndex = 3, Parent = face }, { Theme.Corner(14) })
 	local count = Theme.Label({ Name = "Count", Text = "", TextSize = 24, Outline = 3, Center = true, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = face })
 	if not touch then
-		Theme.Label({ Name = "Key", Text = "V", TextSize = 15, Outline = 2.5, Center = true, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 1, -9), Size = UDim2.fromOffset(30, 18), ZIndex = 4, Parent = face })
+		Theme.Label({ Name = "Key", Text = KEYS[1], TextSize = 14, Outline = 2, Position = UDim2.fromOffset(6, 1), Size = UDim2.fromOffset(20, 18), ZIndex = 4, Parent = face })
 	end
 	local shown, picture, class = nil, nil, nil
 
 	function self.Update(state)
 		class = Classes.Get(state.Class)
 		button.Visible = class ~= nil
+		for _, slot in ipairs(empty) do
+			slot.Visible = class ~= nil
+		end
 		if class and shown ~= class.Id then
 			shown = class.Id
 			if picture then
 				picture:Destroy()
 			end
 			Theme.Paint(face, Theme.Rarity[class.Rarity])
-			picture = Icons.Model(class.Icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -2), Size = UDim2.fromOffset(52, 52), ZIndex = 2, Parent = face })
+			picture = Icons.Model(class.Icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -2), Size = UDim2.fromOffset(48, 48), ZIndex = 2, Parent = face })
 		end
 	end
 
@@ -253,7 +266,7 @@ function ClassFx.Create(gui, fight, isBusy)
 	end
 
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if not processed and (input.KeyCode == Enum.KeyCode.V or input.KeyCode == Enum.KeyCode.ButtonR1) then
+		if not processed and (input.KeyCode == Enum.KeyCode[KEYS[1]] or input.KeyCode == Enum.KeyCode.ButtonR1) then
 			self.Use()
 		end
 	end)

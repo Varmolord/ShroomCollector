@@ -45,11 +45,11 @@ function TraderShop.Create(gui, action, onToggle)
 		for _, id in ipairs(Items.LostOrder) do
 			lost = lost or (state.Inventory[id] and id)
 		end
-		local value = Sale.Of(state.Inventory, state.Quest, "Goods").Value
+		local value = Sale.Of(state.Inventory, state.Quest, "Goods", nil, nil, state.Keep).Value
 		for index, id in ipairs(Items.GoodsOrder) do
 			local entry = state.Inventory[id]
 			if entry and Items.Category(id) == "Fruit" then
-				local slot = Theme.Block({ Name = id, LayoutOrder = index, Parent = slots }, Theme.Rarity[Items.Get(id).Rarity], 18, 6)
+				local slot = Theme.Block({ Name = id, LayoutOrder = index, Parent = slots }, Theme.SlotOf(Theme.Rarity[Items.Get(id).Rarity]), 18, 6)
 				Icons.Item(id, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, -3, 0, 3), Size = UDim2.fromOffset(56, 56), Parent = slot })
 				Theme.Label({ Text = "x" .. entry.Count, TextSize = 20, Outline = 2.5, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -6, 1, -5), Size = UDim2.fromOffset(60, 22), Parent = slot })
 			end
@@ -86,8 +86,11 @@ function TraderShop.Create(gui, action, onToggle)
 		})
 		local coins = math.floor(value * state.SellMultiplier + 0.5)
 		if value > 0 then
-			Theme.Button({ Name = "SellAll", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 62), Parent = panel }, Theme.Sets.Gold, { Text = "Sell all " .. Theme.Number(coins), Icon = "Coin", TextSize = 23 }, function()
-				action("sellGoods")
+			Theme.Button({ Name = "Choose", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -60), Size = UDim2.new(1, 0, 0, 48), Parent = panel }, Theme.Sets.Line, { Text = "Choose what to sell", TextSize = 18 }, function()
+				action("openSell", { Kind = "Goods" })
+			end)
+			Theme.Button({ Name = "SellAll", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 52), Parent = panel }, Theme.Sets.Gold, { Text = "Sell all " .. Theme.Number(coins), Icon = "Coin", TextSize = 21 }, function()
+				action("sell", { Kind = "Goods" })
 				close()
 			end)
 		end

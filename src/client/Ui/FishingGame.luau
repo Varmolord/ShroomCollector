@@ -42,7 +42,7 @@ function FishingGame.Create(gui)
 	local state, phase, spot, reel, rod, since = nil, "Idle", nil, nil, nil, 0
 	local holding, hinted, busy = false, nil, false
 
-	local root = New("Frame", { Name = "Fishing", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -166), Size = UDim2.fromOffset(560, 170), BackgroundTransparency = 1, Parent = gui }, { New("UIScale", { Name = "Scale" }) })
+	local root = New("Frame", { Name = "Fishing", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -192), Size = UDim2.fromOffset(560, 170), BackgroundTransparency = 1, Parent = gui }, { New("UIScale", { Name = "Scale" }) })
 
 	-- Velké tlačítko: nahodit, zaseknout, držet.
 	local button = Theme.Button({ Name = "Cast", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(250, 58), Visible = false, Parent = root }, Theme.Sets.Blue, { Text = "Cast" .. key, TextSize = 23, Radius = 20, Lip = 6 }, function()

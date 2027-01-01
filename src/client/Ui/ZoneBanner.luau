@@ -29,7 +29,7 @@ function ZoneBanner.Create(gui)
 	local parts = {}
 	local function line(size, y, height)
 		local label = Theme.Label({
-			Font = Theme.Title,
+			FontFace = Theme.Title,
 			TextSize = size,
 			TextColor3 = Theme.White,
 			TextTransparency = 1,

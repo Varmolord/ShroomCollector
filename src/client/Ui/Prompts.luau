@@ -21,13 +21,14 @@ local state = nil
 local function saleAt(prompt)
 	local stand = prompt:FindFirstAncestor("SellStand")
 	local zone = stand and stand:GetAttribute("Zone") or Traders.Village
-	return Sale.Of(state and state.Inventory or {}, state and state.Quest, "Mushrooms", zone)
+	return Sale.Of(state and state.Inventory or {}, state and state.Quest, "Mushrooms", zone, nil, state and state.Keep)
 end
 
 -- Kdo nemá co prodat, tomu se prodej vůbec nenabízí.
 local function refreshStands()
 	for _, prompt in ipairs(CollectionService:GetTagged("SellPrompt")) do
-		prompt.Enabled = saleAt(prompt).Count > 0
+		local sale = saleAt(prompt)
+		prompt.Enabled = sale.Count + sale.Locked > 0
 	end
 end
 

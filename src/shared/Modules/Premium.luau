@@ -30,7 +30,7 @@ Premium.List = {
 	{ Id = "Roll5", Tab = "Rolls", Product = true, Rolls = 5, Name = "5 class rolls", Price = 199, Icon = "MoonSword", Text = "Five more rolls for your class" },
 
 	-- Prášek do ohně je zásoba: koupí se do zásoby a hráč ho přihodí, kdy chce.
-	{ Id = "StarPowder1", Tab = "Camp", Product = true, Supply = "StarPowder", Count = 1, Name = "Star powder", Price = 29, Icon = "MiniStar", Text = "Add it to any campfire. For 15 minutes everyone around it gets 50% more XP from everything" },
+	{ Id = "StarPowder1", Tab = "Camp", Product = true, Supply = "StarPowder", Count = 1, Name = "Star powder", Price = 29, Icon = "MiniStar", Text = "Put it by any campfire. For 15 minutes everyone around it gets 50% more XP from everything" },
 	{ Id = "StarPowder5", Tab = "Camp", Product = true, Supply = "StarPowder", Count = 5, Name = "5x star powder", Price = 119, Icon = "MiniStar", Text = "Five portions. Each one gives everyone around a campfire 50% more XP from everything for 15 minutes" },
 
 	{ Id = "TrailEmber", Tab = "Trail", Name = "Ember trail", Price = 99, Icon = "FireLily", Text = "Your weapon leaves a trail of fire" },

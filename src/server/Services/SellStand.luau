@@ -10,6 +10,9 @@ local Economy = require(script.Parent:WaitForChild("Economy"))
 
 local SellStand = {}
 
+local REACH = 26 -- z větší dálky se prodat nedá
+local stands = {} -- { Prompt, Zone, Npc }
+
 local function part(parent, origin, name, size, offset, color, material, shape)
 	local item = Instance.new("Part")
 	item.Name = name
@@ -86,19 +89,51 @@ local function build(origin)
 	return model
 end
 
+-- Stánek otevře okno s prodejem. Co se prodá, vybere hráč tam (akce "sell").
+local function open(prompt, zoneId, npc)
+	table.insert(stands, { Prompt = prompt, Zone = zoneId, Npc = npc })
+	prompt.Triggered:Connect(function(player)
+		Remotes.Effect:FireClient(player, "OpenSell", { Kind = "Mushrooms", Zone = zoneId })
+	end)
+end
+
+local function placeOf(prompt)
+	local parent = prompt.Parent
+	return parent and (parent:IsA("Attachment") and parent.WorldPosition or parent:IsA("BasePart") and parent.Position)
+end
+
+-- Stánek zóny, u kterého hráč opravdu stojí.
+function SellStand.Near(player, zoneId)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	for _, stand in ipairs(root and stands or {}) do
+		local at = stand.Zone == zoneId and placeOf(stand.Prompt)
+		if at and (at - root.Position).Magnitude < REACH then
+			return stand
+		end
+	end
+	return nil
+end
+
+-- picks = { [id] = počet }, nil = všechno. Vrací vydělané mince.
+function SellStand.Sell(player, zoneId, picks)
+	local stand = SellStand.Near(player, zoneId)
+	if not stand then
+		return 0
+	end
+	local coins = Economy.Sell(player, "Mushrooms", zoneId, picks)
+	if coins > 0 and stand.Npc then
+		Remotes.Effect:FireAllClients("Sold", { Npc = stand.Npc, Coins = coins, By = player })
+	end
+	return coins
+end
+
 function SellStand.Start()
 	local prompts = CollectionService:GetTagged("SellPrompt")
 	if #prompts > 0 then
 		for _, prompt in ipairs(prompts) do
 			local stand = prompt:FindFirstAncestor("SellStand")
 			local zoneId = stand and stand:GetAttribute("Zone") or Traders.Village
-			local npc = stand and (stand:FindFirstChild("Trader" .. zoneId) or stand:FindFirstChild("Merchant"))
-			prompt.Triggered:Connect(function(player)
-				local coins = Economy.SellAll(player, "Mushrooms", zoneId)
-				if coins > 0 and npc then
-					Remotes.Effect:FireAllClients("Sold", { Npc = npc, Coins = coins, By = player })
-				end
-			end)
+			open(prompt, zoneId, stand and (stand:FindFirstChild("Trader" .. zoneId) or stand:FindFirstChild("Merchant")))
 		end
 		return
 	end
@@ -110,9 +145,7 @@ function SellStand.Start()
 		local hit = workspace:Raycast(Vector3.new(stand.X, 420, stand.Z), Vector3.new(0, -600, 0), params)
 		local height = hit and hit.Position.Y or stand.Height
 		local model = build(CFrame.new(stand.X, height, stand.Z) * CFrame.Angles(0, math.rad(stand.Yaw), 0))
-		model:FindFirstChildWhichIsA("ProximityPrompt", true).Triggered:Connect(function(player)
-			Economy.SellAll(player, "Mushrooms", stand.Zone)
-		end)
+		open(model:FindFirstChildWhichIsA("ProximityPrompt", true), stand.Zone)
 	end
 end
 

@@ -103,7 +103,7 @@ Tutorial.Steps = {
 	},
 	{
 		Id = "Sell", Icon = "Coin", Title = "Sell your mushrooms",
-		Text = "Mr. Porcini buys mushrooms at his stand in the village. Walk up to him and press E.", Touch = "Mr. Porcini buys mushrooms at his stand in the village. Walk up to him and tap the bubble.",
+		Text = "Mr. Porcini buys mushrooms at his stand in the village. Walk up to him, press E and mark what you want to sell.", Touch = "Mr. Porcini buys mushrooms at his stand in the village. Walk up to him, tap the bubble and mark what you want to sell.",
 		Target = function() return flat(WorldMap.Stands[1].X, WorldMap.Stands[1].Z, 13) end, Label = "Mr. Porcini",
 		Progress = function(context) return context.Earned and 1 or 0, 1 end,
 	},
@@ -137,7 +137,7 @@ function Tutorial.Create(gui, finish)
 	local coins, carried = nil, nil
 	local pulse = nil
 
-	local card = Theme.Block({ Name = "Tutorial", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 74), Size = UDim2.fromOffset(640, 128), Visible = false, ZIndex = 8, Parent = gui }, Theme.Sets.Panel, 28, 8, 4)
+	local card = Theme.Block({ Name = "Tutorial", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 132), Size = UDim2.fromOffset(640, 128), Visible = false, ZIndex = 8, Parent = gui }, Theme.Sets.Panel, 28, 8, 4)
 	New("UIScale", { Name = "Scale", Parent = card })
 	local picture = New("Frame", { Name = "Picture", BackgroundTransparency = 1, Position = UDim2.fromOffset(4, 4), Size = UDim2.fromOffset(104, 104), Parent = card })
 	local title = Theme.Label({ Name = "Title", Text = "", TextSize = 25, Outline = 2, Position = UDim2.fromOffset(116, 10), Size = UDim2.fromOffset(330, 30), Parent = card })

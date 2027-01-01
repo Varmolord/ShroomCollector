@@ -177,11 +177,11 @@ local function shakePack(body, state)
 	end)
 end
 
-function TraderService.Sell(player)
+function TraderService.Sell(player, picks)
 	if not isNear(player) then
 		return 0
 	end
-	local coins = Economy.SellAll(player, "Goods")
+	local coins = Economy.Sell(player, "Goods", nil, picks)
 	if coins > 0 then
 		current.State.Busy = Payout.Plan(coins).Duration
 		Remotes.Effect:FireAllClients("Sold", { Trader = true, Coins = coins, By = player })
