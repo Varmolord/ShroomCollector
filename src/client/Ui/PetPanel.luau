@@ -180,8 +180,8 @@ function PetPanel.Create(gui, action, onToggle)
 				return
 			end
 			Motion.Open(window)
-			refresh()
 			onToggle("Pets")
+			refresh()
 		end,
 		Update = function(newState)
 			state = newState

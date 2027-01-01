@@ -749,6 +749,22 @@ do
 	state.Inventory, state.RarityPass = {}, true
 	update(state)
 	toggle("Dex")
+	do
+		local one, two = window("Dex"), window("Map")
+		Motion.Close(one) Motion.Close(two)
+		Motion.Open(one)
+		Motion.Swap(function() Motion.Open(two) Motion.Close(one) end)
+		check("záložky se přepnou hned a bez animace", two.Visible and Motion.IsOpen(two) and not one.Visible and not Motion.IsOpen(one))
+		Motion.Close(two)
+		Motion.Open(one)
+	end
+	-- Každá věc, která může být v batohu, má barvu vzácnosti a jde nakreslit.
+	do
+		local BV, TH, IT = w.load("src/client/Ui/BagView.luau"), w.load("src/client/Ui/Theme.luau"), w.load("src/shared/Modules/Items.luau")
+		for _, id in BV.Order do
+			check("věc jde nakreslit do batohu: " .. id, rawget(TH.Rarity, IT.Get(id).Rarity) ~= nil and pcall(BV.Tile, { Name = id, Parent = roblox.Instance.new("Frame") }, id, { Count = 1 }, function() end))
+		end
+	end
 	-- Kolečko a tažení: místo pod myší zůstane na místě a pohled neujede za okraj.
 	do
 		local lone = w.load("src/client/Ui/MapView.luau").Create({ Size = roblox.UDim2.fromOffset(500, 500), Parent = gui })
@@ -2015,6 +2031,15 @@ do
 	data.Level = 10
 	local size, damage = Progression.BackpackSize(data.Upgrades, data), Progression.Attack(data.Level, data)
 	local pack = ES.Give(p, { Base = "TrailPack", Rarity = 6, Level = 35, Stats = { { "Space", 1, 0 } } })
+	-- Menší batoh zůstane jako věc, větší se nasadí sám a starý nikam nezmizí.
+	do
+		local small = ES.Give(p, { Base = "TrailPack", Rarity = 1, Level = 1, Stats = { { "Space", 0, 0 } } })
+		check("menší batoh se sám nenasadí", small ~= nil and PD.Get(p).Worn.Pack == pack and PD.Get(p).Gears[small] ~= nil)
+		PD.Get(p).Worn.Pack = small
+		local big = ES.Give(p, { Base = "TrailPack", Rarity = 6, Level = 35, Stats = { { "Space", 1, 0 } } })
+		check("větší batoh se nasadí sám", PD.Get(p).Worn.Pack == big and PD.Get(p).Gears[small] ~= nil)
+		PD.Get(p).Worn.Pack, PD.Get(p).Gears[small], PD.Get(p).Gears[big] = pack, nil, nil
+	end
 	ES.Give(p, { Base = "BarkGloves", Rarity = 6, Level = 35, Stats = { { "Damage", 1, 0 }, { "Crit", 1, 0 } } })
 	check("nasazený batoh přidá místo", Progression.BackpackSize(data.Upgrades, data) == size + 90)
 	check("rukavice přidají sílu", math.abs(Progression.Attack(data.Level, data) - damage - 16) < 0.01 and Progression.Crit(data) > Progression.CritChance)
@@ -2926,12 +2951,12 @@ do
 	check("šance jsou v okně dřív, než hráč losuje", body.Odds.MyceliumLord.Chance.Text == "0.3%" and body.Odds.Bruiser.Chance.Text == "26%")
 	w2.env.task.spawn = function(fn, ...) if type(fn) == "function" then local thread = coroutine.create(fn) coroutine.resume(thread, ...) end end
 	activated[body.Roll].Fire()
-	check("losuje se přes server a roztočí se pás", asked[1][1] == "rollClass" and body:FindFirstChild("Reel") ~= nil)
+	check("losuje se přes server a roztočí se pás", asked[1][1] == "rollClass" and body.Reel:GetAttribute("Spin") == true)
 	state = { Level = 3, Class = "Guard", Classes = { Guard = 0 }, Offer = "", Rolls = 2, Dust = 0 }
 	panel.Update(state)
-	check("výsledek se během točení neprozradí", body:FindFirstChild("Reel") ~= nil and body:FindFirstChild("Mine") == nil)
+	check("výsledek se během točení neprozradí", body.Reel:GetAttribute("Spin") == true and body:FindFirstChild("Mine") == nil)
 	for _, later in sent do later[1](table.unpack(later, 2)) end
-	check("po dotočení je class v okně", body:FindFirstChild("Mine") and body:FindFirstChild("Reel") == nil)
+	check("po dotočení je class v okně", body:FindFirstChild("Mine") and body.Reel:GetAttribute("Spin") == false)
 	panel.Update({ Level = 3, Class = "Guard", Classes = { Guard = 2 }, Offer = "Lancer", Rolls = 1, Dust = 0 })
 	activated[body.Take].Fire()
 	activated[body.Keep].Fire()

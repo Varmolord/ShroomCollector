@@ -1,4 +1,4 @@
--- Okno classy: která je hráčova, losování s točícím se pásem, přesné šance a výběr mezi starou a novou.
+-- Okno classy: vlevo ta hráčova, uprostřed losování a to, co z něj padlo, vpravo přesné šance.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
@@ -11,7 +11,8 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 local ClassPanel = {}
 
 local New = Theme.New
-local CELL, CELLS, STOP = 126, 34, 30 -- šířka políčka, kolik jich na pásu je a na kterém se zastaví
+local CELL, CELLS, STOP = 106, 34, 30 -- výška políčka, kolik jich na pásu je a na kterém se zastaví
+local LEFT, MIDDLE, BOX = 360, 386, 318 -- kde začíná prostředek, jak je široký a jak vysoké je okénko s pásem
 local SPIN = 4.2
 
 -- Šance jako text, vždycky s tolika místy, kolik je potřeba.
@@ -30,6 +31,7 @@ end
 
 function ClassPanel.Create(gui, ask, onToggle, onMore)
 	local state, spinning, result = nil, false, nil
+	local before, strip = nil, nil -- co bylo vidět vlevo, když se losovalo, a poslední pás
 	local window, body, side
 	local function close()
 		if Motion.IsOpen(window) then
@@ -37,7 +39,7 @@ function ClassPanel.Create(gui, ask, onToggle, onMore)
 			onToggle(nil)
 		end
 	end
-	window, body, side = Theme.Window(gui, { Name = "Class", Title = "Class", Icon = "MoonSword", Set = Theme.Sets.Crimson, Width = 1000, Height = 540 }, close)
+	window, body, side = Theme.Window(gui, { Name = "Class", Title = "Class", Icon = "MoonSword", Set = Theme.Sets.Crimson, Width = 1090, Height = 580 }, close)
 
 	-- Velká karta classy.
 	local function card(id, place, note)
@@ -80,46 +82,73 @@ function ClassPanel.Create(gui, ask, onToggle, onMore)
 		Theme.Text({ Text = "A class you already have gives you mastery: +1.5% damage each, up to " .. Classes.MostMastery .. ". After that you get magic dust.", TextSize = 13, Center = true, Position = UDim2.fromOffset(16, 392), Size = UDim2.new(1, -32, 0, 60), Parent = list })
 	end
 
-	local function rollButton(position)
-		local can = state.Rolls > 0 and state.Offer == ""
-		Theme.Button({ Name = "Roll", AnchorPoint = Vector2.new(0.5, 1), Position = position, Size = UDim2.fromOffset(250, 60), Parent = body }, can and Theme.Sets.Green or Theme.Sets.Grey, { Text = state.Rolls > 0 and "Roll (" .. state.Rolls .. " left)" or "No rolls left", TextSize = 23, Radius = 20, Lip = 7 }, can and function()
-			if spinning then
-				return
+	local function roll()
+		if spinning then
+			return
+		end
+		spinning, result = true, nil
+		before = { Class = state.Class, Mastery = Classes.Mastery(state) }
+		task.spawn(function()
+			local answer = ask("rollClass")
+			if type(answer) == "table" then
+				result = answer
+				strip = ClassPanel.Strip(answer.Id, math.random)
+			else
+				spinning = false
 			end
-			spinning = true
-			task.spawn(function()
-				result = ask("rollClass")
-				if type(result) == "table" then
-					refresh()
-				else
-					spinning, result = false, nil
-				end
-			end)
-		end or nil)
-		local nextLevel = (Classes.LevelRolls(state.Level) + 1) * Classes.RollEvery
-		Theme.Label({ Name = "Next", Text = "Next free roll at level " .. nextLevel, TextSize = 15, TextColor3 = Theme.Muted, Center = true, AnchorPoint = Vector2.new(0.5, 1), Position = position + UDim2.fromOffset(0, -66), Size = UDim2.fromOffset(300, 20), Parent = body })
+			refresh()
+		end)
 	end
 
-	-- Pás s classami, který se roztočí a zpomalí na té, co padla.
-	local function drawSpin()
-		local view = New("Frame", { Name = "Reel", Position = UDim2.fromOffset(0, 120), Size = UDim2.new(1, -300, 0, 150), BackgroundColor3 = Theme.Ink, ClipsDescendants = true, BorderSizePixel = 0, Parent = body }, { Theme.Corner(24) })
-		local belt = New("Frame", { Name = "Belt", BackgroundTransparency = 1, Size = UDim2.fromOffset(CELL * CELLS, 150), Parent = view })
-		for index, id in ipairs(ClassPanel.Strip(result.Id, math.random)) do
-			local class = Classes.Get(id)
-			local cell = Theme.Block({ Name = "Cell" .. index, Position = UDim2.fromOffset((index - 1) * CELL + 6, 14), Size = UDim2.fromOffset(CELL - 12, 122), Parent = belt }, Theme.Rarity[class.Rarity], 18, 6)
-			Icons.Model(class.Icon, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 6), Size = UDim2.fromOffset(78, 78), Parent = cell })
-			Theme.Label({ Text = class.Name, TextSize = 14, Outline = 2, Center = true, Position = UDim2.fromOffset(0, 88), Size = UDim2.new(1, 0, 0, 20), Parent = cell })
+	local function rollButton()
+		local can = not spinning and state.Rolls > 0 and state.Offer == ""
+		Theme.Button({ Name = "More", Position = UDim2.fromOffset(LEFT + MIDDLE / 2 - 90, 372), Size = UDim2.fromOffset(180, 36), Parent = body }, Theme.Sets.Purple, { Text = "Get more rolls", TextSize = 16, Radius = 14, Lip = 4 }, function()
+			onMore()
+		end)
+		local nextLevel = (Classes.LevelRolls(state.Level) + 1) * Classes.RollEvery
+		Theme.Label({ Name = "Next", Text = "Next free roll at level " .. nextLevel, TextSize = 15, TextColor3 = Theme.Muted, Center = true, Position = UDim2.fromOffset(LEFT, 416), Size = UDim2.fromOffset(MIDDLE, 20), Parent = body })
+		Theme.Button({ Name = "Roll", Position = UDim2.fromOffset(LEFT + MIDDLE / 2 - 130, 444), Size = UDim2.fromOffset(260, 60), Parent = body }, can and Theme.Sets.Green or Theme.Sets.Grey, { Text = spinning and "Rolling..." or state.Rolls > 0 and "Roll (" .. state.Rolls .. " left)" or "No rolls left", TextSize = 23, Radius = 20, Lip = 7 }, can and roll or nil)
+	end
+
+	-- Okénko s pásem. Roztočí se odshora dolů a zpomalí na classe, která padla.
+	local function drawReel()
+		local view = New("Frame", { Name = "Reel", Position = UDim2.fromOffset(LEFT, 0), Size = UDim2.fromOffset(MIDDLE, BOX), BackgroundColor3 = Theme.Ink, ClipsDescendants = true, BorderSizePixel = 0, Parent = body }, { Theme.Corner(12, true), Theme.Stroke(Theme.Brass, 2, true) })
+		view:SetAttribute("Spin", spinning and result ~= nil)
+		strip = strip or ClassPanel.Strip(Classes.Roll(math.random()), math.random)
+		-- Pás jede dolů, vítězné políčko je proto nahoře.
+		local belt = New("Frame", { Name = "Belt", BackgroundTransparency = 1, Size = UDim2.fromOffset(MIDDLE, CELL * CELLS), Parent = view })
+		for index, id in ipairs(strip) do
+			-- Když se netočí, stačí políčka, která jsou vidět.
+			if spinning and result or math.abs(index - STOP) <= 2 then
+				local class = Classes.Get(id)
+				local cell = Theme.Block({ Name = "Cell" .. index, Position = UDim2.fromOffset(44, (CELLS - index) * CELL + 5), Size = UDim2.fromOffset(MIDDLE - 88, CELL - 10), Parent = belt }, Theme.Rarity[class.Rarity], 18, 0)
+				Icons.Model(class.Icon, { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 14, 0.5, 0), Size = UDim2.fromOffset(78, 78), Parent = cell })
+				Theme.Label({ Text = class.Name, TextSize = 21, Outline = 2, Position = UDim2.new(0, 104, 0.5, -24), Size = UDim2.new(1, -110, 0, 26), Parent = cell })
+				Theme.Label({ Text = class.Rarity, TextSize = 15, TextColor3 = Theme.Rarity[class.Rarity].Light, Position = UDim2.new(0, 104, 0.5, 2), Size = UDim2.new(1, -110, 0, 20), Parent = cell })
+			end
 		end
-		New("Frame", { Name = "Mark", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0), Size = UDim2.new(0, 5, 1, 0), BackgroundColor3 = Theme.Gold, BorderSizePixel = 0, ZIndex = 5, Parent = view })
-		Theme.Label({ Text = "Who are you going to be?", TextSize = 28, Outline = 3, Center = true, Position = UDim2.fromOffset(0, 60), Size = UDim2.new(1, -300, 0, 36), Parent = body })
-		local half = 656 / 2
-		local goal = UDim2.fromOffset(half - (STOP - 0.5) * CELL + (math.random() - 0.5) * CELL * 0.6, 0)
-		TweenService:Create(belt, TweenInfo.new(SPIN, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = goal }):Play()
+		local function at(index)
+			return UDim2.fromOffset(0, BOX / 2 - (CELLS - index + 0.5) * CELL)
+		end
+		for _, side in ipairs({ 0, 1 }) do
+			New("Frame", { Name = "Mark", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(side, 0.5), Size = UDim2.fromOffset(34, 34), Rotation = 45, BackgroundColor3 = Theme.Gold, BorderSizePixel = 0, ZIndex = 5, Parent = view }, { Theme.Corner(4), Theme.Stroke(Theme.Ink, 2, true) })
+		end
+		belt.Position = at(STOP)
+		if not (spinning and result) then
+			if not result then
+				-- Ještě se nelosovalo: pás je jen naznačený.
+				New("Frame", { Name = "Veil", BackgroundColor3 = Theme.Ink, BackgroundTransparency = 0.18, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 6, Parent = view }, { Theme.Corner(12, true) })
+				Theme.Heading({ Name = "Question", Text = "Who are you going to be?", TextSize = 24, Center = true, Size = UDim2.fromScale(1, 1), ZIndex = 7, Parent = view })
+			end
+			return
+		end
+		belt.Position = at(2)
+		TweenService:Create(belt, TweenInfo.new(SPIN, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Position = at(STOP) }):Play()
 		-- Cvakání, jak políčka ubíhají pod ryskou.
 		task.spawn(function()
 			local started, last = os.clock(), 0
 			while os.clock() - started < SPIN and view.Parent do
-				local cell = math.floor((half - belt.Position.X.Offset) / CELL)
+				local cell = math.floor(belt.Position.Y.Offset / CELL)
 				if cell ~= last then
 					last = cell
 					Sounds.Play("UiHover", 1.2)
@@ -127,7 +156,11 @@ function ClassPanel.Create(gui, ask, onToggle, onMore)
 				task.wait()
 			end
 		end)
-		task.delay(SPIN + 0.35, function()
+		local mine = result
+		task.delay(SPIN + 0.5, function()
+			if not spinning or result ~= mine then
+				return -- okno se mezitím zavřelo a otevřelo, dotočil to jiný pás
+			end
 			spinning = false
 			local rarity = Classes.Get(result.Id).Rarity
 			Sounds.Play((rarity == "Common" or rarity == "Uncommon") and "QuestDone" or "NewMushroom")
@@ -135,50 +168,55 @@ function ClassPanel.Create(gui, ask, onToggle, onMore)
 		end)
 	end
 
+	-- Vlevo: classa hráče s jejím mistrovstvím. Během točení ta, kterou měl před losováním.
+	local function drawMine()
+		local id, mastery = state.Class, Classes.Mastery(state)
+		if spinning and before then
+			id, mastery = before.Class, before.Mastery
+		end
+		if id == "" then
+			local place = New("Frame", { Name = "NoClass", Size = UDim2.fromOffset(340, 504), BackgroundColor3 = Theme.PanelDark, BorderSizePixel = 0, Parent = body }, { Theme.Corner(24) })
+			Theme.Heading({ Text = "No class yet", TextSize = 26, Center = true, Position = UDim2.fromOffset(0, 120), Size = UDim2.new(1, 0, 0, 36), Parent = place })
+			Theme.Text({ Text = "Your class gives you three spells and makes one kind of weapon stronger. You can still use every weapon. The first " .. Classes.FreeRolls .. " rolls are free.", TextSize = 18, Center = true, Position = UDim2.fromOffset(28, 168), Size = UDim2.new(1, -56, 0, 130), Parent = place })
+			return
+		end
+		card(id, { Name = "Mine", Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(340, 504) }, state.Offer ~= "" and not spinning and "you are this now" or "mastery " .. mastery .. " / " .. Classes.MostMastery)
+		local _, fill = Theme.Bar({ Name = "Mastery", Position = UDim2.fromOffset(28, 388), Size = UDim2.fromOffset(284, 18), Parent = body }, Theme.Gold, Theme.Sets.Gold.Light, 1)
+		Theme.Fill(fill, mastery / Classes.MostMastery)
+		Theme.Label({ Text = string.format("+%.1f%% damage from mastery", mastery * Classes.MasteryStep * 100), TextSize = 16, TextColor3 = Theme.Teal, Center = true, Position = UDim2.fromOffset(0, 412), Size = UDim2.fromOffset(340, 22), Parent = body })
+		if not spinning and state.Offer == "" and (state.SecondClass or "") ~= "" and (state.Passes or {}).SecondClass then
+			Theme.Button({ Name = "Swap", Position = UDim2.fromOffset(28, 440), Size = UDim2.fromOffset(284, 38), Parent = body }, Theme.Sets.Blue, { Text = "Switch to " .. Classes.Get(state.SecondClass).Name, TextSize = 16, Radius = 14, Lip = 4 }, function()
+				task.spawn(ask, "swapClass")
+			end)
+			Theme.Label({ Text = "Only in the village", TextSize = 13, TextColor3 = Theme.Muted, Center = true, Position = UDim2.fromOffset(28, 481), Size = UDim2.fromOffset(284, 18), Parent = body })
+		end
+	end
+
+	-- Uprostřed, když padla jiná classa: její karta a rozhodnutí. Porovnat se dá s tou vlevo.
 	local function drawChoice()
-		Theme.Label({ Name = "Question", Text = "Do you want to change?", TextSize = 24, Center = true, Position = UDim2.fromOffset(0, -6), Size = UDim2.new(1, -300, 0, 28), Parent = body })
-		for index, info in ipairs({ { state.Class, "you are this now", "Keep", Theme.Sets.Grey, false }, { state.Offer, "just rolled", "Take", Theme.Sets.Green, true } }) do
-			local x = (index - 1) * 334
-			card(info[1], { Name = info[3] .. "Card", Position = UDim2.fromOffset(x, 24), Size = UDim2.fromOffset(322, 372) }, info[2])
-			Theme.Button({ Name = info[3], Position = UDim2.fromOffset(x, 402), Size = UDim2.fromOffset(322, 46), Parent = body }, info[4], { Text = info[3] .. " " .. Classes.Get(info[1]).Name, TextSize = 21, Radius = 18, Lip = 6 }, function()
+		card(state.Offer, { Name = "TakeCard", Position = UDim2.fromOffset(LEFT, 0), Size = UDim2.fromOffset(MIDDLE, 376) }, "you rolled this")
+		for index, info in ipairs({ { "Keep", state.Class, Theme.Sets.Grey, false }, { "Take", state.Offer, Theme.Sets.Green, true } }) do
+			Theme.Button({ Name = info[1], Position = UDim2.fromOffset(LEFT + (index - 1) * 197, 388), Size = UDim2.fromOffset(189, 54), Parent = body }, info[3], { Text = info[1] .. " " .. Classes.Get(info[2]).Name, TextSize = 17, Radius = 18, Lip = 6 }, function()
 				result = nil
-				task.spawn(ask, "chooseClass", info[5])
+				task.spawn(ask, "chooseClass", info[4])
 			end)
 		end
 		if (state.Passes or {}).SecondClass then
-			Theme.Button({ Name = "Second", Position = UDim2.fromOffset(148, 453), Size = UDim2.fromOffset(360, 34), Parent = body }, Theme.Sets.Blue, { Text = "Take it as your second class", TextSize = 17, Radius = 13, Lip = 4 }, function()
+			Theme.Button({ Name = "Second", Position = UDim2.fromOffset(LEFT, 454), Size = UDim2.fromOffset(MIDDLE, 40), Parent = body }, Theme.Sets.Blue, { Text = "Take it as your second class", TextSize = 17, Radius = 13, Lip = 4 }, function()
 				result = nil
 				task.spawn(ask, "chooseClass", "second")
 			end)
 			return
 		end
-		Theme.Label({ Text = "If you keep your class, it gains one point of mastery", TextSize = 15, TextColor3 = Theme.Muted, Center = true, Position = UDim2.fromOffset(0, 454), Size = UDim2.new(1, -300, 0, 20), Parent = body })
+		Theme.Label({ Text = "If you keep your class, it gains one point of mastery", TextSize = 15, TextColor3 = Theme.Muted, Center = true, Position = UDim2.fromOffset(LEFT, 456), Size = UDim2.fromOffset(MIDDLE, 20), Parent = body })
 	end
 
-	local function drawIdle()
-		if state.Class == "" then
-			Theme.Label({ Text = "Roll your class", TextSize = 34, Outline = 3, Center = true, Position = UDim2.fromOffset(0, 90), Size = UDim2.new(1, -300, 0, 42), Parent = body })
-			Theme.Text({ Text = "Your class gives you three spells and makes one kind of weapon stronger. You can still use every weapon. The first " .. Classes.FreeRolls .. " rolls are free.", TextSize = 19, Center = true, Position = UDim2.fromOffset(80, 146), Size = UDim2.new(1, -460, 0, 100), Parent = body })
-			rollButton(UDim2.new(0, 328, 1, -20))
-			return
-		end
-		local mastery = Classes.Mastery(state)
-		card(state.Class, { Name = "Mine", Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(340, 456) }, "mastery " .. mastery .. " / " .. Classes.MostMastery)
-		local _, fill = Theme.Bar({ Name = "Mastery", Position = UDim2.fromOffset(28, 384), Size = UDim2.fromOffset(284, 18), Parent = body }, Theme.Gold, Theme.Sets.Gold.Light, 1)
-		Theme.Fill(fill, mastery / Classes.MostMastery)
-		Theme.Label({ Text = string.format("+%.1f%% damage from mastery", mastery * Classes.MasteryStep * 100), TextSize = 16, TextColor3 = Theme.Teal, Center = true, Position = UDim2.fromOffset(0, 408), Size = UDim2.fromOffset(340, 22), Parent = body })
-		local text = result and result.Mastery and "You rolled " .. Classes.Get(result.Id).Name .. " again. Mastery " .. result.Mastery .. "!" or result and result.Dust and "Mastery is full. You got " .. result.Dust .. " magic dust!" or "Not happy with your class? Roll again. You can always keep the one you have."
-		Theme.Text({ Name = "Note", Text = text, TextSize = 19, Center = true, Position = UDim2.fromOffset(362, 130), Size = UDim2.fromOffset(280, 130), Parent = body })
-		if (state.SecondClass or "") ~= "" and (state.Passes or {}).SecondClass then
-			Theme.Button({ Name = "Swap", Position = UDim2.fromOffset(362, 20), Size = UDim2.fromOffset(280, 48), Parent = body }, Theme.Sets.Blue, { Text = "Switch to " .. Classes.Get(state.SecondClass).Name, TextSize = 18, Radius = 16, Lip = 5 }, function()
-				task.spawn(ask, "swapClass")
-			end)
-			Theme.Label({ Text = "Only in the village", TextSize = 14, TextColor3 = Theme.Muted, Center = true, Position = UDim2.fromOffset(362, 72), Size = UDim2.fromOffset(280, 18), Parent = body })
-		end
-		Theme.Button({ Name = "More", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0, 502, 1, -112), Size = UDim2.fromOffset(180, 38), Parent = body }, Theme.Sets.Purple, { Text = "Get more rolls", TextSize = 16, Radius = 14, Lip = 5 }, function()
-			onMore()
-		end)
-		rollButton(UDim2.new(0, 502, 1, -20))
+	local function drawRoll()
+		drawReel()
+		local name = result and not spinning and Classes.Get(result.Id).Name
+		local text = spinning and "" or name and result.Mastery and "You rolled " .. name .. " again. Mastery " .. result.Mastery .. "!" or name and result.Dust and "Mastery is full. You got " .. result.Dust .. " magic dust!" or name and result.New and "You are " .. name .. " now!" or state.Class == "" and "" or "Not happy with your class? Roll again. You can always keep the one you have."
+		Theme.Text({ Name = "Note", Text = text, TextSize = 16, Center = true, TextColor3 = name and Theme.Coin or Theme.White, Position = UDim2.fromOffset(LEFT + 10, BOX + 6), Size = UDim2.fromOffset(MIDDLE - 20, 42), Parent = body })
+		rollButton()
 	end
 
 	function refresh()
@@ -194,12 +232,11 @@ function ClassPanel.Create(gui, ask, onToggle, onMore)
 		end
 		Theme.Pill({ Name = "Rolls", Parent = side }, { Text = state.Rolls .. (state.Rolls == 1 and " roll" or " rolls"), TextSize = 22, Height = 46, Color = Theme.Gold })
 		drawOdds()
-		if spinning and result then
-			drawSpin()
-		elseif state.Offer ~= "" then
+		drawMine()
+		if state.Offer ~= "" and not spinning then
 			drawChoice()
 		else
-			drawIdle()
+			drawRoll()
 		end
 	end
 
@@ -208,8 +245,8 @@ function ClassPanel.Create(gui, ask, onToggle, onMore)
 		Open = function()
 			if not Motion.IsOpen(window) then
 				Motion.Open(window)
-				refresh()
 				onToggle("Class")
+				refresh()
 			end
 		end,
 		Update = function(newState)

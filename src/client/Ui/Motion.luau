@@ -8,6 +8,7 @@ local Motion = {}
 
 local OPEN = TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 local CLOSE = TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+local NOW = TweenInfo.new(0)
 local FADE = TweenInfo.new(0.2)
 
 local function tween(item, info, goal)
@@ -28,12 +29,23 @@ function Motion.IsOpen(window)
 	return window:GetAttribute("Open") == true
 end
 
+-- Okna otevřená a zavřená uvnitř run se jen vymění, bez animace. Záložky tak vypadají jako jedno okno.
+local instant = false
+function Motion.Swap(run)
+	instant = true
+	local ok, problem = pcall(run)
+	instant = false
+	if not ok then
+		warn(problem)
+	end
+end
+
 function Motion.Open(window)
 	if Motion.IsOpen(window) then
 		return
 	end
 	window:SetAttribute("Open", true)
-	Sounds.Play("UiOpen")
+	Sounds.Play(instant and "UiClick" or "UiOpen")
 	window.Visible = true
 	local rest = window:GetAttribute("RestPosition")
 	if not rest then
@@ -41,6 +53,13 @@ function Motion.Open(window)
 		window:SetAttribute("RestPosition", rest)
 	end
 	local base = window:GetAttribute("BaseScale") or 1
+	if instant then
+		-- Nulová animace zruší tu, která možná ještě běží.
+		tween(window.Scale, NOW, { Scale = base })
+		tween(window, NOW, { Position = rest })
+		window.Scale.Scale, window.Position = base, rest
+		return
+	end
 	window.Scale.Scale = base * 0.7
 	window.Position = rest + UDim2.fromOffset(0, 60)
 	tween(window.Scale, OPEN, { Scale = base })
@@ -52,6 +71,10 @@ function Motion.Close(window)
 		return
 	end
 	window:SetAttribute("Open", false)
+	if instant then
+		window.Visible = false
+		return
+	end
 	Sounds.Play("UiClose")
 	local base = window:GetAttribute("BaseScale") or 1
 	tween(window.Scale, CLOSE, { Scale = base * 0.75 })

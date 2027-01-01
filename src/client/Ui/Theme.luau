@@ -61,8 +61,14 @@ Theme.Rarity = {
 	["Meal"] = { Main = rgb(132, 89, 61), Dark = rgb(146, 86, 48), Light = rgb(232, 172, 124) },
 	["Fine meal"] = Theme.Sets.Gold,
 	["Sharp find"] = { Main = rgb(151, 125, 57), Dark = rgb(166, 126, 32), Light = rgb(250, 214, 120) },
+	["Fishing bait"] = { Main = rgb(146, 92, 84), Dark = rgb(96, 56, 50), Light = rgb(240, 176, 160) },
 	["Tree fruit"] = { Main = rgb(143, 80, 73), Dark = rgb(165, 70, 62), Light = rgb(242, 152, 140) },
 }
+
+-- Neznámá vzácnost vypadá jako obyčejná. Jedna zapomenutá barva by jinak zastavila kreslení celého okna.
+setmetatable(Theme.Rarity, { __index = function(list)
+	return rawget(list, "Common")
+end })
 
 function Theme.New(class, properties, children)
 	local item = Instance.new(class)

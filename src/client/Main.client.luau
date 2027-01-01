@@ -164,7 +164,7 @@ menu.Start()
 local togglePanel, updatePanel
 togglePanel, updatePanel, closers.Panels = Panels.Create(gui, action, onToggle("Panels"))
 -- Záložky v záhlaví přepínají mezi batohem, classou, mazlíčky a profesemi.
-local function openTab(name)
+local function showTab(name)
 	if name == "Class" then
 		classPanel.Open()
 	elseif name == "Pets" then
@@ -180,6 +180,11 @@ local function openTab(name)
 	else
 		bag.Open(name)
 	end
+end
+local function openTab(name)
+	Motion.Swap(function()
+		showTab(name)
+	end)
 end
 bag = BagPanel.Create(gui, action, onToggle("Bag"), { Tab = openTab, Build = function(id, item)
 	camp.Begin(id, item)

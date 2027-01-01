@@ -246,6 +246,17 @@ function Equipment.Worn(data, kind)
 	return uid and data.Gears and data.Gears[uid] or nil, uid
 end
 
+-- Kolik místa přidá jeden batoh.
+function Equipment.Space(item)
+	local sum = 0
+	for _, stat in ipairs(item.Stats) do
+		if stat[1] == "Space" then
+			sum += Equipment.ValueOf(item, stat)
+		end
+	end
+	return math.floor(sum + 0.5)
+end
+
 -- Součet statu ze všeho, co má hráč nasazené.
 function Equipment.Stat(data, id)
 	local sum = 0

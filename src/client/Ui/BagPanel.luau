@@ -512,9 +512,9 @@ function BagPanel.Create(gui, action, onToggle, go)
 			return
 		end
 		Motion.Open(window)
+		onToggle("Bag")
 		refresh()
 		dress()
-		onToggle("Bag")
 	end
 	function self.Toggle(tab)
 		if Motion.IsOpen(window) then

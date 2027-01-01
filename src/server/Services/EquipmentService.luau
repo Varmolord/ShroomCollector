@@ -46,8 +46,14 @@ function EquipmentService.Give(player, item, quiet)
 	local uid = "g" .. data.GearSerial
 	data.Gears[uid] = item
 	local kind = Equipment.Bases[item.Base].Kind
-	if not Equipment.Worn(data, kind) then
+	local worn = Equipment.Worn(data, kind)
+	-- Větší batoh si hráč nasadí rovnou, menší nebo stejný zůstane v batohu jako věc.
+	local bigger = kind == "Pack" and worn ~= nil and Equipment.Space(item) > Equipment.Space(worn)
+	if not worn or bigger then
 		data.Worn[kind] = uid
+	end
+	if kind == "Pack" and not quiet then
+		Economy.Popup(player, data.Worn[kind] == uid and "You put on a bigger backpack! +" .. Equipment.Space(item) .. " space" or "Your backpack is bigger. The new one is in your bag", "info")
 	end
 	if not quiet then
 		Remotes.Effect:FireClient(player, "NewGear", { Item = item })

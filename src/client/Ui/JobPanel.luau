@@ -60,8 +60,8 @@ function JobPanel.Create(gui, onToggle)
 				return
 			end
 			Motion.Open(window)
-			refresh()
 			onToggle("Jobs")
+			refresh()
 		end,
 		Update = function(newState)
 			state = newState
