@@ -7,11 +7,13 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Caves = require(Modules:WaitForChild("Caves"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Materials = require(Modules:WaitForChild("Materials"))
+local Stamina = require(Modules:WaitForChild("Stamina"))
 local Stones = require(Modules:WaitForChild("Stones"))
 local Pets = require(Modules:WaitForChild("Pets"))
 local Professions = require(Modules:WaitForChild("Professions"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local CombatService = require(script.Parent:WaitForChild("CombatService"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
 local EnemyService = require(script.Parent:WaitForChild("EnemyService"))
 local ForageService = require(script.Parent:WaitForChild("ForageService"))
@@ -64,6 +66,9 @@ local function allowed(player, data, id)
 		local tool = Professions.Get(info.Job).Tool:lower()
 		Economy.Popup(player, "You need " .. (tool == "axe" and "an " or "a ") .. tool .. ". Bram can help you make one", "warn")
 		return false
+	end
+	if not info.Hand and Professions.Get(info.Job).Tool then
+		power *= CombatService.Tire(player, Stamina.Work) -- práce s nástrojem unavuje
 	end
 	return power
 end

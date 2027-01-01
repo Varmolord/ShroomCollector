@@ -40,12 +40,65 @@ for id, kind in pairs(Stones.Kinds) do
 	Hotbar.Tools[id] = { Text = kind.Text, Button = "Throw", Wait = Stones.Wait }
 end
 
-function Hotbar.CanHold(id)
-	return type(id) == "string" and Hotbar.Tools[id] ~= nil or id == "Rod" or id == "Slime" or Hotbar.Food(id) ~= nil
+-- Zbraň z výbavy hráče (uid), nebo nil. Jen zbraň z lišty jde vzít do ruky.
+function Hotbar.Weapon(data, uid)
+	local item = type(uid) == "string" and data and data.Gears and data.Gears[uid]
+	return item and Equipment.Bases[item.Base] and Equipment.Bases[item.Base].Kind == "Weapon" and item or nil
+end
+
+function Hotbar.Find(data, id)
+	for slot = 1, Hotbar.Size do
+		if (data.Slots or {})[tostring(slot)] == id then
+			return slot
+		end
+	end
+	return nil
+end
+
+-- Dá zbraň do prvního slotu, který si hráč neobsadil sám. Vrací slot, nebo nil, když je lišta plná.
+function Hotbar.Pin(data, uid)
+	local slot = Hotbar.Find(data, uid)
+	for free = 1, slot and 0 or Hotbar.Size do
+		local id = data.Slots[tostring(free)]
+		if not id or not Hotbar.CanHold(id, data) then
+			data.Slots[tostring(free)] = uid
+			return free
+		end
+	end
+	return slot
+end
+
+function Hotbar.Unpin(data, uid)
+	local slot = Hotbar.Find(data, uid)
+	if slot then
+		data.Slots[tostring(slot)] = nil
+	end
+end
+
+-- Dá se tahle věc právě vzít do ruky? Vrací, co se má uložit do data.Hand, nebo nil.
+function Hotbar.Hand(data, id)
+	if id == "Fist" or id == "Rod" and Equipment.Rod(data) or Stones.Kinds[id] and data.Inventory[id] then
+		return id
+	end
+	return Hotbar.Weapon(data, id) and Hotbar.Find(data, id) and "Weapon" or nil
+end
+
+-- Co hráč držel a už nemá, z ruky zmizí.
+function Hotbar.Settle(data)
+	local hand = data.Hand or "Weapon"
+	if hand ~= "Weapon" and not Hotbar.Hand(data, hand) then
+		data.Hand = "Fist"
+	end
+end
+
+function Hotbar.CanHold(id, data)
+	return type(id) == "string" and (Hotbar.Tools[id] ~= nil or Hotbar.Weapon(data, id) ~= nil) or id == "Rod" or id == "Slime" or Hotbar.Food(id) ~= nil
 end
 
 function Hotbar.Count(state, id)
-	if id == "Rod" then
+	if Hotbar.Weapon(state, id) then
+		return 1
+	elseif id == "Rod" then
 		return Equipment.Rod(state) and 1 or 0
 	elseif id == "Slime" then
 		return state.Slime or 0
@@ -74,7 +127,7 @@ function Hotbar.Layout(state, memory)
 	local slots, placed = {}, {}
 	for slot = 1, Hotbar.Size do
 		local id = (state.Slots or {})[tostring(slot)]
-		if id and Hotbar.CanHold(id) and not placed[id] then
+		if id and Hotbar.CanHold(id, state) and not placed[id] then
 			slots[slot] = { Id = id, Count = Hotbar.Count(state, id), Pinned = true }
 			placed[id] = true
 		end
@@ -104,8 +157,8 @@ function Hotbar.Layout(state, memory)
 end
 
 -- Přesune věc do slotu. Co v něm bylo, jde na její staré místo. Druhé kliknutí na stejný slot věc uvolní.
-function Hotbar.Assign(saved, slot, id)
-	if type(slot) ~= "number" or slot % 1 ~= 0 or slot < 1 or slot > Hotbar.Size or not Hotbar.CanHold(id) then
+function Hotbar.Assign(saved, slot, id, data)
+	if type(slot) ~= "number" or slot % 1 ~= 0 or slot < 1 or slot > Hotbar.Size or not Hotbar.CanHold(id, data) then
 		return false
 	end
 	local key, old = tostring(slot), nil

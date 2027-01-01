@@ -8,6 +8,7 @@ return {
 	SecondPet = 0,
 	Vip = 0,
 	BigChest = 0,
+	AutoEquip = 0,
 	TrailEmber = 0,
 	TrailFrost = 0,
 	TrailStar = 0,

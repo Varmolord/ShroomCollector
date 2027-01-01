@@ -11,6 +11,7 @@ local Camps = require(Modules:WaitForChild("Camps"))
 local Chests = require(script.Parent:WaitForChild("Chests"))
 local Mood = require(script.Parent:WaitForChild("Mood"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local FlameTree = {}
 
@@ -27,13 +28,22 @@ local FALLING = 26
 local trees = {}
 local folder, bloom = nil, nil
 
-function FlameTree.Burning(boosts, now)
+-- Kolik sekund bude prášek ještě hořet, nebo 0.
+function FlameTree.Left(boosts, now)
 	for id, ends in (boosts or ""):gmatch("(%w+),(%d+)") do
 		if id == "FireStar" then
-			return tonumber(ends) > now
+			return math.max(0, tonumber(ends) - now)
 		end
 	end
-	return false
+	return 0
+end
+function FlameTree.Burning(boosts, now)
+	return FlameTree.Left(boosts, now) > 0
+end
+-- 754 -> "12:34"
+function FlameTree.Clock(seconds)
+	seconds = math.ceil(seconds)
+	return string.format("%d:%02d", seconds // 60, seconds % 60)
 end
 
 -- Nejdřív rychle, na konci maličko přeroste a vrátí se.
@@ -164,6 +174,12 @@ local function plant(core)
 		local angle, reach = math.random() * math.pi * 2, 2 + math.sqrt(math.random()) * 9
 		tree.Falling[index] = { Part = part(model, "Petal", v(0.5, 0.05, 0.34), tree.Base, ({ GOLD, CREAM, AMBER, ROSE })[index % 4 + 1], 1), X = math.cos(angle) * reach, Z = math.sin(angle) * reach, Late = math.random(), Pace = 0.085 + math.random() * 0.05 }
 	end
+	-- Cedulka na kmeni: jak dlouho prášek ještě vydrží.
+	local board = Theme.New("BillboardGui", { Name = "Time", Size = UDim2.fromOffset(190, 62), StudsOffsetWorldSpace = v(0, 5.4, 0), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 70, Adornee = foot, Parent = foot })
+	local plate = Theme.Brassed({ Name = "Plate", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(150, 54), BackgroundTransparency = 0.12, Parent = board }, 12)
+	Theme.Label({ Name = "Name", Text = Camps.Boost("FireStar").Name, TextSize = 15, TextColor3 = Theme.Coin, Center = true, Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 18), ZIndex = 2, Parent = plate })
+	tree.Clock = Theme.Label({ Name = "Left", Text = "", TextSize = 23, Center = true, Position = UDim2.fromOffset(0, 23), Size = UDim2.new(1, 0, 0, 26), ZIndex = 2, Parent = plate })
+	tree.Board = board
 	model.Parent = folder
 	trees[core] = tree
 
@@ -258,6 +274,10 @@ local function step(dt)
 			end
 		end
 		for core, tree in pairs(trees) do
+			local left = FlameTree.Left(core:GetAttribute("Boosts"), server)
+			tree.Clock.Text = FlameTree.Clock(left)
+			tree.Clock.TextColor3 = left < 60 and Theme.Bad or Theme.White
+			tree.Board.Enabled = not tree.Over
 			if not tree.Over and not (core:IsDescendantOf(workspace) and FlameTree.Burning(core:GetAttribute("Boosts"), server)) then
 				tree.Over = now
 			end

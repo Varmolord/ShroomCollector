@@ -31,7 +31,8 @@ local TEMPLATE = {
 	GearSerial = 0,
 	Supplies = {}, -- [id] = počet (viz Supplies)
 	Chests = {}, -- [truhla nebo kokon] = kdy ji hráč naposledy otevřel
-	Outfit = "", -- co má hráč na hlavě: "" = podle počasí, "None" = nic, jinak id od Nettie
+	Hand = "Weapon", -- co drží: "Weapon" (nasazená zbraň), "Fist", "Rod" nebo druh kamínku
+	Outfit = "", -- co má hráč na hlavě: "" = podle počasí (jen s passem AutoEquip, jinak nic), "None" = nic, jinak id od Nettie
 	Jobs = {}, -- [profese] = zkušenosti (viz Professions)
 	Recipes = {}, -- [jídlo] = true, nalezené recepty
 	Class = "", -- právě zvolená class (viz Classes)

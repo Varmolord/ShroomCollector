@@ -11,6 +11,7 @@ local Items = require(Modules:WaitForChild("Items"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local ActionHint = require(script.Parent:WaitForChild("ActionHint"))
+local Hand = require(script.Parent:WaitForChild("Hand"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
@@ -139,7 +140,8 @@ function FishingGame.Create(gui)
 	end
 	local function show()
 		local covered = self.Covered ~= nil and self.Covered()
-		local ready = phase == "Idle" and spot ~= nil and rod ~= nil and not covered
+		-- Nahazuje i vybírá návnadu jen ten, kdo prut drží.
+		local ready = phase == "Idle" and spot ~= nil and rod ~= nil and Hand.Now == "Rod" and not covered
 		baits.Visible = ready and not note.Visible and #Fishing.BaitsOf(state) > 0
 		if baits.Visible then
 			showBaits()
@@ -169,7 +171,7 @@ function FishingGame.Create(gui)
 		if busy then
 			return
 		end
-		if phase == "Idle" and spot and rod then
+		if phase == "Idle" and spot and rod and Hand.Now == "Rod" then
 			busy = true
 			task.spawn(function()
 				Remotes.Action:InvokeServer("cast", spot)
@@ -191,22 +193,9 @@ function FishingGame.Create(gui)
 		end
 	end
 
-	-- Prut vybraný v rychlé liště.
-	function self.Use()
-		if phase == "Idle" and not spot then
-			say("Stand by the water and face it to cast", 2.5)
-			show()
-			return
-		end
-		self.Press()
-	end
-
-	-- Má hráč prut v ruce, nebo může hned nahodit?
+	-- Rybaří zrovna?
 	function self.Busy()
 		return phase ~= "Idle"
-	end
-	function self.Ready()
-		return phase ~= "Idle" or spot ~= nil and rod ~= nil
 	end
 
 	function self.Phase(info)
@@ -264,6 +253,7 @@ function FishingGame.Create(gui)
 		rod = Equipment.Rod(state)
 		show()
 	end
+	Hand.OnChange(show)
 
 	-- Kam by hráč právě teď nahodil.
 	local function look()
@@ -307,6 +297,9 @@ function FishingGame.Create(gui)
 					if spot and not rod and not hinted then
 						hinted = true
 						say("Want to fish? Shelby sells simple rods, Finn the better ones", HINT_SECONDS)
+					elseif spot and rod and Hand.Now ~= "Rod" and not hinted and not note.Visible then
+						hinted = true
+						say("Take your fishing rod from the quick bar to fish here", HINT_SECONDS)
 					end
 					show()
 				end

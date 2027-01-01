@@ -12,6 +12,7 @@ local Stones = require(Modules:WaitForChild("Stones"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local ActionHint = require(script.Parent:WaitForChild("ActionHint"))
 local Chests = require(script.Parent:WaitForChild("Chests"))
+local Hand = require(script.Parent:WaitForChild("Hand"))
 local Fight = require(script.Parent:WaitForChild("Fight"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
@@ -259,21 +260,14 @@ function StoneThrow.Create(gui, fight, action, isBusy, show)
 	end
 
 	---------------------------------------------------------------- kamínek v ruce
-	-- Jmenuje se jako nástroj, takže zbraň mezitím zmizí (viz Fight.Hide).
+	-- Model dělá server (CombatService.Dress), tady se jen schová, když kamínek letí.
 	local function hold(on)
 		local character = Players.LocalPlayer.Character
-		local old = character and character:FindFirstChild("ShroomTool")
-		if old and (not on or old:GetAttribute("Pebble")) then
-			old:Destroy()
-		end
-		local hand = on and character and (character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm"))
-		if hand then
-			local tool = New("Model", { Name = "ShroomTool" })
-			tool:SetAttribute("Pebble", true)
-			local stone = Materials.Pebble(picked)
-			stone.Massless, stone.Parent = true, tool
-			New("Weld", { Part0 = hand, Part1 = stone, C0 = CFrame.new(0, hand.Name == "RightHand" and -0.2 or -1, -0.25), Parent = stone })
-			tool.Parent = character
+		local model = character and character:FindFirstChild("ShroomStone")
+		for _, part in ipairs(model and model:GetChildren() or {}) do
+			if part:IsA("BasePart") then
+				part.Transparency = on and 0 or 1
+			end
 		end
 	end
 	local function body()
@@ -289,14 +283,19 @@ function StoneThrow.Create(gui, fight, action, isBusy, show)
 		return count == nil or count > 0
 	end
 
-	function self.Away()
-		if holding then
-			holding, offered = false, nil
-			hold(false)
-			ActionHint.Set("Stone", nil)
+	-- Kamínek se bere do ruky v rychlé liště (viz Hand).
+	local function look(id)
+		local on = Stones.Kinds[id] ~= nil
+		if on then
+			picked = id
+			count = bag[id] and bag[id].Count or count
+		elseif holding then
 			freeAt = os.clock() + 0.25 -- stejné kliknutí už nesmí máchnout zbraní
+			ActionHint.Set("Stone", nil)
 		end
+		holding, offered = on, nil
 	end
+	Hand.OnChange(look)
 
 	---------------------------------------------------------------- scéna
 	local function film(on)
@@ -334,11 +333,7 @@ function StoneThrow.Create(gui, fight, action, isBusy, show)
 		TweenService:Create(camera, TweenInfo.new(0.4), { FieldOfView = 70 }):Play()
 		film(false)
 		freeAt = os.clock() + 0.25
-		if holding and has() then
-			hold(true)
-		else
-			self.Away()
-		end
+		hold(true)
 	end
 	self.Cancel = finish
 
@@ -384,13 +379,13 @@ function StoneThrow.Create(gui, fight, action, isBusy, show)
 			action("throw", { Way = way, Flat = 0.5, Id = picked })
 			freeAt = os.clock() + 0.25
 			if count and count <= 1 then
-				self.Away()
+				Hand.Set("Fist")
 			end
 		end
 	end
 
 	function self.Busy()
-		return scene ~= nil or holding or os.clock() < freeAt
+		return scene ~= nil or os.clock() < freeAt
 	end
 	function self.Filming()
 		return scene ~= nil
@@ -400,32 +395,10 @@ function StoneThrow.Create(gui, fight, action, isBusy, show)
 		return offered ~= nil
 	end
 
-	-- Poprvé vezme kamínek do ruky, podruhé ho schová.
-	function self.Use(id)
-		id = id or "Pebble"
-		if scene then
-			return
-		elseif holding and id ~= picked then
-			picked = id -- jen vymění kamínek za jiný
-			count = bag[id] and bag[id].Count or 0
-			hold(true)
-			Sounds.Play("UiClick", 0.8)
-		elseif holding then
-			self.Away()
-		elseif not isBusy() and os.clock() >= freeAt then
-			holding, picked = true, id
-			count = bag[id] and bag[id].Count or count
-			hold(true)
-			Sounds.Play("UiClick", 0.8)
-		end
-	end
 	function self.Update(state)
 		bag = state.Inventory
 		count = bag[picked] and bag[picked].Count or 0
 		self.Best = state.Stats and state.Stats.Throw or 0
-		if count <= 0 and not scene then
-			self.Away()
-		end
 	end
 
 	local function start()
@@ -562,9 +535,7 @@ function StoneThrow.Create(gui, fight, action, isBusy, show)
 			-- Je hráč u vody? Podle směru kamery se najde nejdelší kus hladiny.
 			lookAgain = now + 0.25
 			local part = body()
-			if not part then
-				self.Away()
-			else
+			if part then
 				local look = workspace.CurrentCamera.CFrame.LookVector
 				offered = not isBusy() and not WorldMap.IsFrozen(part.Position.X, part.Position.Z) and Stones.Water(part.Position, look, WorldMap.Height, WorldMap.WaterLevel) or nil
 				ActionHint.Set("Stone", offered and { Text = "throw the " .. Materials.List[picked].Name:lower(), Press = function(on)

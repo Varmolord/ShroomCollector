@@ -72,6 +72,7 @@ local function onPlayerAdded(player)
 			EquipmentService.Give(player, Equipment.Roll({ Base = base, Rarity = 1, Level = 1 }), true)
 		end
 	end
+	EquipmentService.Open(player)
 	Economy.MarkDirty(player)
 	PremiumService.Open(player)
 
@@ -171,6 +172,12 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return MarketService.TakeBack(player, argument)
 	elseif action == "marketBuy" then
 		return MarketService.Purchase(player, argument)
+	elseif action == "hold" then
+		local done = EquipmentService.Hold(player, argument)
+		if done and argument ~= "Rod" then
+			FishingService.Cancel(player)
+		end
+		return done
 	elseif action == "wear" then
 		return EquipmentService.Wear(player, argument)
 	elseif action == "outfit" then

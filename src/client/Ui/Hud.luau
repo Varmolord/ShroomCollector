@@ -11,9 +11,11 @@ local EnemyData = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild
 local Classes = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Classes"))
 local Auras = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Auras"))
 local Equipment = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Equipment"))
+local Stones = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Stones"))
 local Hotbar = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Hotbar"))
 local TraderGoods = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("TraderGoods"))
 local QuestGivers = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("QuestGivers"))
+local Hand = require(script.Parent:WaitForChild("Hand"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
@@ -118,8 +120,9 @@ function Hud.Create(gui, onButton, action)
 		if not item or item.Count <= 0 then
 			return
 		end
-		if item.Id == "Rod" then
-			action("rod")
+		if item.Id == "Rod" or Stones.Kinds[item.Id] or item.Gear then
+			action("hand", item.Id)
+			hud.UpdateHand(Hand.Now)
 		elseif item.Id == "Slime" then
 			action("slime")
 		elseif Hotbar.Tools[item.Id] then
@@ -146,18 +149,23 @@ function Hud.Create(gui, onButton, action)
 		slots[index] = { Button = button, Face = face, Picture = picture, Shade = shade, Count = amount, Home = button.Position }
 	end
 
-	-- Obrázek, počet a zvýraznění prutu, když se dá rybařit.
+	-- Obrázek a počet.
 	local function showSlots(state)
 		layout = Hotbar.Layout(state, places)
 		for index, slot in ipairs(slots) do
 			local item = layout[index]
-			local look = item and (item.Id == "Rod" and Equipment.Rod(state) and Equipment.Rod(state).Model or item.Id) or nil
+			if item then
+				item.Gear = Hotbar.Weapon(state, item.Id)
+			end
+			local look = item and (item.Gear and item.Id .. item.Gear.Base or item.Id == "Rod" and Equipment.Rod(state) and Equipment.Rod(state).Model or item.Id) or nil
 			if slot.Look ~= look then
 				slot.Look = look
 				slot.Picture:ClearAllChildren()
 				if look then
 					local place = { Size = UDim2.fromScale(1, 1), Parent = slot.Picture }
-					if item.Id == "Rod" then
+					if item.Gear then
+						Icons.SpinOnHover(slot.Button, Icons.Gear(item.Gear, place))
+					elseif item.Id == "Rod" then
 						Icons.SpinOnHover(slot.Button, Icons.Model(look, place))
 					elseif item.Id == "Slime" then
 						Icons.SpinOnHover(slot.Button, Icons.Model("IconSlime", place))
@@ -169,7 +177,7 @@ function Hud.Create(gui, onButton, action)
 			for _, icon in ipairs(slot.Picture:GetChildren()) do
 				icon.ImageTransparency = item.Count > 0 and 0 or 0.6
 			end
-			slot.Count.Text = item and item.Id ~= "Rod" and not (Hotbar.Tools[item.Id] and item.Count == 1) and tostring(item.Count) or ""
+			slot.Count.Text = item and item.Id ~= "Rod" and not item.Gear and not (Hotbar.Tools[item.Id] and item.Count == 1) and tostring(item.Count) or ""
 		end
 	end
 
@@ -182,12 +190,12 @@ function Hud.Create(gui, onButton, action)
 			elseif item and Hotbar.Tools[item.Id] then
 				local ready = Players.LocalPlayer:GetAttribute("Wait" .. item.Id)
 				share = ready and (ready - workspace:GetServerTimeNow()) / Hotbar.Tools[item.Id].Wait or 0
-			elseif item and item.Id ~= "Rod" then
+			elseif item and item.Id ~= "Rod" and not item.Gear then
 				share = eating
 			end
 			slot.Shade.Visible = share > 0.02
 			slot.Shade.Size = UDim2.fromScale(1, math.clamp(share, 0, 1))
-			local chosen = item ~= nil and item.Id == "Rod" and hud.RodReady == true
+			local chosen = item ~= nil and item.Id == hud.Hand
 			if slot.Chosen ~= chosen then
 				slot.Chosen = chosen
 				Theme.Paint(slot.Face, chosen and Theme.Sets.Chosen or Theme.Sets.Slot)
@@ -195,8 +203,9 @@ function Hud.Create(gui, onButton, action)
 			end
 		end
 	end
-	function hud.UpdateRod(ready)
-		hud.RodReady = ready
+	-- Co má hráč v ruce, je v liště zlatě a o kousek výš.
+	function hud.UpdateHand(id)
+		hud.Hand = id
 		showCooldowns()
 	end
 

@@ -207,13 +207,16 @@ function PremiumShop.Create(gui, action, onToggle)
 			end)
 		end
 		local list = New("Frame", { Name = "List", Position = UDim2.fromOffset(0, 58), Size = UDim2.new(1, -454, 1, -58), BackgroundTransparency = 1, Parent = body }, { Theme.List("Vertical", 9) })
-		for index, item in ipairs(Premium.In(view.Tab)) do
+		-- Delší nabídka má nižší řádky, aby se vešla celá.
+		local items = Premium.In(view.Tab)
+		local tall = #items > 5 and 58 or 68
+		for index, item in ipairs(items) do
 			local chosen = item.Id == view.Pick
-			local button, face = Theme.Button({ Name = item.Id, LayoutOrder = index, Size = UDim2.new(1, -4, 0, 68), Parent = list }, chosen and Theme.Sets.Chosen or Theme.Sets.Card, { Radius = 18, Lip = 5 }, function()
+			local button, face = Theme.Button({ Name = item.Id, LayoutOrder = index, Size = UDim2.new(1, -4, 0, tall), Parent = list }, chosen and Theme.Sets.Chosen or Theme.Sets.Card, { Radius = 18, Lip = 5 }, function()
 				view.Pick = item.Id
 				refresh()
 			end)
-			local place = { Position = UDim2.fromOffset(12, 5), Size = UDim2.fromOffset(52, 52), Parent = face }
+			local place = { Position = UDim2.fromOffset(12, 5), Size = UDim2.fromOffset(tall - 16, tall - 16), Parent = face }
 			Icons.SpinOnHover(button, item.Pet and Icons.Pet(item.Pet, place, item.Skin) or Icons.Model(item.Icon, place))
 			Theme.Label({ Text = item.Name, TextSize = 20, TextColor3 = chosen and Theme.Ink or Theme.White, Position = UDim2.fromOffset(78, 0), Size = UDim2.new(1, -220, 1, -4), Parent = face })
 			local owned, price = (state.Passes or {})[item.Id], PremiumShop.Price(item.Id)

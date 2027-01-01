@@ -11,6 +11,8 @@ local Pets = require(Modules:WaitForChild("Pets"))
 local Progression = require(Modules:WaitForChild("Progression"))
 local WeaponModels = require(Modules:WaitForChild("WeaponModels"))
 local Stamina = require(Modules:WaitForChild("Stamina"))
+local Materials = require(Modules:WaitForChild("Materials"))
+local Stones = require(Modules:WaitForChild("Stones"))
 local Weapons = require(Modules:WaitForChild("Weapons"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
@@ -46,7 +48,7 @@ function CombatService.EnergyOf(player)
 	local state, data, now = stateOf(player), PlayerData.Get(player), os.clock()
 	local most = Progression.MaxEnergy(data)
 	local boost = Auras.Active(player)
-	state.Energy = Stamina.After(state.Energy, most, now - state.At, boost, state.Running)
+	state.Energy = Stamina.After(state.Energy, most, now - state.At, boost, state.Running, state.Idle)
 	state.At = now
 	return state.Energy, most
 end
@@ -59,11 +61,12 @@ local function tell(player, energy, most)
 	player:SetAttribute("EnergyAt", workspace:GetServerTimeNow())
 end
 
--- Doplní část energie (odpočinek u ohně).
+-- Doplní část energie (odpočinek u ohně), efekty na energii ji zrychlí.
 function CombatService.Refresh(player, share)
 	local energy, most = CombatService.EnergyOf(player)
 	if energy < most then
-		tell(player, math.min(most, energy + most * share), most)
+		local boost = Auras.Active(player)
+		tell(player, math.min(most, energy + most * share * (boost and boost.Energy or 1)), most)
 	end
 end
 
@@ -74,6 +77,21 @@ function CombatService.Spend(player, amount)
 	end
 	tell(player, energy - amount, most)
 	return true
+end
+
+-- Práce a máchání zbraní. Komu energie došla, ten může dál, ale vrátí se jen poloviční síla.
+function CombatService.Tire(player, amount)
+	local energy, most = CombatService.EnergyOf(player)
+	tell(player, math.max(0, energy - amount), most)
+	if energy >= amount then
+		return 1
+	end
+	local state, now = stateOf(player), os.clock()
+	if now > (state.Exhausted or 0) then
+		state.Exhausted = now + 45
+		Economy.Popup(player, "You are exhausted and only half as strong. Rest by a campfire or in a sleeping bag", "warn")
+	end
+	return Stamina.Weak
 end
 
 ---------------------------------------------------------------- útok
@@ -226,6 +244,7 @@ function CombatService.Attack(player, direction)
 	local every = kind.Every / (1 + Equipment.Stat(data, "Haste"))
 	local factor = Weapons.Draw(kind, state.DrawnAt and now - state.DrawnAt or 0)
 	state.DrawnAt = nil
+	factor *= kind.Tire and CombatService.Tire(player, kind.Tire) or 1
 	state.NextAttack = now + every * EARLY
 	state.Step = now - state.Last < COMBO_SECONDS + every and state.Step % #kind.Steps + 1 or 1
 	state.Last = now
@@ -339,6 +358,37 @@ function CombatService.Jump(player)
 	return true
 end
 
+-- Kdo stojí a nic nedělá, tomu se velmi pomalu vrací zdraví i energie. Volá se každých seconds sekund.
+local TIRED = 150 -- jak často se hráči připomene, že u ohně to jde mnohem rychleji
+function CombatService.Breathe(player, seconds)
+	local root, humanoid = bodyOf(player)
+	local state, now = stateOf(player), os.clock()
+	local energy, most = CombatService.EnergyOf(player)
+	local busy = not root or humanoid.MoveDirection.Magnitude > 0.05 or state.Running or energy < (state.Breath or 0) - 0.5 or now - state.Last < Stamina.Calm or CombatService.InFight(player, Stamina.Calm)
+	state.Breath = energy
+	if busy then
+		state.StillFrom = nil
+	else
+		state.StillFrom = state.StillFrom or now
+	end
+	local idle = state.StillFrom ~= nil and now - state.StillFrom >= Stamina.Idle.After
+	if idle ~= (state.Idle == true) then
+		state.Idle = idle
+		player:SetAttribute("Idle", idle or nil)
+		tell(player, energy, most)
+	end
+	if not idle then
+		return false
+	end
+	humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + humanoid.MaxHealth * Stamina.Idle.Health * seconds)
+	local weak = humanoid.Health < humanoid.MaxHealth * 0.6 or energy < most * 0.4
+	if weak and not CombatService.Peaceful(player) and not player:GetAttribute("Sleeping") and now > (state.Remind or 0) then
+		state.Remind = now + TIRED
+		Economy.Popup(player, "You barely recover just standing here. Rest by a campfire or in a sleeping bag, it's much faster", "info")
+	end
+	return true
+end
+
 function CombatService.Dodge(player)
 	local state, now = stateOf(player), os.clock()
 	if not bodyOf(player) or now < state.NextDodge or player:GetAttribute("Bubble") or not CombatService.Spend(player, Weapons.Energy.Dodge) then
@@ -420,6 +470,21 @@ function CombatService.Dress(player)
 	if not data or not character or not character.Parent or not character:FindFirstChild("HumanoidRootPart") then
 		return
 	end
+	-- Kamínek v ruce vidí i ostatní.
+	local stone, held = character:FindFirstChild("ShroomStone"), Stones.Kinds[data.Hand] and data.Inventory[data.Hand] and data.Hand or nil
+	if (stone and stone:GetAttribute("Look")) ~= held then
+		if stone then
+			stone:Destroy()
+		end
+		local hand = held and limb(character, "Right", "Hand", "Arm")
+		if hand then
+			local model = Instance.new("Model")
+			model.Name = "ShroomStone"
+			model:SetAttribute("Look", held)
+			Materials.Pebble(held).Parent = model
+			attach(character, model, hand, CFrame.new(0, hand.Name:find("Arm") and -1 or -0.2, -0.25))
+		end
+	end
 	local name, item, shield = Equipment.Fighting(data)
 	for _, info in ipairs({ { "ShroomWeapon", item, name }, { "ShroomShield", shield, "Shield" } }) do
 		local model, wanted = character:FindFirstChild(info[1]), info[2] and info[2].Base .. info[2].Rarity
@@ -459,12 +524,23 @@ function CombatService.Dress(player)
 end
 
 function CombatService.Start()
+	task.spawn(function()
+		while true do
+			task.wait(0.5)
+			for _, player in ipairs(Players:GetPlayers()) do
+				if PlayerData.Get(player) then
+					CombatService.Breathe(player, 0.5)
+				end
+			end
+		end
+	end)
 	Economy.OnFlush(CombatService.Dress)
 	local function follow(player)
 		player.CharacterAppearanceLoaded:Connect(function()
 			player:SetAttribute("Blocking", nil)
 			task.wait(0.2)
 			CombatService.Dress(player)
+			Economy.MarkDirty(player) -- i prut a ostatní, co sledují stav
 		end)
 	end
 	Players.PlayerAdded:Connect(follow)

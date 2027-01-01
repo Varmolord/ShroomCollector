@@ -27,6 +27,7 @@ local fires = {} -- { Id, Owner, Position, Ends, Folder, Core, Pieces = { [druh]
 local sleepers = {} -- [hráč] = { Model, At, From, Prompt, Rested }
 local robbedAt = setmetatable({}, { __mode = "k" })
 local givenAt = setmetatable({}, { __mode = "k" })
+local stays = setmetatable({}, { __mode = "k" }) -- [hráč] = { Fire, Since }: u kterého ohně je a odkdy
 local grateful = setmetatable({}, { __mode = "k" }) -- [hráč] = { [přísada] = { Player, Thanked } }: komu může poděkovat
 
 CampService.Fires = fires
@@ -130,7 +131,7 @@ function CampService.Sit(player, fire)
 		end
 	end
 	if not best then
-		Economy.Popup(player, "All seats around the fire are taken", "warn")
+		Economy.Popup(player, "The benches are full", "warn")
 		return false
 	end
 	best:Sit(humanoid)
@@ -278,14 +279,8 @@ function Place.Campfire(player, at)
 	fire.Core:SetAttribute("Camp", fire.Id)
 	fire.Core:SetAttribute("Owner", player.DisplayName or player.Name)
 	light(fire.Core, fire)
-	for index = 1, Camps.Seats do
-		local angle = index / Camps.Seats * math.pi * 2
-		local spot = at.Position + Vector3.new(math.cos(angle), 0, math.sin(angle)) * Camps.SeatRing
-		local ground = MushroomSpawner.GroundAt(spot.X, spot.Z)
-		spot = Vector3.new(spot.X, ground and ground.Y or spot.Y, spot.Z)
-		addSeat(fire, CFrame.lookAt(spot, Vector3.new(at.X, spot.Y, at.Z)) * CFrame.new(0, 0.25, 0))
-	end
-	fire.Prompt = prompt(fire.Core, "Sit down", "Campfire", 0.2, 11)
+	fire.Prompt = prompt(fire.Core, "Sit down", "Log bench", 0.2, 11)
+	fire.Prompt.Enabled = false -- bez lavičky se u ohně jen stojí
 	fire.Prompt.Triggered:Connect(function(who)
 		CampService.Sit(who, fire)
 	end)
@@ -312,6 +307,7 @@ function Place.Bench(_, at, fire)
 	for _, side in ipairs({ -1.4, 1.4 }) do
 		addSeat(fire, front * CFrame.new(side, 1.75, 0))
 	end
+	fire.Prompt.Enabled = true
 end
 
 -- Přísada položená do kruhu kolem ohně. Leží tam a doutná, dokud její bonus trvá.
@@ -502,11 +498,8 @@ function CampService.Step(now)
 		elseif fire.Warned and fire.Ends - now > 150 then
 			fire.Warned = nil
 		end
-		-- U nabídky "Sit down" je vidět, jak dlouho bude ještě hořet.
-		local minutes = math.ceil((fire.Ends - now) / 60)
-		if fire.Minutes ~= minutes then
-			fire.Minutes = minutes
-			fire.Prompt.ObjectText = "Campfire, " .. minutes .. " min left"
+		if fire.Core:GetAttribute("Ends") ~= fire.Ends then
+			fire.Core:SetAttribute("Ends", fire.Ends)
 		end
 		for at = #fire.Offers, 1, -1 do
 			if now >= fire.Offers[at].Ends then
@@ -535,18 +528,35 @@ function CampService.Step(now)
 	for _, player in ipairs(Players:GetPlayers()) do
 		local root, humanoid = bodyOf(player)
 		local seat = humanoid and humanoid.SeatPart
+		local fire, near = nil, Camps.BoostReach
+		for _, other in ipairs(root and fires or {}) do
+			local distance = (root.Position - other.Position).Magnitude
+			if distance < near then
+				fire, near = other, distance
+			end
+		end
+		-- Na lavičce se odpočívá nejlíp, u ohně se dá i stát.
 		if seat and seat:GetAttribute("Camp") then
 			rest(player, humanoid, Camps.Rest)
+		elseif fire and near < Camps.StandReach and humanoid.MoveDirection.Magnitude < 0.05 and not sleepers[player] then
+			rest(player, humanoid, Camps.Stand)
 		end
-		if root and now - (givenAt[player] or 0) > 20 then
-			for _, fire in ipairs(fires) do
-				if (root.Position - fire.Position).Magnitude < Camps.BoostReach then
-					for id in pairs(fire.Boosts) do
-						givenAt[player] = now
-						AuraService.Give(player, id)
-						owe(player, id, fire.Givers[id])
-					end
-				end
+		-- Bonusy dostane jen ten, kdo u ohně chvíli pobyl.
+		local stay = stays[player]
+		if not fire or not stay or stay.Fire ~= fire then
+			stay = fire and { Fire = fire, Since = now } or nil
+			stays[player] = stay
+		end
+		local ready = stay ~= nil and now - stay.Since >= Camps.WarmUp
+		local waits = stay ~= nil and not ready and next(fire.Boosts) ~= nil and stay.Since + Camps.WarmUp or nil
+		if player:GetAttribute("WarmAt") ~= waits then
+			player:SetAttribute("WarmAt", waits)
+		end
+		if ready and now - (givenAt[player] or 0) > 20 then
+			for id in pairs(fire.Boosts) do
+				givenAt[player] = now
+				AuraService.Give(player, id)
+				owe(player, id, fire.Givers[id])
 			end
 		end
 	end

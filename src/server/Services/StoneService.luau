@@ -47,7 +47,7 @@ function StoneService.Throw(player, info, random)
 	end
 	ready[player] = now + Stones.Wait
 	player:SetAttribute("Wait" .. id, ready[player])
-	Economy.TakeOne(player, id)
+	Economy.TakeOne(player, id) -- kdo hodil poslední, má prázdnou ruku (Hotbar.Settle)
 	way = way.Unit
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude

@@ -10,8 +10,10 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Stamina = require(Modules:WaitForChild("Stamina"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Looks = require(Modules:WaitForChild("Looks"))
+local Stones = require(Modules:WaitForChild("Stones"))
 local Weapons = require(Modules:WaitForChild("Weapons"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local Hand = require(script.Parent:WaitForChild("Hand"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
@@ -412,8 +414,17 @@ function Fight.Create(gui, isBusy)
 		end
 	end
 
+	-- S prutem nebo kamínkem v ruce se nemáchá.
+	local function handsFull()
+		return Hand.Now == "Rod" or Stones.Kinds[Hand.Now] ~= nil
+	end
+	Hand.OnChange(function()
+		held, drawnAt = false, nil
+		self.Block(false)
+	end)
+
 	local function press()
-		if isBusy() or overClickable() then
+		if isBusy() or handsFull() or overClickable() then
 			return
 		end
 		held = true
@@ -504,8 +515,11 @@ end
 
 -- V ruce je vždycky jen jedna věc: s prutem, nástrojem nebo kamínkem zbraň i štít zmizí.
 -- Mění se přímo Transparency. LocalTransparencyModifier si u vlastní postavy přepisuje kamera Robloxu a zbraň by se zase ukázala.
-function Fight.Hide(character, hidden)
-	for _, name in ipairs({ "ShroomWeapon", "ShroomShield" }) do
+function Fight.Hide(character, hidden, tool)
+	for _, name in ipairs({ "ShroomWeapon", "ShroomShield", "ShroomRod" }) do
+		if name == "ShroomRod" then
+			hidden = tool == true -- prut ustoupí jen nástroji
+		end
 		local model = character:FindFirstChild(name)
 		if model and (model:GetAttribute("Hidden") == true) ~= hidden then
 			model:SetAttribute("Hidden", hidden)
@@ -538,7 +552,7 @@ function Fight.Start(self)
 			if not root or (root.Position - workspace.CurrentCamera.CFrame.Position).Magnitude > SEE then
 				continue
 			end
-			Fight.Hide(character, character:FindFirstChild("ShroomRod") ~= nil or character:FindFirstChild("ShroomTool") ~= nil)
+			Fight.Hide(character, character:FindFirstChild("ShroomRod") ~= nil or character:FindFirstChild("ShroomTool") ~= nil, character:FindFirstChild("ShroomTool") ~= nil)
 			local swing = swings[player]
 			local pose = nil
 			if swing then

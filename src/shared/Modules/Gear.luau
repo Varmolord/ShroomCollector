@@ -1,4 +1,4 @@
--- Výbava od brašnářky Nettie. Nosí se sama tam, kde pomáhá: Kind = proti čemu, Factor = kolikrát déle s ní hráč vydrží.
+-- Klobouky od brašnářky Nettie. Pomáhají, jen když je má hráč na hlavě: Kind = proti čemu, Factor = kolikrát déle s ní hráč vydrží.
 local Gear = {}
 
 Gear.List = {

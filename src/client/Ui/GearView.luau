@@ -68,7 +68,10 @@ function GearView.Tile(properties, item, info, onActivated)
 	if plus > 0 then
 		Theme.Label({ Name = "Plus", Text = "+" .. plus, TextSize = 17, Outline = 2.5, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -7, 1, -8), Size = UDim2.fromOffset(50, 20), ZIndex = 3, Parent = face })
 	end
-	if info.Worn then
+	-- U zbraně je důležité, pod kterou klávesou v liště je. Key = 0: v liště není.
+	if info.Key and info.Key > 0 then
+		Theme.Pill({ Name = "Worn", Position = UDim2.fromOffset(4, 4), ZIndex = 3, Parent = face }, { Text = tostring(info.Key), TextSize = 13, Height = 20, Back = Theme.Ink, Color = Theme.Coin })
+	elseif info.Worn and not info.Key then
 		Theme.Pill({ Name = "Worn", Position = UDim2.fromOffset(4, 4), ZIndex = 3, Parent = face }, { Text = "On", TextSize = 13, Height = 20, Back = Theme.Ink, Color = Theme.Teal })
 	end
 	return tile, face

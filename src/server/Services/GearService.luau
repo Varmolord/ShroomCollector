@@ -1,4 +1,4 @@
--- Zima, horko a výbava. Počítá výdrž hráčů, připíná jim na hlavu to, co se zrovna hodí, a prodává u Nettie.
+-- Zima, horko a výbava. Počítá výdrž hráčů, připíná jim na hlavu, co si vybrali, a prodává u Nettie.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -68,6 +68,14 @@ function GearService.Choose(owned, zoneId, chased)
 	return item and item.Id or nil
 end
 
+-- Co má hráč opravdu na hlavě (id nebo nil). Chrání jen to, co je nasazené. Samo se to mění jen s passem AutoEquip.
+function GearService.Wearing(player, data, zoneId)
+	if data.Outfit ~= "" then
+		return data.Owned[Gear.Key(data.Outfit)] and data.Outfit or nil
+	end
+	return Economy.HasPass(player, "AutoEquip") and GearService.Choose(data.Owned, zoneId, player:GetAttribute("Chased")) or nil
+end
+
 local function wear(character, id)
 	local old = character:FindFirstChild("ShroomGear")
 	if (old and old:GetAttribute("Gear")) == id then
@@ -115,13 +123,15 @@ local function update(player)
 	states[player] = state
 	local position = root.Position
 	local zone = WorldMap.ZoneAt(position.X, position.Z)
-	wear(character, data.Outfit ~= "" and data.Owned[Gear.Key(data.Outfit)] and data.Outfit or data.Outfit == "" and GearService.Choose(data.Owned, zone.Id, player:GetAttribute("Chased")) or nil)
+	local hat = GearService.Wearing(player, data, zone.Id)
+	wear(character, hat)
+	local onHead = hat and { [Gear.Key(hat)] = true } or {}
 
 	if humanoid.Health <= 0 then
 		state.Comfort = 100
 	end
 	local info = Climate.At(zone.Id, DayCycle.Night(DayCycle.Clock(workspace:GetServerTimeNow())))
-	local item = info and Gear.Best(data.Owned, info.Kind)
+	local item = info and Gear.Best(onHead, info.Kind)
 	local relief = info ~= nil and (Auras.Resists(player, info.Kind) or info.Kind == "Cold" and Pets.Has(data, "Warm") or GearService.HasRelief(position.X, position.Y - 3, position.Z, info.Kind))
 	-- Vánice ochladí dvakrát rychleji, písečná bouře naopak zakryje slunce.
 	local storm = Weather.Active(zone.Id, workspace:GetServerTimeNow()) and Weather.List[zone.Id] or nil
@@ -132,7 +142,8 @@ local function update(player)
 		state.Kind = info.Kind
 		if not item and not relief and state.Comfort < 85 and state.Warned ~= zone.Id then
 			state.Warned = zone.Id
-			Economy.Popup(player, info.Text, "warn")
+			local owned = Gear.Best(data.Owned, info.Kind)
+			Economy.Popup(player, owned and "Press B and put on your " .. owned.Name:lower() .. ", you need it here!" or info.Text, "warn")
 		end
 		if state.Comfort <= 0 and humanoid.Health > 0 then
 			humanoid:TakeDamage(Climate.Damage * TICK)
@@ -143,10 +154,13 @@ local function update(player)
 	player:SetAttribute("ClimateSlow", info and state.Comfort < Climate.SlowBelow and Climate.Slow or 0)
 end
 
--- id = co má mít hráč pořád na hlavě, "" = podle počasí, "None" = nic. Ochrana platí, i když ta věc není vidět.
+-- id = co má mít hráč pořád na hlavě, "" = podle počasí (jen s passem AutoEquip), "None" = nic.
 function GearService.SetOutfit(player, id)
 	local data = PlayerData.Get(player)
 	if not data or type(id) ~= "string" or id ~= "" and id ~= "None" and not (Gear.Get(id) and data.Owned[Gear.Key(id)]) then
+		return false
+	end
+	if id == "" and not Economy.HasPass(player, "AutoEquip") then
 		return false
 	end
 	data.Outfit = id

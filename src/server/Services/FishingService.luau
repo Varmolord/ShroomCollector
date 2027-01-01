@@ -65,6 +65,7 @@ local function takeOut(player, rod)
 	end
 	local model = Instance.new("Model")
 	model.Name = "ShroomRod"
+	model:SetAttribute("Look", rod.Model)
 	-- Ruka se natáhne před tělo. Starší postavy (R6) mají rameno pootočené, proto jiná osa.
 	if shoulder and shoulder:IsA("Motor6D") then
 		model:SetAttribute("Rest", shoulder.C0)
@@ -94,11 +95,24 @@ local function takeOut(player, rod)
 	model.Parent = character
 end
 
+-- Prut je vidět po celou dobu, co ho hráč drží, nejen při rybaření.
+function FishingService.Carry(player)
+	local data, character = PlayerData.Get(player), player.Character
+	local rod = data and data.Hand == "Rod" and Equipment.Rod(data) or nil
+	local model = character and character:FindFirstChild("ShroomRod")
+	if (model and model:GetAttribute("Look")) ~= (rod and rod.Model) then
+		if rod and character:FindFirstChild("HumanoidRootPart") then
+			takeOut(player, rod)
+		else
+			putAway(player)
+		end
+	end
+end
+
 ---------------------------------------------------------------- průběh
 local function stop(player, reason, info)
 	if sessions[player] then
 		sessions[player] = nil
-		putAway(player)
 		info = info or {}
 		info.Reason = reason
 		tell("End", player, info)
@@ -119,7 +133,7 @@ end
 
 function FishingService.Cast(player, spot)
 	local root, data = rootOf(player), PlayerData.Get(player)
-	local rod = data and Equipment.Rod(data)
+	local rod = data and data.Hand == "Rod" and Equipment.Rod(data) -- rybaří jen ten, kdo prut drží
 	if sessions[player] or not root or not rod or player:GetAttribute("Bubble") or typeof(spot) ~= "Vector3" or spot.X ~= spot.X or spot.Z ~= spot.Z then
 		return false
 	end
@@ -153,7 +167,7 @@ function FishingService.Cast(player, spot)
 	end
 	local wait = Fishing.BiteMin + math.random() * (Fishing.BiteMax - Fishing.BiteMin)
 	sessions[player] = { State = "Wait", Spot = spot, Start = root.Position, Zone = zone, Rod = rod, Bait = bait, At = os.clock() + 1 + wait / (rod.Speed * (rules and rules.Speed or 1)) }
-	takeOut(player, rod)
+	FishingService.Carry(player)
 	tell("Cast", player, { Spot = spot, Ice = WorldMap.IsFrozen(spot.X, spot.Z) })
 	return true
 end
@@ -260,7 +274,7 @@ end
 -- Hráč si vybral návnadu na příští nahození. Nil = bez návnady.
 function FishingService.ChooseBait(player, id)
 	local data = PlayerData.Get(player)
-	if not data or sessions[player] or id ~= nil and not FishingService.HasBait(data, id) then
+	if not data or data.Hand ~= "Rod" or sessions[player] or id ~= nil and not FishingService.HasBait(data, id) then
 		return false
 	end
 	player:SetAttribute("Bait", id)
@@ -279,6 +293,7 @@ function FishingService.Sell(player, picks)
 end
 
 function FishingService.Run()
+	Economy.OnFlush(FishingService.Carry)
 	for _, prompt in ipairs(CollectionService:GetTagged("FishPrompt")) do
 		prompt.Triggered:Connect(function(player)
 			Remotes.Effect:FireClient(player, "OpenFish")

@@ -109,6 +109,9 @@ function BagPanel.Create(gui, action, onToggle, go)
 	local parts = New("Frame", { Name = "Parts", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = body })
 	local scroll = nil
 
+	local function passed(id)
+		return state.Passes ~= nil and state.Passes[id] == true
+	end
 	local function pick(entry)
 		view.Pick, view.Assign, view.Drop = entry and entry.Key, nil, 1
 		refresh()
@@ -139,7 +142,7 @@ function BagPanel.Create(gui, action, onToggle, go)
 					if hat then
 						Icons.Model("Gear" .. hat.Id, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(44, 44), Parent = face })
 					elseif kind == "Outfit" then
-						Theme.Label({ Text = state.Outfit == "None" and "None" or "Auto", TextSize = 14, TextColor3 = Theme.Muted, Center = true, Size = UDim2.fromScale(1, 1), Parent = face })
+						Theme.Label({ Text = state.Outfit == "" and passed("AutoEquip") and "Auto" or "None", TextSize = 14, TextColor3 = Theme.Muted, Center = true, Size = UDim2.fromScale(1, 1), Parent = face })
 					end
 				end
 				Theme.Label({ Name = "Caption", Text = nameOf(kind):gsub("Fishing rod", "Rod"), TextSize = 12, TextColor3 = Theme.Muted, Center = true, Position = UDim2.fromOffset(x - 6, y + SLOT + 2), Size = UDim2.fromOffset(SLOT + 12, 15), Parent = parts })
@@ -178,7 +181,7 @@ function BagPanel.Create(gui, action, onToggle, go)
 			end
 		end
 		if entry.Kind == "Gear" then
-			GearView.Tile(properties, entry.Item, { Selected = chosen, Worn = GearView.IsWorn(state, entry.Key), Size = 50 }, choose)
+			GearView.Tile(properties, entry.Item, { Selected = chosen, Worn = GearView.IsWorn(state, entry.Key), Key = Hotbar.Weapon(state, entry.Key) and (Hotbar.Find(state, entry.Key) or 0), Size = 50 }, choose)
 			return
 		end
 		local _, face = Theme.Tile(properties, Theme.Sets.Slot, chosen, choose)
@@ -342,6 +345,8 @@ function BagPanel.Create(gui, action, onToggle, go)
 			wide(frame, "Eat", y, Theme.Sets.Gold, food and "Eat" or tool.Button, function()
 				if Stones.Kinds[id] then
 					close() -- hází se až ve světě
+					action("take", id)
+					return
 				end
 				action(food and "eat" or "useTool", id)
 			end)
@@ -384,19 +389,40 @@ function BagPanel.Create(gui, action, onToggle, go)
 			Theme.Text({ Name = "About", Text = text .. ".", TextSize = 14, Center = true, Position = UDim2.fromOffset(14, y), Size = UDim2.new(1, -28, 0, 36), Parent = frame })
 		end
 		local on = uid == wornUid
+		if base.Kind == "Weapon" then
+			-- Zbraň se nosí v rychlé liště, v jakém slotu, si hráč může vybrat.
+			local slot = Hotbar.Find(state, uid)
+			on = slot ~= nil
+			if view.Assign then
+				box:ClearAllChildren()
+				slotPicker(box, uid)
+			end
+			if slot or view.Assign then
+				Theme.Button({ Name = "Slot", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -72), Size = UDim2.new(1, -32, 0, 40), Parent = frame }, Theme.Sets.Line, { Text = view.Assign and "Back" or "Quick bar: " .. slot, TextSize = 17, Radius = 10, Lip = 0 }, function()
+					view.Assign = not view.Assign
+					refresh()
+				end)
+			end
+		end
 		Theme.Button({ Name = "Wear", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -16), Size = UDim2.new(1, -32, 0, 48), Parent = frame }, on and Theme.Sets.Line or Theme.Sets.Gold, { Text = on and "Take off" or "Equip", TextSize = 20, Radius = 11, Lip = 3 }, function()
 			action("wear", uid)
 		end)
 	end
 
 	local function drawHat(frame, id)
-		local hat = Gear.Get(id) or id == "None" and { Name = "No hat", Description = "Your hair, your rules. Hats you own still protect you" } or { Name = "Auto", Description = "Puts on whatever helps against the weather" }
+		local hat = Gear.Get(id) or id == "None" and { Name = "No hat", Description = "Your hair, your rules. Hats you own still protect you" } or { Name = "Auto", Description = passed("AutoEquip") and "Puts on whatever helps against the weather" or "With Helping hands the right hat and better gear go on by themselves. Without it you dress for the trip yourself" }
 		local box, y = top(frame, Theme.Rarity.Common, hat.Name, "Hat")
 		if Gear.Get(id) then
 			Icons.SpinAlways(Icons.Model("Gear" .. id, inside(104, box)))
 		end
-		Theme.Text({ Name = "About", Text = hat.Description .. ".", TextSize = 16, Center = true, Position = UDim2.fromOffset(14, y), Size = UDim2.new(1, -28, 0, 70), Parent = frame })
-		local worn = state.Outfit == id
+		Theme.Text({ Name = "About", Text = hat.Description .. ".", TextSize = 16, Center = true, Position = UDim2.fromOffset(14, y), Size = UDim2.new(1, -28, 0, 130), Parent = frame })
+		if id == "" and not passed("AutoEquip") then
+			Theme.Button({ Name = "Wear", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -16), Size = UDim2.new(1, -32, 0, 48), Parent = frame }, Theme.Sets.Purple, { Text = "Helping hands", TextSize = 19, Radius = 11, Lip = 3 }, function()
+				action("openPremium", "Perks")
+			end)
+			return
+		end
+		local worn = state.Outfit == id or id == "None" and state.Outfit == "" and not passed("AutoEquip")
 		Theme.Button({ Name = "Wear", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -16), Size = UDim2.new(1, -32, 0, 48), Parent = frame }, worn and Theme.Sets.Grey or Theme.Sets.Gold, { Text = worn and "Selected" or "Wear it", TextSize = 20, Radius = 11, Lip = 3 }, not worn and function()
 			action("outfit", id)
 		end or nil)

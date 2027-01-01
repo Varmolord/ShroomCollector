@@ -10,7 +10,7 @@ Supplies.List = {
 	Gem = { Name = "Moon gem", Text = "Rare. The best crafts need one", Cost = 2600, Color = Color3.fromRGB(170, 140, 255) },
 	Jar = { Name = "Honey jar", Text = "Scoops up spilled honey. Nettie sells them", Cost = 40, Color = Color3.fromRGB(200, 232, 240) },
 	Pot = { Name = "Cooking pot", Text = "Hang it over your campfire. Good for one meal", Cost = 180, Color = Color3.fromRGB(96, 92, 104) },
-	Mat = { Name = "Sleeping bag", Text = "Sleep anywhere. Heals faster than a campfire, but you can't get up for 20 seconds and others can rob you", Cost = 900, Color = Color3.fromRGB(92, 128, 168) },
+	Mat = { Name = "Sleeping bag", Text = "Sleep anywhere. All health and energy back in a few seconds, but you can't get up for 20 seconds and others can rob you", Cost = 900, Color = Color3.fromRGB(92, 128, 168) },
 	StarPowder = { Name = "Star powder", Text = "Put it by a campfire. Everyone around gets 50% more XP", Cost = 0, Color = Color3.fromRGB(190, 160, 255) },
 	Map = { Name = "Treasure map", Text = "Leads you to the nearest chest", Cost = 900, Color = Color3.fromRGB(240, 220, 170) },
 }

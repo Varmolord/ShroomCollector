@@ -61,10 +61,10 @@ Equipment.Bases = {
 	CloudBoots = { Kind = "Boots", Name = "cloud boots", Level = 24, Icon = "IconBoot", Tint = Color3.fromRGB(206, 222, 250) },
 	CloverCharm = { Kind = "Charm", Name = "clover charm", Level = 1, Icon = "IconClover" },
 	AmberCharm = { Kind = "Charm", Name = "amber charm", Level = 10, Icon = "IconClover", Tint = Color3.fromRGB(240, 160, 50) },
-	WoodPickaxe = { Kind = "Pickaxe", Name = "wooden pickaxe", Level = 1, Icon = "WoodPickaxe" },
+	WoodPickaxe = { Kind = "Pickaxe", Name = "stone pickaxe", Level = 1, Icon = "WoodPickaxe" },
 	StonePickaxe = { Kind = "Pickaxe", Name = "copper pickaxe", Level = 8, Icon = "StonePickaxe" },
 	MoonPickaxe = { Kind = "Pickaxe", Name = "moonsteel pickaxe", Level = 22, Icon = "MoonPickaxe" },
-	WoodAxe = { Kind = "Axe", Name = "wooden axe", Level = 1, Icon = "WoodAxe" },
+	WoodAxe = { Kind = "Axe", Name = "stone axe", Level = 1, Icon = "WoodAxe" },
 	StoneAxe = { Kind = "Axe", Name = "copper axe", Level = 8, Icon = "StoneAxe" },
 	MoonAxe = { Kind = "Axe", Name = "moonsteel axe", Level = 22, Icon = "MoonAxe" },
 	StarCharm = { Kind = "Charm", Name = "star charm", Level = 24, Icon = "IconStar" },
@@ -257,11 +257,17 @@ function Equipment.Space(item)
 	return math.floor(sum + 0.5)
 end
 
+-- Má hráč zbraň v ruce? data.Hand = "Weapon" (nebo nic), "Fist", "Rod" nebo druh kamínku.
+function Equipment.Drawn(data)
+	return (data and data.Hand or "Weapon") == "Weapon"
+end
+
 -- Součet statu ze všeho, co má hráč nasazené.
 function Equipment.Stat(data, id)
 	local sum = 0
 	for _, kind in ipairs(Equipment.Kinds) do
-		local item = Equipment.Worn(data, kind)
+		-- Zbraň pomáhá, jen když ji hráč drží.
+		local item = (kind ~= "Weapon" or Equipment.Drawn(data)) and Equipment.Worn(data, kind) or nil
 		for _, stat in ipairs(item and item.Stats or {}) do
 			if stat[1] == id then
 				sum += Equipment.ValueOf(item, stat)
@@ -271,9 +277,9 @@ function Equipment.Stat(data, id)
 	return sum
 end
 
--- Čím hráč bojuje: druh zbraně (viz Weapons), nebo pěsti. Štít funguje jen k meči.
+-- Čím hráč bojuje: druh zbraně, kterou drží (viz Weapons), nebo pěsti. Štít funguje jen k meči.
 function Equipment.Fighting(data)
-	local item = Equipment.Worn(data, "Weapon")
+	local item = Equipment.Drawn(data) and Equipment.Worn(data, "Weapon") or nil
 	local base = item and Equipment.Bases[item.Base]
 	local kind = base and base.Type or "Fist"
 	return kind, item, kind == "Sword" and Equipment.Worn(data, "Shield") or nil

@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Premium = require(Modules:WaitForChild("Premium"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
+local Hotbar = require(Modules:WaitForChild("Hotbar"))
 local Interiors = require(Modules:WaitForChild("Interiors"))
 local Items = require(Modules:WaitForChild("Items"))
 local Professions = require(Modules:WaitForChild("Professions"))
@@ -27,12 +28,24 @@ local function countOf(data)
 	return count
 end
 
--- Dá hráči kus výbavy. První kus svého druhu si rovnou oblékne. Vrací jeho uid, nebo nil, když už nemá místo.
 -- Kolik kusů výbavy hráč uveze.
 function EquipmentService.Room(player)
 	return Equipment.Max + (Economy.HasPass(player, "BigChest") and Premium.ExtraGear or 0)
 end
 
+-- Je nový kus lepší než ten nasazený? U batohu rozhoduje místo, zbraň musí být stejného druhu.
+local function better(item, worn)
+	local base, other = Equipment.Bases[item.Base], worn and Equipment.Bases[worn.Base]
+	if not worn then
+		return true
+	elseif base.Kind == "Pack" then
+		return Equipment.Space(item) > Equipment.Space(worn)
+	end
+	return (base.Kind ~= "Weapon" or base.Type == other.Type) and Equipment.Worth(item) > Equipment.Worth(worn)
+end
+
+-- Dá hráči kus výbavy. Nasazuje si ho sám, jen s passem AutoEquip (a na úplném začátku) se lepší kus oblékne hned.
+-- Vrací jeho uid, nebo nil, když už nemá místo.
 function EquipmentService.Give(player, item, quiet)
 	local data = PlayerData.Get(player)
 	if not data or not Equipment.Valid(item) then
@@ -46,14 +59,16 @@ function EquipmentService.Give(player, item, quiet)
 	local uid = "g" .. data.GearSerial
 	data.Gears[uid] = item
 	local kind = Equipment.Bases[item.Base].Kind
-	local worn = Equipment.Worn(data, kind)
-	-- Větší batoh si hráč nasadí rovnou, menší nebo stejný zůstane v batohu jako věc.
-	local bigger = kind == "Pack" and worn ~= nil and Equipment.Space(item) > Equipment.Space(worn)
-	if not worn or bigger then
+	if (quiet or Economy.HasPass(player, "AutoEquip")) and better(item, (Equipment.Worn(data, kind))) then
+		if kind == "Weapon" and data.Worn.Weapon then
+			Hotbar.Unpin(data, data.Worn.Weapon)
+		end
 		data.Worn[kind] = uid
-	end
-	if kind == "Pack" and not quiet then
-		Economy.Popup(player, data.Worn[kind] == uid and "You put on a bigger backpack! +" .. Equipment.Space(item) .. " space" or "Your backpack is bigger. The new one is in your bag", "info")
+		if kind == "Weapon" then
+			Hotbar.Pin(data, uid)
+		end
+	elseif not quiet then
+		Economy.Popup(player, "New gear is in your bag. Press B to put it on", "info")
 	end
 	if not quiet then
 		Remotes.Effect:FireClient(player, "NewGear", { Item = item })
@@ -70,9 +85,48 @@ function EquipmentService.Wear(player, uid)
 		return false
 	end
 	local kind = Equipment.Bases[item.Base].Kind
-	data.Worn[kind] = data.Worn[kind] ~= uid and uid or nil
+	if kind == "Weapon" then
+		-- Zbraň patří do rychlé lišty, jinak by ji nešlo vzít do ruky.
+		if Hotbar.Find(data, uid) then
+			Hotbar.Unpin(data, uid)
+			if data.Worn.Weapon == uid then
+				data.Worn.Weapon = nil
+			end
+		elseif Hotbar.Pin(data, uid) then
+			data.Worn.Weapon, data.Hand = uid, "Weapon"
+		else
+			Economy.Popup(player, "Your quick bar is full. Make some room first", "warn")
+			return false
+		end
+	else
+		data.Worn[kind] = data.Worn[kind] ~= uid and uid or nil
+	end
 	Economy.MarkDirty(player)
 	return true
+end
+
+-- Hráč bere věc z rychlé lišty do ruky: uid zbraně, "Rod", druh kamínku nebo "Fist".
+function EquipmentService.Hold(player, id)
+	local data = PlayerData.Get(player)
+	local hand = data and type(id) == "string" and Hotbar.Hand(data, id)
+	if not hand then
+		return false
+	end
+	data.Hand = hand
+	if hand == "Weapon" then
+		data.Worn.Weapon = id
+	end
+	player:SetAttribute("Blocking", nil)
+	Economy.MarkDirty(player)
+	return true
+end
+
+-- Po připojení: nasazená zbraň ze starších uložení ještě v liště není.
+function EquipmentService.Open(player)
+	local data = PlayerData.Get(player)
+	if data and data.Worn.Weapon and not Hotbar.Pin(data, data.Worn.Weapon) then
+		data.Worn.Weapon = nil
+	end
 end
 
 local function remove(data, uid)

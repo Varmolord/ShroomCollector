@@ -124,6 +124,7 @@ function Economy.Snapshot(player)
 		Supplies = data.Supplies,
 		Dust = data.Dust,
 		Outfit = data.Outfit,
+		Hand = data.Hand,
 		Jobs = data.Jobs,
 		Class = data.Class,
 		Classes = data.Classes,
@@ -176,6 +177,7 @@ function Economy.Flush()
 		dirty[player] = nil
 		local data = PlayerData.Get(player)
 		if data then
+			Hotbar.Settle(data)
 			local leaderstats = player:FindFirstChild("leaderstats")
 			if leaderstats then
 				leaderstats.Coins.Value = data.Coins
@@ -366,8 +368,14 @@ end
 -- Dá věc do slotu rychlé lišty, nebo ji z něj uvolní.
 function Economy.SetSlot(player, info)
 	local data = PlayerData.Get(player)
-	if not data or type(info) ~= "table" or not Hotbar.Assign(data.Slots, info.Slot, info.Id) then
+	if not data or type(info) ~= "table" or not Hotbar.Assign(data.Slots, info.Slot, info.Id, data) then
 		return false
+	end
+	-- Zbraň, která z lišty zmizela, už hráč nedrží.
+	if Hotbar.Weapon(data, info.Id) and not data.Worn.Weapon then
+		data.Worn.Weapon = info.Id
+	elseif data.Worn.Weapon and Equipment.Drawn(data) and not Hotbar.Find(data, data.Worn.Weapon) then
+		data.Hand = "Fist"
 	end
 	dirty[player] = true
 	return true

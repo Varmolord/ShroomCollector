@@ -1,5 +1,6 @@
 -- Lišta u ohně: dokud hráč stojí v klidném okruhu, jsou místo kouzel věci, které se u ohně dají použít.
 -- Spacák, hvězdný prášek a dřevo jsou vidět vždycky, ostatní jen když je hráč má.
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
@@ -47,6 +48,10 @@ function CampBar.Create(gui, isBusy, hide, act)
 	Theme.List("Horizontal", 7, "Center", "Bottom").Parent = row
 	local about = Theme.Pill({ Name = "CampAbout", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -224), Visible = false, ZIndex = 6, Parent = gui }, { Text = "", TextSize = 16, Height = 34, Border = true })
 	New("UIScale", { Name = "Scale", Parent = about })
+
+	-- Kolik času u ohně ještě chybí, než začnou bonusy působit.
+	local warm = Theme.Pill({ Name = "CampWarm", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -264), Visible = false, ZIndex = 6, Parent = gui }, { Text = "", TextSize = 16, Height = 34, Border = true, Color = Theme.Coin })
+	New("UIScale", { Name = "Scale", Parent = warm })
 
 	local self = {}
 	local state, core, slots, signature = nil, nil, {}, nil
@@ -120,6 +125,11 @@ function CampBar.Create(gui, isBusy, hide, act)
 
 	-- Kde hráč stojí a jak dlouho ještě přísady hoří.
 	function self.Check()
+		local wait = (Players.LocalPlayer:GetAttribute("WarmAt") or 0) - workspace:GetServerTimeNow()
+		warm.Visible = wait > 0
+		if wait > 0 then
+			warm.Caption.Text = string.format("Stay by the fire for its effects: %d:%02d", math.ceil(wait) // 60, math.ceil(wait) % 60)
+		end
 		local now = CampPanel.Peaceful()
 		if (now ~= nil) ~= (core ~= nil) then
 			core = now
@@ -135,7 +145,8 @@ function CampBar.Create(gui, isBusy, hide, act)
 		end
 		core = now
 		for _, slot in pairs(core and slots or {}) do
-			local ends = CampBar.Ends(core:GetAttribute("Boosts"), slot.Id)
+			-- U dřeva je vidět, jak dlouho bude hořet celý oheň.
+			local ends = slot.Id == "FireFuel" and core:GetAttribute("Ends") or CampBar.Ends(core:GetAttribute("Boosts"), slot.Id)
 			local seconds = ends and ends - workspace:GetServerTimeNow() or 0
 			slot.Left.Text = seconds > 0 and math.ceil(seconds / 60) .. " min" or ""
 		end

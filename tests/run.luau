@@ -873,10 +873,10 @@ do
 		check("výbava má model: " .. item.Id, Manifest["Gear" .. item.Id] ~= nil)
 	end
 	check("neplatná výbava", not GS.Buy(p, "Hack") and not GS.Buy(p, nil) and not GS.Buy(p, {}))
-	check("nosí se to nejlepší pro dané místo", GS.Choose(data.Owned, "Frost") == "FurHat" and GS.Choose(data.Owned, "Volcano") == "IceCrown" and GS.Choose(data.Owned, "Swamp") == "Firefly" and GS.Choose(data.Owned, "Forest") == nil and GS.Choose(data.Owned, "Forest", true) == "Veil")
+	check("nosí se to nejlepší pro dané místo", GS.Choose(data.Owned, "Frost") == "FurHat" and GS.Choose(data.Owned, "Volcano") == "IceCrown" and GS.Choose(data.Owned, "Swamp") == "Firefly" and GS.Choose(data.Owned, "Forest") == nil and GS.Wearing(p, { Outfit = "", Owned = data.Owned }, "Frost") == nil and GS.Wearing(p, { Outfit = "Scarf", Owned = data.Owned }, "Frost") == "Scarf" and GS.Choose(data.Owned, "Forest", true) == "Veil")
 
 	-- Včely
-	check("klobouk zeslabí žihadla", Enemies.Bite(Foes.Bee, { Owned = {} }) == Foes.Bee.BiteDamage and Enemies.Bite(Foes.Bee, data) == Foes.Bee.BiteDamage / 4 and Enemies.Bite(Foes.Ant, data) == Foes.Ant.BiteDamage)
+	check("klobouk zeslabí žihadla", Enemies.Bite(Foes.Bee, { Owned = {} }) == Foes.Bee.BiteDamage and Enemies.Bite(Foes.Bee, data) == Foes.Bee.BiteDamage and Enemies.Bite(Foes.Bee, data, "Veil") == Foes.Bee.BiteDamage / 4 and Enemies.Bite(Foes.Ant, data) == Foes.Ant.BiteDamage)
 	check("včelám se dá utéct sprintem, ne chůzí", Foes.Bee.ChaseSpeed > 16 and Foes.Bee.ChaseSpeed < 25)
 	local coins = data.Coins
 	check("skleničky se kupují po třech", GS.BuyJars(p) and data.Supplies.Jar == 3 and data.Coins == coins - 120)
@@ -1587,6 +1587,7 @@ do
 	check("z mola jde nahodit", spot ~= nil)
 	check("rybárna stojí na břehu a molo nad hloubkou", Map.Height(14, -84) > Map.WaterLevel + 1 and Map.Height(14, -110) < Map.WaterLevel - 3)
 	check("bez prutu to nejde", not FS.Cast(p, spot))
+	E.SetPass(p, "AutoEquip", true)
 	data.Coins = 1000
 	check("prut u Finna", not FS.BuyRod(p, "WillowRod") and not FS.BuyRod(p, "BambooRod") and not FS.BuyRod(p, "Hack") and data.Coins == 1000)
 	do
@@ -1596,6 +1597,9 @@ do
 		data.Gears, data.Worn = {}, {}
 		check("první kus se rovnou nasadí", Service.Give(p, Gear.Roll({ Base = "WillowRod", Rarity = 1, Level = 1 })) ~= nil and Gear.Rod(data).Id == "WillowRod")
 		data.Level, data.Coins = 1, 700
+		check("s prutem jen v batohu se nerybaří", not FS.Cast(p, spot) and not FS.ChooseBait(p, nil))
+		p.SetAttribute = p.SetAttribute or function() end
+		check("prut do ruky", Service.Hold(p, "Rod") and data.Hand == "Rod" and not Service.Hold(p, "Pebble") and not Service.Hold(p, "Hack") and not Service.Hold(p, 5))
 	end
 	check("na souš se nenahazuje", not FS.Cast(p, V(0, 0, -60)) and not FS.Cast(p, "x"))
 	check("nahození", FS.Cast(p, spot) and FS.State(p) == "Wait" and not FS.Cast(p, spot))
@@ -2039,6 +2043,26 @@ do
 	local data = PD.Get(p)
 	data.Level = 10
 	local size, damage = Progression.BackpackSize(data.Upgrades, data), Progression.Attack(data.Level, data)
+	do
+		-- Bez passu si hráč výbavu nasazuje sám, zbraň k tomu patří do lišty.
+		local Hotbar = w.load("src/shared/Modules/Hotbar.luau")
+		local keep = { table.clone(data.Gears), table.clone(data.Worn), table.clone(data.Slots) }
+		local bow = ES.Give(p, { Base = "HunterBow", Rarity = 2, Level = 5, Stats = { { "Power", 0.5, 0 } } })
+		check("nic se nenasadí samo", data.Worn.Weapon == nil and Hotbar.Find(data, bow) == nil and not ES.Hold(p, bow))
+		check("nasazená zbraň je v liště a v ruce", ES.Wear(p, bow) and data.Worn.Weapon == bow and Hotbar.Find(data, bow) == 1 and data.Hand == "Weapon" and Gear.Fighting(data) == "Bow")
+		local power = Progression.Attack(data.Level, data)
+		check("prázdné ruce bojují pěstmi", ES.Hold(p, "Fist") and Gear.Fighting(data) == "Fist" and Progression.Attack(data.Level, data) < power)
+		local sword = ES.Give(p, { Base = "WoodSword", Rarity = 1, Level = 1, Stats = { { "Power", 0.5, 0 } } })
+		check("dvě zbraně v liště se střídají", ES.Wear(p, sword) and Hotbar.Find(data, sword) == 2 and Gear.Fighting(data) == "Sword" and ES.Hold(p, bow) and Gear.Fighting(data) == "Bow" and Hotbar.Layout(data, {})[2].Id == sword)
+		check("z lišty ven = pryč z ruky", E.SetSlot(p, { Slot = 1, Id = bow }) and data.Hand == "Fist" and not ES.Hold(p, bow))
+		data.Inventory.FlatPebble = { Count = 1, Value = 6 }
+		check("kamínek v ruce", ES.Hold(p, "FlatPebble") and data.Hand == "FlatPebble")
+		data.Inventory.FlatPebble = nil
+		Hotbar.Settle(data)
+		check("když dojde, ruka je prázdná", data.Hand == "Fist")
+		data.Gears, data.Worn, data.Slots, data.Hand = keep[1], keep[2], keep[3], "Weapon"
+		E.SetPass(p, "AutoEquip", true)
+	end
 	local pack = ES.Give(p, { Base = "TrailPack", Rarity = 6, Level = 35, Stats = { { "Space", 1, 0 } } })
 	-- Menší batoh zůstane jako věc, větší se nasadí sám a starý nikam nezmizí.
 	do
@@ -2217,7 +2241,7 @@ do
 	w.clock += 20
 	local count = 0
 	for _ = 1, 12 do w.clock += 0.8 count += Combat.Dodge(p) and 1 or 0 end
-	check("energie dojde", count >= 4 and count < 12)
+	check("energie dojde", count >= 5 and count < 12)
 
 	-- Tvrdost: slabý nepřítel na své úrovni vydrží několik ran, ale ne věčnost.
 	for kind, info in Foes do
@@ -2566,6 +2590,8 @@ do
 	local data = PD.Get(p)
 	local root = { Position = V(0, 3, 0) }
 	p.Character = { HumanoidRootPart = root, FindFirstChild = function() return root end, FindFirstChildOfClass = function() return { Health = 100 } end }
+	local tired = 0
+	w.load(S .. "CombatService.luau").Tire = function(_, amount) tired += amount return 1 end
 	local rock = G.AddNode("Copper", V(5, 0, 0), "Forest")
 	check("bez krumpáče to nejde", not G.Work(p, rock))
 	data.Gears = { a = Gear.Roll({ Base = "WoodPickaxe", Rarity = 1, Level = 1 }), b = Gear.Roll({ Base = "WoodAxe", Rarity = 1, Level = 1 }) }
@@ -2606,7 +2632,8 @@ do
 	w.load(S .. "HiveService.luau").Break = function(_, position) table.insert(Broken, position) end
 	local tree, trunk, crown = scene("Tree", "OakLog", V(6, 0, 0), { Girth = 4, Fruit = "Acorn", Hive = V(6, 17, 3) })
 	hits = work(tree)
-	check("obr padne po mnoha ranách " .. hits, hits >= 14 and hits <= 26 and tree:GetAttribute("Felled") == true and trunk.Transparency == 1 and not trunk.CanCollide)
+	check("obr padne po mnoha ranách " .. hits, hits >= 12 and hits <= 26 and tree:GetAttribute("Felled") == true and trunk.Transparency == 1 and not trunk.CanCollide)
+	check("práce s nástrojem unavuje " .. tired, tired >= 24)
 	check("zůstane pařez", gathering:FindFirstChild("Gathering"):FindFirstChild("Stump") ~= nil)
 	local regrow = nil
 	for _, info in delayed do if info[1] < 5 then info[2](table.unpack(info, 3)) elseif info[1] == 1200 then regrow = info end end
@@ -2804,6 +2831,7 @@ do
 		p:SetAttribute("RageUntil", nil)
 		p:SetAttribute("WallUntil", nil)
 		w.clock += 100
+		Combat.Refresh(p, 1)
 		human.Health = 50
 		local near, far = foe(0, -6), foe(0, -200)
 		check("špatný směr ani klávesa kouzlo nespustí: " .. class.Id, not Service.Use(p, "x", "Q") and not Service.Use(p, V(0, 0, 0), "Q") and not Service.Use(p, V(0, 0, -1), "Z") and not Service.Use(p, V(0, 0, -1), nil))
@@ -2814,6 +2842,7 @@ do
 			local spell = Classes.Spell(class.Id, key)
 			w.clock += 200
 			human.Health = 50
+			Combat.Refresh(p, 1)
 			p:SetAttribute("RageUntil", nil) p:SetAttribute("WallUntil", nil)
 			local near, far = foe(0, -6), foe(0, -200)
 			local before = Combat.EnergyOf(p)
@@ -2842,19 +2871,39 @@ do
 		local Stamina = w.load("src/shared/Modules/Stamina.luau")
 		w.clock += 100
 		p:SetAttribute("WallUntil", nil)
+		Combat.Refresh(p, 1)
 		local full, most = Combat.EnergyOf(p)
 		check("energie je plná", full == most and Combat.Run(p, true) and p:GetAttribute("Running") == true)
 		w.clock += 4
 		local left = Combat.EnergyOf(p)
-		check("sprint ubírá energii", left < most - 20 and math.abs(Stamina.Now(p) - left) < 0.5)
+		check("sprint ubírá energii", left < most - 8 and math.abs(Stamina.Now(p) - left) < 0.5)
 		w.clock += 60
 		check("energie nejde pod nulu", Combat.EnergyOf(p) == 0 and not Combat.Spend(p, 5))
 		Combat.Run(p, false)
 		w.clock += 2
 		local before = Combat.EnergyOf(p)
-		check("po sprintu se vrací", before > 20 and p:GetAttribute("Running") == nil)
+		check("sama od sebe se za chůze nevrací", before == 0 and p:GetAttribute("Running") == nil)
+		check("vyčerpaný hráč má poloviční sílu", Combat.Tire(p, 2) == Stamina.Weak)
+		do
+			local _, body = p.Character:FindFirstChild("HumanoidRootPart"), p.Character:FindFirstChildOfClass("Humanoid")
+			local was = { body.Health, body.MaxHealth, body.MoveDirection }
+			body.MaxHealth, body.Health, body.MoveDirection = 100, 50, V(1, 0, 0)
+			w.clock += 20
+			check("za chůze se neodpočívá", not Combat.Breathe(p, 0.5) and body.Health == 50)
+			body.MoveDirection = V(0, 0, 0)
+			Combat.Breathe(p, 0.5)
+			w.clock += 3
+			check("vestoje velmi pomalu", Combat.Breathe(p, 0.5) and p:GetAttribute("Idle") == true and body.Health > 50 and body.Health < 51)
+			w.clock += 20
+			local now = Combat.EnergyOf(p)
+			check("i energie", now > 10 and now < 30 and math.abs(Stamina.Now(p) - now) < 0.5)
+			check("ve spacáku a u ohně aspoň desetkrát rychleji", w.load("src/shared/Modules/Camps.luau").Rest.Health >= Stamina.Idle.Health * 10)
+			body.Health, body.MaxHealth, body.MoveDirection = was[1], was[2], was[3]
+			Combat.Refresh(p, 0.5)
+		end
+		before = Combat.EnergyOf(p)
 		check("skok stojí energii", Combat.Jump(p) and math.abs(Combat.EnergyOf(p) - before + Stamina.Jump) < 0.01 and not Combat.Jump(p))
-		w.clock += 100
+		Combat.Refresh(p, 1)
 	end
 	local plain, strong = { Level = 20, Gears = {}, Worn = {} }, nil
 	for _, class in Classes.List do
@@ -3014,7 +3063,7 @@ do
 		check("zboží má číslo v seznamu: " .. item.Id, Ids[item.Id] ~= nil and (item.Price or item.Id == "RARITY_BOOST") and not item.Coins)
 		check("zboží má vzhled: " .. item.Id, (item.Tab ~= "Trail" or Looks.Trails[item.Id]) and (item.Tab ~= "Aura" or Looks.Auras[item.Id]) and (item.Tab ~= "Pet" or #PetLooks.Build(item.Pet, item.Skin):GetChildren() > 9))
 	end
-	for _, tab in Premium.Tabs do check("záložka se vejde: " .. tab.Id, #Premium.In(tab.Id) >= 2 and #Premium.In(tab.Id) <= 5) end
+	for _, tab in Premium.Tabs do check("záložka se vejde: " .. tab.Id, #Premium.In(tab.Id) >= 2 and #Premium.In(tab.Id) <= 6) end
 	for _, zone in Map.Zones do
 		local kinds, sizes = Premium.HunterOdds(zone.Mushrooms, 3)
 		for _, rows in { kinds, sizes } do
@@ -3919,7 +3968,7 @@ do
 	check("nesmysly od klienta server odmítne", not Camp.Build(owner, nil) and not Camp.Build(owner, { Id = "Campfire", X = 0 / 0, Z = 1 }) and not Camp.Build(owner, { Id = "Castle", X = x, Z = z }) and not Camp.Build(owner, { Id = "Campfire", X = "a", Z = z }))
 	check("oheň se postaví a zaplatí", Camp.Build(owner, info) and #Camp.Fires == 1 and mine.Inventory.Branch.Count == 16 and mine.Inventory.Pebble.Count == 2)
 	local built = Camp.Fires[1]
-	check("hoří půl hodiny a má kam si sednout", math.abs(built.Ends - w.clock - 1800) < 1 and #built.Seats == Camps.Seats)
+	check("hoří půl hodiny a sednout si bez lavičky nejde", math.abs(built.Ends - w.clock - 1800) < 1 and #built.Seats == 0 and built.Prompt.Enabled == false)
 	check("u ohně je teplo a bezpečno", w.load(S .. "GearService.luau").HasRelief(x + 5, here.Y, z, "Cold") and w.load(S .. "EnemyService.luau").IsSafe(x + 5, z) and not w.load(S .. "EnemyService.luau").IsSafe(x + 60, z + 60))
 	check("kotlík bez kotlíku nejde", not Camp.Build(owner, { Id = "Pot", X = x, Z = z }))
 	mine.Supplies = { Pot = 1, Mat = 1, StarPowder = 1 }
@@ -3947,6 +3996,16 @@ do
 	w.clock += 100
 	check("dřevo oheň prodlouží, ale ne přes půl hodiny", put(owner, "FireFuel", 0, -8) and built.Ends - w.clock == 1800 and mine.Inventory.Branch.Count == 11 and not put(owner, "FireFuel", 5, -6))
 	Camp.Step(w.clock)
+	local soon = friend:GetAttribute("WarmAt")
+	check("bonus až po chvíli u ohně", not (friend:GetAttribute("Effects") or ""):find("Fire") and soon and math.abs(soon - w.clock - Camps.WarmUp) < 1)
+	local sore = friend.Character:FindFirstChildOfClass("Humanoid")
+	sore.Health = 40
+	w.clock += 30
+	Camp.Step(w.clock)
+	check("vestoje u ohně se odpočívá, na lavičce rychleji", sore.Health == 42 and Camps.Rest.Health > Camps.Stand.Health and not (friend:GetAttribute("Effects") or ""):find("Fire"))
+	w.clock += 31
+	Camp.Step(w.clock)
+	check("odpočet zmizí", friend:GetAttribute("WarmAt") == nil)
 	check("bonus mají i ostatní", (friend:GetAttribute("Effects") or ""):find("FireStar") ~= nil and (friend:GetAttribute("Effects") or ""):find("FireHerbs") ~= nil)
 	check("poděkovat jde jen za cizí dárek", (friend:GetAttribute("FireFrom") or ""):find("FireStar," .. owner.UserId) ~= nil and owner:GetAttribute("FireFrom") == nil and not Camp.Thank(owner, "FireStar") and not Camp.Thank(friend, "Hack") and not Camp.Thank(friend, nil))
 	owner.IsDescendantOf = function() return true end
@@ -4009,10 +4068,13 @@ do
 		local status = roblox.Instance.new("Frame") status.Name, status.Parent = "Status", gui
 		local spells = roblox.Instance.new("Frame") spells.Name, spells.Parent = "Spells", status
 		local bar = Bar.Create(gui, function() return false end, function(on) hidden = on end, { Build = function(id) began = id end, Buy = function() began = "buy" end, Say = function(text) said = text end })
+		local warmAt = w.env.workspace:GetServerTimeNow() + 42
+		w.services.Players.LocalPlayer = { GetAttribute = function() return warmAt end }
 		bar.Update(has)
 		local core = { Position = V(0, 0, 0), GetAttribute = function(_, name) return name == "Boosts" and "FireCoal,99999999999" or nil end }
 		Panel.Peaceful = function() return core end
 		bar.Check()
+		check("odpočet k bonusům", gui.CampWarm.Visible and gui.CampWarm.Caption.Text:find("0:42") ~= nil)
 		check("u ohně kouzla zmizí a je vidět lišta", hidden == true and bar.Peace() and gui.Status.CampBar.Visible and said ~= nil)
 		activated[gui.Status.CampBar.Mat].Fire()
 		check("spacák se dá použít", began == "Mat")
@@ -4300,7 +4362,7 @@ do
 	local function far(id, flat)
 		local sum, most = 0, 0
 		for _ = 1, 300 do
-			local parts = Stones.Throw(V(0, 1, 0), V(0, 0, -1), flat, function() return -20 end, -4, random, nil, id)
+			local parts = Stones.Throw(V(0, 1, 0), V(0, 0, -1), flat, function() return -20 end, -4, math.random, nil, id)
 			local meters = Stones.Meters(V(0, 0, 0), Stones.At(parts[#parts], parts[#parts].Time))
 			sum, most = sum + meters, math.max(most, meters)
 		end

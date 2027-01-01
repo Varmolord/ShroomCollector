@@ -134,9 +134,15 @@ local function hurt(target, damage)
 	return dealt
 end
 
+local function hatOf(player)
+	local hat = player.Character and player.Character:FindFirstChild("ShroomGear")
+	return hat and hat:GetAttribute("Gear")
+end
+
 -- Včelařský klobouk od Nettie zeslabí žihadla.
-function EnemyService.Bite(data, owner)
-	local veil = data.Stings and owner and Gear.Best(owner.Owned, "Bees")
+function EnemyService.Bite(data, owner, hat)
+	-- hat = co má na hlavě právě teď (s passem AutoEquip se klobouk mění sám).
+	local veil = data.Stings and (hat or owner and owner.Outfit) == "Veil" and Gear.Get("Veil")
 	return data.BiteDamage / (veil and veil.Factor or 1)
 end
 
@@ -328,7 +334,7 @@ local function update(enemy, targets)
 	if enemy.Strike and now >= enemy.Strike.At then
 		local victim = enemy.Strike.Target
 		enemy.Strike = nil
-		if victim.Root.Parent and victim.Humanoid.Health > 0 and (victim.Root.Position - enemy.Position).Magnitude < data.BiteRange * 1.25 and hurt(victim, EnemyService.Bite(data, PlayerData.Get(victim.Player))) > 0 then
+		if victim.Root.Parent and victim.Humanoid.Health > 0 and (victim.Root.Position - enemy.Position).Magnitude < data.BiteRange * 1.25 and hurt(victim, EnemyService.Bite(data, PlayerData.Get(victim.Player), hatOf(victim.Player))) > 0 then
 			if data.Effect then
 				AuraService.Give(victim.Player, data.Effect)
 			end

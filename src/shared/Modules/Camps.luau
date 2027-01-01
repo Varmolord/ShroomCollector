@@ -14,14 +14,14 @@ Camps.Calm = 20 -- blíž k ohni se nepřátelé neodváží
 Camps.Warm = 16
 Camps.Peace = 20 -- v tomhle okruhu se nebojuje a nekouzlí a nikdo nikoho nezraní
 Camps.Most = 16 -- ohnišť na serveru
-Camps.Seats, Camps.SeatRing = 6, 5.4
+Camps.SeatRing = 5.4
 
 -- Needs = věci z batohu, Supply = zásoba. Keep = zásoba se nespotřebuje, jen je do konce ohně obsazená. Snap = patří přímo na oheň.
 Camps.List = {
-	{ Id = "Campfire", Name = "Campfire", Text = "Burns for 30 minutes. Anyone can sit down and rest", Needs = { { "Branch", 4 }, { "Pebble", 4 } }, Space = 4 },
+	{ Id = "Campfire", Name = "Campfire", Text = "Burns for 30 minutes. Stand by it and health and energy come back much faster", Needs = { { "Branch", 4 }, { "Pebble", 4 } }, Space = 4 },
 	{ Id = "Pot", Name = "Cooking pot", Text = "Hangs over your fire. Good for one meal", Supply = "Pot", Snap = true, Most = 1, Space = 0 },
-	{ Id = "Mat", Name = "Sleeping bag", Text = "Sleep anywhere and get everything back fast. But you can't get up right away, so watch your pockets!", Supply = "Mat", Keep = true, Anywhere = true, Space = 2.2 },
-	{ Id = "Bench", Name = "Log bench", Text = "Two more places by the fire", Needs = { { "OakLog", 1 } }, Most = 3, Space = 2.6 },
+	{ Id = "Mat", Name = "Sleeping bag", Text = "Sleep anywhere and get all health and energy back in a few seconds. But you can't get up right away, so watch your pockets!", Supply = "Mat", Keep = true, Anywhere = true, Space = 2.2 },
+	{ Id = "Bench", Name = "Log bench", Text = "Two can sit down by the fire. Rest is twice as fast here", Needs = { { "OakLog", 1 } }, Most = 3, Space = 2.6 },
 }
 local byId = {}
 for _, item in ipairs(Camps.List) do
@@ -75,6 +75,8 @@ function Camps.BoostOf(id, isHerb)
 end
 
 -- Odpočinek: podíl z plného zdraví a energie za sekundu.
+Camps.Stand, Camps.StandReach = { Health = 0.02, Energy = 0.04 }, 14 -- vestoje u ohně bez lavičky
+Camps.WarmUp = 60 -- jak dlouho musí hráč u ohně být, než dostane bonusy od přísad
 Camps.Rest = { Health = 0.04, Energy = 0.08, Calm = 6 } -- Calm = kolik sekund po boji se ještě neodpočívá
 -- Spánek: Seconds = za jak dlouho je hráč úplně odpočatý (u ohně to trvá 25 s), Least = dřív se nezvedne,
 -- Safe = první chvíli ho nikdo neokrade, StealAgain = potom má na tak dlouho klid, Hold = jak dlouho zloděj drží klávesu.

@@ -25,6 +25,7 @@ Premium.List = {
 	{ Id = "SecondPet", Tab = "Perks", Name = "Second pet", Price = 349, Icon = "IconPaw", Text = "Two pets can walk with you at the same time" },
 	{ Id = "Vip", Tab = "Perks", Name = "VIP", Price = 299, Icon = "IconStar", Text = "A golden name plate and a gift every day: 15 magic dust and 3 jars of snail slime" },
 	{ Id = "BigChest", Tab = "Perks", Name = "Big chest", Price = 199, Icon = "IconPack", Text = "Room for 60 more pieces of gear" },
+	{ Id = "AutoEquip", Tab = "Perks", Name = "Helping hands", Price = 249, Icon = "GearFurHat", Text = "The right hat for the weather and every better piece of gear go on by themselves" },
 
 	{ Id = "Roll1", Tab = "Rolls", Product = true, Rolls = 1, Name = "1 class roll", Price = 49, Icon = "MoonSword", Text = "One more roll for your class" },
 	{ Id = "Roll5", Tab = "Rolls", Product = true, Rolls = 5, Name = "5 class rolls", Price = 199, Icon = "MoonSword", Text = "Five more rolls for your class" },

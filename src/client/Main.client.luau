@@ -1,5 +1,4 @@
 -- Spouští UI a napojuje ho na zprávy ze serveru.
-local Stones = require(game:GetService("ReplicatedStorage"):WaitForChild("Modules"):WaitForChild("Stones"))
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -48,6 +47,7 @@ local Danger = require(Ui:WaitForChild("Danger"))
 local Fight = require(Ui:WaitForChild("Fight"))
 local DuelFx = require(Ui:WaitForChild("DuelFx"))
 local Effects = require(Ui:WaitForChild("Effects"))
+local Hand = require(Ui:WaitForChild("Hand"))
 local Guide = require(Ui:WaitForChild("Guide"))
 local Hud = require(Ui:WaitForChild("Hud"))
 local MarketPanel = require(Ui:WaitForChild("MarketPanel"))
@@ -86,15 +86,26 @@ local function action(name, argument)
 	if name == "slime" and duel.Near() then
 		return -- G u jiného hráče zve do party
 	end
-	if name == "rod" then
-		stones.Away()
-		fishing.Use()
-		return
-	elseif name == "useTool" and Stones.Kinds[argument] then
-		stones.Use(argument)
+	if name == "hand" or name == "take" then
+		-- Věc z rychlé lišty do ruky. Podruhé (hand) ji zase schová.
+		local id = argument
+		if name == "hand" then
+			id = Hand.Toggle(argument)
+		else
+			Hand.Set(id)
+		end
+		Sounds.Play("UiClick", 0.8)
+		task.spawn(function()
+			for _ = 1, 4 do
+				if Hand.Now ~= id or Remotes.Action:InvokeServer("hold", id) then
+					return
+				end
+				task.wait(0.25) -- moc rychle po jiné akci
+			end
+			Hand.Refuse()
+		end)
 		return
 	elseif name == "useTool" then
-		stones.Away()
 		tools.Use(argument)
 		return
 	end
@@ -306,7 +317,7 @@ duel = DuelFx.Create(gui, {
 	end,
 	-- Když je na F něco ke sbírání nebo hráč zrovna něco dělá, nabídky u lidí se neukazují.
 	Free = function()
-		return open == nil and gui.Enabled and not fishing.Busy() and not camp.Busy() and not stones.Busy() and ActionHint.Current == nil
+		return open == nil and gui.Enabled and not fishing.Busy() and not camp.Busy() and not stones.Busy() and not stones.Offering() and ActionHint.Current == nil
 	end,
 })
 Fight.Extra = duel.Rival
@@ -355,6 +366,7 @@ workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale
 rescale()
 
 local function onState(state)
+	Hand.Update(state)
 	Options.Load(state.Settings)
 	menu.Update(state)
 	if Places.Has("Forest") then
@@ -385,7 +397,8 @@ local function onState(state)
 	fight.Update(state)
 	fishing.Update(state)
 	tools.Update(state)
-	Mood.Owned = state.Owned
+	-- Brýle do mlhy pomáhají, jen když je má hráč na hlavě (nebo si je nasadí samy).
+	Mood.Owned = state.Outfit == "" and state.Passes.AutoEquip and state.Owned or { ["Gear" .. state.Outfit] = true }
 	updateBanner(state)
 	celebrate.Update(state)
 	Prompts.Update(state)
@@ -499,7 +512,7 @@ task.spawn(function()
 		hud.UpdateThanks(player:GetAttribute("FireFrom"), function(userId)
 			return Players:GetPlayerByUserId(userId)
 		end)
-		hud.UpdateRod(fishing.Ready())
+		hud.UpdateHand(Hand.Now)
 		hud.UpdateEnergy(fight.Energy())
 		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if humanoid then

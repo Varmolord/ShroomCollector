@@ -84,6 +84,13 @@ function Classes.Spell(id, key)
 	return class and type(key) == "string" and class.Spells[key] or nil
 end
 
+-- Energie se sama skoro nevrací, kouzla proto stojí polovinu toho, co je napsané výš.
+for _, class in ipairs(Classes.List) do
+	for _, spell in pairs(class.Spells) do
+		spell.Energy = math.ceil((spell.Energy or 0) / 2)
+	end
+end
+
 function Classes.Get(id)
 	return byId[id]
 end

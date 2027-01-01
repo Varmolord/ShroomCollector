@@ -1,0 +1,2 @@
+-- Skript se jménem Health nahrazuje ten od Robloxu, který by hráče sám rychle léčil.
+-- Zdraví se vrací jen velmi pomalu vestoje (CombatService.Breathe), pořádně u ohně, ve spacáku a jídlem.

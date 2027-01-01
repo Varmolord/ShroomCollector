@@ -16,6 +16,8 @@ local New = Theme.New
 
 -- Souhrn statů postavy. Vrací seznam { název, hodnota }.
 function HeroView.Totals(state)
+	-- Ukazuje se síla s tasenou zbraní, i když má hráč zrovna v ruce prut.
+	state = setmetatable({ Hand = "Weapon" }, { __index = state })
 	local kind = Weapons.Kinds[(Equipment.Fighting(state))]
 	local function percent(value)
 		return string.format("%.0f%%", value * 100)
