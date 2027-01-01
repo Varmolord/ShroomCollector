@@ -17,12 +17,12 @@ local MapView = {}
 
 local region = WorldMap.Zones[1] -- kraj, který mapa ukazuje
 local HALF = region.Half -- kolik studů od jeho středu
-local ROWS = 132 -- na kolik řádků se krajina rozdělí
+local ROWS, BLOCKS = 150, 8 -- na kolik řádků se krajina rozdělí a kolik úseků má řádek
 local MAX_ZOOM = 10
-local PEOPLE_ZOOM, VILLAGE_ZOOM = 1, 3.4 -- odkud jsou vidět postavy v krajích a odkud ty natěsnané ve vesnici
+local PEOPLE_ZOOM, VILLAGE_ZOOM = 1.6, 3.4 -- odkud jsou vidět postavy v krajích a odkud ty natěsnané ve vesnici
 local ZONES_UNTIL = 2.4 -- potom už cedulky krajů jen překážejí
 local VILLAGE = 170 -- jak daleko od studny se místo ještě počítá k vesnici
-local FINE_ZOOM, TILES, TILE_CELLS, KEEP_TILES = 3.6, 11, 24, 36 -- zblízka se krajina dokreslí jemněji po dlaždicích
+local FINE_ZOOM, TILES, TILE_CELLS, KEEP_TILES = 3, 11, 36, 20 -- zblízka se krajina dokreslí jemněji po dlaždicích
 local rgb = Color3.fromRGB
 local WATER, SHALLOW, PATH, ICE = rgb(56, 134, 164), rgb(92, 178, 192), rgb(214, 172, 118), rgb(190, 226, 242)
 local GROUND = {
@@ -76,33 +76,183 @@ local function colorAt(x, z)
 	return color
 end
 
--- Pro minimapu: stejné barvy, cesty se přimíchají rovnou. nil = hluboká voda.
-function MapView.ColorAt(x, z, roads)
-	local color = colorAt(x, z)
-	if color and roads and WorldMap.Path(x, z) < 9 and WorldMap.Height(x, z) > WorldMap.WaterLevel then
-		return PATH
+local WHITE = Color3.new(1, 1, 1)
+
+-- Barva podkladu i s jemnými fleky. Řeky a jejich břehy kreslí hladké čáry, podklad pod nimi zůstane zelený.
+local function tone(x, z)
+	local color = colorAt(x, z) or WATER
+	local distance, width = WorldMap.RiverDistance(x, z)
+	if (distance < width + 14 or distance < width + 40 and color == GROUND.Beach) and WorldMap.Height(x, z) > WorldMap.WaterLevel - 14 then
+		color = GROUND[WorldMap.ZoneAt(x, z).Id]
 	end
-	return color
+	local patch = math.noise(x / 46, z / 46, 3.7) + math.noise(x / 17, z / 17, 9.1) * 0.5
+	color = color:Lerp(patch > 0 and WHITE or Theme.Ink, math.min(0.16, math.abs(patch) * 0.2))
+	return color:Lerp(Theme.Ink, 0.16)
+end
+MapView.Tone = tone
+MapView.Water = WATER
+
+-- Jeden proužek podkladu: plynulý přechod přes POINTS vzorků krajiny. Vrací UIGradient.
+local POINTS = 20
+MapView.Points = POINTS
+function MapView.Strip(parent, left, top, width, height)
+	return Theme.New("UIGradient", { Name = "Colors", Parent = Theme.New("Frame", { Name = "Row", BackgroundColor3 = WHITE, BorderSizePixel = 0, Position = UDim2.fromScale(left, top), Size = UDim2.new(width, 1, height, 1), Parent = parent }) })
+end
+function MapView.Paint(gradient, pick)
+	local keys = {}
+	for point = 0, POINTS - 1 do
+		keys[point + 1] = ColorSequenceKeypoint.new(point / (POINTS - 1), pick(point))
+	end
+	gradient.Color = ColorSequence.new(keys)
 end
 
--- Krajina po řádcích, sousední políčka stejné hodnoty se spojí do jednoho pruhu.
-local function strips(parent, columns, rows, pick, layer)
+-- Čtverec krajiny od rohu x, z poskládaný z proužků.
+local function strips(parent, x, z, across, blocks, rows)
+	local step = across / blocks / (POINTS - 1)
 	for row = 0, rows - 1 do
-		local from, value = 0, nil
-		for column = 0, columns do
-			local here = column < columns and pick(column, row) or nil
-			if here ~= value then
-				if value then
-					Theme.New("Frame", {
-						Position = UDim2.fromScale(from / columns, row / rows),
-						Size = UDim2.new((column - from) / columns, 1, 1 / rows, 1),
-						BackgroundColor3 = value,
-						BorderSizePixel = 0,
-						ZIndex = layer,
-						Parent = parent,
-					})
+		for block = 0, blocks - 1 do
+			MapView.Paint(MapView.Strip(parent, block / blocks, row / rows, 1 / blocks, 1 / rows), function(point)
+				return tone(x + block * across / blocks + point * step, z + (row + 0.5) * across / rows)
+			end)
+		end
+	end
+end
+
+-- Cesty, řeky, stromy a střechy do vzdálenosti far od místa atX, atZ. Kreslí je stejně velká mapa i minimapa.
+-- piece(x, z, šířka, výška, barva, vrstva, natočení, zaoblení, průhlednost) položí jeden kousek, thick = kolikrát silnější mají být čáry.
+local GRID = 42 -- rozestup stromů
+function MapView.Lines(piece, atX, atZ, far, thick, route)
+	-- Čára se zaoblenými konci a okrajem jiné barvy.
+	local function line(a, b, width, color, edge, layer, rim)
+		local dx, dz = b.X - a.X, b.Z - a.Z
+		local length = math.sqrt(dx * dx + dz * dz)
+		local along = length > 0 and math.clamp(((atX - a.X) * dx + (atZ - a.Z) * dz) / (length * length), 0, 1) or 0
+		if length > WorldMap.Jump or (a.X + dx * along - atX) ^ 2 + (a.Z + dz * along - atZ) ^ 2 > (far + width) ^ 2 then
+			return
+		end
+		local x, z, angle = (a.X + b.X) / 2, (a.Z + b.Z) / 2, math.deg(math.atan2(dz, dx))
+		if edge then
+			piece(x, z, length + width + rim * 2, width + rim * 2, edge, layer, angle)
+		end
+		piece(x, z, length + width, width, color, layer + 1, angle)
+	end
+	local function near(x, z, more)
+		return (x - atX) ^ 2 + (z - atZ) ^ 2 < (far + more) ^ 2
+	end
+
+	local shore, water = GROUND.Beach:Lerp(Theme.Ink, 0.24), SHALLOW:Lerp(Theme.Ink, 0.16)
+	for _, points in ipairs(WorldMap.Rivers) do
+		for index = 1, #points - 1 do
+			local a, b = points[index], points[index + 1]
+			line(a, b, (a.Width + b.Width) * 0.72 + 5, WorldMap.IsFrozen(a.X, a.Z) and ICE or water, shore, 1, 3)
+		end
+	end
+	local path, verge = PATH:Lerp(Theme.Ink, 0.1), PATH:Lerp(Theme.Ink, 0.5)
+	for _, points in ipairs(WorldMap.Roads) do
+		for index = 1, #points - 1 do
+			line(points[index], points[index + 1], 9 * thick, path, verge, 3, 2 * thick)
+		end
+	end
+	for _, bridge in ipairs(WorldMap.Bridges) do
+		local a, b = bridge.From, bridge.To
+		if near(a.X, a.Z, 50) then
+			local dx, dz = b.X - a.X, b.Z - a.Z
+			for plank = 1, 7 do
+				piece(a.X + dx * plank / 8, a.Z + dz * plank / 8, 4, 14 * thick, rgb(132, 88, 54), 5, math.deg(math.atan2(dz, dx)), 0.2)
+			end
+		end
+	end
+	for index = 1, route and #route - 1 or 0 do
+		line(route[index], route[index + 1], 4.5 * thick, Theme.Gold, nil, 5)
+	end
+	if near(0, 0, 130) then
+		piece(0, 0, 100, 100, verge, 3)
+		piece(0, 0, 95, 95, path, 4)
+		-- Domy obchodníků a Finnovo molo jako natočené střechy.
+		for _, building in ipairs(WorldMap.Buildings) do
+			local roof, side = ROOFS[building.Model] or verge, building.Radius * 1.15
+			if building.Model == "Fountain" then
+				piece(building.X, building.Z, side + 4, side + 4, rgb(150, 146, 140), 6)
+				piece(building.X, building.Z, side, side, roof, 7)
+			else
+				piece(building.X + 2, building.Z + 3, side + 3, side + 3, Theme.Ink, 6, -building.Yaw, 0.12, 0.6)
+				piece(building.X, building.Z, side + 3, side + 3, roof:Lerp(Theme.Ink, 0.55), 7, -building.Yaw, 0.12)
+				piece(building.X, building.Z, side, side, roof, 8, -building.Yaw, 0.1)
+				piece(building.X, building.Z, side, side * 0.14, roof:Lerp(WHITE, 0.35), 9, -building.Yaw, 0)
+			end
+		end
+		piece(14, -103, 6, 24, rgb(150, 108, 70), 6, 0, 0)
+		piece(14, -110, 13, 6, rgb(150, 108, 70), 6, 0, 0)
+	end
+	if near(WorldMap.Crater.X, WorldMap.Crater.Z, 80) then
+		piece(WorldMap.Crater.X, WorldMap.Crater.Z, 120, 120, rgb(196, 84, 40), 4)
+		piece(WorldMap.Crater.X, WorldMap.Crater.Z, 100, 100, rgb(255, 138, 42), 5)
+	end
+end
+
+-- Stromy mají pevné místo v mřížce, takže jsou na obou mapách stejné a při chůzi neposkakují.
+-- inside(x, z) = patří strom do kresleného místa, coarse = kolikrát řidší a větší mají být (celý kraj najednou).
+function MapView.Woods(piece, left, top, right, bottom, inside, coarse)
+	local grid = GRID * (coarse or 1)
+	for row = math.floor(top / grid) - 1, math.ceil(bottom / grid) do
+		for column = math.floor(left / grid) - 1, math.ceil(right / grid) do
+			local dice = math.abs(math.sin(column * 127.1 + row * 311.7) * 43758.5) % 1
+			local second, third = dice * 57.3 % 1, dice * 911.7 % 1
+			local x, z = (column + second * 0.9) * grid, (row + third * 0.9) * grid
+			if inside(x, z) then
+				local id = WorldMap.ZoneAt(x, z).Id
+				local crown = (20 + third * 20) * (coarse or 1) ^ 0.7
+				local river, width = WorldMap.RiverDistance(x, z)
+				if dice < (id == "Forest" and 0.72 or 0.34) and x * x + z * z > 140 ^ 2 and WorldMap.Path(x, z) > 9 + crown * 0.55 and river > width + 6 + crown * 0.5 and WorldMap.Height(x, z) > WorldMap.WaterLevel + 4 then
+					local color = TREES[id]:Lerp(second > 0.5 and WHITE or Theme.Ink, 0.04 + second * 0.14)
+					piece(x + crown * 0.07, z + crown * 0.13, crown, crown, Theme.Ink, 6, 0, 0.5, 0.65)
+					piece(x, z, crown, crown, color, 7)
+					piece(x - crown * 0.14, z - crown * 0.16, crown * 0.5, crown * 0.5, color:Lerp(WHITE, 0.17), 8)
 				end
-				from, value = column, here
+			end
+		end
+	end
+end
+
+-- Šipka hráče, na obou mapách stejná: trojúhelník s vykrojením, poskládaný z proužků.
+function MapView.Arrow(parent, across, layer)
+	local arrow = Theme.New("Frame", { Name = "Arrow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(across, across), BackgroundTransparency = 1, ZIndex = layer, Parent = parent })
+	Theme.New("Frame", { Name = "Glow", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1.5, 1.5), BackgroundColor3 = WHITE, BackgroundTransparency = 0.82, BorderSizePixel = 0, Parent = arrow }, { Theme.New("UICorner", { CornerRadius = UDim.new(0.5, 0) }) })
+	for shade = 1, 2 do
+		local edge = shade == 1 and 2 or 0
+		for index = 0, 15 + edge do
+			local width = (index + 1) * 0.92 + edge * 1.6
+			local notch = math.max(0, (index - 10 - edge) * 2.2)
+			for _, side in ipairs(notch > 0 and { -1, 1 } or { 0 }) do
+				local part = notch > 0 and (width - notch) / 2 or width
+				if part > 0 then
+					Theme.New("Frame", { Name = "Bar", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5 + side * (notch + part) / 2 / 22, (index + 2 - edge) / 22), Size = UDim2.fromScale(part / 22, 1.6 / 22), BackgroundColor3 = shade == 1 and Theme.Ink or WHITE, BorderSizePixel = 0, ZIndex = shade + 1, Parent = arrow })
+				end
+			end
+		end
+	end
+	return arrow
+end
+
+-- Pokládá kousky do rámečku, který ukazuje čtverec krajiny od rohu left, top.
+local function painter(parent, left, top, across)
+	return function(x, z, width, height, color, layer, rotation, corner, transparency)
+		local u, v = (x - left) / across, (z - top) / across
+		local margin = width / across
+		if u > -margin and u < 1 + margin and v > -margin and v < 1 + margin then
+			local item = Theme.New("Frame", {
+				AnchorPoint = Vector2.new(0.5, 0.5),
+				Position = UDim2.fromScale(u, v),
+				Size = UDim2.fromScale(width / across, height / across),
+				BackgroundColor3 = color,
+				BackgroundTransparency = transparency or 0,
+				BorderSizePixel = 0,
+				Rotation = rotation or 0,
+				ZIndex = layer,
+				Parent = parent,
+			})
+			if corner ~= 0 then
+				Theme.New("UICorner", { CornerRadius = UDim.new(corner or 0.5, 0), Parent = item })
 			end
 		end
 	end
@@ -110,57 +260,16 @@ end
 
 local function createGround()
 	local ground = Theme.New("Frame", { Name = "Ground", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) })
-	local cell = HALF * 2 / ROWS
-	strips(ground, ROWS, ROWS, function(column, row)
-		return colorAt(region.CX - HALF + (column + 0.5) * cell, region.CZ - HALF + (row + 0.5) * cell)
-	end, 1)
-	for _, points in ipairs(WorldMap.Roads) do
-		for index = 1, WorldMap.ZoneAt(points[1].X, points[1].Z) == region and #points - 1 or 0 do
-			local a, b = points[index], points[index + 1]
-			local length = math.sqrt((a.X - b.X) ^ 2 + (a.Z - b.Z) ^ 2)
-			Theme.New("Frame", {
-				AnchorPoint = Vector2.new(0.5, 0.5),
-				Position = MapView.Place((a.X + b.X) / 2, (a.Z + b.Z) / 2),
-				Size = UDim2.new((length + 9) / (HALF * 2), 0, 11 / (HALF * 2), 2),
-				Rotation = math.deg(math.atan2(b.Z - a.Z, b.X - a.X)),
-				BackgroundColor3 = PATH,
-				BorderSizePixel = 0,
-				ZIndex = 4,
-				Parent = ground,
-			})
-		end
-	end
-	if region.Id == "Forest" then
-		dot(ground, 0, 0, 96, PATH, 4)
-		-- Domy obchodníků a Finnovo molo jako natočené střechy.
-		for _, building in ipairs(WorldMap.Buildings) do
-			local round = building.Model == "Fountain"
-			local roof = dot(ground, building.X, building.Z, building.Radius * (round and 1.3 or 1.15), ROOFS[building.Model] or PATH, 5)
-			if not round then
-				roof.UICorner.CornerRadius = UDim.new(0.18, 0)
-				roof.Rotation = -building.Yaw
-				Theme.New("Frame", { Name = "Ridge", BackgroundColor3 = (ROOFS[building.Model] or PATH):Lerp(Theme.Ink, 0.3), BorderSizePixel = 0, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 0.1), Parent = roof })
-			end
-		end
-		for _, plank in ipairs({ { 14, -103, 6, 24 }, { 14, -110, 13, 6 } }) do
-			local pier = dot(ground, plank[1], plank[2], 1, rgb(176, 130, 88), 5)
-			pier.UICorner:Destroy()
-			pier.Size = UDim2.fromScale(plank[3] / (HALF * 2), plank[4] / (HALF * 2))
-		end
-	elseif region.Id == "Volcano" then
-		dot(ground, WorldMap.Crater.X, WorldMap.Crater.Z, 120, rgb(255, 138, 42), 4)
-	end
-	-- Náhoda s pevným semínkem, aby mapa vypadala pokaždé stejně.
-	local seed = 7
-	local function random()
-		seed = (seed * 16807) % 2147483647
-		return seed / 2147483647
-	end
-	for _ = 1, 320 do
-		local x, z = region.CX + (random() * 2 - 1) * HALF, region.CZ + (random() * 2 - 1) * HALF
-		local id = region.Id
-		if (id == "Forest" or random() < 0.45) and WorldMap.Path(x, z) > 38 and x * x + z * z > 150 ^ 2 and WorldMap.Height(x, z) > WorldMap.WaterLevel + 4 then
-			dot(ground, x, z, 34 + random() * 30, TREES[id]:Lerp(rgb(255, 255, 255), random() * 0.16), 5)
+	strips(Theme.New("Frame", { Name = "Base", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 1, Parent = ground }), region.CX - HALF, region.CZ - HALF, HALF * 2, BLOCKS, ROWS)
+	-- Far se ukazuje zdálky (silnější cesty, méně stromů), Near zblízka, kdy stromy přidají dlaždice.
+	for _, info in ipairs({ { "Far", 2.1 }, { "Near", 1 } }) do
+		local layer = Theme.New("Frame", { Name = info[1], BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3, Visible = info[1] == "Far", Parent = ground })
+		local piece = painter(layer, region.CX - HALF, region.CZ - HALF, HALF * 2)
+		MapView.Lines(piece, region.CX, region.CZ, HALF * 1.45, info[2])
+		if info[1] == "Far" then
+			MapView.Woods(piece, region.CX - HALF, region.CZ - HALF, region.CX + HALF, region.CZ + HALF, function(x, z)
+				return math.abs(x - region.CX) < HALF - 20 and math.abs(z - region.CZ) < HALF - 20
+			end, 2.6)
 		end
 	end
 	return ground
@@ -230,11 +339,13 @@ function MapView.Create(properties)
 			end
 			tiles, tileCount = {}, 0
 		end
-		local tile = Theme.New("Frame", { Name = "Tile", BackgroundColor3 = WATER, BorderSizePixel = 0, Position = UDim2.fromScale(bestColumn / TILES, bestRow / TILES), Size = UDim2.new(1 / TILES, 1, 1 / TILES, 1) })
+		local tile = Theme.New("Frame", { Name = "Tile", ClipsDescendants = true, BackgroundColor3 = WATER, BorderSizePixel = 0, Position = UDim2.fromScale(bestColumn / TILES, bestRow / TILES), Size = UDim2.new(1 / TILES, 1, 1 / TILES, 1) })
 		local size = HALF * 2 / TILES
-		local cell = size / TILE_CELLS
-		strips(tile, TILE_CELLS, TILE_CELLS, function(column, row)
-			return colorAt(region.CX - HALF + bestColumn * size + (column + 0.5) * cell, region.CZ - HALF + bestRow * size + (row + 0.5) * cell)
+		local left, top = region.CX - HALF + bestColumn * size, region.CZ - HALF + bestRow * size
+		strips(tile, left, top, size, 2, TILE_CELLS)
+		-- Strom na hraně patří oběma dlaždicím, jinak by ho sousední překryla.
+		MapView.Woods(painter(Theme.New("Frame", { Name = "Woods", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 2, Parent = tile }), left, top, size), left - 25, top - 25, left + size + 25, top + size + 25, function(x, z)
+			return x > left - 25 and z > top - 25 and x < left + size + 25 and z < top + size + 25
 		end)
 		tile.Parent = fine
 		tiles[bestKey], tileCount = tile, tileCount + 1
@@ -246,14 +357,16 @@ function MapView.Create(properties)
 		local size = UDim2.fromScale(zoom, zoom)
 		local position = UDim2.fromScale(0.5 - shown.X * zoom, 0.5 - shown.Y * zoom)
 		land.Size, land.Position, pins.Size, pins.Position = size, position, size, position
+		land.Far.Visible, land.Near.Visible = zoom < FINE_ZOOM, zoom >= FINE_ZOOM
 		for id, pin in pairs(zonePins) do
 			pin.Visible = id ~= "Village" or zoom < ZONES_UNTIL
 		end
 		for id, person in pairs(people) do
 			local from = person.Near and VILLAGE_ZOOM or PEOPLE_ZOOM
 			person.Pin.Visible = zoom >= from or person.Chosen or person.Always
-			local size = person.Always and not person.Chosen and zoom < PEOPLE_ZOOM and 34 or 46
+			local size = person.Always and not person.Chosen and zoom < PEOPLE_ZOOM and 30 or zoom < VILLAGE_ZOOM and 36 or 46
 			person.Pin.Size = UDim2.fromOffset(size, size)
+			person.Pin.UICorner.CornerRadius = UDim.new(0.26, 0)
 			person.Name.Visible = zoom >= from * 1.35 or person.Chosen
 		end
 	end
@@ -398,11 +511,31 @@ function MapView.Create(properties)
 		end)
 	end
 
+	-- Tlačítka si sednou do rohu, ve kterém není žádný tunel.
+	local function seat()
+		local best, bestAway = nil, -1
+		for _, corner in ipairs({ { 1, 1 }, { 1, 0 }, { 0, 1 }, { 0, 0 } }) do
+			local away = math.huge
+			for _, portal in ipairs(WorldMap.Portals) do
+				if portal.From == region.Id then
+					local spot = MapView.Place(portal.X, portal.Z, 0.14, 0.13)
+					-- Lišta je široká, vodorovná vzdálenost se proto počítá od jejího středu.
+					local dx, dy = spot.X.Scale - (corner[1] == 1 and 0.83 or 0.17), spot.Y.Scale - (corner[2] == 1 and 0.93 or 0.07)
+					away = math.min(away, dx * dx * 0.3 + dy * dy)
+				end
+			end
+			if away > bestAway then
+				best, bestAway = corner, away
+			end
+		end
+		buttons.AnchorPoint = Vector2.new(best[1], best[2])
+		buttons.Position = UDim2.new(best[1], best[1] == 1 and -12 or 12, best[2], best[2] == 1 and -12 or 12)
+	end
+	seat()
+
 	---------------------------------------------------------------- hráč, trasa a Shelby
-	local you = Theme.New("Frame", { Name = "You", AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(20, 20), BackgroundColor3 = Theme.White, BorderSizePixel = 0, ZIndex = 9, Visible = false, Parent = pins }, {
-		Theme.Corner(10),
-		Theme.Stroke(Theme.Sets.Red.Main, 5, true),
-	})
+	local you = MapView.Arrow(pins, 30, 9)
+	you.Name, you.Visible = "You", false
 	local trail = Theme.New("Frame", { Name = "Trail", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), ZIndex = 3, Parent = pins })
 	local drawn = nil
 	local function update()
@@ -414,6 +547,8 @@ function MapView.Create(properties)
 		if there then
 			self.You = root.Position
 			you.Position = MapView.Place(root.Position.X, root.Position.Z)
+			local look = root.CFrame.LookVector
+			you.Rotation = math.deg(math.atan2(look.X, -look.Z))
 		end
 		local body = CollectionService:GetTagged("Trader")[1]
 		local shelby = people.Shelby
@@ -448,6 +583,7 @@ function MapView.Create(properties)
 			return
 		end
 		signature, drawn = now, nil
+		seat()
 		for _, pin in pairs(zonePins) do
 			pin:Destroy()
 		end

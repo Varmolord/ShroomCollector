@@ -166,6 +166,12 @@ local function throw(enemy, target)
 	end)
 end
 
+-- "You have killed a Grumpy Boar."
+function EnemyService.Killed(name)
+	local article = name:match("^The ") and "" or name:match("^[AEIOU]") and "an " or "a "
+	return "You have killed " .. article .. name .. "."
+end
+
 local function defeat(enemy)
 	enemy.Dead = true
 	enemy.Forget()
@@ -174,7 +180,7 @@ local function defeat(enemy)
 		if PlayerData.Get(player) then
 			Economy.AddXP(player, data.XP)
 			Economy.Emit(player, "Enemy", enemy.Kind, 1)
-			Economy.Popup(player, data.Name .. " ran away! +" .. data.XP .. " XP", "good")
+			Economy.Popup(player, EnemyService.Killed(data.Name) .. " +" .. data.XP .. " XP", "good")
 			if data.Supply and math.random() < data.Supply[2] and Economy.AddSupply(player, data.Supply[1], 1) > 0 then
 				Economy.Popup(player, "+1 " .. Supplies.List[data.Supply[1]].Name:lower(), "good")
 			end

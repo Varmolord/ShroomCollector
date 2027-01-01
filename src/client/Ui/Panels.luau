@@ -269,6 +269,8 @@ local function landmarkDetail(panel, info, action, view)
 	end)
 end
 
+local TILE, TILES_ACROSS = 52, 6 -- dlaždice postav a hub vedle mapy
+
 function render.Map(body, _, state, action, view)
 	view.Map = view.Map or "Village"
 	local seen = state.Seen or {}
@@ -320,21 +322,25 @@ function render.Map(body, _, state, action, view)
 	local rows = New("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 46), Size = UDim2.new(1, 0, 0, 30), Parent = panel })
 	line(rows, 1, place.ValueMultiplier > 1 and "Coin" or "IconStar", place.ValueMultiplier > 1 and "Level " .. place.Level .. ", mushrooms worth " .. place.ValueMultiplier .. "x" or "Sell, upgrade and rest")
 
+	-- Pod nadpisem se posouvá jen obsah, tlačítko Travel zůstává dole a nic nepřeteče z okna.
+	local scroll = New("ScrollingFrame", { Name = "Scroll", BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(0, 84), Size = UDim2.new(1, 10, 1, -164), ScrollBarThickness = 5, ScrollBarImageColor3 = Theme.Brass, ScrollingDirection = Enum.ScrollingDirection.Y, CanvasSize = UDim2.new(), Parent = panel })
 	-- Koho tu hráč už zná. Klepnutím se mapa přiblíží k postavě.
-	Theme.Label({ Text = "Who you met here", TextSize = 18, TextColor3 = Theme.Muted, Position = UDim2.fromOffset(0, 88), Size = UDim2.new(1, 0, 0, 24), Parent = panel })
-	local friends = New("Frame", { Name = "People", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 116), Size = UDim2.new(1, 0, 0, 58), Parent = panel }, { Theme.List("Horizontal", 7) })
+	Theme.Label({ Text = "Who you met here", TextSize = 18, TextColor3 = Theme.Muted, Position = UDim2.fromOffset(2, 0), Size = UDim2.new(1, -12, 0, 24), Parent = scroll })
+	local friends = New("Frame", { Name = "People", BackgroundTransparency = 1, Position = UDim2.fromOffset(2, 28), Parent = scroll }, {
+		New("UIGridLayout", { CellSize = UDim2.fromOffset(TILE, TILE), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	})
 	local home, met, hidden = place.Id == "Village" and "Forest" or place.Id, 0, 0
 	for index, info in ipairs(Landmarks.Order) do
 		if info.Zone == home then
 			if seen[info.Id] then
 				met += 1
-				local tile, face = Theme.Button({ Name = info.Id, LayoutOrder = index, Size = UDim2.fromOffset(52, 54), Parent = friends }, Theme.Sets[info.Set] or Theme.Sets.Teal, { Radius = 15, Lip = 5 }, function()
+				local tile, face = Theme.Button({ Name = info.Id, LayoutOrder = index, Size = UDim2.fromOffset(TILE, TILE), Parent = friends }, Theme.Sets[info.Set] or Theme.Sets.Teal, { Radius = 15, Lip = 0 }, function()
 					if (info.Zone or "Forest") == map.Zone().Id then
 						map.Focus(info.X, info.Z, info.Zone == "Forest" and 6 or 3)
 					end
 					pick(info.Id)
 				end)
-				Icons.SpinOnHover(tile, Icons.Model(info.Icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(46, 46), Parent = face }))
+				Icons.SpinOnHover(tile, Icons.Model(info.Icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(44, 44), Parent = face }))
 			else
 				hidden += 1
 			end
@@ -345,10 +351,18 @@ function render.Map(body, _, state, action, view)
 		Theme.Label({ Text = "?" .. (hidden > 1 and " " .. hidden or ""), TextSize = 21, TextColor3 = Theme.Muted, Center = true, Size = UDim2.fromScale(1, 1), Parent = more })
 	end
 
-	Theme.Label({ Text = "Grows here", TextSize = 18, TextColor3 = Theme.Muted, Position = UDim2.fromOffset(0, 186), Size = UDim2.new(1, 0, 0, 24), Parent = panel })
-	local growing = New("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 214), Size = UDim2.new(1, 0, 0, 150), Parent = panel }, {
-		New("UIGridLayout", { CellSize = UDim2.fromOffset(52, 52), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
+	local function tall(count)
+		local lines = math.ceil(count / TILES_ACROSS)
+		return lines * TILE + math.max(0, lines - 1) * 8
+	end
+	local top = tall(met + (hidden > 0 and 1 or 0))
+	friends.Size = UDim2.fromOffset(TILES_ACROSS * (TILE + 8), top)
+	top += 42
+	Theme.Label({ Text = "Grows here", TextSize = 18, TextColor3 = Theme.Muted, Position = UDim2.fromOffset(2, top), Size = UDim2.new(1, -12, 0, 24), Parent = scroll })
+	local growing = New("Frame", { Name = "Growing", BackgroundTransparency = 1, Position = UDim2.fromOffset(2, top + 28), Size = UDim2.fromOffset(TILES_ACROSS * (TILE + 8), tall(#place.Mushrooms)), Parent = scroll }, {
+		New("UIGridLayout", { CellSize = UDim2.fromOffset(TILE, TILE), CellPadding = UDim2.fromOffset(8, 8), SortOrder = Enum.SortOrder.LayoutOrder }),
 	})
+	scroll.CanvasSize = UDim2.fromOffset(0, top + 28 + tall(#place.Mushrooms) + 6)
 	for index, entry in ipairs(place.Mushrooms) do
 		local slot = New("Frame", { LayoutOrder = index, BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Parent = growing }, { Theme.Corner(15) })
 		Icons.Mushroom(entry.id, { Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(46, 46), Parent = slot }, not state.Dex[entry.id])

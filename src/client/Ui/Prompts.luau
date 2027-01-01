@@ -16,6 +16,19 @@ local New = Theme.New
 local GAMEPAD = { ButtonX = "X", ButtonY = "Y", ButtonA = "A", ButtonB = "B" }
 
 local state = nil
+local shown = {} -- nabídky, které jsou právě vidět
+Prompts.Key = Enum.KeyCode.F
+
+-- Visí teď někde nabídka na stejné klávese? Pak F patří jí a ne sbírání nebo rybaření.
+function Prompts.Busy()
+	for prompt in pairs(shown) do
+		if prompt.Parent and prompt.Enabled then
+			return true
+		end
+		shown[prompt] = nil
+	end
+	return false
+end
 
 -- Co by hráč u tohohle stánku právě teď prodal.
 local function saleAt(prompt)
@@ -75,6 +88,9 @@ function Prompts.Start()
 	local function restyle(item)
 		if item:IsA("ProximityPrompt") then
 			item.Style = Enum.ProximityPromptStyle.Custom
+			if item.KeyboardKeyCode == Enum.KeyCode.E then
+				item.KeyboardKeyCode = Prompts.Key -- E patří kouzlům
+			end
 		end
 	end
 	workspace.DescendantAdded:Connect(restyle)
@@ -85,6 +101,9 @@ function Prompts.Start()
 	ProximityPromptService.PromptShown:Connect(function(prompt, inputType)
 		if prompt.Style ~= Enum.ProximityPromptStyle.Custom then
 			return
+		end
+		if prompt.KeyboardKeyCode == Prompts.Key then
+			shown[prompt] = true
 		end
 		local gui, pill, fill = Prompts.Draw(prompt, inputType)
 		gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
@@ -110,6 +129,7 @@ function Prompts.Start()
 			end),
 		}
 		prompt.PromptHidden:Wait()
+		shown[prompt] = nil
 		for _, connection in ipairs(connections) do
 			connection:Disconnect()
 		end

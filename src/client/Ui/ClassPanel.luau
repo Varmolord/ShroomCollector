@@ -45,14 +45,21 @@ function ClassPanel.Create(gui, ask, onToggle, onMore)
 		local set = Theme.Rarity[class.Rarity]
 		place.BackgroundColor3, place.BorderSizePixel, place.Parent = Theme.PanelDark, 0, body
 		local frame = New("Frame", place, { Theme.Corner(24) })
-		local picture = Theme.Block({ Name = "Picture", Position = UDim2.fromOffset(16, 16), Size = UDim2.new(1, -32, 0, 118), Parent = frame }, set, 20, 7)
-		Icons.SpinAlways(Icons.Model(class.Icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(110, 110), Parent = picture }))
-		Theme.Label({ Name = "ClassName", Text = class.Name, TextSize = 26, Outline = 2.5, Center = true, Position = UDim2.fromOffset(0, 140), Size = UDim2.new(1, 0, 0, 30), Parent = frame })
-		Theme.Label({ Name = "Rarity", Text = class.Rarity .. (note and ", " .. note or ""), TextSize = 16, TextColor3 = set.Light, Center = true, Position = UDim2.fromOffset(0, 170), Size = UDim2.new(1, 0, 0, 20), Parent = frame })
-		Theme.Text({ Name = "Perks", Text = class.Perks .. ".", TextSize = 16, TextColor3 = Theme.White, Center = true, Position = UDim2.fromOffset(16, 196), Size = UDim2.new(1, -32, 0, 42), Parent = frame })
-		local box = New("Frame", { Name = "Ability", Position = UDim2.fromOffset(14, 246), Size = UDim2.new(1, -28, 0, 92), BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Parent = frame }, { Theme.Corner(16) })
-		Theme.Label({ Text = "[Z] " .. class.Ability.Name, TextSize = 18, TextColor3 = Theme.Gold, Position = UDim2.fromOffset(14, 8), Size = UDim2.new(1, -28, 0, 22), Parent = box })
-		Theme.Text({ Text = class.Ability.Text .. ". Every " .. class.Ability.Wait .. " s.", TextSize = 15, TextColor3 = Theme.White, Position = UDim2.fromOffset(14, 32), Size = UDim2.new(1, -28, 0, 54), Parent = box })
+		local picture = Theme.Block({ Name = "Picture", Position = UDim2.fromOffset(16, 16), Size = UDim2.new(1, -32, 0, 88), Parent = frame }, set, 20, 0)
+		Icons.SpinAlways(Icons.Model(class.Icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(84, 84), Parent = picture }))
+		Theme.Label({ Name = "ClassName", Text = class.Name, TextSize = 23, Outline = 1.5, Center = true, Position = UDim2.fromOffset(0, 104), Size = UDim2.new(1, 0, 0, 30), Parent = frame })
+		Theme.Label({ Name = "Rarity", Text = class.Rarity .. (note and ", " .. note or ""), TextSize = 16, TextColor3 = set.Light, Center = true, Position = UDim2.fromOffset(0, 132), Size = UDim2.new(1, 0, 0, 20), Parent = frame })
+		Theme.Text({ Name = "Perks", Text = class.Perks .. ".", TextSize = 14, TextColor3 = Theme.White, Center = true, Position = UDim2.fromOffset(14, 153), Size = UDim2.new(1, -28, 0, 42), Parent = frame })
+		-- Tři kouzla pod sebou: klávesa, jméno a co umí.
+		for index, key in ipairs(Classes.Keys) do
+			local spell = class.Spells[key]
+			local box = New("Frame", { Name = "Spell" .. key, Position = UDim2.fromOffset(14, 200 + (index - 1) * 56), Size = UDim2.new(1, -28, 0, 52), BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Parent = frame }, { Theme.Corner(9) })
+			local cap = New("Frame", { Name = "Cap", Position = UDim2.fromOffset(8, 12), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = index == 3 and Theme.Gold or Theme.White, BorderSizePixel = 0, Parent = box }, { Theme.Corner(7) })
+			Theme.Label({ Text = key, TextSize = 18, TextColor3 = Theme.Ink, Center = true, Size = UDim2.fromScale(1, 1), Parent = cap })
+			Theme.Label({ Name = "Title", Text = spell.Name, TextSize = 15, TextColor3 = Theme.Coin, Position = UDim2.fromOffset(44, 2), Size = UDim2.new(1, -92, 0, 18), Parent = box })
+			Theme.Label({ Name = "Wait", Text = spell.Wait .. " s", TextSize = 14, TextColor3 = Theme.Muted, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 2), Size = UDim2.fromOffset(44, 18), Parent = box })
+			Theme.Text({ Name = "About", Text = spell.Text .. ".", TextSize = 13, TextColor3 = Theme.White, Position = UDim2.fromOffset(44, 19), Size = UDim2.new(1, -52, 0, 31), Parent = box })
+		end
 		return frame
 	end
 
@@ -132,34 +139,34 @@ function ClassPanel.Create(gui, ask, onToggle, onMore)
 		Theme.Label({ Name = "Question", Text = "Do you want to change?", TextSize = 24, Center = true, Position = UDim2.fromOffset(0, -6), Size = UDim2.new(1, -300, 0, 28), Parent = body })
 		for index, info in ipairs({ { state.Class, "you are this now", "Keep", Theme.Sets.Grey, false }, { state.Offer, "just rolled", "Take", Theme.Sets.Green, true } }) do
 			local x = (index - 1) * 334
-			card(info[1], { Name = info[3] .. "Card", Position = UDim2.fromOffset(x, 28), Size = UDim2.fromOffset(322, 350) }, info[2])
-			Theme.Button({ Name = info[3], Position = UDim2.fromOffset(x, 388), Size = UDim2.fromOffset(322, 56), Parent = body }, info[4], { Text = info[3] .. " " .. Classes.Get(info[1]).Name, TextSize = 21, Radius = 18, Lip = 6 }, function()
+			card(info[1], { Name = info[3] .. "Card", Position = UDim2.fromOffset(x, 24), Size = UDim2.fromOffset(322, 372) }, info[2])
+			Theme.Button({ Name = info[3], Position = UDim2.fromOffset(x, 402), Size = UDim2.fromOffset(322, 46), Parent = body }, info[4], { Text = info[3] .. " " .. Classes.Get(info[1]).Name, TextSize = 21, Radius = 18, Lip = 6 }, function()
 				result = nil
 				task.spawn(ask, "chooseClass", info[5])
 			end)
 		end
 		if (state.Passes or {}).SecondClass then
-			Theme.Button({ Name = "Second", Position = UDim2.fromOffset(148, 450), Size = UDim2.fromOffset(360, 34), Parent = body }, Theme.Sets.Blue, { Text = "Take it as your second class", TextSize = 17, Radius = 13, Lip = 4 }, function()
+			Theme.Button({ Name = "Second", Position = UDim2.fromOffset(148, 453), Size = UDim2.fromOffset(360, 34), Parent = body }, Theme.Sets.Blue, { Text = "Take it as your second class", TextSize = 17, Radius = 13, Lip = 4 }, function()
 				result = nil
 				task.spawn(ask, "chooseClass", "second")
 			end)
 			return
 		end
-		Theme.Label({ Text = "If you keep your class, it gains one point of mastery", TextSize = 15, TextColor3 = Theme.Muted, Center = true, Position = UDim2.fromOffset(0, 450), Size = UDim2.new(1, -300, 0, 20), Parent = body })
+		Theme.Label({ Text = "If you keep your class, it gains one point of mastery", TextSize = 15, TextColor3 = Theme.Muted, Center = true, Position = UDim2.fromOffset(0, 454), Size = UDim2.new(1, -300, 0, 20), Parent = body })
 	end
 
 	local function drawIdle()
 		if state.Class == "" then
 			Theme.Label({ Text = "Roll your class", TextSize = 34, Outline = 3, Center = true, Position = UDim2.fromOffset(0, 90), Size = UDim2.new(1, -300, 0, 42), Parent = body })
-			Theme.Text({ Text = "Your class gives you a special ability and makes one kind of weapon stronger. You can still use every weapon. The first " .. Classes.FreeRolls .. " rolls are free.", TextSize = 19, Center = true, Position = UDim2.fromOffset(80, 146), Size = UDim2.new(1, -460, 0, 100), Parent = body })
+			Theme.Text({ Text = "Your class gives you three spells and makes one kind of weapon stronger. You can still use every weapon. The first " .. Classes.FreeRolls .. " rolls are free.", TextSize = 19, Center = true, Position = UDim2.fromOffset(80, 146), Size = UDim2.new(1, -460, 0, 100), Parent = body })
 			rollButton(UDim2.new(0, 328, 1, -20))
 			return
 		end
 		local mastery = Classes.Mastery(state)
 		card(state.Class, { Name = "Mine", Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(340, 456) }, "mastery " .. mastery .. " / " .. Classes.MostMastery)
-		local _, fill = Theme.Bar({ Name = "Mastery", Position = UDim2.fromOffset(28, 366), Size = UDim2.fromOffset(284, 22), Parent = body }, Theme.Gold, Theme.Sets.Gold.Light, 1)
+		local _, fill = Theme.Bar({ Name = "Mastery", Position = UDim2.fromOffset(28, 384), Size = UDim2.fromOffset(284, 18), Parent = body }, Theme.Gold, Theme.Sets.Gold.Light, 1)
 		Theme.Fill(fill, mastery / Classes.MostMastery)
-		Theme.Label({ Text = string.format("+%.1f%% damage from mastery", mastery * Classes.MasteryStep * 100), TextSize = 16, TextColor3 = Theme.Teal, Center = true, Position = UDim2.fromOffset(0, 394), Size = UDim2.fromOffset(340, 22), Parent = body })
+		Theme.Label({ Text = string.format("+%.1f%% damage from mastery", mastery * Classes.MasteryStep * 100), TextSize = 16, TextColor3 = Theme.Teal, Center = true, Position = UDim2.fromOffset(0, 408), Size = UDim2.fromOffset(340, 22), Parent = body })
 		local text = result and result.Mastery and "You rolled " .. Classes.Get(result.Id).Name .. " again. Mastery " .. result.Mastery .. "!" or result and result.Dust and "Mastery is full. You got " .. result.Dust .. " magic dust!" or "Not happy with your class? Roll again. You can always keep the one you have."
 		Theme.Text({ Name = "Note", Text = text, TextSize = 19, Center = true, Position = UDim2.fromOffset(362, 130), Size = UDim2.fromOffset(280, 130), Parent = body })
 		if (state.SecondClass or "") ~= "" and (state.Passes or {}).SecondClass then

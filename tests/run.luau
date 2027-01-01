@@ -206,7 +206,7 @@ local function newWorld()
 	services.ReplicatedStorage = node("src/shared", { Icons = iconFolder(), Modules = node("src/shared/Modules"), Remotes = remotes })
 
 	local env = {}
-	for _, name in { "Instance", "Vector2", "Vector3", "CFrame", "Color3", "UDim", "UDim2", "Enum", "TweenInfo", "BrickColor", "ColorSequence", "NumberSequence", "NumberSequenceKeypoint", "NumberRange", "Font" } do
+	for _, name in { "Instance", "Vector2", "Vector3", "CFrame", "Color3", "UDim", "UDim2", "Enum", "TweenInfo", "BrickColor", "ColorSequence", "ColorSequenceKeypoint", "NumberSequence", "NumberSequenceKeypoint", "NumberRange", "Font" } do
 		env[name] = roblox[name]
 	end
 	env.TweenInfo = { new = function(seconds) return { Time = seconds or 1 } end }
@@ -672,8 +672,10 @@ do
 	check("úkol jde zase ukázat", gui.Quest.Visible and not gui.QuestTab.Visible)
 	hud.UpdateHealth(100, 100)
 	hud.UpdateHealth(42, 100)
-	check("životy a místo v batohu jsou vidět", gui.Vitals.Health.Text == "42" and gui.Hud.Purse.Pack.Text == "Bag 20 / 20")
-	check("oblouky jen když je potřeba", Hud.NeedsVitals(42, 100, 100, 100, 60) and Hud.NeedsVitals(100, 100, 50, 100, 60) and Hud.NeedsVitals(100, 100, 100, 100, 1) and not Hud.NeedsVitals(100, 100, 100, 100, 60))
+	check("životy a místo v batohu jsou vidět", gui.Vitals.Left.Health.Text == "42" and gui.Hud.Purse.Pack.Text == "Bag 20 / 20")
+	check("oblouk jen když není plný", Hud.Missing(42, 100) and not Hud.Missing(100, 100))
+	hud.UpdateHealth(42, 100) hud.UpdateEnergy(100, 100)
+	check("každý oblouk se ukazuje zvlášť", gui.Vitals.Left:IsA("CanvasGroup") and gui.Vitals.Right.Energy.Text == "100")
 	hud.UpdateTarget({ Name = "Grumpy Squirrel", Level = 7, Model = "Squirrel", HP = 12, MaxHP = 90 })
 	check("nepřítel nahoře", gui.Target.Visible and gui.Target.Board.Title.Text == "Grumpy Squirrel")
 	hud.TickTarget(roblox.Vector3.zero)
@@ -733,7 +735,7 @@ do
 	for _ = 1, 80 do Beat.Fire(0.05) end
 	check("oddálení skončí na celé mapě", math.abs(land.Size.X.Scale - 1) < 0.01 and math.abs(land.Position.X.Scale) < 0.01)
 	activated[pins.Village].Fire()
-	activated[window("Map").Body.Detail.People.Nettie].Fire()
+	activated[window("Map").Body.Detail.Scroll.People.Nettie].Fire()
 	for _ = 1, 60 do Beat.Fire(0.05) end
 	check("klepnutí na známou postavu k ní přiblíží", window("Map").Body.Detail.Title.Text == "Nettie" and land.Size.X.Scale > 5)
 	activated[window("Map"):FindFirstChild("Travel", true)].Fire()
@@ -2770,21 +2772,55 @@ do
 		w.clock += 100
 		human.Health = 50
 		local near, far = foe(0, -6), foe(0, -200)
-		check("špatný směr schopnost nespustí: " .. class.Id, not Service.Use(p, "x") and not Service.Use(p, V(0, 0, 0)))
-		local before = Combat.EnergyOf(p)
-		check("schopnost funguje: " .. class.Id, Service.Use(p, V(0, 0, -1)) and Combat.EnergyOf(p) <= before - class.Ability.Energy + 0.01 and p:GetAttribute("AbilityReady") > w.clock)
-		check("schopnost má odpočet: " .. class.Id, not Service.Use(p, V(0, 0, -1)) and far.Count == 0)
-		if class.Id == "Guard" then
-			check("štítová zeď chrání", Combat.Hurt(p, human, 30) <= 12)
-		elseif class.Id == "Beastfriend" then
-			check("zuřivost trvá", p:GetAttribute("RageUntil") > w.clock)
-		else
-			check("schopnost zraní nepřítele: " .. class.Id, near.Count >= 1 and near.Taken > 0)
+		check("špatný směr ani klávesa kouzlo nespustí: " .. class.Id, not Service.Use(p, "x", "Q") and not Service.Use(p, V(0, 0, 0), "Q") and not Service.Use(p, V(0, 0, -1), "Z") and not Service.Use(p, V(0, 0, -1), nil))
+		near.Off() far.Off()
+		local last = 0
+		math.randomseed(5)
+		for _, key in Classes.Keys do
+			local spell = Classes.Spell(class.Id, key)
+			w.clock += 200
+			human.Health = 50
+			p:SetAttribute("RageUntil", nil) p:SetAttribute("WallUntil", nil)
+			local near, far = foe(0, -6), foe(0, -200)
+			local before = Combat.EnergyOf(p)
+			check("kouzlo funguje: " .. spell.Name, Service.Use(p, V(0, 0, -1), key) and Combat.EnergyOf(p) <= before - spell.Energy + 0.01 and p:GetAttribute("Spell" .. key) > w.clock)
+			check("kouzlo má odpočet: " .. spell.Name, not Service.Use(p, V(0, 0, -1), key) and far.Count == 0)
+			if spell.Kind == "Wall" then
+				check("štítová zeď chrání", Combat.Hurt(p, human, 30) <= 30 * (1 - spell.Guard) + 1)
+			elseif spell.Kind == "Rage" then
+				check("zuřivost trvá", p:GetAttribute("RageUntil") > w.clock and p:GetAttribute("RagePower") > 1)
+			end
+			if spell.Power and spell.Kind ~= "Rage" then
+				check("kouzlo zraní nepřítele: " .. spell.Name, near.Count >= 1 and near.Taken > 0)
+				if not spell.Ahead then
+					check("ultimátní je nejsilnější: " .. spell.Name, key ~= "R" or near.Taken > last)
+				end
+				last = math.max(last, near.Taken)
+			end
+			check("omráčení", not spell.Stun or near.Effects.Stun == spell.Stun)
+			check("léčení", not spell.Heal or human.Health > 50)
+			check("čím silnější, tím delší čekání", spell.Wait >= 4 and (key ~= "R" or spell.Wait >= 45) and (key ~= "Q" or spell.Wait <= 6))
+			near.Off() far.Off()
 		end
-		check("omráčení", not class.Ability.Stun or near.Effects.Stun == class.Ability.Stun)
-		check("mrak léčí", class.Id ~= "Sporemage" or human.Health > 50)
-		near.Off()
-		far.Off()
+	end
+	-- Sprint energii ubírá, chůze vrací, skok kousek stojí.
+	do
+		local Stamina = w.load("src/shared/Modules/Stamina.luau")
+		w.clock += 100
+		p:SetAttribute("WallUntil", nil)
+		local full, most = Combat.EnergyOf(p)
+		check("energie je plná", full == most and Combat.Run(p, true) and p:GetAttribute("Running") == true)
+		w.clock += 4
+		local left = Combat.EnergyOf(p)
+		check("sprint ubírá energii", left < most - 20 and math.abs(Stamina.Now(p) - left) < 0.5)
+		w.clock += 60
+		check("energie nejde pod nulu", Combat.EnergyOf(p) == 0 and not Combat.Spend(p, 5))
+		Combat.Run(p, false)
+		w.clock += 2
+		local before = Combat.EnergyOf(p)
+		check("po sprintu se vrací", before > 20 and p:GetAttribute("Running") == nil)
+		check("skok stojí energii", Combat.Jump(p) and math.abs(Combat.EnergyOf(p) - before + Stamina.Jump) < 0.01 and not Combat.Jump(p))
+		w.clock += 100
 	end
 	local plain, strong = { Level = 20, Gears = {}, Worn = {} }, nil
 	for _, class in Classes.List do
@@ -3024,7 +3060,7 @@ do
 	p.Character = { FindFirstChild = function() return root end }
 	check("přepnout jde jen ve vesnici", data.SecondClass == "Scout" and not Shop.SwapClass(p))
 	root.Position = V(5, 5, 0)
-	check("ve vesnici se prohodí", Shop.SwapClass(p) and data.Class == "Scout" and data.SecondClass == "Guard" and p:GetAttribute("AbilityReady") > w.clock)
+	check("ve vesnici se prohodí", Shop.SwapClass(p) and data.Class == "Scout" and data.SecondClass == "Guard" and p:GetAttribute("SpellR") > w.clock and p:GetAttribute("SpellQ") > w.clock)
 	local snapshot = E.Snapshot(p)
 	check("klient ví, co hráč má", snapshot.Passes.Vip and snapshot.Passes.TrailEmber and snapshot.SecondClass == "Guard" and snapshot.Looks.Trail == "")
 

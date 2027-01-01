@@ -40,14 +40,13 @@ local BUTTON = 46
 -- Oblouky života a energie kolem postavy.
 local ARC = { Radius = 126, Spread = math.rad(43), Dots = 30, Thick = 11 }
 local FOE_SECONDS, FOE_DISTANCE = 7, 90 -- jak dlouho a jak daleko se ukazuje nepřítel nahoře
-local REST = 2.5 -- kolik sekund po boji ještě zůstanou vidět
 -- Kolik mincí na obrazovce vyletí z jedné mince, měšce a pytle, a jakou část výdělku nesou.
 local BURST = { Coin = 1, CoinPouch = 4, CoinSack = 7 }
 local WEIGHT = { Coin = 1, CoinPouch = 10, CoinSack = 30 }
 
--- Oblouk z krátkých natočených dílků. side = -1 vlevo, 1 vpravo. Vrací funkci, která ho naplní (0 až 1, odspodu).
+-- Oblouk z krátkých natočených dílků. side = -1 vlevo, 1 vpravo. Vrací funkci, která ho naplní (0 až 1, odspodu), a jeho rámeček.
 function Hud.Arc(parent, side, color, track)
-	local holder = New("Frame", { Name = side < 0 and "Left" or "Right", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = parent })
+	local holder = New("CanvasGroup", { Name = side < 0 and "Left" or "Right", BackgroundTransparency = 1, GroupTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = parent })
 	local function ring(count, thick, shade, layer, inset, transparency)
 		local list = {}
 		for index = 1, count do
@@ -70,12 +69,12 @@ function Hud.Arc(parent, side, color, track)
 			dot.BackgroundTransparency = 1 - part
 			shine[index].BackgroundTransparency = 1 - part * 0.28
 		end
-	end
+	end, holder
 end
 
--- Mají být oblouky vidět? Jen když hráči něco chybí nebo nedávno bojoval.
-function Hud.NeedsVitals(health, most, energy, energyMost, calm)
-	return health < most - 0.5 or energy < energyMost - 0.5 or calm < REST
+-- Má být oblouk vidět? Každý zvlášť, a jen když není plný.
+function Hud.Missing(value, most)
+	return value < most - 0.5
 end
 
 function Hud.Create(gui, onButton, action)
@@ -103,11 +102,11 @@ function Hud.Create(gui, onButton, action)
 	end)
 
 	---------------------------------------------------------------- oblouky kolem postavy
-	local vitals = New("CanvasGroup", { Name = "Vitals", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 34), Size = UDim2.fromOffset(360, 250), BackgroundTransparency = 1, GroupTransparency = 1, Parent = gui }, { New("UIScale", { Name = "Scale" }) })
-	local fillHealth = Hud.Arc(vitals, -1, Color3.fromRGB(216, 67, 74), Color3.fromRGB(59, 21, 24))
-	local fillEnergy = Hud.Arc(vitals, 1, Color3.fromRGB(233, 174, 56), Color3.fromRGB(58, 44, 13))
-	local healthText = Theme.Label({ Name = "Health", Text = "", TextSize = 21, Outline = 2, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.5, -184, 0, 14), Size = UDim2.fromOffset(84, 24), ZIndex = 6, Parent = vitals })
-	local energyText = Theme.Label({ Name = "Energy", Text = "", TextSize = 21, Outline = 2, Position = UDim2.new(0.5, 102, 0, 14), Size = UDim2.fromOffset(78, 24), ZIndex = 6, Parent = vitals })
+	local vitals = New("Frame", { Name = "Vitals", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 34), Size = UDim2.fromOffset(360, 250), BackgroundTransparency = 1, Parent = gui }, { New("UIScale", { Name = "Scale" }) })
+	local fillHealth, healthArc = Hud.Arc(vitals, -1, Color3.fromRGB(216, 67, 74), Color3.fromRGB(59, 21, 24))
+	local fillEnergy, energyArc = Hud.Arc(vitals, 1, Color3.fromRGB(233, 174, 56), Color3.fromRGB(58, 44, 13))
+	local healthText = Theme.Label({ Name = "Health", Text = "", TextSize = 21, Outline = 2, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.5, -184, 0, 14), Size = UDim2.fromOffset(84, 24), ZIndex = 6, Parent = healthArc })
+	local energyText = Theme.Label({ Name = "Energy", Text = "", TextSize = 21, Outline = 2, Position = UDim2.new(0.5, 102, 0, 14), Size = UDim2.fromOffset(78, 24), ZIndex = 6, Parent = energyArc })
 
 	---------------------------------------------------------------- rychlé sloty
 	local hud = { QuestHidden = false, Spells = bar.Spells }
@@ -280,7 +279,7 @@ function Hud.Create(gui, onButton, action)
 
 	-- Úkol vpravo pod minimapou.
 	local onQuestToggle = nil
-	local quest = Theme.Brassed({ Name = "Quest", AnchorPoint = Vector2.new(1, 0), Position = touch and UDim2.new(1, -16, 0, 104) or UDim2.new(1, -22, 0, 222), Size = UDim2.fromOffset(236, 92), BackgroundTransparency = 0.1, Visible = false, Parent = gui }, 10)
+	local quest = Theme.Brassed({ Name = "Quest", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -18, 0, 250), Size = UDim2.fromOffset(236, 92), BackgroundTransparency = 0.1, Visible = false, Parent = gui }, 10)
 	New("UIScale", { Name = "Scale", Parent = quest })
 	local questTabIcon, questGiver = nil, nil
 	local questTitle = Theme.Heading({ Name = "Giver", Text = "", TextSize = 15, TextColor3 = Theme.Coin, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(13, 8), Size = UDim2.new(1, -50, 0, 22), Parent = quest })
@@ -377,6 +376,11 @@ function Hud.Create(gui, onButton, action)
 		onQuestToggle(false)
 	end)
 	New("UIScale", { Name = "Scale", Parent = questTab })
+	-- Minimapa se na velkých obrazovkách zvětšuje, úkol proto musí pod ni i s jejím popiskem.
+	function hud.PlaceQuest(scale)
+		quest.Position = UDim2.new(1, -18, 0, 14 + math.ceil(218 * scale) + 12)
+		questTab.Position = quest.Position
+	end
 	-- Obličej toho, od koho úkol je.
 	local function setGiver(id)
 		if id == questGiver then
@@ -496,12 +500,12 @@ function Hud.Create(gui, onButton, action)
 		end
 	end
 
-	local shownVitals = false
-	local function showVitals()
-		local wanted = Hud.NeedsVitals(hud.Health or 1, hud.HealthMost or 1, hud.Energy or 1, hud.EnergyMost or 1, os.clock() - (hud.Hurt or -math.huge))
-		if wanted ~= shownVitals then
-			shownVitals = wanted
-			TweenService:Create(vitals, TweenInfo.new(wanted and 0.15 or 0.8), { GroupTransparency = wanted and 0 or 1 }):Play()
+	local shownArcs = {}
+	local function showArc(arc, value, most)
+		local wanted = Hud.Missing(value, most)
+		if wanted ~= (shownArcs[arc] == true) then
+			shownArcs[arc] = wanted
+			TweenService:Create(arc, TweenInfo.new(wanted and 0.15 or 0.8), { GroupTransparency = wanted and 0 or 1 }):Play()
 		end
 	end
 
@@ -512,7 +516,7 @@ function Hud.Create(gui, onButton, action)
 			energyText.Text = tostring(math.floor(energy))
 			energyText.TextColor3 = energy < 28 and Theme.Bad or Theme.White
 		end
-		showVitals()
+		showArc(energyArc, energy, most)
 	end
 
 	-- Životy. Když jich je málo, číslo zčervená a poskakuje.
@@ -531,7 +535,7 @@ function Hud.Create(gui, onButton, action)
 		elseif low and health > 0 then
 			Motion.Bump(healthText, 0.25)
 		end
-		showVitals()
+		showArc(healthArc, health, most)
 	end
 
 	-- Schová nebo ukáže všechno, co kreslí hra při hraní (rozhovor potřebuje čistou obrazovku).

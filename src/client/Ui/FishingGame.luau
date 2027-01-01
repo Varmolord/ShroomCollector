@@ -106,7 +106,7 @@ function FishingGame.Create(gui)
 			end
 			info = bait.Id == now and bait.Info or info
 		end
-		baitText.Text = (info and info.Name .. ": " .. info.Text:sub(1, 1):lower() .. info.Text:sub(2) or "Choose a bait") .. (touch and "" or "  [H]")
+		baitText.Text = (info and info.Text or "Choose a bait") .. (touch and "" or "  [H]")
 	end
 	local alarm = Theme.Label({ Name = "Alarm", Text = "!", TextSize = 92, TextColor3 = Theme.Gold, Outline = 6, Center = true, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -62), Size = UDim2.fromOffset(120, 100), Visible = false, Parent = root })
 

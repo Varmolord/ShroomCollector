@@ -7,7 +7,7 @@ local CollectionService = game:GetService("CollectionService")
 local UserInputService = game:GetService("UserInputService")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
-local Auras = require(Modules:WaitForChild("Auras"))
+local Stamina = require(Modules:WaitForChild("Stamina"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Looks = require(Modules:WaitForChild("Looks"))
 local Weapons = require(Modules:WaitForChild("Weapons"))
@@ -363,14 +363,8 @@ function Fight.Create(gui, isBusy)
 		return root and direction(root, ranged)
 	end
 
-	function self.Energy()
-		local most = player:GetAttribute("EnergyMost") or Weapons.Energy.Most
-		local at = player:GetAttribute("EnergyAt")
-		if not at then
-			return most, most
-		end
-		local boost = Auras.Active(player)
-		return math.min(most, (player:GetAttribute("Energy") or most) + (workspace:GetServerTimeNow() - at) * Weapons.Energy.Regen * (boost and boost.Energy or 1)), most
+	self.Energy = function()
+		return Stamina.Now(player)
 	end
 
 	function self.Dodge()
@@ -444,9 +438,9 @@ function Fight.Create(gui, isBusy)
 		local key = input.KeyCode
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or key == Enum.KeyCode.ButtonR2 then
 			press()
-		elseif key == Enum.KeyCode.Q or key == Enum.KeyCode.ButtonB then
+		elseif key == Enum.KeyCode.LeftControl or key == Enum.KeyCode.ButtonB then
 			self.Dodge()
-		elseif key == Enum.KeyCode.R or key == Enum.KeyCode.ButtonL1 then
+		elseif key == Enum.KeyCode.C or key == Enum.KeyCode.ButtonL1 then
 			self.Block(true)
 		end
 	end)
@@ -454,7 +448,7 @@ function Fight.Create(gui, isBusy)
 		local key = input.KeyCode
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or key == Enum.KeyCode.ButtonR2 then
 			release()
-		elseif key == Enum.KeyCode.R or key == Enum.KeyCode.ButtonL1 then
+		elseif key == Enum.KeyCode.C or key == Enum.KeyCode.ButtonL1 then
 			self.Block(false)
 		end
 	end)

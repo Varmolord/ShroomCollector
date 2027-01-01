@@ -7,7 +7,7 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 local ActionHint = {}
 
 local New = Theme.New
-ActionHint.Bottom = 182 -- výška nad spodkem obrazovky
+ActionHint.Bottom = 182 -- výška nad spodkem obrazovky, přesně ji dopočítá Layout
 ActionHint.Order = { "Fish", "Gather" } -- když se nabízí víc věcí, vyhrává první
 
 local root, button, key, caption, track, fill = nil, nil, nil, nil, nil, nil
@@ -16,6 +16,33 @@ local offers = {}
 -- Jaký text se ukáže. info = { Text = "fish", Plain = celá věta bez klávesy }.
 function ActionHint.Sentence(info, touch)
 	return info.Plain or (touch and "Tap to " or "to ") .. info.Text
+end
+
+-- Posadí nápovědu a hlášky doprostřed mezi oblouky se životy a kouzla. Hláška se nad nápovědu uhne.
+-- height = výška obrazovky, scale = zvětšení HUDu. Vrací střed mezery od spodku obrazovky.
+function ActionHint.Middle(height, scale)
+	local arcs = height / 2 - 34 - 125 * scale -- spodek oblouků (Hud: Vitals)
+	local spells = 14 + 160 * scale -- vršek kouzel (Hud: Status)
+	return math.max((arcs + spells) / 2, spells + 6 + 18 * scale)
+end
+
+local area = nil
+local function place()
+	if not area then
+		return
+	end
+	local gui, height, scale = area.Gui, area.Height, area.Scale
+	local middle = ActionHint.Middle(height, scale)
+	local popups, fishing = gui:FindFirstChild("Popups"), gui:FindFirstChild("Fishing")
+	ActionHint.Bottom = middle - 18 * scale
+	root.Position = UDim2.new(0.5, 0, 1, -ActionHint.Bottom)
+	local above = middle + 24 * scale
+	if popups then
+		popups.Position = UDim2.new(0.5, 0, 1, root.Visible and -above or -(middle - 19 * scale))
+	end
+	if fishing then
+		fishing.Position = UDim2.new(0.5, 0, 1, -above)
+	end
 end
 
 local function show()
@@ -27,7 +54,10 @@ local function show()
 	if not root then
 		return
 	end
-	root.Visible = info ~= nil
+	if root.Visible ~= (info ~= nil) then
+		root.Visible = info ~= nil
+		place()
+	end
 	if info then
 		local touch = UserInputService.TouchEnabled
 		key.Visible = not info.Plain and not touch
@@ -42,6 +72,11 @@ end
 function ActionHint.Set(name, info)
 	offers[name] = info
 	show()
+end
+
+function ActionHint.Layout(gui, height, scale)
+	area = { Gui = gui, Height = height, Scale = scale }
+	place()
 end
 
 function ActionHint.Create(gui)

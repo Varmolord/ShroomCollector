@@ -84,13 +84,13 @@ Tutorial.Steps = {
 	},
 	{
 		Id = "Fight", Icon = "WoodSword", Title = "Learn to fight",
-		Text = "Swing your sword with the left mouse button and dodge with Q. Dodging costs energy, the golden bar.",
+		Text = "Swing your sword with the left mouse button and dodge with left Ctrl. Dodging costs energy, the golden bar.",
 		Touch = "Tap Hit to swing your sword and Dash to dodge. Dodging costs energy, the golden bar.",
 		Progress = function() return math.min(3, Fight.Counts.Swings) + math.min(1, Fight.Counts.Dodges), 4 end,
 	},
 	{
 		Id = "Class", Icon = "MoonSword", Title = "Find out who you are",
-		Text = "Open your character with C and roll your class. It gives you a special ability. Three rolls are free.",
+		Text = "Press B, open Class and roll it. You get three spells on Q, E and R. Three rolls are free.",
 		Touch = "Tap the sword button and roll your class. It gives you a special ability. Three rolls are free.",
 		Button = "Character",
 		Progress = function(context) return (context.State.Class or "") ~= "" and 1 or 0, 1 end,
@@ -103,13 +103,13 @@ Tutorial.Steps = {
 	},
 	{
 		Id = "Sell", Icon = "Coin", Title = "Sell your mushrooms",
-		Text = "Mr. Porcini buys mushrooms at his stand in the village. Walk up to him, press E and mark what you want to sell.", Touch = "Mr. Porcini buys mushrooms at his stand in the village. Walk up to him, tap the bubble and mark what you want to sell.",
+		Text = "Mr. Porcini buys mushrooms at his stand in the village. Walk up to him, press F and mark what you want to sell.", Touch = "Mr. Porcini buys mushrooms at his stand in the village. Walk up to him, tap the bubble and mark what you want to sell.",
 		Target = function() return flat(WorldMap.Stands[1].X, WorldMap.Stands[1].Z, 13) end, Label = "Mr. Porcini",
 		Progress = function(context) return context.Earned and 1 or 0, 1 end,
 	},
 	{
 		Id = "Shop", Icon = "IconGlove", Title = "Visit the shop",
-		Text = "Coins buy upgrades: a bigger bag, faster boots, more luck. Go through the door with E and talk to Mabel.",
+		Text = "Coins buy upgrades: a bigger bag, faster boots, more luck. Go through the door with F and talk to Mabel.",
 		Touch = "Coins buy upgrades: a bigger bag, faster boots, more luck. Go through the door and talk to Mabel.",
 		Target = function() local x, z = doorOf("Store") return flat(x, z, 9) end, Label = "Mabel's shop",
 		Progress = function(context) return context.Open == "PanelShop" and 1 or 0, 1 end,

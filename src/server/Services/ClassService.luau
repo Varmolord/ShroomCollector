@@ -13,7 +13,7 @@ local ClassService = {}
 
 local EARLY = 0.95 -- vyrovná výkyvy sítě
 local TICK = 0.5
-local ready = setmetatable({}, { __mode = "k" }) -- [hráč] = kdy jde schopnost znovu použít
+local ready = setmetatable({}, { __mode = "k" }) -- [hráč][klávesa] = kdy jde kouzlo znovu použít
 
 ---------------------------------------------------------------- losování
 -- Bod mistrovství. Když už je plné, dostane hráč prach, prázdný roll neexistuje.
@@ -49,11 +49,18 @@ function ClassService.Roll(player, random)
 	return result
 end
 
--- Po výměně classy se na schopnost chvíli čeká.
+local function wait(player, key, seconds)
+	ready[player] = ready[player] or {}
+	ready[player][key] = os.clock() + seconds * EARLY
+	player:SetAttribute("Spell" .. key, workspace:GetServerTimeNow() + seconds)
+end
+
+-- Po výměně classy se na všechna kouzla chvíli čeká.
 function ClassService.Rest(player)
 	local class = Classes.Get(PlayerData.Get(player).Class)
-	ready[player] = os.clock() + class.Ability.Wait * EARLY
-	player:SetAttribute("AbilityReady", workspace:GetServerTimeNow() + class.Ability.Wait)
+	for _, key in ipairs(Classes.Keys) do
+		wait(player, key, class.Spells[key].Wait)
+	end
 end
 
 -- Hráč si vybral. take = "second" uloží novou do druhého slotu (pass SecondClass). take = vzít novou, jinak si nechá starou a za roll dostane bod mistrovství.
@@ -97,121 +104,158 @@ function ClassService.GrantRolls(player)
 	end
 end
 
----------------------------------------------------------------- schopnosti
-local Abilities = {}
+---------------------------------------------------------------- kouzla
+local Kinds = {}
 
-local function side(direction)
-	return Vector3.new(-direction.Z, 0, direction.X)
+local function rootOf(player)
+	return player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 end
 
-function Abilities.Bruiser(player, info, root)
-	for _, target in ipairs(CombatService.Around(root.Position, info.Radius)) do
-		CombatService.Strike(player, target, info.Power, { Push = 5, From = root.Position })
-		CombatService.Affect(target, "Stun", info.Stun)
+local function flatten(direction, root)
+	local flat = Vector3.new(direction.X, 0, direction.Z)
+	return flat.Magnitude > 0.05 and flat.Unit or root.CFrame.LookVector
+end
+
+-- Rána kouzlem, případně s omráčením.
+local function hit(player, target, spell, way)
+	CombatService.Strike(player, target, spell.Power, way)
+	if spell.Stun then
+		CombatService.Affect(target, "Stun", spell.Stun)
 	end
 end
 
-function Abilities.Scout(player, info, _, direction)
-	for index, degrees in ipairs(info.Arrows) do
-		task.delay(0.1 + index * 0.11, function()
-			local character = player.Character
-			local root = character and character:FindFirstChild("HumanoidRootPart")
-			if root then
+local function heal(center, radius, share)
+	for _, other in ipairs(Players:GetPlayers()) do
+		local place = rootOf(other)
+		local humanoid = other.Character and other.Character:FindFirstChildOfClass("Humanoid")
+		if place and humanoid and humanoid.Health > 0 and (place.Position - center).Magnitude <= radius then
+			humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + humanoid.MaxHealth * share)
+		end
+	end
+end
+
+-- Pruh před hráčem. Speed = vlna letí a zasahuje postupně.
+function Kinds.Lane(player, spell, root, direction)
+	local flat = flatten(direction, root)
+	for _, target in ipairs(CombatService.Lane(root.Position, flat, spell.Range, spell.Width)) do
+		local seconds = spell.Speed and (target.Body.Position - root.Position).Magnitude / spell.Speed or 0.12
+		task.delay(seconds, hit, player, target, spell, { Push = spell.Push, Direction = flat })
+	end
+end
+
+-- Kruh kolem hráče, i několikrát za sebou. Další vlny jdou s hráčem.
+function Kinds.Ring(player, spell, root)
+	local function pulse()
+		local place = rootOf(player)
+		if place then
+			for _, target in ipairs(CombatService.Around(place.Position, spell.Radius)) do
+				hit(player, target, spell, { Push = spell.Push, From = place.Position })
+			end
+		end
+	end
+	pulse()
+	for step = 2, spell.Pulses or 1 do
+		task.delay((step - 1) * spell.Every, pulse)
+	end
+end
+
+function Kinds.Arrows(player, spell, _, direction)
+	for index, degrees in ipairs(spell.Arrows) do
+		task.delay(0.05 + index * 0.09, function()
+			if rootOf(player) then
 				local turn = math.rad(degrees)
 				local way = Vector3.new(direction.X * math.cos(turn) - direction.Z * math.sin(turn), direction.Y, direction.X * math.sin(turn) + direction.Z * math.cos(turn))
-				CombatService.Fire(player, "Bow", info.Power, way)
+				CombatService.Fire(player, spell.Shot or "Bow", spell.Power, way)
 			end
 		end)
 	end
 end
 
-function Abilities.Guard(_, info, root)
-	local ends = workspace:GetServerTimeNow() + info.Seconds
-	for _, other in ipairs(Players:GetPlayers()) do
-		local place = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
-		if place and (place.Position - root.Position).Magnitude <= info.Radius then
-			other:SetAttribute("WallUntil", ends)
-		end
-	end
-end
-
-local function lane(player, info, root, direction)
-	local flat = Vector3.new(direction.X, 0, direction.Z)
-	flat = flat.Magnitude > 0.05 and flat.Unit or root.CFrame.LookVector
-	for _, target in ipairs(CombatService.Lane(root.Position, flat, info.Range, info.Width)) do
-		local wait = info.Speed and (target.Body.Position - root.Position).Magnitude / info.Speed or 0.12
-		task.delay(wait, CombatService.Strike, player, target, info.Power, { Push = 3, Direction = flat })
-	end
-end
-
-function Abilities.Lancer(player, info, root, direction)
-	CombatService.Shelter(player, 0.4) -- během výpadu ho nic nezasáhne
-	lane(player, info, root, direction)
-end
-
-function Abilities.Moonblade(player, info, root, direction)
-	lane(player, info, root, direction)
-end
-
-function Abilities.Sporemage(player, info, root)
-	local center = root.Position
-	for step = 1, info.Seconds / TICK do
+-- Mrak na místě: každou půlvteřinu zraní nepřátele a případně léčí hráče.
+function Kinds.Cloud(player, spell, _, _, center)
+	for step = 1, spell.Seconds / TICK do
 		task.delay(step * TICK, function()
-			for _, target in ipairs(CombatService.Around(center, info.Radius)) do
-				CombatService.Strike(player, target, info.Power, { Push = 0, Direction = Vector3.new(0, 0, 1) })
-			end
-			for _, other in ipairs(Players:GetPlayers()) do
-				local place = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
-				local humanoid = other.Character and other.Character:FindFirstChildOfClass("Humanoid")
-				if place and humanoid and humanoid.Health > 0 and (place.Position - center).Magnitude <= info.Radius then
-					humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + humanoid.MaxHealth * info.Heal)
+			for _, target in ipairs(CombatService.Around(center, spell.Radius)) do
+				CombatService.Strike(player, target, spell.Power, { Push = 0, Direction = Vector3.new(0, 0, 1) })
+				if spell.Stun and step == 1 then
+					CombatService.Affect(target, "Stun", spell.Stun)
 				end
 			end
+			if spell.Heal then
+				heal(center, spell.Radius, spell.Heal)
+			end
 		end)
 	end
 end
 
-function Abilities.Beastfriend(player, info)
-	player:SetAttribute("RageUntil", workspace:GetServerTimeNow() + info.Seconds)
-end
-
-function Abilities.MyceliumLord(player, info, root)
-	for _, target in ipairs(CombatService.Around(root.Position, info.Radius)) do
-		CombatService.Affect(target, "Stun", info.Stun)
-		for step = 0, 2 do
-			task.delay(step * info.Stun / 3, CombatService.Strike, player, target, info.Power / 1.5, { Push = 0, Direction = Vector3.new(0, 0, 1) })
+function Kinds.Wall(player, spell, root)
+	local ends = workspace:GetServerTimeNow() + spell.Seconds
+	for _, other in ipairs(Players:GetPlayers()) do
+		local place = rootOf(other)
+		if place and (place.Position - root.Position).Magnitude <= spell.Radius then
+			other:SetAttribute("WallUntil", ends)
+			other:SetAttribute("WallShare", spell.Guard)
+		end
+	end
+	if spell.Heal then
+		heal(root.Position, spell.Radius, spell.Heal)
+	end
+	if spell.Power then
+		for _, target in ipairs(CombatService.Around(root.Position, spell.Radius)) do
+			hit(player, target, spell, { Push = spell.Push, From = root.Position })
 		end
 	end
 end
-ClassService.Abilities = Abilities
 
-function ClassService.Use(player, direction)
+function Kinds.Rage(player, spell)
+	player:SetAttribute("RageUntil", workspace:GetServerTimeNow() + spell.Seconds)
+	player:SetAttribute("RagePower", spell.Power)
+end
+ClassService.Kinds = Kinds
+
+-- Kde mrak vznikne: u hráče, nebo na místě, kam míří (na zemi, do vzdálenosti Ahead).
+local function centerOf(player, spell, root, direction)
+	if not spell.Ahead then
+		return root.Position
+	end
+	local flat = flatten(direction, root)
+	local down = -direction.Y / math.max(0.05, math.sqrt(direction.X ^ 2 + direction.Z ^ 2))
+	local far = down > 0.02 and math.clamp(3 / down, 8, spell.Ahead) or spell.Ahead
+	-- Když je blíž nepřítel, mrak padne na něj.
+	local near = nil
+	for _, target in ipairs(CombatService.Lane(root.Position, flat, spell.Ahead, spell.Radius * 0.6)) do
+		local distance = (target.Body.Position - root.Position).Magnitude
+		near = (near == nil or distance < near) and distance or near
+	end
+	return root.Position + flat * (near or far)
+end
+
+function ClassService.Use(player, direction, key)
 	local data = PlayerData.Get(player)
-	local class = data and Classes.Get(data.Class)
-	local character = player.Character
-	local root = character and character:FindFirstChild("HumanoidRootPart")
-	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-	local now = os.clock()
-	if not class or not root or not humanoid or humanoid.Health <= 0 or not CombatService.IsDirection(direction) or player:GetAttribute("Bubble") or now < (ready[player] or 0) then
+	local spell = data and Classes.Spell(data.Class, key)
+	local root = rootOf(player)
+	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not spell or not root or not humanoid or humanoid.Health <= 0 or not CombatService.IsDirection(direction) or player:GetAttribute("Bubble") then
+		return false
+	elseif os.clock() < (ready[player] and ready[player][key] or 0) or not CombatService.Spend(player, spell.Energy) then
 		return false
 	end
-	local info = class.Ability
-	if not CombatService.Spend(player, info.Energy) then
-		return false
-	end
-	ready[player] = now + info.Wait * EARLY
-	player:SetAttribute("AbilityReady", workspace:GetServerTimeNow() + info.Wait)
+	wait(player, key, spell.Wait)
 	direction = direction.Unit
-	Remotes.Effect:FireAllClients("Ability", { By = player, Class = class.Id, Position = root.Position, Direction = direction })
-	Abilities[class.Id](player, info, root, direction)
+	local center = centerOf(player, spell, root, direction)
+	Remotes.Effect:FireAllClients("Ability", { By = player, Class = data.Class, Key = key, Position = root.Position, Direction = direction, Center = center })
+	if spell.Shelter then
+		CombatService.Shelter(player, spell.Shelter) -- chvíli ho nic nezasáhne
+	end
+	Kinds[spell.Kind](player, spell, root, direction, center)
 	return true
 end
 
 function ClassService.Start()
 	Economy.OnFlush(ClassService.GrantRolls)
-	Remotes.Fight.OnServerEvent:Connect(function(player, what, value)
-		if what == "Ability" then
-			ClassService.Use(player, value)
+	Remotes.Fight.OnServerEvent:Connect(function(player, what, value, key)
+		if what == "Spell" then
+			ClassService.Use(player, value, key)
 		end
 	end)
 end

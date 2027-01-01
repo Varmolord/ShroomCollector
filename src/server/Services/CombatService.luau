@@ -9,6 +9,7 @@ local Equipment = require(Modules:WaitForChild("Equipment"))
 local Pets = require(Modules:WaitForChild("Pets"))
 local Progression = require(Modules:WaitForChild("Progression"))
 local WeaponModels = require(Modules:WaitForChild("WeaponModels"))
+local Stamina = require(Modules:WaitForChild("Stamina"))
 local Weapons = require(Modules:WaitForChild("Weapons"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
@@ -44,19 +45,24 @@ function CombatService.EnergyOf(player)
 	local state, data, now = stateOf(player), PlayerData.Get(player), os.clock()
 	local most = Progression.MaxEnergy(data)
 	local boost = Auras.Active(player)
-	state.Energy = math.min(most, state.Energy + (now - state.At) * Weapons.Energy.Regen * (boost and boost.Energy or 1))
+	state.Energy = Stamina.After(state.Energy, most, now - state.At, boost, state.Running)
 	state.At = now
 	return state.Energy, most
+end
+
+-- Klient si doplňování i ubývání dopočítává sám (Stamina.Now), stačí mu poslat stav po každé změně.
+local function tell(player, energy, most)
+	stateOf(player).Energy = energy
+	player:SetAttribute("Energy", energy)
+	player:SetAttribute("EnergyMost", most)
+	player:SetAttribute("EnergyAt", workspace:GetServerTimeNow())
 end
 
 -- Doplní část energie (odpočinek u ohně).
 function CombatService.Refresh(player, share)
 	local energy, most = CombatService.EnergyOf(player)
 	if energy < most then
-		stateOf(player).Energy = math.min(most, energy + most * share)
-		player:SetAttribute("Energy", stateOf(player).Energy)
-		player:SetAttribute("EnergyMost", most)
-		player:SetAttribute("EnergyAt", workspace:GetServerTimeNow())
+		tell(player, math.min(most, energy + most * share), most)
 	end
 end
 
@@ -65,11 +71,7 @@ function CombatService.Spend(player, amount)
 	if energy < amount then
 		return false
 	end
-	stateOf(player).Energy = energy - amount
-	-- Klient si doplňování dopočítává sám, stačí mu poslat stav po útratě.
-	player:SetAttribute("Energy", energy - amount)
-	player:SetAttribute("EnergyMost", most)
-	player:SetAttribute("EnergyAt", workspace:GetServerTimeNow())
+	tell(player, energy - amount, most)
 	return true
 end
 
@@ -93,7 +95,7 @@ end
 
 -- Zuřivost Beastfrienda zesílí rány na pár sekund.
 local function rage(player)
-	return (player:GetAttribute("RageUntil") or 0) > workspace:GetServerTimeNow() and Classes.Get("Beastfriend").Ability.Power or 1
+	return (player:GetAttribute("RageUntil") or 0) > workspace:GetServerTimeNow() and player:GetAttribute("RagePower") or 1
 end
 
 local function strike(player, target, kind, factor, direction)
@@ -299,6 +301,31 @@ function CombatService.Shelter(player, seconds)
 end
 
 ---------------------------------------------------------------- obrana
+-- Hráč začal nebo přestal sprintovat. Dokud běží, energie ubývá místo toho, aby se vracela.
+function CombatService.Run(player, wanted)
+	local on = wanted == true and bodyOf(player) ~= nil
+	local state = stateOf(player)
+	if (state.Running == true) ~= on then
+		local energy, most = CombatService.EnergyOf(player)
+		state.Running = on
+		player:SetAttribute("Running", on or nil)
+		tell(player, energy, most)
+	end
+	return on
+end
+
+-- Skok stojí trochu energie, i když jí zbývá míň.
+function CombatService.Jump(player)
+	local state, now = stateOf(player), os.clock()
+	if now < (state.NextJump or 0) or not bodyOf(player) then
+		return false
+	end
+	state.NextJump = now + 0.3
+	local energy, most = CombatService.EnergyOf(player)
+	tell(player, math.max(0, energy - Stamina.Jump), most)
+	return true
+end
+
 function CombatService.Dodge(player)
 	local state, now = stateOf(player), os.clock()
 	if not bodyOf(player) or now < state.NextDodge or player:GetAttribute("Bubble") or not CombatService.Spend(player, Weapons.Energy.Dodge) then
@@ -335,7 +362,7 @@ function CombatService.Hurt(player, humanoid, damage)
 		end
 	end
 	local boost = Auras.Active(player)
-	local wall = (player:GetAttribute("WallUntil") or 0) > workspace:GetServerTimeNow() and Classes.Get("Guard").Ability.Guard or 0
+	local wall = (player:GetAttribute("WallUntil") or 0) > workspace:GetServerTimeNow() and player:GetAttribute("WallShare") or 0
 	damage = math.max(1, math.floor(damage * (1 - (boost and boost.Guard or 0)) * (1 - Classes.Bonus(data, "Guard")) * (1 - math.min(0.3, Pets.Stat(data, "Guard"))) * (1 - wall) + 0.5))
 	state.HurtAt = now
 	humanoid:TakeDamage(damage) -- respektuje ochranu po oživení
@@ -437,6 +464,10 @@ function CombatService.Start()
 			CombatService.Dodge(player)
 		elseif what == "Block" then
 			CombatService.Block(player, value)
+		elseif what == "Run" then
+			CombatService.Run(player, value)
+		elseif what == "Jump" then
+			CombatService.Jump(player)
 		end
 	end)
 end

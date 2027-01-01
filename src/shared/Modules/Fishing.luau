@@ -106,9 +106,9 @@ end
 Fishing.Bait = { Slime = { Fish = "FishGulper", Chance = 0.6 } }
 -- Návnady: Speed = kolikrát rychleji ryba zabere, Luck = o kolik častější jsou vzácné, Big = posune délku k větším kusům, Plain = jak často berou ty obyčejné.
 Fishing.Baits = {
-	Worm = { Name = "Worm", Text = "Fish bite sooner", Speed = 1.5, Luck = 0.3 },
-	Small = { Name = "Small fish", Text = "Bigger and rarer fish, but a longer wait", Speed = 0.5, Luck = 1.4, Big = true, Plain = 0.3 },
-	Slime = { Name = "Snail slime", Text = "Something strange likes it" },
+	Worm = { Name = "Worm", Text = "Used to catch fish faster", Speed = 1.5, Luck = 0.3 },
+	Small = { Name = "Small fish", Text = "Used to catch bigger and rarer fish", Speed = 0.5, Luck = 1.4, Big = true, Plain = 0.3 },
+	Slime = { Name = "Snail slime", Text = "Used to catch something strange" },
 }
 Fishing.Fish.FishGulper = {
 	Id = "FishGulper",

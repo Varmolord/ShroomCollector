@@ -271,10 +271,10 @@ local ability = ClassFx.Create(gui, fight, function()
 end)
 Danger.Create(gui)
 local gather = Gather.Create(gui, function()
-	return open ~= nil or not gui.Enabled or fishing.Busy() or camp.Busy()
+	return open ~= nil or not gui.Enabled or fishing.Busy() or camp.Busy() or Prompts.Busy()
 end)
 fishing.Blocked = function()
-	return gather.Near == true -- F sbírá, když je co
+	return gather.Near == true or Prompts.Busy() -- F sbírá, když je co
 end
 local bossBar = BossBar.Create(gui)
 local miniMap = MiniMap.Create(gui)
@@ -297,6 +297,8 @@ local function rescale()
 	for _, item in ipairs(gui:GetChildren()) do
 		Motion.SetScale(item, WINDOWS[item.Name] and panelScale or hudScale)
 	end
+	ActionHint.Layout(gui, size.Y, hudScale)
+	hud.PlaceQuest(hudScale)
 end
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
 rescale()
