@@ -1,5 +1,5 @@
 -- Tábořiště hráčů: stavění, oheň, který po půl hodině dohoří, posezení, přísady položené kolem ohně pro všechny okolo, kotlík na jedno vaření,
--- spánek na podložce a okrádání spáčů.
+-- a spánek ve spacáku, který jde rozložit kdekoli, i s okrádáním spáčů.
 local CollectionService = game:GetService("CollectionService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -23,13 +23,13 @@ local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 local CampService = {}
 
 local folder = nil
-local fires = {} -- { Id, Owner, Position, Ends, Folder, Core, Pieces = { [druh] = { polohy } }, Mats, Boosts = { [id] = konec }, Pot }
-local sleepers = {} -- [hráč] = { Fire, Mat, From, Prompt, Rested }
+local fires = {} -- { Id, Owner, Position, Ends, Folder, Core, Pieces = { [druh] = { polohy } }, Boosts = { [id] = konec }, Pot }
+local sleepers = {} -- [hráč] = { Model, At, From, Prompt, Rested }
 local robbedAt = setmetatable({}, { __mode = "k" })
 local givenAt = setmetatable({}, { __mode = "k" })
 
 CampService.Fires = fires
-GearService.Fires, EnemyService.Fires = fires, fires -- u ohně je teplo a nepřátelé se mu vyhýbají
+GearService.Fires, EnemyService.Fires, CombatService.Fires = fires, fires, fires -- u ohně je teplo a nepřátelé se mu vyhýbají
 
 local function isHerb(id)
 	return Materials.List[id] ~= nil and Materials.List[id].Herb ~= nil
@@ -45,22 +45,11 @@ local function bodyOf(player)
 	return nil
 end
 
--- Kolik podložek má hráč právě rozložených.
-function CampService.Used(player)
-	local count = 0
-	for _, fire in ipairs(fires) do
-		for _, mat in ipairs(fire.Mats) do
-			count += mat.Owner == player and 1 or 0
-		end
-	end
-	return count
-end
-
 -- Vezme hráči, co stavba nebo přísada stojí. Vrací false, když to nemá.
 -- first = bylina, kterou si hráč vybral, ta se vezme jako první.
 function CampService.Pay(player, item, first)
 	local data = PlayerData.Get(player)
-	if not Camps.Has(item, data, isHerb, item.Keep and CampService.Used(player) or 0) then
+	if not Camps.Has(item, data, isHerb) then
 		return false
 	end
 	if item.Supply then
@@ -148,22 +137,31 @@ function CampService.Sit(player, fire)
 end
 
 ---------------------------------------------------------------- spánek
+local function getUp(player, sleep)
+	sleepers[player] = nil
+	sleep.Model:Destroy() -- spacák si hráč zase sbalí
+	player:SetAttribute("Sleeping", nil)
+	player:SetAttribute("SleepUntil", nil)
+end
+
 function CampService.Wake(player)
 	local sleep = sleepers[player]
 	if not sleep then
 		return false
 	end
-	sleepers[player] = nil
-	sleep.Mat.Sleeper = nil
-	sleep.Mat.Prompt.Enabled = true
-	sleep.Prompt:Destroy()
-	player:SetAttribute("Sleeping", nil)
+	getUp(player, sleep)
 	local root = bodyOf(player)
 	if root then
 		root.Anchored = false
-		player.Character:PivotTo(sleep.Mat.At * CFrame.new(2.6, 3.2, 0))
+		player.Character:PivotTo(sleep.At * CFrame.new(0, 3.2, 0))
 	end
 	return true
+end
+
+-- Hráč chce vstát. Chvíli to nejde.
+function CampService.GetUp(player)
+	local sleep = sleepers[player]
+	return sleep ~= nil and os.clock() - sleep.From >= Camps.Sleep.Least and CampService.Wake(player)
 end
 
 function CampService.Steal(thief, victim)
@@ -172,7 +170,7 @@ function CampService.Steal(thief, victim)
 	if thief == victim or not sleep or not data or not PlayerData.Get(thief) or not root or sleepers[thief] then
 		return false
 	end
-	if (root.Position - sleep.Mat.At.Position).Magnitude > 14 or os.clock() - sleep.From < Camps.Sleep.Safe then
+	if (root.Position - sleep.At.Position).Magnitude > 14 or os.clock() - sleep.From < Camps.Sleep.Safe then
 		return false
 	elseif os.clock() - (robbedAt[victim] or -math.huge) < Camps.Sleep.StealAgain then
 		Economy.Popup(thief, "Somebody already emptied these pockets", "info")
@@ -203,30 +201,27 @@ function CampService.Steal(thief, victim)
 	return true
 end
 
-function CampService.LieDown(player, fire, mat)
+function CampService.LieDown(player, at)
 	local root, humanoid = bodyOf(player)
-	if not root or mat.Sleeper or sleepers[player] then
-		return false
-	end
-	if CombatService.InFight(player, Camps.Rest.Calm) then
-		Economy.Popup(player, "You can't sleep in the middle of a fight", "warn")
+	if not root or sleepers[player] then
 		return false
 	end
 	if humanoid.SeatPart then
 		humanoid.Sit = false
 	end
-	mat.Sleeper = player
-	mat.Prompt.Enabled = false
+	local model = CampModels.Place(CampModels.Create("Mat"), at)
+	model.Parent = folder
 	root.Anchored = true
 	-- Leží na zádech s hlavou na polštáři.
-	player.Character:PivotTo(mat.At * CFrame.new(0, 1, 0.4) * CFrame.Angles(0, math.pi, 0) * CFrame.Angles(math.pi / 2, 0, 0))
-	local rob = prompt(mat.Core, "Rob", player.DisplayName or player.Name, Camps.Sleep.Hold, 8)
+	player.Character:PivotTo(at * CFrame.new(0, 1, 0.4) * CFrame.Angles(0, math.pi, 0) * CFrame.Angles(math.pi / 2, 0, 0))
+	local rob = prompt(anchor(model, "Core", at * CFrame.new(0, 1.4, 0)), "Rob", player.DisplayName or player.Name, Camps.Sleep.Hold, 8)
 	rob:SetAttribute("Victim", player.UserId)
 	CollectionService:AddTag(rob, "RobPrompt")
 	rob.Triggered:Connect(function(thief)
 		CampService.Steal(thief, player)
 	end)
-	sleepers[player] = { Fire = fire, Mat = mat, From = os.clock(), Prompt = rob }
+	sleepers[player] = { Model = model, At = at, From = os.clock(), Prompt = rob }
+	player:SetAttribute("SleepUntil", workspace:GetServerTimeNow() + Camps.Sleep.Least)
 	player:SetAttribute("Sleeping", workspace:GetServerTimeNow())
 	return true
 end
@@ -256,11 +251,6 @@ function CampService.Extinguish(fire, text)
 		return
 	end
 	table.remove(fires, index)
-	for player, sleep in pairs(table.clone(sleepers)) do
-		if sleep.Fire == fire then
-			CampService.Wake(player)
-		end
-	end
 	for _, seat in ipairs(fire.Seats) do
 		if seat.Occupant then
 			seat.Occupant.Sit = false
@@ -280,7 +270,7 @@ function Place.Campfire(player, at)
 			CampService.Extinguish(old, "Your old campfire went out")
 		end
 	end
-	local fire = { Id = HttpService:GenerateGUID(false), Owner = player, Position = at.Position, Ends = workspace:GetServerTimeNow() + Camps.Seconds, Folder = Instance.new("Folder"), Pieces = {}, Mats = {}, Seats = {}, Boosts = {}, Offers = {} }
+	local fire = { Id = HttpService:GenerateGUID(false), Owner = player, Position = at.Position, Ends = workspace:GetServerTimeNow() + Camps.Seconds, Folder = Instance.new("Folder"), Pieces = {}, Seats = {}, Boosts = {}, Offers = {} }
 	fire.Folder.Name = "Camp"
 	CampModels.Place(CampModels.Create("Campfire"), at).Parent = fire.Folder
 	fire.Core = anchor(fire.Folder, "Core", at * CFrame.new(0, 1.6, 0))
@@ -312,17 +302,6 @@ function Place.Pot(player, _, fire)
 	item.Triggered:Connect(function(who)
 		Remotes.Effect:FireClient(who, "OpenKitchen", { X = fire.Position.X, Z = fire.Position.Z })
 	end)
-end
-
-function Place.Mat(player, at, fire)
-	local model = CampModels.Place(CampModels.Create("Mat"), at)
-	model.Parent = fire.Folder
-	local mat = { Owner = player, At = at, Core = anchor(model, "Core", at * CFrame.new(0, 1.4, 0)) }
-	mat.Prompt = prompt(mat.Core, "Sleep", "Sleeping mat", 0.3, 7)
-	mat.Prompt.Triggered:Connect(function(who)
-		CampService.LieDown(who, fire, mat)
-	end)
-	table.insert(fire.Mats, mat)
 end
 
 function Place.Bench(_, at, fire)
@@ -409,7 +388,9 @@ function CampService.Build(player, info)
 		return false
 	end
 	local at = CFrame.new(ground) * CFrame.Angles(0, yaw, 0)
-	if item.Boost then
+	if item.Anywhere then
+		return CampService.LieDown(player, at)
+	elseif item.Boost then
 		offer(player, at, fire, item)
 	else
 		Place[item.Id](player, at, fire)
@@ -420,7 +401,6 @@ function CampService.Build(player, info)
 		table.insert(fire.Pieces[item.Id], ground)
 		fire.Core:SetAttribute(item.Id, #fire.Pieces[item.Id])
 	end
-	player:SetAttribute("MatsUsed", CampService.Used(player))
 	Economy.AddXP(player, 8)
 	Remotes.Effect:FireAllClients("Built", { Position = ground })
 	return true
@@ -508,7 +488,7 @@ function CampService.Step(now)
 			rest(player, humanoid, { Health = 1 / Camps.Sleep.Seconds, Energy = 1 / Camps.Sleep.Seconds })
 			if not sleep.Rested and os.clock() - sleep.From >= Camps.Sleep.Seconds then
 				sleep.Rested = true
-				Economy.Popup(player, "You are fully rested! Move to get up", "good")
+				Economy.Popup(player, "You are fully rested!", "good")
 			end
 		end
 	end
@@ -537,9 +517,7 @@ function CampService.Run()
 	folder.Parent = workspace
 	Players.PlayerRemoving:Connect(function(player)
 		if sleepers[player] then
-			sleepers[player].Mat.Sleeper = nil
-			sleepers[player].Mat.Prompt.Enabled = true
-			sleepers[player].Prompt:Destroy()
+			sleepers[player].Model:Destroy()
 			sleepers[player] = nil
 		end
 		for _, fire in ipairs(fires) do

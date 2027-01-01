@@ -14,7 +14,6 @@ local Wonders = require(Modules:WaitForChild("Wonders"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local AuraService = require(script.Parent:WaitForChild("AuraService"))
-local BanditService = require(script.Parent:WaitForChild("BanditService"))
 local ChestService = require(script.Parent:WaitForChild("ChestService"))
 local CombatService = require(script.Parent:WaitForChild("CombatService"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
@@ -67,9 +66,6 @@ function WonderService.Open(player, id)
 	local loot = spot and Wonders.Kinds[spot.Kind].Loot
 	if not data or not loot then
 		return false
-	end
-	if spot.Kind == "BanditCamp" and BanditService.Recover(player) then
-		return true
 	end
 	local left = (data.Chests[id] or -math.huge) + Wonders.LootSeconds - os.time()
 	if left > 0 then

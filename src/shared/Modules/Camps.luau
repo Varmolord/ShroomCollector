@@ -12,6 +12,7 @@ Camps.Apart = 48 -- tak daleko od sebe musí být dvě ohniště
 Camps.Around = { 4.5, 13 } -- jak daleko od ohně smí stát doplňky
 Camps.Calm = 20 -- blíž k ohni se nepřátelé neodváží
 Camps.Warm = 16
+Camps.Peace = 20 -- v tomhle okruhu se nebojuje a nekouzlí a nikdo nikoho nezraní
 Camps.Most = 16 -- ohnišť na serveru
 Camps.Seats, Camps.SeatRing = 6, 5.4
 
@@ -19,7 +20,7 @@ Camps.Seats, Camps.SeatRing = 6, 5.4
 Camps.List = {
 	{ Id = "Campfire", Name = "Campfire", Text = "Burns for 30 minutes. Anyone can sit down and rest", Needs = { { "Branch", 4 }, { "Pebble", 4 } }, Space = 4 },
 	{ Id = "Pot", Name = "Cooking pot", Text = "Hangs over your fire. Good for one meal", Supply = "Pot", Snap = true, Most = 1, Space = 0 },
-	{ Id = "Mat", Name = "Sleeping mat", Text = "Sleep fills everything up fast. But watch your pockets!", Supply = "Mat", Keep = true, Most = 4, Space = 2.6 },
+	{ Id = "Mat", Name = "Sleeping bag", Text = "Sleep anywhere and get everything back fast. But you can't get up right away, so watch your pockets!", Supply = "Mat", Keep = true, Anywhere = true, Space = 2.2 },
 	{ Id = "Bench", Name = "Log bench", Text = "Two more places by the fire", Needs = { { "OakLog", 1 } }, Most = 3, Space = 2.6 },
 }
 local byId = {}
@@ -75,7 +76,9 @@ end
 
 -- Odpočinek: podíl z plného zdraví a energie za sekundu.
 Camps.Rest = { Health = 0.04, Energy = 0.08, Calm = 6 } -- Calm = kolik sekund po boji se ještě neodpočívá
-Camps.Sleep = { Seconds = 7, Safe = 4, StealAgain = 600, Hold = 3 } -- za kolik sekund je hráč úplně odpočatý
+-- Spánek: Seconds = za jak dlouho je hráč úplně odpočatý (u ohně to trvá 25 s), Least = dřív se nezvedne,
+-- Safe = první chvíli ho nikdo neokrade, StealAgain = potom má na tak dlouho klid, Hold = jak dlouho zloděj drží klávesu.
+Camps.Sleep = { Seconds = 6, Least = 20, Safe = 3, StealAgain = 600, Hold = 3 }
 
 -- Co okradený spáč ztratí: { { Id, Count } }. Malý kousek z několika hromádek, výbava, mince a zvláštní věci jsou v bezpečí.
 Camps.StealShare, Camps.StealKinds, Camps.StealMost = 0.08, 3, 5
@@ -137,6 +140,10 @@ function Camps.Problem(id, at, normal, from, fires)
 		return "Not in the water"
 	elseif normal.Y < 0.9 then
 		return "The ground is too steep"
+	elseif item.Anywhere then
+		-- Spát se dá kdekoli, jen ne přímo v ohni.
+		local fire = Camps.FireNear(fires, at, 4.5)
+		return fire and "Too close to the fire" or nil
 	elseif not WorldMap.IsClear(at.X, at.Z, item.Space) then
 		return "Not on a road or near buildings"
 	end
@@ -182,7 +189,17 @@ function Camps.Blocked(id, at)
 	return false
 end
 
--- Má hráč z čeho stavět nebo co přihodit? data = data hráče nebo přehled u klienta. used = kolik podložek už má rozložených.
+-- Je místo v klidném okruhu kolem některého ohně?
+function Camps.Peaceful(fires, at)
+	for _, fire in ipairs(fires) do
+		if flat(fire.Position, at) <= Camps.Peace and math.abs(fire.Position.Y - at.Y) < 30 then
+			return true
+		end
+	end
+	return false
+end
+
+-- Má hráč z čeho stavět nebo co přihodit? data = data hráče nebo přehled u klienta. used = kolik spacáků už má rozložených.
 function Camps.Has(item, data, isHerb, used)
 	if item.Supply then
 		return (data.Supplies and data.Supplies[item.Supply] or 0) - (used or 0) > 0

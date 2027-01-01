@@ -1,5 +1,4 @@
 -- Jedno okno pod klávesou B: postava s výbavou, obsah batohu, zahazování věcí a záložka s výrobou.
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
@@ -281,9 +280,9 @@ function BagPanel.Create(gui, action, onToggle, go)
 
 	-- Věc, která se pokládá ke kotlíku, podložce nebo do kruhu kolem ohně. Vzít do ruky jde jen u ohně a když je jí dost.
 	local function fireButton(frame, y, item, have, need, held)
-		local near = CampPanel.Near() ~= nil
+		local near = item.Anywhere or CampPanel.Near() ~= nil
 		local ready = near and have >= need
-		wide(frame, "Place", y, ready and Theme.Sets.Gold or Theme.Sets.Grey, have < need and "Needs " .. need .. " by a fire" or not near and "Only by a campfire" or need > 1 and "Put " .. need .. " by the fire" or "Put it by the fire", ready and function()
+		wide(frame, "Place", y, ready and Theme.Sets.Gold or Theme.Sets.Grey, have < need and "Needs " .. need .. " by a fire" or not near and "Only by a campfire" or need > 1 and "Put " .. need .. " by the fire" or item.Anywhere and "Sleep here" or "Put it by the fire", ready and function()
 			close()
 			go.Build(item.Id, held)
 		end or nil)
@@ -390,8 +389,7 @@ function BagPanel.Create(gui, action, onToggle, go)
 				close()
 			end)
 		elseif id == "Pot" or id == "Mat" then
-			local used = id == "Mat" and Players.LocalPlayer:GetAttribute("MatsUsed") or 0
-			fireButton(frame, y + 90, Camps.Get(id), Supplies.Count(state, id) - used, 1)
+			fireButton(frame, y + 90, Camps.Get(id), Supplies.Count(state, id), 1)
 		elseif Camps.BoostOf(id, CampPanel.IsHerb) then
 			fireButton(frame, y + 90, (Camps.BoostOf(id, CampPanel.IsHerb)), Supplies.Count(state, id), 1)
 		end

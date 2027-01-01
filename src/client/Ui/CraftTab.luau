@@ -1,5 +1,4 @@
 -- Záložka Crafting v okně batohu: vlevo seznam, vpravo přísady s počty "mám / potřebuju" a tlačítko.
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
@@ -72,12 +71,6 @@ function CraftTab.Draw(parent, state, view, act)
 	local all = Crafts.All(state)
 	local picked = nil
 	for _, info in ipairs(all) do
-		if info.Id == "Mat" then
-			-- Rozložená rohožka se vrátí, až oheň dohoří.
-			local need = info.Needs[1]
-			need.Have = math.max(0, need.Have - (Players.LocalPlayer:GetAttribute("MatsUsed") or 0))
-			info.Make = need.Have
-		end
 		if info.Id == view.Craft then
 			picked = info
 		end
@@ -152,7 +145,7 @@ function CraftTab.Draw(parent, state, view, act)
 			table.insert(hint, Crafts.Where(need) .. ".")
 		end
 	end
-	local fire = picked.Fire and CampPanel.Near() == nil
+	local fire = picked.Fire and picked.Id ~= "Mat" and CampPanel.Near() == nil
 	local camp = Camps.Get(picked.Id) ~= nil
 	local ready = camp and picked.Make > 0 and not fire
 	if #hint == 0 then

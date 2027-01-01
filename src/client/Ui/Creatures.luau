@@ -297,7 +297,7 @@ function Creatures.Throw(info)
 	local model = FruitModels.Has(info.Item) and not getTemplate(info.Item) and FruitModels.Create(info.Item) or createModel(info.Item, Vector3.new(0.9, 1.2, 0.9), Color3.fromRGB(185, 121, 63))
 	model:PivotTo(CFrame.new(info.From))
 	model.Parent = folder
-	table.insert(flying, { Straight = info.Item == "BanditArrow", Model = model, From = info.From, To = info.To, Duration = info.Duration, Start = os.clock() })
+	table.insert(flying, { Model = model, From = info.From, To = info.To, Duration = info.Duration, Start = os.clock() })
 end
 
 function Creatures.Start()
@@ -321,13 +321,9 @@ function Creatures.Start()
 				item.Model:Destroy()
 				table.remove(flying, index)
 			else
-				local height = 4 * t * (1 - t) * (item.Straight and 1.5 or 2 + item.Duration * 5)
+				local height = 4 * t * (1 - t) * (2 + item.Duration * 5)
 				local position = item.From:Lerp(item.To, t) + Vector3.new(0, height, 0)
-				if item.Straight then
-					item.Model:PivotTo(CFrame.lookAt(position, position + (item.To - item.From) + Vector3.new(0, 6 * (1 - 2 * t), 0)))
-				else
-					item.Model:PivotTo(CFrame.new(position) * CFrame.Angles(t * 14, t * 5, 0))
-				end
+				item.Model:PivotTo(CFrame.new(position) * CFrame.Angles(t * 14, t * 5, 0))
 			end
 		end
 	end)

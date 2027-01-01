@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Auras = require(Modules:WaitForChild("Auras"))
+local Camps = require(Modules:WaitForChild("Camps"))
 local Classes = require(Modules:WaitForChild("Classes"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Pets = require(Modules:WaitForChild("Pets"))
@@ -98,9 +99,16 @@ local function rage(player)
 	return (player:GetAttribute("RageUntil") or 0) > workspace:GetServerTimeNow() and player:GetAttribute("RagePower") or 1
 end
 
+-- Stojí hráč v klidném okruhu kolem ohně? Ohniště sem dává CampService.
+CombatService.Fires = {}
+function CombatService.Peaceful(player)
+	local root = bodyOf(player)
+	return root ~= nil and Camps.Peaceful(CombatService.Fires, root.Position)
+end
+
 local function strike(player, target, kind, factor, direction)
 	local data = PlayerData.Get(player)
-	if not data or not targets[target] then
+	if not data or not targets[target] or CombatService.Peaceful(player) then
 		return
 	end
 	if not kind.Pet then
@@ -199,7 +207,7 @@ end
 function CombatService.Attack(player, direction)
 	local data = PlayerData.Get(player)
 	local root, _, character = bodyOf(player)
-	if not data or not root or not isDirection(direction) or player:GetAttribute("Bubble") or player:GetAttribute("Blocking") then
+	if not data or not root or not isDirection(direction) or player:GetAttribute("Bubble") or player:GetAttribute("Blocking") or CombatService.Peaceful(player) then
 		return false
 	end
 	local name, item = Equipment.Fighting(data)
@@ -350,7 +358,7 @@ end
 -- Zraní hráče. Úskok ránu úplně mine, štít ji ztlumí. Vrací skutečné poškození.
 function CombatService.Hurt(player, humanoid, damage)
 	local data, state, now = PlayerData.Get(player), stateOf(player), os.clock()
-	if not data or now < (state.SafeUntil or 0) then
+	if not data or now < (state.SafeUntil or 0) or CombatService.Peaceful(player) then
 		return 0
 	end
 	if player:GetAttribute("Blocking") then

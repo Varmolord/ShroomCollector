@@ -465,11 +465,25 @@ function ClassFx.Create(gui, fight, isBusy)
 		end)
 	end
 
+	-- U ohně kouzla zmizí a na jejich místě jsou věci k táboření.
+	local hidden = false
+	local function show()
+		for _, slot in pairs(slots) do
+			slot.Button.Visible = class ~= nil and not hidden
+		end
+		about.Visible = about.Visible and not hidden
+	end
+	function self.Hide(on)
+		if hidden ~= on then
+			hidden = on
+			show()
+		end
+	end
+
 	function self.Update(state)
 		local before = class
 		class = Classes.Get(state.Class)
 		for key, slot in pairs(slots) do
-			slot.Button.Visible = class ~= nil
 			if class and class ~= before then
 				if slot.Picture then
 					slot.Picture:Destroy()
@@ -479,6 +493,7 @@ function ClassFx.Create(gui, fight, isBusy)
 				slot.Picture = Icons.Model(class.Spells[key].Icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 2, 0.5, 2), Size = UDim2.fromOffset(slot.Size - 12, slot.Size - 12), ZIndex = 2, Parent = slot.Face })
 			end
 		end
+		show()
 	end
 
 	-- Kolik sekund zbývá, než půjde kouzlo znovu použít.

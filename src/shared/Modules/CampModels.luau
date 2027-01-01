@@ -49,7 +49,10 @@ function Build.Mat(model)
 		add(model, "Stripe", BLOCK, v(3.24, 0.1, 0.5), CFrame.new(0, 0.32, index * 1.7 + 0.8), rgb(236, 226, 204), M.Fabric)
 	end
 	add(model, "Pillow", BLOCK, v(2.3, 0.6, 1.3), CFrame.new(0, 0.6, -2.4), rgb(250, 244, 230), M.Fabric)
-	add(model, "Roll", ROUND, v(3.3, 0.8, 0.8), CFrame.new(0, 0.45, 3.1), rgb(72, 104, 142), M.Fabric)
+	-- Deka přes nohy a otevřený cíp.
+	add(model, "Cover", BLOCK, v(3.3, 1.5, 4), CFrame.new(0, 0.95, 1.3), rgb(72, 104, 142), M.Fabric)
+	add(model, "Hem", BLOCK, v(3.36, 1.56, 0.5), CFrame.new(0, 0.96, -0.55), rgb(236, 226, 204), M.Fabric)
+	add(model, "Roll", ROUND, v(3.3, 1.5, 1.5), CFrame.new(0, 0.9, 3.2), rgb(72, 104, 142), M.Fabric)
 end
 
 function Build.Bench(model)

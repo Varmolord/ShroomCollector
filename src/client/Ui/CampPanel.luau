@@ -60,6 +60,18 @@ function CampPanel.Near()
 	return best
 end
 
+-- Ohniště, v jehož klidném okruhu hráč stojí. Uvnitř se nebojuje a místo kouzel jsou v HUDu věci k ohni (Ui/CampBar).
+function CampPanel.Peaceful()
+	local player = Players.LocalPlayer
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	for _, core in ipairs(root and CollectionService:GetTagged("Campfire") or {}) do
+		if Camps.Peaceful({ core }, root.Position) then
+			return core
+		end
+	end
+	return nil
+end
+
 -- Dva kruhy z teček na zemi: odkud a kam se smí pokládat.
 function CampPanel.Ring(center, ring, ray)
 	local folder = New("Folder", { Name = "CampRing" })
@@ -175,7 +187,7 @@ function CampPanel.Create(gui, action)
 		end
 		ghost.At = at
 		-- Kam se věc smí položit, ukážou dva svítící kruhy kolem nejbližšího ohně.
-		local home = not item.Snap and ghost.Id ~= "Campfire" and Camps.FireNear(fires, root.Position, Camps.Reach) or nil
+		local home = not item.Snap and not item.Anywhere and ghost.Id ~= "Campfire" and Camps.FireNear(fires, root.Position, Camps.Reach) or nil
 		if home ~= nil and ghost.Home ~= home.Core then
 			ghost.Home = home.Core
 			if ghost.Ring then
@@ -188,7 +200,7 @@ function CampPanel.Create(gui, action)
 		for _, part in ipairs(ghost.Model:GetChildren()) do
 			part.CFrame, part.Color = base * part:GetAttribute("Rest"), color
 		end
-		why.Caption.Text = ghost.Problem or item.Name .. ": looks good!"
+		why.Caption.Text = ghost.Problem or item.Anywhere and "You can sleep here" or item.Name .. ": looks good!"
 		why.BackgroundColor3 = ghost.Problem and Theme.Sets.Crimson.Main or Theme.Sets.Green.Main
 	end
 
@@ -208,7 +220,7 @@ function CampPanel.Create(gui, action)
 	---------------------------------------------------------------- spánek
 	local night = New("Frame", { Name = "Night", Position = UDim2.fromOffset(0, -100), Size = UDim2.new(1, 0, 1, 200), BackgroundColor3 = rgb(10, 14, 34), BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, ZIndex = 7, Parent = gui })
 	local snore = Theme.Label({ Name = "Snore", Text = "Z z z", TextSize = 54, Outline = 3, Center = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.4), Size = UDim2.fromOffset(400, 70), ZIndex = 8, Parent = night })
-	Theme.Label({ Name = "Tip", Text = "Move to wake up. Other players can rob you while you sleep!", TextSize = 20, Outline = 2.5, Center = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(700, 30), ZIndex = 8, Parent = night })
+	local tip = Theme.Label({ Name = "Tip", Text = "", TextSize = 20, Outline = 2.5, Center = true, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(700, 30), ZIndex = 8, Parent = night })
 	local slept = 0
 	local function sleeping()
 		local on = player:GetAttribute("Sleeping") ~= nil
@@ -234,7 +246,9 @@ function CampPanel.Create(gui, action)
 			snore.Rotation = math.sin(now * 1.4) * 5
 			snore.TextTransparency = 0.25 + math.sin(now * 1.8) * 0.25
 			local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-			if humanoid and now - slept > 1 and now - asked > 0.5 and (humanoid.MoveDirection.Magnitude > 0.1 or humanoid.Jump) then
+			local left = (player:GetAttribute("SleepUntil") or 0) - workspace:GetServerTimeNow()
+			tip.Text = (left > 0 and "You can get up in " .. math.ceil(left) .. " s." or "Move to get up.") .. " Other players can rob you while you sleep!"
+			if humanoid and left <= 0 and now - slept > 1 and now - asked > 0.5 and (humanoid.MoveDirection.Magnitude > 0.1 or humanoid.Jump) then
 				asked = now
 				action("wake")
 			end

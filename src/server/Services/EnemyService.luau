@@ -32,7 +32,6 @@ local CHECK_INTERVAL = 2
 local MAX_TOTAL = 28
 local SPAWN_DISTANCE = { 45, 75 }
 local DESPAWN_DISTANCE = 150
-local GANG_DISTANCE = 270 -- party lupičů se drží déle, chodí z místa na místo
 local VILLAGE_SAFE = 40 -- kolik studů za vesnicí a kolem tábora je klid
 local CAMP_SAFE = 55
 local STAND_SAFE = 42
@@ -192,9 +191,6 @@ local function defeat(enemy)
 			end
 		end
 	end
-	if enemy.Gang then
-		enemy.Gang.Beaten(enemy)
-	end
 	if enemy.Guards then
 		guardians[enemy.Cave] = nil
 		guardianAt[enemy.Cave] = os.clock() + Caves.List[enemy.Cave].Guardian.Again
@@ -336,9 +332,6 @@ local function update(enemy, targets)
 			if data.Effect then
 				AuraService.Give(victim.Player, data.Effect)
 			end
-			if enemy.Gang then
-				enemy.Gang.Struck(enemy, victim)
-			end
 		end
 	end
 	local pushed = enemy.Pushed
@@ -346,18 +339,6 @@ local function update(enemy, targets)
 		local facing = enemy.Facing
 		move(enemy, enemy.Position + flat(pushed.Direction) * 20, pushed.Speed)
 		enemy.Facing = facing
-	end
-	if enemy.Flee and not (pushed and now < pushed.Until) and now >= (enemy.StunUntil or 0) then
-		-- S lupem utíká od všech pryč. Když narazí na skálu nebo vodu, zkusí to bokem.
-		local away = target and flat(enemy.Position - target.Root.Position) or enemy.Facing
-		away = away.Magnitude > 0.1 and away.Unit or Vector3.new(1, 0, 0)
-		for _, turn in ipairs({ 0, 0.7, -0.7, 1.5, -1.5 }) do
-			if move(enemy, enemy.Position + CFrame.Angles(0, turn, 0) * away * 20, data.ChaseSpeed * 1.08) then
-				break
-			end
-		end
-		settle(enemy)
-		return
 	end
 	local action = EnemyService.Decide(data, distance, homeDistance, safe, now >= enemy.NextBite, now >= enemy.NextThrow)
 	enemy.Returning = action == "return"
@@ -369,14 +350,6 @@ local function update(enemy, targets)
 		if not move(enemy, enemy.Home, data.ChaseSpeed) then
 			enemy.Home = enemy.Position
 		end
-	elseif action == "wander" and enemy.Gang and enemy.Gang.Goal then
-		local goal = enemy.Gang.Goal(enemy)
-		if goal and not move(enemy, goal, data.WanderSpeed * ((goal - enemy.Position).Magnitude > 9 and 1.8 or 1)) and (goal - enemy.Position).Magnitude > 6 then
-			enemy.Stuck = (enemy.Stuck or 0) + 1
-		else
-			enemy.Stuck = nil
-		end
-		enemy.Home = enemy.Position -- domov má tam, kam zrovna došel
 	elseif action == "wander" then
 		if now >= enemy.NextWander then
 			enemy.NextWander = now + math.random(2, 5)
@@ -438,29 +411,6 @@ function EnemyService.Swarm(player, kind, position, count)
 	return came
 end
 
--- Parta lupičů. spots = kde kdo stojí, gang = { Goal(člen), Struck(člen, oběť), Beaten(člen), Members }, o všem ostatním rozhoduje BanditService.
-function EnemyService.Gang(kinds, spots, gang, player)
-	gang.Members = {}
-	for index, kind in ipairs(kinds) do
-		local ground = folder and MushroomSpawner.GroundAt(spots[index].X, spots[index].Z)
-		if ground and #enemies < MAX_TOTAL + 14 then
-			local enemy = spawn(kind, ground)
-			enemy.Gang, enemy.Rank, enemy.Provoked = gang, index, player
-			table.insert(gang.Members, enemy)
-		end
-	end
-	return gang
-end
-
--- Nepřítel zmizí bez boje.
-function EnemyService.Dismiss(enemy)
-	if not enemy.Dead then
-		enemy.Dead = true
-		enemy.Forget()
-		enemy.Body:Destroy()
-	end
-end
-
 -- V jeskyni se objevují v síních kousek od hráče a u truhly stojí strážce.
 local function spawnInCave(target, now)
 	local id = target.Cave
@@ -515,7 +465,7 @@ local function trySpawn(targets)
 		end
 		local nearby = 0
 		for _, enemy in ipairs(enemies) do
-			if not enemy.Gang and (enemy.Position - origin).Magnitude < DESPAWN_DISTANCE then
+			if (enemy.Position - origin).Magnitude < DESPAWN_DISTANCE then
 				nearby += 1
 			end
 		end
@@ -553,7 +503,7 @@ function EnemyService.Run()
 			local enemy = enemies[index]
 			local near = false
 			for _, target in ipairs(targets) do
-				near = near or enemy.Guards and target.Cave == enemy.Cave or (target.Root.Position - enemy.Position).Magnitude < (enemy.Gang and GANG_DISTANCE or DESPAWN_DISTANCE)
+				near = near or enemy.Guards and target.Cave == enemy.Cave or (target.Root.Position - enemy.Position).Magnitude < DESPAWN_DISTANCE
 			end
 			if enemy.Dead or not near then
 				if not enemy.Dead then

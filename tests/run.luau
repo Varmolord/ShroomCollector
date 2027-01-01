@@ -3830,8 +3830,8 @@ do
 	local spring = Wonders.Get("HotSpring1")
 	check("pramen zahřeje, ale před horkem nechrání", Gear.HasRelief(spring.X, spring.Height, spring.Z, "Cold") and not Gear.HasRelief(spring.X, spring.Height, spring.Z, "Heat"))
 	local Enemy = w.load("src/server/Services/EnemyService.luau")
-	local castle, camp = Wonders.Get("Castle1"), Wonders.Get("BanditCamp1")
-	check("na hradě je klid, v táboře lupičů ne", Enemy.IsSafe(castle.X + 90, castle.Z) and not Enemy.IsSafe(camp.X, camp.Z))
+	local castle = Wonders.Get("Castle1")
+	check("na hradě je klid", Enemy.IsSafe(castle.X + 90, castle.Z))
 	local Weather, Items = w.load("src/shared/Modules/Weather.luau"), w.load("src/shared/Modules/Items.luau")
 	for zone, info in Weather.List do
 		for _, drop in info.Rain and info.Rain.Drop or {} do
@@ -3850,45 +3850,6 @@ do
 	local speed, height = 0, 0
 	for _ = 1, 600 do speed = Fx.Lift(speed, height, 1 / 60) height += speed / 60 end
 	check("vítr vynese hráče nahoru a tam ho nechá viset", height > 85 and height < Wonders.Wind.Height + 3 and math.abs(speed) < 4)
-end
-
----------------------------------------------------------------- lupiči
-do
-	local w = newWorld()
-	local Bandits, Items = w.load("src/shared/Modules/Bandits.luau"), w.load("src/shared/Modules/Items.luau")
-	local EnemyData = w.load("src/shared/Modules/EnemyData.luau")
-	for _, level in { 25, 40 } do
-		for _, luck in { 0, 0.99 } do
-			local gang = Bandits.Gang(level, function() return luck end)
-			check("parta má dva až čtyři členy", #gang >= 2 and #gang <= 4)
-			for _, kind in gang do check("lupič existuje a sám se neobjevuje: " .. kind, EnemyData[kind] and next(EnemyData[kind].Zones) == nil) end
-		end
-	end
-	check("krade se s mírou", Bandits.Coins(1000, 25) == 50 and Bandits.Coins(1000000, 25) == 340 and Bandits.Pieces(2) == 1 and Bandits.Pieces(400) == 3)
-
-	local Bandit, Economy, PlayerData = w.load("src/server/Services/BanditService.luau"), w.load("src/server/Services/Economy.luau"), w.load("src/server/Services/PlayerData.luau")
-	local player = w.join(901)
-	local data = PlayerData.Open(player)
-	data.Coins, data.Level = 2000, 25
-	local purse = Bandit.Rob(player, "Coins")
-	check("lupič sebere mince", purse.Coins == 100 and data.Coins == 1900)
-	Bandit.GiveBack(player, purse, "x")
-	check("a po dopadení je vrátí", data.Coins == 2000)
-	Economy.Put(player, "Red", 8, 80)
-	local bag = Bandit.Rob(player, "Items")
-	check("pašerák sebere pár věcí", bag.Items[1].Id == "Red" and bag.Items[1].Count == 2 and data.Inventory.Red.Count == 6)
-	Bandit.GiveBack(player, bag, "x")
-	check("a vrátí je i s cenou", data.Inventory.Red.Count == 8 and math.abs(data.Inventory.Red.Value - 80) < 1)
-	data.Coins, data.Inventory = 0, {}
-	check("kdo nic nemá, tomu nic nevezmou", Bandit.Rob(player, "Items") == nil and not Bandit.Recover(player))
-	local WorldMap = w.load("src/shared/Modules/WorldMap.luau")
-	local longest = 0
-	for _ = 1, 12 do
-		local route = Bandit.Route({ X = 3186, Z = -3054 })
-		longest = math.max(longest, #route)
-		for _, point in route do check("parta zůstává v království", WorldMap.ZoneAt(point.X, point.Z).Id == "Kingdom") end
-	end
-	check("parta má kudy chodit " .. longest, longest > 15)
 end
 
 ---------------------------------------------------------------- tábořiště
@@ -3921,11 +3882,12 @@ do
 	check("na svahu, daleko, v domě a na návsi ne", Camps.Problem("Campfire", here, V(0.6, 0.8, 0), from, {}) and Camps.Problem("Campfire", here, up, from + V(40, 0, 0), {}) and Camps.Problem("Campfire", here, up, V(x, 1500, z), {}) and Camps.Problem("Campfire", V(5, 0, 5), up, V(5, 3, 5), {}))
 	local fire = { Position = here, Pieces = {} }
 	check("dva ohně vedle sebe ne", Camps.Problem("Campfire", here + V(20, 0, 0), up, from, { fire }) ~= nil)
-	check("kotlík a podložka chtějí oheň", Camps.Problem("Pot", here, up, from, {}) and Camps.Problem("Mat", here, up, from, {}) and true)
+	check("kotlík chce oheň, spacák ne", Camps.Problem("Pot", here, up, from, {}) ~= nil and Camps.Problem("Mat", here, up, from, {}) == nil and Camps.Problem("Mat", here, V(0.6, 0.8, 0), from, {}) ~= nil)
+	check("klidný okruh", Camps.Peaceful({ { Position = here } }, here + V(15, 0, 0)) and not Camps.Peaceful({ { Position = here } }, here + V(25, 0, 0)) and not Camps.Peaceful({}, here))
 	local near = here + V(8, 0, 0)
-	check("u ohně jdou postavit", Camps.Problem("Pot", here + V(3, 0, 0), up, from, { fire }) == nil and Camps.Problem("Mat", near, up, from, { fire }) == nil and select(2, Camps.Problem("Mat", near, up, from, { fire })) == fire)
+	check("u ohně jdou postavit", Camps.Problem("Pot", here + V(3, 0, 0), up, from, { fire }) == nil and select(2, Camps.Problem("Bench", near, up, from, { fire })) == fire and Camps.Problem("Mat", near, up, from, { fire }) == nil)
 	fire.Pieces = { Pot = { here }, Mat = { near } }
-	check("druhý kotlík ne a podložky ne přes sebe", Camps.Problem("Pot", here, up, from, { fire }) and Camps.Problem("Mat", near + V(1, 0, 1), up, from, { fire }) and Camps.Problem("Mat", here + V(0, 0, 8), up, from, { fire }) == nil)
+	check("druhý kotlík ne a spát v ohni taky ne", Camps.Problem("Pot", here, up, from, { fire }) and Camps.Problem("Mat", here + V(2, 0, 0), up, from, { fire }) and Camps.Problem("Mat", here + V(0, 0, 8), up, from, { fire }) == nil)
 
 	-- Server: stavění, placení, přísady, spánek a krádež.
 	local PlayerData, Economy, Camp, Combat = w.load(S .. "PlayerData.luau"), w.load(S .. "Economy.luau"), w.load(S .. "CampService.luau"), w.load(S .. "CombatService.luau")
@@ -3953,7 +3915,7 @@ do
 	check("kotlík bez kotlíku nejde", not Camp.Build(owner, { Id = "Pot", X = x, Z = z }))
 	mine.Supplies = { Pot = 1, Mat = 1, StarPowder = 1 }
 	check("kotlík se zavěsí a spotřebuje", Camp.Build(owner, { Id = "Pot", X = x, Z = z }) and mine.Supplies.Pot == nil and built.Pot ~= nil)
-	check("podložka zůstane hráči, ale dvakrát ji nerozloží", Camp.Build(owner, { Id = "Mat", X = x + 8, Z = z }) and mine.Supplies.Mat == 1 and Camp.Used(owner) == 1 and not Camp.Build(owner, { Id = "Mat", X = x, Z = z + 8 }))
+	check("u ohně se nebojuje a nikdo se nezraní", Combat.Peaceful(owner) and not Combat.Attack(owner, V(0, 0, -1)) and Combat.Hurt(owner, human, 30) == 0)
 
 	-- Vaření nad vlastním ohněm: kotlík vydrží jednou.
 	local Craft = w.load(S .. "CraftService.luau")
@@ -3984,21 +3946,29 @@ do
 	check("z dálky přikládat nejde", (function() friendRoot.Position = here + V(90, 0, 0) return not put(friend, "FireFuel", 5, -6) end)())
 	friendRoot.Position = here + V(9, 3, 1)
 
-	-- Spánek a krádež.
-	local mat = built.Mats[1]
-	check("hráč usne", Camp.LieDown(owner, built, mat) and owner:GetAttribute("Sleeping") ~= nil and root.Anchored)
+	-- Spánek a krádež. Spacák jde rozložit i daleko od ohně.
+	root.Position = here + V(200, 3, 0)
+	local bed = { Id = "Mat", X = x + 204, Z = z }
+	check("hráč usne i daleko od ohně a spacák mu zůstane", Camp.Build(owner, bed) and owner:GetAttribute("Sleeping") ~= nil and root.Anchored and mine.Supplies.Mat == 1 and not Camp.Build(owner, bed))
+	check("tam klidný okruh není", not Combat.Peaceful(owner))
 	for _ = 1, 8 do w.clock += 1 Camp.Step(w.clock) end
 	check("za chvilku je úplně zdravý", human.Health == 100)
+	check("hned se nezvedne", not Camp.GetUp(owner) and owner:GetAttribute("Sleeping") ~= nil)
+	check("spánek je rychlejší než oheň", 1 / Camps.Sleep.Seconds > Camps.Rest.Health and 1 / Camps.Sleep.Seconds > Camps.Rest.Energy and Camps.Sleep.Least > Camps.Sleep.Seconds)
+	friendRoot.Position = root.Position + V(4, 0, 0)
 	local red, rest = mine.Inventory.Red.Count, 0
 	theirs.Inventory = {}
 	check("sám sebe neokrade", not Camp.Steal(owner, owner))
 	check("spáče jde okrást a krádež ho vzbudí", Camp.Steal(friend, owner) and owner:GetAttribute("Sleeping") == nil and not root.Anchored)
 	for _, entry in theirs.Inventory do rest += entry.Count end
 	check("zloděj má jen pár věcí " .. rest, rest >= 1 and rest <= Camps.StealMost and mine.Coins >= 0 and mine.Inventory.Red.Count >= red - Camps.StealMost)
-	Camp.LieDown(owner, built, mat)
+	w.clock += 10
+	Camp.Build(owner, bed)
 	w.clock += 10
 	check("podruhé hned nejde", not Camp.Steal(friend, owner))
-	Camp.Wake(owner)
+	w.clock += Camps.Sleep.Least
+	check("potom už vstát jde", Camp.GetUp(owner) and owner:GetAttribute("Sleeping") == nil and not root.Anchored)
+	root.Position = from
 	for _ = 1, 40 do
 		local loot, total = Camps.Loot({ A = { Count = 1 }, B = { Count = 500 }, C = { Count = 30 }, D = { Count = 9 }, Key = { Count = 1 } }, function(id) return id ~= "Key" end), 0
 		for _, piece in loot do total += piece.Count check("zvláštní věci jsou v bezpečí", piece.Id ~= "Key") end
@@ -4011,7 +3981,35 @@ do
 	check("dohořelé přísady zmizí a uvolní místo", #built.Offers == 0 and #(built.Pieces.FireStar or {}) == 0 and built.Core:GetAttribute("FireStar") == nil and next(built.Boosts) == nil)
 	w.clock = built.Ends + 1
 	Camp.Step(w.clock)
-	check("oheň dohoří a všechno zmizí", #Camp.Fires == 0 and Camp.Used(owner) == 0 and mine.Supplies.Mat == 1)
+	check("oheň dohoří a všechno zmizí", #Camp.Fires == 0 and mine.Supplies.Mat == 1 and not Combat.Peaceful(owner))
+
+	-- Lišta u ohně místo kouzel.
+	do
+		local Bar, Panel = w.load("src/client/Ui/CampBar.luau"), w.load("src/client/Ui/CampPanel.luau")
+		local has = { Supplies = { Mat = 1 }, Inventory = { Branch = { Count = 5 }, Coal = { Count = 2 } } }
+		local list = Bar.List(has)
+		check("v liště je spacák, prášek, dřevo a co hráč má", #list == 4 and list[1].Id == "Mat" and list[1].Ready and list[2].Id == "FireStar" and not list[2].Ready and list[3].Ready and list[4].Id == "FireCoal")
+		check("zbývající čas přísady", Bar.Ends("FireCoal,800;FireStar,500", "FireStar") == 500 and Bar.Ends("FireCoal,800", "FireStar") == nil and Bar.Ends(nil, "FireStar") == nil)
+		local gui, hidden, began, said = roblox.Instance.new("ScreenGui"), nil, nil, nil
+		local status = roblox.Instance.new("Frame") status.Name, status.Parent = "Status", gui
+		local spells = roblox.Instance.new("Frame") spells.Name, spells.Parent = "Spells", status
+		local bar = Bar.Create(gui, function() return false end, function(on) hidden = on end, { Build = function(id) began = id end, Buy = function() began = "buy" end, Say = function(text) said = text end })
+		bar.Update(has)
+		local core = { Position = V(0, 0, 0), GetAttribute = function(_, name) return name == "Boosts" and "FireCoal,99999999999" or nil end }
+		Panel.Peaceful = function() return core end
+		bar.Check()
+		check("u ohně kouzla zmizí a je vidět lišta", hidden == true and bar.Peace() and gui.Status.CampBar.Visible and said ~= nil)
+		activated[gui.Status.CampBar.Mat].Fire()
+		check("spacák se dá použít", began == "Mat")
+		began = nil
+		activated[gui.Status.CampBar.FireCoal].Fire()
+		check("co hoří, podruhé nejde", began == nil)
+		activated[gui.Status.CampBar.FireStar].Fire()
+		check("chybějící prášek nabídne obchod", began == "buy")
+		Panel.Peaceful = function() return nil end
+		bar.Check()
+		check("pryč od ohně se kouzla vrátí", hidden == false and not bar.Peace() and not gui.Status.CampBar.Visible)
+	end
 
 	-- Koupený prášek se neztratí ani s plnou zásobou.
 	w.services.PolicyService = {}

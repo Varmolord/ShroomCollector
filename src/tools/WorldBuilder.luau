@@ -38,7 +38,7 @@ local rgb = Color3.fromRGB
 
 ---------------------------------------------------------------- modely z importu
 -- Kolize, které kopírují tvar: dá se vejít dovnitř nebo projít skrz.
-local PRECISE = { GiantFrozen = true, GiantBaobab = true, GiantPrism = true, GiantMangrove = true, GiantWisteria = true, GiantPoplar = true, GiantCharred = true, GiantStar = true, IceArch = true, Hoodoo = true, SeaStack = true, Driftwood = true, CrystalArch = true, Geode = true, Bamboo = true, StoneLantern = true, BlossomGate = true, Windmill = true, Scarecrow = true, BanditTent = true, BanditLoot = true, Basalt = true, FloatIsle = true, Meteor = true, Shipwreck = true, CastleKeep = true, CastleGate = true, CastleWall = true, CastleTowerA = true, CastleTowerB = true, CastleTilt = true, CastleKnight = true, GiantKapokA = true, GiantKapokB = true, GiantFigA = true, GiantFigB = true, GiantTwin = true, BrokenTreeA = true, BrokenTreeB = true, LogPile = true, RockArch = true, RockTower = true, BalancedRock = true, BoulderA = true, BoulderB = true, HollowLogA = true, HollowLogB = true, FallenGiant = true, RootArch = true, OldStump = true, GiantCherry = true, GiantPalmA = true, GiantPalmB = true, GiantCypress = true, GiantSpruceSnow = true, GiantAcacia = true, GiantSaguaro = true, GiantDead = true, BushGrapes = true, BeeHive = true, Tannery = true, Inn = true, Fountain = true, HouseA = true, HouseB = true, HouseC = true, HouseD = true, CapRed = true, CapGold = true, CapBlue = true, GiantOakA = true, GiantOakB = true, GiantOakHollow = true, GiantBeechA = true, GiantBeechB = true, GiantSpruceA = true, GiantSpruceB = true, GiantShroom = true, Arch = true, Cabin = true, Wagon = true, Ruin = true, Well = true, Roots = true, Uprooted = true, Fence = true, GiantOakCross = true, GiantOakStilt = true }
+local PRECISE = { GiantFrozen = true, GiantBaobab = true, GiantPrism = true, GiantMangrove = true, GiantWisteria = true, GiantPoplar = true, GiantCharred = true, GiantStar = true, IceArch = true, Hoodoo = true, SeaStack = true, Driftwood = true, CrystalArch = true, Geode = true, Bamboo = true, StoneLantern = true, BlossomGate = true, Windmill = true, Scarecrow = true, BanditTent = true, Basalt = true, FloatIsle = true, Meteor = true, Shipwreck = true, CastleKeep = true, CastleGate = true, CastleWall = true, CastleTowerA = true, CastleTowerB = true, CastleTilt = true, CastleKnight = true, GiantKapokA = true, GiantKapokB = true, GiantFigA = true, GiantFigB = true, GiantTwin = true, BrokenTreeA = true, BrokenTreeB = true, LogPile = true, RockArch = true, RockTower = true, BalancedRock = true, BoulderA = true, BoulderB = true, HollowLogA = true, HollowLogB = true, FallenGiant = true, RootArch = true, OldStump = true, GiantCherry = true, GiantPalmA = true, GiantPalmB = true, GiantCypress = true, GiantSpruceSnow = true, GiantAcacia = true, GiantSaguaro = true, GiantDead = true, BushGrapes = true, BeeHive = true, Tannery = true, Inn = true, Fountain = true, HouseA = true, HouseB = true, HouseC = true, HouseD = true, CapRed = true, CapGold = true, CapBlue = true, GiantOakA = true, GiantOakB = true, GiantOakHollow = true, GiantBeechA = true, GiantBeechB = true, GiantSpruceA = true, GiantSpruceB = true, GiantShroom = true, Arch = true, Cabin = true, Wagon = true, Ruin = true, Well = true, Roots = true, Uprooted = true, Fence = true, GiantOakCross = true, GiantOakStilt = true }
 
 local function near(a, b)
 	return math.abs(a - b) <= 0.02 * math.max(a, b)
@@ -1381,7 +1381,7 @@ local function buildCreatures(models)
 	end
 	local folder = Instance.new("Folder")
 	folder.Name = "Creatures"
-	for _, name in ipairs({ "Squirrel", "Acorn", "Tumbleweed", "Coin", "CoinPouch", "CoinSack", "Trader", "FoeBoar", "FoeWolf", "FoeScorpion", "FoeCrab", "FoeBeetle", "FoeToad", "FoeWasp", "FoeRat", "FoeLizard", "FoeMite", "CaveSpider", "CaveBat", "CaveBear", "IceTroll", "Cocoon", "IceCrystals", "Chest", "MiniBee", "FoeAnt", "FoeBandit", "FoeArcher", "FoeSmuggler" }) do
+	for _, name in ipairs({ "Squirrel", "Acorn", "Tumbleweed", "Coin", "CoinPouch", "CoinSack", "Trader", "FoeBoar", "FoeWolf", "FoeScorpion", "FoeCrab", "FoeBeetle", "FoeToad", "FoeWasp", "FoeRat", "FoeLizard", "FoeMite", "CaveSpider", "CaveBat", "CaveBear", "IceTroll", "Cocoon", "IceCrystals", "Chest", "MiniBee", "FoeAnt" }) do
 		local model = create(models, name, CFrame.new(), { Parent = folder })
 		local base = part(model, { Name = "Base", Size = Vector3.new(0.2, 0.2, 0.2), CFrame = CFrame.new(), Transparency = 1, CanCollide = false, CanQuery = false, CanTouch = false })
 		model.PrimaryPart = base
@@ -1391,14 +1391,6 @@ local function buildCreatures(models)
 			item.CanTouch = false
 		end
 	end
-	-- Šíp z luku, míří dopředu (-Z).
-	local arrow = Instance.new("Model")
-	arrow.Name = "BanditArrow"
-	for _, info in ipairs({ { 0.16, 2.6, 0, rgb(164, 122, 80) }, { 0.34, 0.5, -1.4, rgb(196, 204, 216) }, { 0.5, 0.6, 1.2, rgb(224, 54, 74) } }) do
-		local item = part(arrow, { Name = "Arrow", Size = Vector3.new(info[1], info[1], info[2]), CFrame = CFrame.new(0, 0, info[3]), Color = info[4], CanCollide = false, CanQuery = false, CanTouch = false })
-		arrow.PrimaryPart = arrow.PrimaryPart or item
-	end
-	arrow.Parent = folder
 	folder.Parent = ReplicatedStorage
 end
 
@@ -1433,7 +1425,7 @@ local function buildMushrooms(models)
 end
 
 -- Modely, které UI ukazuje jako 3D ikony (Ui/Icons).
-local ICONS = { "ShroomA", "ShroomB", "Coin", "CoinPouch", "CoinSack", "Acorn", "Squirrel", "Merchant", "QuestMaster", "Trader", "Stall", "ArrowSign", "TraderFrost", "TraderCanyon", "TraderGrove", "TraderSwamp", "TraderBlossom", "TraderVolcano", "TraderStarfall", "TraderBeach", "TraderKingdom", "CaveSpider", "IceTroll", "MushCauldron", "Windmill", "FoeBandit", "BounceBloom", "FloatIsle", "CastleTowerA", "BlossomGate", "SnowBush", "PalmLow", "Chest", "LavaVent", "FernBig", "FlameTree" }
+local ICONS = { "ShroomA", "ShroomB", "Coin", "CoinPouch", "CoinSack", "Acorn", "Squirrel", "Merchant", "QuestMaster", "Trader", "Stall", "ArrowSign", "TraderFrost", "TraderCanyon", "TraderGrove", "TraderSwamp", "TraderBlossom", "TraderVolcano", "TraderStarfall", "TraderBeach", "TraderKingdom", "CaveSpider", "IceTroll", "MushCauldron", "Windmill", "BounceBloom", "FloatIsle", "CastleTowerA", "BlossomGate", "SnowBush", "PalmLow", "Chest", "LavaVent", "FernBig", "FlameTree" }
 local function buildIcons(models)
 	local old = ReplicatedStorage:FindFirstChild("Icons")
 	if old then

@@ -17,8 +17,8 @@ local CLOSE_DISTANCE = 30
 -- Zásoba, počet (stejně jako GearService.Packs), název a k čemu je.
 local GOODS = {
 	{ "Jar", 3, "3 honey jars", "For honey from hives that fall down with a tree" },
-	{ "Pot", 1, "Cooking pot", "Hang it over a campfire (N). Good for one meal" },
-	{ "Mat", 1, "Sleeping mat", "Sleep by a campfire. You always get it back" },
+	{ "Pot", 1, "Cooking pot", "Hang it over a campfire. Good for one meal" },
+	{ "Mat", 1, "Sleeping bag", "Sleep anywhere and heal fast. You keep it" },
 }
 local KINDS = {
 	Cold = { "Cold", "Blue" },

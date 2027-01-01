@@ -235,7 +235,7 @@ function ClassService.Use(player, direction, key)
 	local spell = data and Classes.Spell(data.Class, key)
 	local root = rootOf(player)
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-	if not spell or not root or not humanoid or humanoid.Health <= 0 or not CombatService.IsDirection(direction) or player:GetAttribute("Bubble") then
+	if not spell or not root or not humanoid or humanoid.Health <= 0 or not CombatService.IsDirection(direction) or player:GetAttribute("Bubble") or CombatService.Peaceful(player) then
 		return false
 	elseif os.clock() < (ready[player] and ready[player][key] or 0) or not CombatService.Spend(player, spell.Energy) then
 		return false

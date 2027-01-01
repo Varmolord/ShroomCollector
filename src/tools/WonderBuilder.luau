@@ -536,52 +536,6 @@ return function(kit)
 		end
 	end
 
-	function Kinds.BanditCamp(parent, spot, site)
-		campfire(parent, site, 1)
-		for index = 0, 2 do
-			local angle = index * 1.9 + 0.6
-			local x, z = math.cos(angle) * 15, math.sin(angle) * 15
-			put(parent, spot, "BanditTent", x, z, 1, math.atan2(-x, -z), { Keep = true })
-		end
-		put(parent, spot, "BanditLoot", 6, -14, 1.1, 0.4, { Keep = true })
-		loot(parent, spot, at(site, -1, 0, -13, 0.2), "Stolen goods")
-		-- Ohrada ze špičatých kůlů s jedním vchodem.
-		local toward = kit.Toward(spot)
-		local gate = math.atan2(toward.Z - spot.Z, toward.X - spot.X)
-		for index = 1, 52 do
-			local angle = index / 52 * math.pi * 2
-			if math.abs((angle - gate + math.pi) % (math.pi * 2) - math.pi) > 0.24 then
-				local x, z = math.cos(angle) * 24, math.sin(angle) * 24
-				local tall = 7 + index % 3 * 0.8
-				local where = ground(spot.X + x, spot.Z + z) * CFrame.Angles(0, -angle, 0) * CFrame.Angles(0, 0, -0.08)
-				part(parent, { Name = "Stake", Shape = CYLINDER, Size = v(tall, 1.5, 1.5), CFrame = where * CFrame.new(0, tall / 2 - 0.6, 0) * UP, Color = index % 2 == 0 and WOOD2 or rgb(126, 92, 62) })
-				part(parent, { Name = "Tip", Shape = CYLINDER, Size = v(1.3, 0.8, 0.8), CFrame = where * CFrame.new(0, tall, 0) * UP, Color = rgb(196, 160, 116) })
-			end
-		end
-		local way = site * CFrame.Angles(0, -gate, 0)
-		for _, side in ipairs({ -1, 1 }) do
-			local post = way * CFrame.new(24.6, 0, side * 5.6)
-			part(parent, { Name = "Post", Size = v(1.4, 11, 1.4), CFrame = post * CFrame.new(0, 5, 0), Color = WOOD2 })
-			create(kit.models, "Skull", post * CFrame.new(0, 10.6, 0) * CFrame.Angles(0, math.pi / 2, 0), { Parent = parent, Scale = 0.5 })
-		end
-		part(parent, { Name = "Beam", Size = v(1.2, 1.2, 13), CFrame = way * CFrame.new(24.6, 9.4, 0), Color = WOOD2 })
-		part(parent, { Name = "Board", Size = v(0.5, 2.6, 7), CFrame = way * CFrame.new(24.6, 7.2, 0), Color = WOOD, Material = M.WoodPlanks })
-		kit.paintText(parent, way * CFrame.new(24.6, 7.2, 0) * CFrame.Angles(0, math.pi / 2, 0), v(6.4, 2.3, 0.7), { "KEEP OUT" })
-		-- Hlídková věž.
-		local tower = at(site, math.cos(gate + 2.6) * 17, 0, math.sin(gate + 2.6) * 17, -gate)
-		for _, x in ipairs({ -1, 1 }) do
-			for _, z in ipairs({ -1, 1 }) do
-				part(parent, { Name = "Leg", Size = v(0.9, 16, 0.9), CFrame = tower * CFrame.new(x * 2.8, 8, z * 2.8) * CFrame.Angles(z * 0.05, 0, x * -0.05), Color = WOOD2 })
-				part(parent, { Name = "Leg", Size = v(0.6, 6, 0.6), CFrame = tower * CFrame.new(x * 2.8, 18.6, z * 2.8), Color = WOOD2 })
-			end
-			part(parent, { Name = "Rail", Size = v(0.4, 2.4, 6.4), CFrame = tower * CFrame.new(x * 3, 17.6, 0), Color = WOOD, Material = M.WoodPlanks })
-		end
-		part(parent, { Name = "Floor", Size = v(7, 0.6, 7), CFrame = tower * CFrame.new(0, 16, 0), Color = WOOD, Material = M.WoodPlanks })
-		for layer = 0, 2 do
-			part(parent, { Name = "Roof", Size = v(9 - layer * 2.8, 1, 9 - layer * 2.8), CFrame = tower * CFrame.new(0, 21.8 + layer, 0), Color = rgb(143, 71, 74), Material = M.Fabric })
-		end
-	end
-
 	---------------------------------------------------------------- Ember Volcano
 	function Kinds.DragonNest(parent, spot, site)
 		for index = 1, 30 do
