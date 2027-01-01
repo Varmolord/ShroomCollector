@@ -1,6 +1,6 @@
 -- Otisk terénu a lesa, podle něj stavitel pozná, co se změnilo. Obnoví ho testy: STAMP=1 lune run tests/run.luau
 return {
-	Scenery = "39520b18c4",
+	Scenery = "eaef2f3e31",
 	Terrain = {
 		Beach0_0 = "7a4e46ac9b",
 		Beach0_1 = "feff32c0a5",
