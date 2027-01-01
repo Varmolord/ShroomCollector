@@ -65,6 +65,7 @@ local SellPanel = require(Ui:WaitForChild("SellPanel"))
 local Shrooms = require(Ui:WaitForChild("Shrooms"))
 local Slime = require(Ui:WaitForChild("Slime"))
 local Sounds = require(Ui:WaitForChild("Sounds"))
+local Smoke = require(Ui:WaitForChild("Smoke"))
 local Theme = require(Ui:WaitForChild("Theme"))
 local Trader = require(Ui:WaitForChild("Trader"))
 local TraderShop = require(Ui:WaitForChild("TraderShop"))
@@ -296,6 +297,7 @@ closers.Quest = closeQuest
 Guide.Create(gui)
 local updateBanner = ZoneBanner.Create(gui)
 local popup = Effects.CreatePopups(gui)
+local blind = Smoke.Create(gui)
 tools = Tools.Create(gui, popup, action)
 local celebrate = Celebrate.Create(gui, action)
 Effects.Hud = hud
@@ -509,6 +511,7 @@ task.spawn(function()
 	local player = Players.LocalPlayer
 	while true do
 		hud.UpdateEffects(Auras.Effects(player))
+		blind(Auras.Effects(player))
 		hud.UpdateThanks(player:GetAttribute("FireFrom"), function(userId)
 			return Players:GetPlayerByUserId(userId)
 		end)

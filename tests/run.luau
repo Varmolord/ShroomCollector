@@ -961,6 +961,24 @@ do
 
 	-- Efekty: trvají podle vzácnosti a šéfové víc.
 	check("vzácnější houba působí déle", Auras.Duration("Witch") > Auras.Duration("Toxic") and Auras.Duration("Toxic") > 3)
+	do
+		-- Klik ve špatnou chvíli má následek: oblak spor, nebo poryv větru.
+		local Ch, Smoke = w.load("src/shared/Modules/Challenges.luau"), w.load("src/client/Ui/Smoke.luau")
+		for id, challenge in Ch.List do
+			if challenge.Kind == "Timing" then
+				local status = Auras.StatusOf(id)
+				check("chyba u houby má následek: " .. id, challenge.Hurt or challenge.Gust or status and Auras.IsBad(status))
+			end
+		end
+		check("spory oslepí na pár vteřin", Ch.List.Puffball.Puff and Auras.StatusOf("Puffball").Blind and Auras.Duration("Puffball") >= 4 and Auras.Duration("Puffball") <= 8)
+		check("ke konci se pohled vyjasní", Smoke.Cover(5) == 1 and Smoke.Cover(0.6) == 0.5 and Smoke.Cover(0) == 0)
+		local screen = roblox.Instance.new("ScreenGui")
+		local blind = Smoke.Create(screen)
+		blind({ { Status = Auras.StatusOf("Puffball"), Left = 3 } })
+		local dark = screen.Spores.Visible
+		blind({})
+		check("kouř přes obrazovku se ukáže a zmizí", dark and not screen.Spores.Visible)
+	end
 	check("špatné efekty se poznají", Auras.IsBad(Auras.StatusOf("Witch")) and not Auras.IsBad(Auras.StatusOf("Heart")))
 
 	-- Obrazovka: odpočet, pruh zimy, obchod a rozhovor s někým jiným.

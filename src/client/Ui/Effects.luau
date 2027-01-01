@@ -25,6 +25,8 @@ local Creatures = require(script.Parent:WaitForChild("Creatures"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local Npcs = require(script.Parent:WaitForChild("Npcs"))
 local Shrooms = require(script.Parent:WaitForChild("Shrooms"))
+local Smoke = require(script.Parent:WaitForChild("Smoke"))
+local Challenges = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Challenges"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
 local Voices = require(ReplicatedStorage.Modules:WaitForChild("MushroomVoices"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -225,7 +227,13 @@ function Effects.Play(kind, info)
 		Effects.Stay()
 	elseif kind == "Failed" then
 		Sounds.Play("UiError")
-		floatText(info.Position, "Missed!", Theme.Sets.Crimson.Light, 28)
+		local challenge = Challenges.List[info.Id]
+		floatText(info.Position, challenge and challenge.Puff and "Pfffff!" or challenge and challenge.Gust and "Whoosh!" or "Missed!", Theme.Sets.Crimson.Light, 28)
+		if challenge and challenge.Gust then
+			Smoke.Gust(info.Position, challenge.Gust)
+		end
+	elseif kind == "SporePuff" then
+		Smoke.Puff(info.Position, info.Color)
 	elseif kind == "Shard" then
 		Sounds.Play("Pick", info.Pitch)
 		floatText(info.Position, "Got it", Theme.Gold, 24)

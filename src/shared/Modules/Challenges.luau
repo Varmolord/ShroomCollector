@@ -8,6 +8,7 @@
 -- Shards = po klepnutí se rozletí úlomky, posbírat je včas (Count, Seconds, Item)
 -- Gaze   = otáčí se a kouká, sebrat jde jen za jejími zády (Turn sekund na otočku)
 -- Hurt = zranění při chybě. Špatný efekt houby (jed, chlad, bahno) je trest, dobrý je odměna.
+-- Puff = při chybě vyfoukne oblak spor téhle barvy, Gust = odfoukne hráče pryč.
 local Challenges = {}
 
 Challenges.List = {
@@ -40,7 +41,7 @@ Challenges.List = {
 	Rainbow = { Kind = "Circle", GatherSeconds = 60, GatherRadius = 18, MaxPlayers = 5, Hint = "Hold the ring until it opens" },
 
 	Bog = { Kind = "Tap", Count = 18, Hint = "Pull it out of the mud" },
-	Toxic = { Kind = "Timing", Open = 1.1, Shut = 2, Count = 2, Hint = "Click between the gas clouds" },
+	Toxic = { Kind = "Timing", Open = 1.1, Shut = 2, Count = 2, Puff = Color3.fromRGB(140, 190, 60), Hint = "Click between the gas clouds" },
 	Eyeball = { Kind = "Gaze", Turn = 6, Reach = 26, Hurt = 6, Fail = true, Hint = "Sneak up from behind" },
 
 	Blossom = { Kind = "Still", Seconds = 5, Radius = 8, Hint = "Wait for it to bloom. Don't move" },
@@ -61,7 +62,7 @@ Challenges.List = {
 	Moon = { Kind = "Hop", Count = 6, Hint = "It bounces like on the moon. Catch it" },
 	Planet = { Kind = "Gaze", Turn = 4.5, Reach = 24, Hurt = 10, Hint = "Dodge its beam and reach it" },
 
-	Puffball = { Kind = "Timing", Open = 1.2, Shut = 1.6, Count = 1, Hint = "Click after it puffs" },
+	Puffball = { Kind = "Timing", Open = 1.2, Shut = 1.6, Count = 1, Puff = Color3.fromRGB(150, 118, 176), Hint = "Click after it puffs" },
 	Trumpet = { Kind = "Tap", Count = 6, Hint = "Pull the horns out" },
 	Bracket = { Kind = "Tap", Count = 8, Hint = "Knock the shelves off the log" },
 	Acorncap = { Kind = "Hop", Count = 2, Hint = "The squirrels taught it to run" },
@@ -82,7 +83,7 @@ Challenges.List = {
 	Crabcap = { Kind = "Hop", Count = 4, Hint = "It scuttles sideways. Catch it" },
 	Parasol = { Kind = "Circle", GatherSeconds = 6, GatherRadius = 8, MaxPlayers = 3, Hint = "Rest in the shade" },
 	Prism = { Kind = "Shards", Count = 6, Seconds = 12, Item = "Ball", Color = Color3.fromRGB(168, 216, 255), Hint = "Click, then collect the colours" },
-	Pinwheel = { Kind = "Timing", Open = 1, Shut = 1.4, Count = 2, Hint = "Click when the wind drops" },
+	Pinwheel = { Kind = "Timing", Open = 1, Shut = 1.4, Count = 2, Gust = Color3.fromRGB(255, 170, 205), Hint = "Click when the wind drops" },
 	Bubbles = { Kind = "Tap", Count = 9, Hint = "Pop every bubble" },
 	Unicorn = { Kind = "Still", Seconds = 8, Radius = 9, Hint = "It comes only to the calm" },
 	Cloud = { Kind = "Hop", Count = 5, Hint = "It floats off. Catch it" },
@@ -96,7 +97,7 @@ Challenges.List = {
 	Tulip = { Kind = "Tap", Count = 14, Hint = "Pick it with care, but quickly" },
 	Sakura = { Kind = "Still", Seconds = 9, Radius = 9, Hint = "Breathe. Don't move" },
 	Teapot = { Kind = "Circle", GatherSeconds = 14, GatherRadius = 9, MaxPlayers = 4, Hint = "Join the tea party" },
-	Fan = { Kind = "Timing", Open = 1, Shut = 1.5, Count = 2, Hint = "Click when it folds open" },
+	Fan = { Kind = "Timing", Open = 1, Shut = 1.5, Count = 2, Gust = Color3.fromRGB(255, 196, 214), Hint = "Click when it folds open" },
 	Rose = { Kind = "Timing", Open = 0.8, Shut = 1.6, Count = 2, Hurt = 14, Hint = "Mind the thorns" },
 	Lotus = { Kind = "Shards", Count = 7, Seconds = 13, Item = "MiniPetal", Hint = "Click, then catch the petals" },
 	Daisy = { Kind = "Hop", Count = 3, Hint = "She loves me, she runs away" },

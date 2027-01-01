@@ -33,6 +33,7 @@ Auras.Status = {
 	Muddy = { Name = "Stuck in mud", Text = "25% slower", Speed = -0.25 },
 	Pulled = { Name = "Pulled by the void", Text = "20% slower", Speed = -0.2 },
 	Poisoned = { Name = "Poisoned", Text = "Losing health", Damage = 3 },
+	Spores = { Name = "Spores in your eyes", Text = "You can hardly see", Blind = true },
 	Burning = { Name = "Too hot", Text = "Losing health", Damage = 4 },
 }
 Auras.Radius = 9 -- od kraje houby
@@ -86,7 +87,7 @@ Auras.List = {
 	King = { Item = "Ball", Count = 9, Motion = "Orbit", Size = 0.35, Colors = { rgb(255, 198, 46) }, Glow = true },
 	Reefback = { Item = "Ball", Count = 9, Motion = "Rise", Size = 0.35, Colors = { rgb(200, 240, 255), rgb(255, 217, 238) } },
 	Witch = { Item = "Ball", Count = 9, Motion = "Rise", Size = 0.35, Colors = { rgb(170, 240, 40), rgb(167, 88, 224) }, Glow = true, Status = "Poisoned" },
-	Puffball = { Item = "Ball", Count = 4, Motion = "Rise", Size = 0.22, Colors = { rgb(205, 185, 142), rgb(243, 234, 214) } },
+	Puffball = { Item = "Ball", Count = 4, Motion = "Rise", Size = 0.22, Colors = { rgb(205, 185, 142), rgb(243, 234, 214) }, Status = "Spores" },
 	Trumpet = { Item = "Ball", Count = 5, Motion = "Rise", Size = 0.18, Colors = { rgb(122, 100, 116) } },
 	Bracket = { Item = "MiniLeaf", Count = 5, Motion = "Fall", Size = 0.45, Colors = { rgb(217, 138, 62) } },
 	Acorncap = { Item = "MiniLeaf", Count = 6, Motion = "Swarm", Size = 0.45, Colors = { rgb(201, 138, 74) }, Status = "Sugar" },
@@ -168,7 +169,7 @@ end
 
 -- Škodí efekt hráči?
 function Auras.IsBad(status)
-	return status.Damage ~= nil or (status.Speed or 0) < 0
+	return status.Blind == true or status.Damage ~= nil or (status.Speed or 0) < 0
 end
 
 -- Jak dlouho efekt působí po tom, co hráč od houby odejde. Čím vzácnější (a u bossů těžší) houba, tím déle.

@@ -39,6 +39,9 @@ function ChallengeHandler.Fail(player, id, position)
 		humanoid:TakeDamage(challenge.Hurt)
 		Remotes.Effect:FireClient(player, "Hurt", { Position = root.Position, Damage = challenge.Hurt })
 	end
+	if challenge.Puff then
+		Remotes.Effect:FireAllClients("SporePuff", { Position = position, Color = challenge.Puff })
+	end
 	Remotes.Effect:FireClient(player, "Failed", { Position = position, Id = id })
 end
 
