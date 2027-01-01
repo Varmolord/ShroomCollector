@@ -119,7 +119,7 @@ end
 local render = {}
 
 function render.Shop(body, side, state, action, view)
-	Theme.Pill({ Name = "Coins", Parent = side }, { Icon = "Coin", Text = Theme.Number(state.Coins), TextSize = 26, Height = 48, Color = Theme.Coin })
+	Theme.Purse(side, state.Coins, 26, 48)
 	New("UIGridLayout", { CellSize = UDim2.new(1 / 3, -11, 0.5, -8), CellPadding = UDim2.fromOffset(16, 16), SortOrder = Enum.SortOrder.LayoutOrder, Parent = body })
 
 	local function card(index, set, icon, title, text)
@@ -404,10 +404,10 @@ function Panels.Create(gui, action, onToggle)
 		end
 		local window = windows[current]
 		for _, holder in ipairs({ window.Body, window.Side }) do
-			for _, child in ipairs(holder:GetChildren()) do
-				if (child:IsA("GuiObject") or child:IsA("UIGridLayout")) and not child:GetAttribute("Keep") then
-					child:Destroy()
-				end
+			Theme.Clear(holder)
+			local grid = holder:FindFirstChildOfClass("UIGridLayout")
+			if grid then
+				grid:Destroy()
 			end
 		end
 		render[current](window.Body, window.Side, state, action, view)

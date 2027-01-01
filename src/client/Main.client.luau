@@ -1,4 +1,5 @@
 -- Spouští UI a napojuje ho na zprávy ze serveru.
+local Stones = require(game:GetService("ReplicatedStorage"):WaitForChild("Modules"):WaitForChild("Stones"))
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -89,8 +90,8 @@ local function action(name, argument)
 		stones.Away()
 		fishing.Use()
 		return
-	elseif name == "useTool" and argument == "Pebble" then
-		stones.Use()
+	elseif name == "useTool" and Stones.Kinds[argument] then
+		stones.Use(argument)
 		return
 	elseif name == "useTool" then
 		stones.Away()
@@ -421,6 +422,8 @@ Remotes.Effect.OnClientEvent:Connect(function(kind, info)
 		duel.Begin(info)
 	elseif kind == "DuelEnd" then
 		duel.End(info)
+	elseif kind == "Thanked" then
+		Sounds.Play("QuestDone", 1.2)
 	elseif kind == "DuelHit" then
 		duel.Hit(info)
 	elseif kind == "BoardReward" then
@@ -493,6 +496,9 @@ task.spawn(function()
 	local player = Players.LocalPlayer
 	while true do
 		hud.UpdateEffects(Auras.Effects(player))
+		hud.UpdateThanks(player:GetAttribute("FireFrom"), function(userId)
+			return Players:GetPlayerByUserId(userId)
+		end)
 		hud.UpdateRod(fishing.Ready())
 		hud.UpdateEnergy(fight.Energy())
 		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")

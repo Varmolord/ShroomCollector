@@ -2,6 +2,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Camps = require(Modules:WaitForChild("Camps"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local FruitModels = require(Modules:WaitForChild("FruitModels"))
 local Items = require(Modules:WaitForChild("Items"))
@@ -37,6 +38,7 @@ local SPOTS = {
 local GOODS = { Blueberry = "IconBerries", Acorn = "Acorn" }
 -- Odkud se model fotí: natočení do strany, náklon a kolik místa zabere.
 local VIEWS = {
+	Pebble = { 0.5, 0.42, 0.62 }, -- kamínek má i na ikoně vypadat malý
 	Meal = { 0.3, 0.42, 1 }, Material = { 0.35, 0.25, 1 },
 	Merchant = { 0.3, 0.08, 1 }, QuestMaster = { 0.3, 0.08, 1 }, Trader = { 0.6, 0.12, 1 }, ArrowSign = { 0.35, 0.1, 1 }, Stall = { 0.5, 0.2, 1 },
 	PackSatchel = { 0.5, 0.2, 1 }, PackLeaf = { 0.5, 0.2, 1 }, PackCap = { 0.5, 0.2, 1 }, PackBasket = { 0.5, 0.35, 1 }, PackExplorer = { 0.5, 0.2, 1 }, PackRoyal = { 0.5, 0.2, 1 },
@@ -153,10 +155,18 @@ function Icons.SpinOnHover(button, frame)
 end
 
 -- Pomalu se otáčí pořád, třeba vybraná věc v detailu.
+local lastKey, lastShot = nil, nil
 function Icons.SpinAlways(frame)
 	local shot = spin(frame)
 	if shot then
 		shot.Always = true
+		-- Stejná věc po překreslení okna pokračuje tam, kde byla.
+		local key = tostring(frame:GetAttribute("Icon")) .. tostring(frame:GetAttribute("Fruit"))
+		if key == lastKey then
+			shot.Angle, shot.Speed = lastShot.Angle, lastShot.Speed
+			aim(shot)
+		end
+		lastKey, lastShot = key, shot
 	end
 	return frame
 end
@@ -342,6 +352,17 @@ function Icons.BuildSupply(id)
 	return model
 end
 
+-- Věc, která se pokládá k ohni (viz Camps): stejná ikona v batohu, v liště u ohně i u efektu.
+function Icons.Camp(id, properties)
+	local item = Camps.Piece(id)
+	if item.Supply then
+		return Icons.Supply(item.Supply, properties)
+	elseif id == "Bench" or id == "Campfire" then
+		return show(id, CampModels.Create(id), properties)
+	end
+	return Icons.Item(item.Icon or item.Needs[1][1], properties)
+end
+
 -- Hotový model v rámečku.
 function Icons.Show(name, model, properties)
 	return show(name, model, properties)
@@ -436,9 +457,9 @@ function Icons.Item(id, properties, hidden)
 	if Items.IsMushroom(id) then
 		return Icons.Mushroom(id, properties, hidden)
 	end
-	local name = GOODS[id] or Items.Get(id).Icon or Items.Get(id).Meal and "Meal" or Materials.Has(id) and "Material"
+	local name = GOODS[id] or Items.Get(id).Icon or Items.Get(id).Meal and "Meal" or Materials.Has(id) and (Materials.List[id].Pebble and "Pebble" or "Material")
 	local source = name and template(name)
-	local model = name == "Meal" and MealModels.Build(id) or name == "Material" and Materials.Create(id) or name and (source and source:Clone()) or not name and FruitModels.Create(id) or nil
+	local model = name == "Meal" and MealModels.Build(id) or (name == "Material" or name == "Pebble") and Materials.Create(id) or name and (source and source:Clone()) or not name and FruitModels.Create(id) or nil
 	dye(model, Items.Get(id).Tint)
 	for _, part in ipairs(hidden and model and model:GetDescendants() or {}) do
 		if part:IsA("BasePart") then
@@ -446,7 +467,7 @@ function Icons.Item(id, properties, hidden)
 		end
 	end
 	local frame = show(name or "Fruit", model, properties)
-	if not name or name == "Meal" or name == "Material" then
+	if not name or name == "Meal" or name == "Material" or name == "Pebble" then
 		frame:SetAttribute("Fruit", id)
 	end
 	if hidden then

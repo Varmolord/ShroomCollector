@@ -121,11 +121,7 @@ function FishShop.Create(gui, action, onToggle)
 			return
 		end
 		for _, holder in ipairs({ body, side }) do
-			for _, child in ipairs(holder:GetChildren()) do
-				if child:IsA("GuiObject") then
-					child:Destroy()
-				end
-			end
+			Theme.Clear(holder)
 		end
 		Theme.Pill({ Parent = side }, { Icon = "Coin", Text = Theme.Number(state.Coins), TextSize = 26, Height = 48, Color = Theme.Coin })
 		renderSell()

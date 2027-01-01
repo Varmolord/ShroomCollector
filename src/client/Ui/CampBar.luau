@@ -4,7 +4,6 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
-local CampModels = require(Modules:WaitForChild("CampModels"))
 local Camps = require(Modules:WaitForChild("Camps"))
 local CampPanel = require(script.Parent:WaitForChild("CampPanel"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -38,16 +37,6 @@ end
 function CampBar.Ends(text, id)
 	local ends = text and (";" .. text):match(";" .. id .. ",(%d+)")
 	return ends and tonumber(ends) or nil
-end
-
-local function picture(id, place)
-	local item = Camps.Piece(id)
-	if item.Supply then
-		return Icons.Supply(item.Supply, place)
-	elseif id == "Bench" then
-		return Icons.Show("Bench", CampModels.Create("Bench"), place)
-	end
-	return Icons.Item(item.Icon or item.Needs[1][1], place)
 end
 
 -- act = { Build(id), Buy(), Say(text) }. hide(ano/ne) schová kouzla.
@@ -103,7 +92,7 @@ function CampBar.Create(gui, isBusy, hide, act)
 			local button, face = Theme.Button({ Name = info.Id, LayoutOrder = index, Size = UDim2.fromOffset(SIZE, SIZE), Parent = row }, set, { Radius = 14, Lip = 0 }, function()
 				self.Use(index)
 			end)
-			local icon = picture(info.Id, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 2, 0.5, 2), Size = UDim2.fromOffset(SIZE - 12, SIZE - 12), ZIndex = 2, Parent = face })
+			local icon = Icons.Camp(info.Id, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 2, 0.5, 2), Size = UDim2.fromOffset(SIZE - 12, SIZE - 12), ZIndex = 2, Parent = face })
 			icon.ImageTransparency = info.Ready and 0 or 0.65
 			if not touch and KEYS[index] then
 				Theme.Label({ Name = "Key", Text = KEYS[index], TextSize = 15, Outline = 2, Position = UDim2.fromOffset(6, 1), Size = UDim2.fromOffset(20, 19), ZIndex = 5, Parent = face })

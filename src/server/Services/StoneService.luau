@@ -26,7 +26,7 @@ local function target(piece)
 	return nil
 end
 
--- info = { Way = směr, Flat = jak plochý hod byl, Show = hráč se na hod dívá filmovou kamerou a výsledek uvidí na kartě }.
+-- info = { Way = směr, Id = druh kamínku, Flat = jak plochý hod byl, Show = hráč se na hod dívá filmovou kamerou a výsledek uvidí na kartě }.
 function StoneService.Throw(player, info, random)
 	local data = PlayerData.Get(player)
 	local character = player.Character
@@ -35,18 +35,19 @@ function StoneService.Throw(player, info, random)
 	if not data or not root or not humanoid or humanoid.Health <= 0 or type(info) ~= "table" or not CombatService.IsDirection(info.Way) then
 		return false
 	end
+	local id = Stones.Kinds[info.Id] and info.Id or "Pebble"
 	local now = workspace:GetServerTimeNow()
 	local flat = type(info.Flat) == "number" and info.Flat == info.Flat and math.clamp(info.Flat, 0, 1) or 0
 	local way = Vector3.new(info.Way.X, 0, info.Way.Z)
-	if now < (ready[player] or 0) or way.Magnitude < 0.05 or not data.Inventory.Pebble then
+	if now < (ready[player] or 0) or way.Magnitude < 0.05 or not data.Inventory[id] then
 		return false
 	elseif root.Position.Y > 600 then
 		Economy.Popup(player, "There is no room to throw here", "warn")
 		return false
 	end
 	ready[player] = now + Stones.Wait
-	player:SetAttribute("WaitPebble", ready[player])
-	Economy.TakeOne(player, "Pebble")
+	player:SetAttribute("Wait" .. id, ready[player])
+	Economy.TakeOne(player, id)
 	way = way.Unit
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -54,14 +55,14 @@ function StoneService.Throw(player, info, random)
 	params.RespectCanCollide = true
 	local pieces, skips = Stones.Throw(root.Position + Vector3.new(0, 1, 0) + way * 1.5, way, flat, WorldMap.Height, WorldMap.WaterLevel, random or math.random, function(a, b)
 		return workspace:Raycast(a, b - a, params) ~= nil
-	end)
+	end, id)
 	local hit, at = target(pieces[1])
 	if hit then
 		pieces, skips = { pieces[1] }, 0
 		pieces[1].Time, pieces[1].End = at, "Hit"
 		task.delay(at, function()
 			if hit.Body.Parent then
-				CombatService.Strike(player, hit, StoneService.Power, { Push = 8, Direction = way })
+				CombatService.Strike(player, hit, StoneService.Power * Stones.Kinds[id].Power, { Push = 8, Direction = way })
 			end
 		end)
 	end
@@ -71,7 +72,7 @@ function StoneService.Throw(player, info, random)
 	if skips > 0 and meters > far then
 		data.Stats.Throw = meters
 	end
-	Remotes.Effect:FireAllClients("Stone", { By = player, Pieces = pieces, Skips = skips, Meters = meters, Best = far, Record = skips > 0 and meters > far })
+	Remotes.Effect:FireAllClients("Stone", { By = player, Id = id, Pieces = pieces, Skips = skips, Meters = meters, Best = far, Record = skips > 0 and meters > far })
 	if skips > 0 then
 		local record = skips > (data.Stats.Skips or 0)
 		if record then

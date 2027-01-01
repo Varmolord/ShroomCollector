@@ -224,11 +224,7 @@ function ClassPanel.Create(gui, ask, onToggle, onMore)
 			return
 		end
 		for _, holder in ipairs({ body, side }) do
-			for _, child in ipairs(holder:GetChildren()) do
-				if child:IsA("GuiObject") then
-					child:Destroy()
-				end
-			end
+			Theme.Clear(holder)
 		end
 		Theme.Pill({ Name = "Rolls", Parent = side }, { Text = state.Rolls .. (state.Rolls == 1 and " roll" or " rolls"), TextSize = 22, Height = 46, Color = Theme.Gold })
 		drawOdds()

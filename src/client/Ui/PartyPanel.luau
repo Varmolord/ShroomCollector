@@ -93,11 +93,7 @@ function PartyPanel.Create(gui, send, onToggle)
 			return
 		end
 		for _, holder in ipairs({ body, side }) do
-			for _, child in ipairs(holder:GetChildren()) do
-				if child:IsA("GuiObject") then
-					child:Destroy()
-				end
-			end
+			Theme.Clear(holder)
 		end
 		Theme.Pill({ Name = "Count", Parent = side }, { Text = math.max(1, #party.Members) .. " / " .. Parties.Most, TextSize = 22, Height = 46, Color = Theme.Gold })
 		local members = #party.Members > 0 and party.Members or { { UserId = me.UserId, Name = me.DisplayName } }

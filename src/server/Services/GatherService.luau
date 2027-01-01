@@ -7,6 +7,7 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Caves = require(Modules:WaitForChild("Caves"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Materials = require(Modules:WaitForChild("Materials"))
+local Stones = require(Modules:WaitForChild("Stones"))
 local Pets = require(Modules:WaitForChild("Pets"))
 local Professions = require(Modules:WaitForChild("Professions"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
@@ -335,9 +336,17 @@ end
 local function collect(player, data, model, entry, near)
 	local info = Materials.List[entry.Item]
 	local count = GatherService.Yield(data, info.Job, info.Hand and math.random(1, 3) or info.Rock and math.random(2, 3) + math.min(4, math.floor(entry.Girth / 4)) or 1)
-	local got = 0
-	for _ = 1, count do
-		got += Economy.Collect(player, entry.Item, value(entry.Item)) and 1 or 0
+	local got, found = 0, {}
+	for index = 1, count do
+		-- První kamínek je vždycky obyčejný (na ohniště), mezi dalšími se najdou i zvláštní.
+		local id = index > 1 and entry.Item == "Pebble" and Stones.Pick(entry.Zone, math.random()) or entry.Item
+		if Economy.Collect(player, id, value(id)) then
+			got += 1
+			if not found[id] then
+				table.insert(found, id)
+			end
+			found[id] = (found[id] or 0) + 1
+		end
 	end
 	if got == 0 then
 		entry.HP = 0.5 -- plný batoh
@@ -354,7 +363,9 @@ local function collect(player, data, model, entry, near)
 		end
 	end
 	JobService.Add(player, info.Job, info.XP * got)
-	Economy.Popup(player, "+" .. got .. " " .. info.Name:lower(), "good")
+	for _, id in ipairs(found) do
+		Economy.Popup(player, "+" .. found[id] .. " " .. Materials.List[id].Name:lower(), "good")
+	end
 	Remotes.Effect:FireAllClients("Mined", { Position = near + Vector3.new(0, 1.5, 0) })
 	worm(player, info.Hand and entry.Item == "Pebble" and 0.3 or entry.Kind == "Herb" and 0.07 or 0.15, 2)
 	if model:GetAttribute("Endless") then

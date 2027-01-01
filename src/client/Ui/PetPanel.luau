@@ -140,11 +140,7 @@ function PetPanel.Create(gui, action, onToggle)
 			return
 		end
 		for _, holder in ipairs({ body, side }) do
-			for _, child in ipairs(holder:GetChildren()) do
-				if child:IsA("GuiObject") then
-					child:Destroy()
-				end
-			end
+			Theme.Clear(holder)
 		end
 		local list = PetPanel.Sorted(state)
 		Theme.Pill({ Name = "Count", Parent = side }, { Icon = "IconPaw", Text = #list .. " / " .. Pets.Max, TextSize = 21, Height = 46, Color = Theme.Gold })

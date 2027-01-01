@@ -9,6 +9,7 @@ local Gear = require(Modules:WaitForChild("Gear"))
 local Hotbar = require(Modules:WaitForChild("Hotbar"))
 local Items = require(Modules:WaitForChild("Items"))
 local QuestGivers = require(Modules:WaitForChild("QuestGivers"))
+local Stones = require(Modules:WaitForChild("Stones"))
 local Supplies = require(Modules:WaitForChild("Supplies"))
 local Traders = require(Modules:WaitForChild("Traders"))
 local Weapons = require(Modules:WaitForChild("Weapons"))
@@ -216,7 +217,12 @@ function BagPanel.Create(gui, action, onToggle, go)
 			end
 		end
 		if view.Scroll then
-			scroll.CanvasPosition = view.Scroll
+			-- Podruhé až ve chvíli, kdy seznam zná svou délku, jinak by skočil nahoru.
+			local list, where = scroll, view.Scroll
+			list.CanvasPosition = where
+			task.delay(0.02, function()
+				list.CanvasPosition = where
+			end)
 		end
 		if #entries == 0 and (view.Slot or view.Filter ~= "All" or state.Count >= state.Capacity) then
 			Theme.Text({ Name = "Nothing", Text = view.Slot and "Nothing for this slot yet. Bram can make it, Shelby sells some, and chests and elites drop it now and then." or "Nothing like that in your bag.", TextSize = 17, Center = true, Position = UDim2.fromOffset(40, 130), Size = UDim2.new(1, -80, 0, 90), Parent = middle })
@@ -322,16 +328,34 @@ function BagPanel.Create(gui, action, onToggle, go)
 		Theme.Text({ Name = "About", Text = text .. ".", TextSize = 15, TextColor3 = Theme.White, Center = true, Position = UDim2.fromOffset(14, y), Size = UDim2.new(1, -28, 0, 42), Parent = frame })
 		y += 48
 		if food or tool then
+			if Stones.Kinds[id] then
+				-- Čím se kamínky liší: tři řádky puntíků.
+				for index, info in ipairs(Stones.Show(id)) do
+					local cell = New("Frame", { Name = info[1], BackgroundTransparency = 1, Position = UDim2.new((index - 1) / 3, index == 1 and 14 or 8, 0, y), Size = UDim2.new(1 / 3, -16, 0, 34), Parent = frame })
+					Theme.Label({ Text = info[1], TextSize = 13, TextColor3 = Theme.Muted, Center = true, Size = UDim2.new(1, 0, 0, 16), Parent = cell })
+					for dot = 1, 5 do
+						New("Frame", { Name = dot <= info[2] and "On" or "Off", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, (dot - 3) * 12, 0, 20), Size = UDim2.fromOffset(8, 8), BackgroundColor3 = dot <= info[2] and Theme.Gold or Theme.Track, BorderSizePixel = 0, Parent = cell }, { Theme.Corner(4) })
+					end
+				end
+				y += 44
+			end
 			wide(frame, "Eat", y, Theme.Sets.Gold, food and "Eat" or tool.Button, function()
-				if id == "Pebble" then
+				if Stones.Kinds[id] then
 					close() -- hází se až ve světě
 				end
 				action(food and "eat" or "useTool", id)
 			end)
-			wide(frame, "Slot", y + 49, Theme.Sets.Line, view.Assign and "Back" or "Put in the quick bar", function()
+			wide(frame, "Slot", y + 49, Theme.Sets.Line, view.Assign and "Back" or Stones.Kinds[id] and "Quick bar" or "Put in the quick bar", function()
 				view.Assign = not view.Assign
 				refresh()
 			end)
+			if Stones.Kinds[id] then
+				-- Obě tlačítka vedle sebe, aby se vešly i vlastnosti.
+				for index, name in ipairs({ "Eat", "Slot" }) do
+					local button = frame:FindFirstChild(name)
+					button.Position, button.Size = UDim2.new((index - 1) / 2, index == 1 and 16 or 4, 0, y), UDim2.new(0.5, -20, 0, 42)
+				end
+			end
 		elseif boost then
 			fireButton(frame, y, boost, boost.Any and herbs() or entry.Count, need, id)
 		elseif Items.IsMushroom(id) or item.Fish then
@@ -467,14 +491,10 @@ function BagPanel.Create(gui, action, onToggle, go)
 		end
 		scroll, view.Top = nil, false
 		for _, holder in ipairs({ parts, side }) do
-			for _, child in ipairs(holder:GetChildren()) do
-				if child:IsA("GuiObject") then
-					child:Destroy()
-				end
-			end
+			Theme.Clear(holder)
 		end
 		chooseTab(view.Tab)
-		Theme.Pill({ Name = "Coins", Parent = side }, { Icon = "Coin", Text = Theme.Number(state.Coins), TextSize = 22, Height = 42, Color = Theme.Coin })
+		Theme.Purse(side, state.Coins, 22, 42)
 		hero.Visible = view.Tab == "Bag"
 		if view.Tab == "Craft" then
 			CraftTab.Draw(parts, state, view, { Build = function(id)
@@ -534,7 +554,7 @@ function BagPanel.Create(gui, action, onToggle, go)
 				-- Server nové věci připne na postavu o okamžik později.
 				task.delay(0.35, function()
 					if Motion.IsOpen(window) then
-						dress()
+						dress(state)
 					end
 				end)
 			end

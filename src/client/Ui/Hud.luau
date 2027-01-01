@@ -575,6 +575,37 @@ function Hud.Create(gui, onButton, action)
 	local effects = New("Frame", { Name = "Effects", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0, -16, 1, 0), Size = UDim2.fromOffset(330, 64), BackgroundTransparency = 1, Parent = bar }, { Theme.List("Horizontal", 9, "Right", "Bottom") })
 	local about = Theme.Pill({ Name = "About", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0, -16, 1, -72), Visible = false, ZIndex = 5, Parent = bar }, { Text = "", TextSize = 15, Height = 30, Border = true })
 	local chips = {} -- [id houby] = { Frame, Clock }
+	-- Za bonus od ohně se dá jednou poděkovat tomu, kdo ho tam dal.
+	local thankId = nil
+	local thank = New("TextButton", { Name = "Thank", Text = "", AutoButtonColor = false, AutomaticSize = Enum.AutomaticSize.X, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0, -16, 1, -108), Size = UDim2.fromOffset(0, 32), BackgroundColor3 = Theme.Sets.Gold.Main, BorderSizePixel = 0, Visible = false, ZIndex = 5, Parent = bar }, { Theme.Corner(9), Theme.Stroke(Theme.Ink, 2, true), Theme.List("Horizontal", 0, "Left", "Center"), New("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }), New("UIScale", { Name = "Scale" }) })
+	local thankText = Theme.Label({ Name = "Caption", Text = "", TextSize = 15, TextColor3 = Theme.Ink, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), ZIndex = 5, Parent = thank })
+	thank.Activated:Connect(function()
+		if thankId then
+			Sounds.Play("UiClick")
+			action("thank", thankId)
+			thank.Visible = false
+		end
+	end)
+	-- text = atribut FireFrom ("FireStar,UserId;..."), find(UserId) = hráč. Ukáže se jen u bonusu, který ještě působí.
+	function hud.UpdateThanks(text, find)
+		local id, giver = nil, nil
+		for boost, userId in (text or ""):gmatch("(%w+),(%d+)") do
+			local player = chips[boost] and find(tonumber(userId))
+			if player and (not id or boost == "FireStar") then
+				id, giver = boost, player
+			end
+		end
+		local key = id and id .. giver.UserId or nil
+		thank.Position = UDim2.new(0, -16, 1, comfort.Visible and -150 or -108)
+		if key ~= thank:GetAttribute("Key") then
+			thank:SetAttribute("Key", key)
+			thankId, thank.Visible = id, id ~= nil
+			if id then
+				thankText.Text = "Thank " .. giver.DisplayName .. " for the " .. Auras.StatusOf(id).Name:lower()
+				Motion.PopIn(thank)
+			end
+		end
+	end
 	local aboutId, aboutUntil = nil, 0
 
 	local function explain(effect, seconds)
@@ -591,7 +622,7 @@ function Hud.Create(gui, onButton, action)
 		local plate = New("Frame", { Name = "Plate", Size = UDim2.fromOffset(44, 44), BackgroundColor3 = bad and Color3.fromRGB(53, 26, 25) or Color3.fromRGB(26, 42, 34), BorderSizePixel = 0, Parent = frame }, { Theme.Corner(9), Theme.Stroke(color, 2.5, true) })
 		local place = { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(36, 36), ZIndex = 2, Parent = plate }
 		if effect.Id:sub(1, 4) == "Fire" then
-			Icons.Model("MiniFlame", place) -- bonus od ohně v tábořišti
+			Icons.Camp(effect.Id, place) -- bonus od ohně vypadá jako to, co ho dalo
 		elseif Items.IsMushroom(effect.Id) then
 			Icons.Mushroom(effect.Id, place)
 		else

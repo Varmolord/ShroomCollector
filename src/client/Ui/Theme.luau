@@ -374,6 +374,40 @@ function Theme.Window(gui, info, onClose)
 	return window, body, side
 end
 
+-- Uklidí okno před překreslením. Nové 3D ikony se kreslí až o snímek později, proto staré zůstanou ještě chviličku navrchu,
+-- jinak by celé okno probliklo. Kde věci řadí rozložení, tam by překážely, a zmizí hned. Atribut Keep = nechat být.
+Theme.Hold = 0.05
+function Theme.Clear(holder)
+	local arranged = false
+	for _, child in ipairs(holder:GetChildren()) do
+		arranged = arranged or child:IsA("UIGridStyleLayout")
+	end
+	for _, child in ipairs(holder:GetChildren()) do
+		if not child:IsA("GuiObject") or child:GetAttribute("Keep") then
+			continue
+		elseif arranged or child.Name == "Old" then
+			child:Destroy()
+		else
+			child.Name = "Old"
+			child.ZIndex += 100
+			task.delay(Theme.Hold, function()
+				child:Destroy()
+			end)
+		end
+	end
+end
+
+-- Peněženka v záhlaví okna: při překreslení se jen přepíše číslo.
+function Theme.Purse(side, coins, size, height)
+	local old = side:FindFirstChild("Coins")
+	if old then
+		old.Caption.Text = Theme.Number(coins)
+		return
+	end
+	local pill = Theme.Pill({ Name = "Coins", Parent = side }, { Icon = "Coin", Text = Theme.Number(coins), TextSize = size, Height = height, Color = Theme.Coin })
+	pill:SetAttribute("Keep", true)
+end
+
 -- 12500 -> 12,500 a 2500000 -> 2.5M
 function Theme.Number(value)
 	if value >= 1e9 then

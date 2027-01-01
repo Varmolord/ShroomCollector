@@ -26,11 +26,7 @@ function JobPanel.Create(gui, onToggle)
 			return
 		end
 		for _, holder in ipairs({ body, side }) do
-			for _, child in ipairs(holder:GetChildren()) do
-				if child:IsA("GuiObject") then
-					child:Destroy()
-				end
-			end
+			Theme.Clear(holder)
 		end
 		local total = 0
 		for index, job in ipairs(Professions.List) do

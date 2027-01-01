@@ -236,7 +236,7 @@ local function newWorld()
 		spawn = function(fn, ...)
 			return realTask.spawn(fn, ...)
 		end,
-		delay = function() end,
+		delay = function(seconds, fn) if seconds == 0.05 then fn() end end, -- staré věci po překreslení okna (Theme.Clear)
 	}
 
 	local function load(path)
@@ -970,7 +970,16 @@ do
 	p:SetAttribute("Effects", Auras.Encode({ { Id = "Witch", Until = now + 20, Total = 40 }, { Id = "Golden", Until = now + 5, Total = 30 } }))
 	check("efekty se načtou", #Auras.Effects(p) == 2)
 	hud.UpdateEffects(Auras.Effects(p))
+	hud.UpdateEffects({ { Id = "FireStar", Status = Auras.StatusOf("FireStar"), Left = 200, Total = 240, Until = now + 200 }, { Id = "FireCoal", Status = Auras.StatusOf("FireCoal"), Left = 200, Total = 240, Until = now + 200 } })
+	check("bonus od ohně má ikonu věci, která ho dala", gui.Status.Effects.FireStar.Plate.Icon:GetAttribute("Icon") == "StarPowder" and gui.Status.Effects.FireCoal.Plate.Icon:GetAttribute("Fruit") == "Coal")
+	local function who(id) return id == 7 and { UserId = 7, DisplayName = "Nikol" } or nil end
+	hud.UpdateThanks("FireStar,7", who)
+	check("nabídne se poděkování", gui.Status.Thank.Visible and gui.Status.Thank.Caption.Text == "Thank Nikol for the star powder")
+	hud.UpdateThanks("FireStar,8", who)
+	check("kdo odešel, tomu se neděkuje", not gui.Status.Thank.Visible)
 	hud.UpdateEffects({})
+	hud.UpdateThanks("FireStar,7", who)
+	check("bez bonusu taky ne", not gui.Status.Thank.Visible)
 	hud.UpdateComfort("Cold", 60)
 	check("pruh zimy je vidět", gui:FindFirstChild("Comfort", true).Visible)
 	hud.UpdateComfort("Heat", 0)
@@ -1254,7 +1263,7 @@ do
 		order[id] = true
 	end
 	for id in Items.Goods do check("věc je v seznamu: " .. id, order[id] == true) end
-	for id in Hotbar.Tools do check("nástroj existuje: " .. id, id == "Pebble" or Items.Goods[id] and Items.Goods[id].Lost and Hotbar.CanHold(id)) end
+	for id in Hotbar.Tools do check("nástroj existuje: " .. id, id:find("Pebble") or Items.Goods[id] and Items.Goods[id].Lost and Hotbar.CanHold(id)) end
 	check("kradené a ponožka do lišty nepatří", not Hotbar.CanHold("StolenVase") and not Hotbar.CanHold("LostSock"))
 
 	local p, other = w.join(1), w.join(2)
@@ -3939,6 +3948,12 @@ do
 	check("dřevo oheň prodlouží, ale ne přes půl hodiny", put(owner, "FireFuel", 0, -8) and built.Ends - w.clock == 1800 and mine.Inventory.Branch.Count == 11 and not put(owner, "FireFuel", 5, -6))
 	Camp.Step(w.clock)
 	check("bonus mají i ostatní", (friend:GetAttribute("Effects") or ""):find("FireStar") ~= nil and (friend:GetAttribute("Effects") or ""):find("FireHerbs") ~= nil)
+	check("poděkovat jde jen za cizí dárek", (friend:GetAttribute("FireFrom") or ""):find("FireStar," .. owner.UserId) ~= nil and owner:GetAttribute("FireFrom") == nil and not Camp.Thank(owner, "FireStar") and not Camp.Thank(friend, "Hack") and not Camp.Thank(friend, nil))
+	owner.IsDescendantOf = function() return true end
+	check("a jen jednou", Camp.Thank(friend, "FireStar") and not Camp.Thank(friend, "FireStar") and not (friend:GetAttribute("FireFrom") or ""):find("FireStar"))
+	w.clock += 21
+	Camp.Step(w.clock)
+	check("nabídka se za stejný prášek nevrátí", not (friend:GetAttribute("FireFrom") or ""):find("FireStar") and not Camp.Thank(friend, "FireStar"))
 	local before = theirs.XP
 	Economy.AddXP(friend, 10)
 	check("a dostávají víc zkušeností", theirs.XP - before == 15)
@@ -4281,6 +4296,25 @@ do
 	local found = Stones.Water(V(0, 3, 0), V(0.3, -0.2, -1), pond, 0)
 	check("u vody se nabídne hod", found and found.Way.Z < -0.8 and found.Start <= 8 and found.Length > 70)
 	check("zády, z kopce a u louže ne", Stones.Water(V(0, 3, 0), V(0, 0, 1), pond, 0) == nil and Stones.Water(V(0, 40, 0), V(0, 0, -1), pond, 0) == nil and Stones.Water(V(0, 3, 0), V(0, 0, -1), function(_, z) return z < -3 and z > -12 and -12 or 4 end, 0) == nil)
+	-- Druhy kamínků: lehký a hladký doletí dál, těžký blíž.
+	local function far(id, flat)
+		local sum, most = 0, 0
+		for _ = 1, 300 do
+			local parts = Stones.Throw(V(0, 1, 0), V(0, 0, -1), flat, function() return -20 end, -4, random, nil, id)
+			local meters = Stones.Meters(V(0, 0, 0), Stones.At(parts[#parts], parts[#parts].Time))
+			sum, most = sum + meters, math.max(most, meters)
+		end
+		return sum / 300, most
+	end
+	local reach = {}
+	for _, id in Stones.Order do
+		reach[id] = far(id, 0.8)
+		check("kamínek je i věc do batohu: " .. id, Materials.List[id].Pebble ~= nil and #Materials.Create(id):GetChildren() == 2)
+	end
+	check("lehčí a hladší letí dál", reach.HeavyPebble < reach.Pebble and reach.Pebble < reach.LightPebble and reach.Pebble < reach.FlatPebble and reach.FlatPebble < reach.MoonPebble and reach.GlassPebble < reach.MoonPebble and reach.Pebble < reach.GlassPebble)
+	local picks = {}
+	for index = 0, 999 do local id = Stones.Pick("Beach", index / 1000) picks[id] = (picks[id] or 0) + 1 end
+	check("na pláži je nejvíc skleněných", picks.GlassPebble > 120 and Stones.Pick("Nowhere", 0) == "Pebble" and Stones.Pick(nil, 0.9999) == "MoonPebble")
 	check("metry", Stones.Meters(V(0, 0, 0), V(0, 9, -30)) == 10)
 	do
 		local Show = w.load("src/client/Ui/StoneThrow.luau")
@@ -4375,7 +4409,13 @@ do
 	first.Inventory = { Pebble = { Count = 3, Value = 9 } }
 	check("nesmyslný hod", not Throw.Throw(one, nil) and not Throw.Throw(one, { Way = V(5, 0, 0), Flat = 1 }) and not Throw.Throw(one, { Way = V(0, 1, 0), Flat = 1 }) and first.Inventory.Pebble.Count == 3)
 	check("hod spotřebuje kamínek a zapíše rekord", Throw.Throw(one, { Way = V(0, 0, -1), Flat = 1 }, function() return 0.5 end) and first.Inventory.Pebble.Count == 2 and first.Stats.Skips >= 5 and first.Board.Points.Skips == first.Stats.Skips)
-	check("dva hody naráz ne", not Throw.Throw(one, { Way = V(0, 0, -1), Flat = 1 }))
+	first.Inventory.HeavyPebble = { Count = 1, Value = 5 }
+	w.clock += 5
+	check("těžký kamínek ubere ten správný a žabek udělá míň", Throw.Throw(one, { Way = V(0, 0, -1), Flat = 1, Id = "HeavyPebble" }, function() return 0.5 end) and first.Inventory.HeavyPebble == nil and first.Inventory.Pebble.Count == 2)
+	w.clock += 5
+	check("co nemá, nehodí", not Throw.Throw(one, { Way = V(0, 0, -1), Flat = 1, Id = "MoonPebble" }))
+	Throw.Throw(one, { Way = V(0, 0, -1), Flat = 1, Id = "Hack" }, function() return 0.5 end)
+	check("dva hody naráz ne", first.Inventory.Pebble.Count == 1 and not Throw.Throw(one, { Way = V(0, 0, -1), Flat = 1 }))
 
 	-- Okno.
 	local w2 = newWorld()

@@ -27,6 +27,7 @@ local fires = {} -- { Id, Owner, Position, Ends, Folder, Core, Pieces = { [druh]
 local sleepers = {} -- [hráč] = { Model, At, From, Prompt, Rested }
 local robbedAt = setmetatable({}, { __mode = "k" })
 local givenAt = setmetatable({}, { __mode = "k" })
+local grateful = setmetatable({}, { __mode = "k" }) -- [hráč] = { [přísada] = { Player, Thanked } }: komu může poděkovat
 
 CampService.Fires = fires
 GearService.Fires, EnemyService.Fires, CombatService.Fires = fires, fires, fires -- u ohně je teplo a nepřátelé se mu vyhýbají
@@ -270,7 +271,7 @@ function Place.Campfire(player, at)
 			CampService.Extinguish(old, "Your old campfire went out")
 		end
 	end
-	local fire = { Id = HttpService:GenerateGUID(false), Owner = player, Position = at.Position, Ends = workspace:GetServerTimeNow() + Camps.Seconds, Folder = Instance.new("Folder"), Pieces = {}, Seats = {}, Boosts = {}, Offers = {} }
+	local fire = { Id = HttpService:GenerateGUID(false), Owner = player, Position = at.Position, Ends = workspace:GetServerTimeNow() + Camps.Seconds, Folder = Instance.new("Folder"), Pieces = {}, Seats = {}, Boosts = {}, Offers = {}, Givers = {} }
 	fire.Folder.Name = "Camp"
 	CampModels.Place(CampModels.Create("Campfire"), at).Parent = fire.Folder
 	fire.Core = anchor(fire.Folder, "Core", at * CFrame.new(0, 1.6, 0))
@@ -321,6 +322,7 @@ local function offer(player, at, fire, boost)
 		fire.Ends = math.min(now + Camps.Seconds, fire.Ends + boost.Fuel)
 	else
 		fire.Boosts[boost.Id] = ends
+		fire.Givers[boost.Id] = { Player = player, Thanked = {} }
 		-- Oheň musí vydržet aspoň tak dlouho, jak hoří přísada, aby o ni nikdo nepřišel.
 		fire.Ends = math.max(fire.Ends, ends)
 	end
@@ -447,6 +449,44 @@ local function rest(player, humanoid, share)
 	CombatService.Refresh(player, share.Energy)
 end
 
+-- Hráč má bonus díky někomu jinému, může mu za něj jednou poděkovat. Klient to čte z atributu FireFrom ("FireStar,UserId;...").
+local function showGivers(player)
+	local parts = {}
+	for id, giver in pairs(grateful[player] or {}) do
+		table.insert(parts, id .. "," .. giver.Player.UserId)
+	end
+	table.sort(parts)
+	player:SetAttribute("FireFrom", #parts > 0 and table.concat(parts, ";") or nil)
+end
+
+local function owe(player, id, giver)
+	local list = grateful[player] or {}
+	grateful[player] = list
+	local wanted = giver and giver.Player ~= player and not giver.Thanked[player] and giver or nil
+	if list[id] ~= wanted then
+		list[id] = wanted
+		showGivers(player)
+	end
+end
+
+function CampService.Thank(player, id)
+	local list = grateful[player]
+	local giver = list and type(id) == "string" and list[id]
+	if not giver then
+		return false
+	end
+	list[id], giver.Thanked[player] = nil, true
+	showGivers(player)
+	if not giver.Player:IsDescendantOf(Players) then
+		return false
+	end
+	local what = Camps.Boost(id).Name:lower()
+	Economy.Popup(giver.Player, (player.DisplayName or player.Name) .. " thanked you for the " .. what .. "!", "good")
+	Economy.Popup(player, "You thanked " .. (giver.Player.DisplayName or giver.Player.Name), "good")
+	Remotes.Effect:FireClient(giver.Player, "Thanked", { UserId = player.UserId })
+	return true
+end
+
 function CampService.Step(now)
 	for index = #fires, 1, -1 do
 		local fire = fires[index]
@@ -504,6 +544,7 @@ function CampService.Step(now)
 					for id in pairs(fire.Boosts) do
 						givenAt[player] = now
 						AuraService.Give(player, id)
+						owe(player, id, fire.Givers[id])
 					end
 				end
 			end

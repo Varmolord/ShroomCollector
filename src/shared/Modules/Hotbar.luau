@@ -2,6 +2,7 @@
 local Auras = require(script.Parent:WaitForChild("Auras"))
 local Equipment = require(script.Parent:WaitForChild("Equipment"))
 local Items = require(script.Parent:WaitForChild("Items"))
+local Stones = require(script.Parent:WaitForChild("Stones"))
 
 local Hotbar = {}
 
@@ -32,9 +33,12 @@ Hotbar.Tools = {
 	LostSpyglass = { Text = "Shows what is far away", Button = "Look" },
 	LostWhistle = { Text = "Shelby whistles back", Button = "Blow", Wait = 5 },
 	LostCoin = { Text = "Heads brings you luck", Button = "Flip", Wait = 150, Server = true },
-	Pebble = { Text = "Throw it. On water it skips when you throw it flat", Button = "Throw", Wait = 0.7 },
 	LostLetter = { Text = "Somebody wrote to Shelby", Button = "Read", Wait = 2 },
 }
+
+for id, kind in pairs(Stones.Kinds) do
+	Hotbar.Tools[id] = { Text = kind.Text, Button = "Throw", Wait = Stones.Wait }
+end
 
 function Hotbar.CanHold(id)
 	return type(id) == "string" and Hotbar.Tools[id] ~= nil or id == "Rod" or id == "Slime" or Hotbar.Food(id) ~= nil

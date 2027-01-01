@@ -197,11 +197,7 @@ function PremiumShop.Create(gui, action, onToggle)
 		end
 		stage = nil
 		for _, holder in ipairs({ body, side }) do
-			for _, child in ipairs(holder:GetChildren()) do
-				if child:IsA("GuiObject") then
-					child:Destroy()
-				end
-			end
+			Theme.Clear(holder)
 		end
 		for index, tab in ipairs(Premium.Tabs) do
 			local on = tab.Id == view.Tab

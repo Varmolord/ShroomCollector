@@ -72,11 +72,7 @@ function LeaderPanel.Create(gui, ask, onToggle)
 			return
 		end
 		for _, holder in ipairs({ body, side }) do
-			for _, child in ipairs(holder:GetChildren()) do
-				if child:IsA("GuiObject") then
-					child:Destroy()
-				end
-			end
+			Theme.Clear(holder)
 		end
 		local board = Leaders.Get(view.Id)
 		for index, info in ipairs(Leaders.List) do

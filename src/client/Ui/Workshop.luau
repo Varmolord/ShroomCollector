@@ -296,11 +296,7 @@ function Workshop.Create(gui, place, action, onToggle)
 			return
 		end
 		for _, holder in ipairs({ body, side }) do
-			for _, child in ipairs(holder:GetChildren()) do
-				if child:IsA("GuiObject") then
-					child:Destroy()
-				end
-			end
+			Theme.Clear(holder)
 		end
 		if place ~= "Kitchen" then
 			GearView.Supply(side, "Dust", tostring(state.Dust or 0), 46, 1)

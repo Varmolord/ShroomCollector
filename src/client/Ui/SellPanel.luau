@@ -108,13 +108,9 @@ function SellPanel.Create(gui, action, onToggle)
 		local was = body:FindFirstChild("Cards")
 		was = was and was.CanvasPosition
 		for _, holder in ipairs({ body, side }) do
-			for _, child in ipairs(holder:GetChildren()) do
-				if child:IsA("GuiObject") then
-					child:Destroy()
-				end
-			end
+			Theme.Clear(holder)
 		end
-		Theme.Pill({ Name = "Coins", Parent = side }, { Icon = "Coin", Text = Theme.Number(state.Coins), TextSize = 24, Height = 44, Color = Theme.Coin })
+		Theme.Purse(side, state.Coins, 24, 44)
 		local buys, leaves = SellPanel.Lines(state, info)
 		local most = {}
 		for _, line in ipairs(buys) do

@@ -155,11 +155,7 @@ function TraderShop.Create(gui, action, onToggle)
 			return
 		end
 		for _, holder in ipairs({ body, side }) do
-			for _, child in ipairs(holder:GetChildren()) do
-				if child:IsA("GuiObject") then
-					child:Destroy()
-				end
-			end
+			Theme.Clear(holder)
 		end
 		clock = Theme.Pill({ Name = "Clock", LayoutOrder = 1, Parent = side }, { Text = "New goods in " .. TraderGoods.Clock(os.time()), TextSize = 16, Height = 38, Color = Theme.Teal })
 		Theme.Pill({ LayoutOrder = 2, Parent = side }, { Icon = "Coin", Text = Theme.Number(state.Coins), TextSize = 26, Height = 48, Color = Theme.Coin })

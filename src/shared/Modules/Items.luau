@@ -243,7 +243,7 @@ end
 -- Rudy, dřevo a byliny. Kdo je smí sbírat, rozhoduje level profese (viz GatherService).
 for _, id in ipairs(Materials.Order) do
 	local info = Materials.List[id]
-	local step = math.clamp(1 + math.floor(info.Level / 9), 1, 5)
+	local step = info.Step or math.clamp(1 + math.floor(info.Level / 9), 1, 5)
 	Items.Goods[id] = {
 		Name = info.Name,
 		Material = true,

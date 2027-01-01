@@ -86,7 +86,7 @@ function Crafts.Where(need)
 		return need.Name .. ": " .. (id == "Jar" and "Nettie sells them" or "Shelby sells it")
 	elseif Items.IsMushroom(id) then
 		return need.Name .. ": grows in " .. (homes[id] or "caves")
-	elseif id == "Pebble" then
+	elseif Materials.List[id] and Materials.List[id].Pebble then
 		return "Pebbles lie on the ground around rocks"
 	elseif id == "Branch" then
 		return "Branches lie under trees everywhere"

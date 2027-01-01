@@ -129,6 +129,8 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return GearService.BuySupply(player, argument)
 	elseif action == "build" then
 		return CampService.Build(player, argument)
+	elseif action == "thank" then
+		return CampService.Thank(player, argument)
 	elseif action == "wake" then
 		return CampService.GetUp(player)
 	elseif action == "duel" then

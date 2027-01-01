@@ -8,7 +8,12 @@ local M = Enum.Material
 -- Zones = kde to roste nebo leží (zóny i jeskyně) a jak často.
 Materials.List = {
 	Stone = { Name = "Stone", Job = "Mining", Level = 1, XP = 6, Value = 6, Hits = 5, Color = rgb(150, 148, 150), Rock = true, Zones = { Forest = 5, Frost = 3, Canyon = 4, Beach = 3, Grove = 2, Swamp = 3, Blossom = 2, Kingdom = 3, Volcano = 3, Starfall = 2, WebCave = 3, FrostCave = 3 } },
-	Pebble = { Name = "Pebble", Job = "Mining", Level = 1, XP = 2, Value = 3, Hits = 1, Color = rgb(168, 172, 174), Rock = true, Hand = true },
+	Pebble = { Name = "Pebble", Job = "Mining", Level = 1, XP = 2, Value = 3, Hits = 1, Color = rgb(158, 160, 160), Rock = true, Hand = true, Pebble = { v(0.8, 0.5, 0.66), M.Slate } },
+	LightPebble = { Name = "Light pebble", Job = "Mining", Level = 1, XP = 2, Value = 5, Hits = 1, Color = rgb(226, 214, 194), Rock = true, Hand = true, Pebble = { v(0.74, 0.58, 0.64), M.Sandstone }, Step = 2 },
+	FlatPebble = { Name = "Flat pebble", Job = "Mining", Level = 1, XP = 2, Value = 6, Hits = 1, Color = rgb(112, 130, 146), Rock = true, Hand = true, Pebble = { v(0.98, 0.24, 0.78), M.Slate }, Step = 2 },
+	HeavyPebble = { Name = "Heavy pebble", Job = "Mining", Level = 1, XP = 3, Value = 5, Hits = 1, Color = rgb(84, 74, 76), Rock = true, Hand = true, Pebble = { v(0.84, 0.72, 0.78), M.Slate }, Step = 2 },
+	GlassPebble = { Name = "Glass pebble", Job = "Mining", Level = 1, XP = 6, Value = 24, Hits = 1, Color = rgb(96, 204, 178), Rock = true, Hand = true, Pebble = { v(0.84, 0.36, 0.6), M.Glass }, Step = 3 },
+	MoonPebble = { Name = "Moon pebble", Job = "Mining", Level = 1, XP = 15, Value = 90, Hits = 1, Color = rgb(186, 200, 255), Glow = true, Rock = true, Hand = true, Pebble = { v(0.8, 0.44, 0.72), M.Neon }, Step = 4 },
 	IceShard = { Name = "Ice shard", Job = "Mining", Level = 3, XP = 10, Value = 14, Hits = 5, Color = rgb(170, 220, 248), Glow = true, Rock = true },
 	CrystalShard = { Name = "Crystal shard", Job = "Mining", Level = 11, XP = 26, Value = 55, Hits = 10, Color = rgb(196, 120, 232), Glow = true, Rock = true },
 	ObsidianShard = { Name = "Obsidian shard", Job = "Mining", Level = 24, XP = 58, Value = 190, Hits = 17, Color = rgb(74, 58, 102), Rock = true },
@@ -66,7 +71,7 @@ Materials.List = {
 	Stardrop = { Name = "Stardrop", Job = "Herbalism", Level = 37, XP = 100, Value = 420, Color = rgb(160, 190, 255), Glow = true, Herb = "Spike", Zones = { Starfall = 4 } },
 }
 Materials.Order = {
-	"Pebble", "Stone", "IceShard", "CrystalShard", "CoralPiece", "ObsidianShard", "StarShard", "Copper", "Coal", "Iron", "Silver", "Gold", "Moonstone",
+	"Pebble", "LightPebble", "FlatPebble", "HeavyPebble", "GlassPebble", "MoonPebble", "Stone", "IceShard", "CrystalShard", "CoralPiece", "ObsidianShard", "StarShard", "Copper", "Coal", "Iron", "Silver", "Gold", "Moonstone",
 	"Branch", "OakLog", "BeechLog", "FigLog", "PineLog", "KapokLog", "MahoganyLog", "AcaciaLog", "PalmLog", "GlowLog", "SwampLog", "CherryLog", "CharredLog", "StarLog",
 	"DaisyFlower", "TulipFlower", "Bluebell", "Bromeliad", "Heliconia", "WaterLily", "WildOrchid", "PitcherPlant", "TitanBloom", "GlowBlossom", "FrostLily", "DesertRose", "Hibiscus", "CattailReed", "Wheat", "Sunflower", "EmberLily", "StarBloom", "Chamomile", "Nettle", "FrostMint", "DesertSage", "SeaHolly", "MoonOrchid", "BogMyrtle", "SilkPeony", "FireLily", "Stardrop",
 }
@@ -156,6 +161,18 @@ function Materials.Has(id)
 	return Materials.List[id] ~= nil
 end
 
+-- Oblázek je jeden zaoblený díl, stejný v ruce, v letu i na ikoně.
+function Materials.Pebble(id)
+	local info = Materials.List[id]
+	local stone = Instance.new("Part")
+	stone.Size, stone.Color, stone.Material = info.Pebble[1], info.Color, info.Pebble[2]
+	stone.CanCollide, stone.CanTouch, stone.CanQuery = false, false, false
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.Sphere
+	mesh.Parent = stone
+	return stone
+end
+
 -- Kus do batohu (ikona, věc na zemi). Střed je v počátku.
 function Materials.Create(id)
 	local info = Materials.List[id]
@@ -163,7 +180,17 @@ function Materials.Create(id)
 	model.Name = id
 	local dark = info.Color:Lerp(rgb(30, 26, 30), 0.35)
 	local light = info.Color:Lerp(rgb(255, 255, 255), 0.35)
-	if info.Rock then
+	if info.Pebble then
+		local tilt = CFrame.Angles(0.12, 0.5, 0.08)
+		local size = info.Pebble[1]
+		local stone = Materials.Pebble(id)
+		stone.Anchored, stone.CFrame, stone.Parent = true, tilt, model
+		-- Světlejší žilka (u těžkého tmavá skvrna), aby oblázek nebyl jen jednobarevná kulička.
+		local vein = Materials.Pebble(id)
+		vein.Size = size * v(0.16, 1.015, 1.015)
+		vein.Color, vein.Material = id == "HeavyPebble" and dark or light, id == "MoonPebble" and M.Neon or M.SmoothPlastic
+		vein.Anchored, vein.CFrame, vein.Parent = true, tilt * CFrame.new(size.X * 0.14, 0, 0), model
+	elseif info.Rock then
 		local stone = id == "Stone" and info.Color or rgb(128, 124, 126)
 		add(model, BLOCK, v(1.5, 1.1, 1.3), CFrame.Angles(0.2, 0.4, 0.3), stone, M.Slate)
 		add(model, BLOCK, v(1.1, 1, 1.2), CFrame.new(0.55, -0.2, 0.2) * CFrame.Angles(0.5, 0.9, 0.1), stone:Lerp(rgb(70, 66, 70), 0.25), M.Slate)

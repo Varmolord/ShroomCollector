@@ -70,10 +70,26 @@ function HeroView.Create(stage, window)
 		local offset = Vector3.new(math.sin(turn), 0.16, -math.cos(turn)).Unit * distance
 		camera.CFrame = CFrame.lookAt(middle + offset, middle)
 	end
-	local function dress()
+	local worn = nil
+	-- state = když se od minule nic na postavě nezměnilo, zůstane, jak je. Bez něj se převlékne vždycky.
+	local function dress(state)
 		local character = Players.LocalPlayer.Character
+		local looks = { tostring(character), tostring(state and state.Outfit) }
+		for _, item in ipairs(character and state and character:GetChildren() or {}) do
+			table.insert(looks, item.Name)
+		end
+		for kind, uid in pairs(state and state.Worn or {}) do
+			table.insert(looks, kind .. uid .. tostring(state.Gears[uid] and state.Gears[uid].Level))
+		end
+		table.sort(looks)
+		local now = table.concat(looks, ",")
+		if state and now == worn then
+			return
+		end
+		worn = state and now
+		-- Stará kopie chviličku počká, než se vykreslí nová.
 		for _, old in ipairs(world:GetChildren()) do
-			old:Destroy()
+			task.delay(0.1, old.Destroy, old)
 		end
 		local root = character and character:FindFirstChild("HumanoidRootPart")
 		local copy = root and HeroView.Copy(character)
