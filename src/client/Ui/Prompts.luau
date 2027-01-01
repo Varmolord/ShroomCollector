@@ -102,7 +102,7 @@ function Prompts.Start()
 		if prompt.Style ~= Enum.ProximityPromptStyle.Custom then
 			return
 		end
-		if prompt.KeyboardKeyCode == Prompts.Key then
+		if prompt.KeyboardKeyCode == Prompts.Key and not prompt:GetAttribute("Person") then
 			shown[prompt] = true
 		end
 		local gui, pill, fill = Prompts.Draw(prompt, inputType)

@@ -26,7 +26,7 @@ local function target(piece)
 	return nil
 end
 
--- info = { Way = směr, Flat = jak plochý hod byl }.
+-- info = { Way = směr, Flat = jak plochý hod byl, Show = hráč se na hod dívá filmovou kamerou a výsledek uvidí na kartě }.
 function StoneService.Throw(player, info, random)
 	local data = PlayerData.Get(player)
 	local character = player.Character
@@ -65,7 +65,13 @@ function StoneService.Throw(player, info, random)
 			end
 		end)
 	end
-	Remotes.Effect:FireAllClients("Stone", { By = player, Pieces = pieces, Skips = skips })
+	local last = pieces[#pieces]
+	local meters = Stones.Meters(root.Position, Stones.At(last, last.Time))
+	local far = data.Stats.Throw or 0
+	if skips > 0 and meters > far then
+		data.Stats.Throw = meters
+	end
+	Remotes.Effect:FireAllClients("Stone", { By = player, Pieces = pieces, Skips = skips, Meters = meters, Best = far, Record = skips > 0 and meters > far })
 	if skips > 0 then
 		local record = skips > (data.Stats.Skips or 0)
 		if record then
@@ -77,7 +83,9 @@ function StoneService.Throw(player, info, random)
 			seconds += piece.Time
 		end
 		task.delay(seconds, function()
-			if PlayerData.Get(player) then
+			if PlayerData.Get(player) and info.Show then
+				Economy.AddXP(player, math.min(20, skips * 2))
+			elseif PlayerData.Get(player) then
 				Economy.Popup(player, skips .. (skips == 1 and " skip" or " skips") .. (record and "! Your new record" or skips >= 6 and "! Great throw" or ""), "good")
 				Economy.AddXP(player, math.min(20, skips * 2))
 			end

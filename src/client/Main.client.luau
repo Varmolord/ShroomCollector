@@ -18,6 +18,7 @@ local Gather = require(Ui:WaitForChild("Gather"))
 local GearShop = require(Ui:WaitForChild("GearShop"))
 local JobPanel = require(Ui:WaitForChild("JobPanel"))
 local Mood = require(Ui:WaitForChild("Mood"))
+local Ask = require(Ui:WaitForChild("Ask"))
 local ActionHint = require(Ui:WaitForChild("ActionHint"))
 local AuraFx = require(Ui:WaitForChild("AuraFx"))
 local BossBar = require(Ui:WaitForChild("BossBar"))
@@ -36,6 +37,7 @@ local LeaderPanel = require(Ui:WaitForChild("LeaderPanel"))
 local LookFx = require(Ui:WaitForChild("LookFx"))
 local PremiumShop = require(Ui:WaitForChild("PremiumShop"))
 local Birds = require(Ui:WaitForChild("Birds"))
+local PartyPanel = require(Ui:WaitForChild("PartyPanel"))
 local PetPanel = require(Ui:WaitForChild("PetPanel"))
 local PetView = require(Ui:WaitForChild("PetView"))
 local ClassPanel = require(Ui:WaitForChild("ClassPanel"))
@@ -43,6 +45,7 @@ local CraftScene = require(Ui:WaitForChild("CraftScene"))
 local DropFx = require(Ui:WaitForChild("DropFx"))
 local Danger = require(Ui:WaitForChild("Danger"))
 local Fight = require(Ui:WaitForChild("Fight"))
+local DuelFx = require(Ui:WaitForChild("DuelFx"))
 local Effects = require(Ui:WaitForChild("Effects"))
 local Guide = require(Ui:WaitForChild("Guide"))
 local Hud = require(Ui:WaitForChild("Hud"))
@@ -77,15 +80,20 @@ gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-local fishing, tools, handcraft, classPanel, petPanel, jobPanel, leaders, premium, camp, bag, sell, stones
+local fishing, tools, handcraft, classPanel, petPanel, jobPanel, leaders, premium, camp, bag, sell, stones, party, duel
 local function action(name, argument)
+	if name == "slime" and duel.Near() then
+		return -- G u jiného hráče zve do party
+	end
 	if name == "rod" then
+		stones.Away()
 		fishing.Use()
 		return
 	elseif name == "useTool" and argument == "Pebble" then
 		stones.Use()
 		return
 	elseif name == "useTool" then
+		stones.Away()
 		tools.Use(argument)
 		return
 	end
@@ -229,10 +237,24 @@ hud = Hud.Create(gui, function(name)
 	elseif name == "Jobs" then
 		jobPanel.Toggle()
 		return
+	elseif name == "Party" then
+		party.Toggle()
+		return
 	end
 	togglePanel(name)
 end, action)
 camp = CampPanel.Create(gui, action)
+party = PartyPanel.Create(gui, function(what, id)
+	action("party", { Do = what, Id = id })
+end, onToggle("Party"))
+closers.Party = party.Close
+local ask = Ask.Create(gui, function(kind, yes)
+	if kind == "Duel" then
+		action("duelAnswer", yes)
+	else
+		action("party", { Do = kind == "Party" and "Answer" or "Follow", Yes = yes })
+	end
+end)
 local shop = TraderShop.Create(gui, action, onToggle("Trader"))
 closers.Trader = shop.Close
 local gearShop = GearShop.Create(gui, action, onToggle("Gear"))
@@ -271,10 +293,24 @@ local fight = Fight.Create(gui, function()
 	return open ~= nil or campBar.Peace() or not gui.Enabled or fishing.Busy() or camp.Busy() or stones.Busy()
 end)
 stones = StoneThrow.Create(gui, fight, action, function()
-	return open ~= nil or not gui.Enabled or fishing.Busy() or camp.Busy()
-end)
+	return open ~= nil or not gui.Enabled or fishing.Busy() or camp.Busy() or duel.Busy()
+end, hud.Show)
+duel = DuelFx.Create(gui, {
+	Ask = function(userId)
+		action("duel", userId)
+	end,
+	Invite = function(userId)
+		party.Invited(userId)
+		action("party", { Do = "Invite", Id = userId })
+	end,
+	-- Když je na F něco ke sbírání nebo hráč zrovna něco dělá, nabídky u lidí se neukazují.
+	Free = function()
+		return open == nil and gui.Enabled and not fishing.Busy() and not camp.Busy() and not stones.Busy() and ActionHint.Current == nil
+	end,
+})
+Fight.Extra = duel.Rival
 local ability = ClassFx.Create(gui, fight, function()
-	return open ~= nil or campBar.Peace() or not gui.Enabled or fishing.Busy() or camp.Busy()
+	return open ~= nil or stones.Filming() or campBar.Peace() or not gui.Enabled or fishing.Busy() or camp.Busy()
 end)
 campBar = CampBar.Create(gui, function()
 	return open ~= nil or not gui.Enabled or fishing.Busy() or camp.Busy() or stones.Busy()
@@ -285,10 +321,10 @@ end, Say = function(text)
 end })
 Danger.Create(gui)
 local gather = Gather.Create(gui, function()
-	return open ~= nil or not gui.Enabled or fishing.Busy() or camp.Busy() or Prompts.Busy()
+	return open ~= nil or not gui.Enabled or fishing.Busy() or camp.Busy() or Prompts.Busy() or stones.Offering() or stones.Filming()
 end)
 fishing.Blocked = function()
-	return gather.Near == true or Prompts.Busy() -- F sbírá, když je co
+	return gather.Near == true or Prompts.Busy() or stones.Offering() or stones.Filming() -- F sbírá, když je co
 end
 local bossBar = BossBar.Create(gui)
 local miniMap = MiniMap.Create(gui)
@@ -301,7 +337,7 @@ Coins.Arrived = function(player, kind, position)
 end
 
 -- Na malých displejích se UI zmenší, na velkých mírně zvětší. Okna se navíc musí vejít na výšku celá.
-local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true, Market = true, Forge = true, Enchant = true, SellPanel = true, Leaders = true, Jobs = true, Class = true, Pets = true, PremiumShop = true, Kitchen = true }
+local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true, Market = true, Forge = true, Enchant = true, SellPanel = true, Leaders = true, Jobs = true, Class = true, Pets = true, Party = true, PremiumShop = true, Kitchen = true }
 local function rescale()
 	local size = workspace.CurrentCamera.ViewportSize
 	local hudScale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.65, 1.3)
@@ -343,6 +379,7 @@ local function onState(state)
 	premium.Update(state)
 	ability.Update(state)
 	campBar.Update(state)
+	stones.Update(state)
 	gather.Update(state)
 	fight.Update(state)
 	fishing.Update(state)
@@ -376,6 +413,16 @@ Remotes.Effect.OnClientEvent:Connect(function(kind, info)
 		kitchen.Open(info and info.X and info or nil)
 	elseif kind == "Stone" then
 		StoneThrow.Play(info)
+	elseif kind == "Ask" then
+		ask.Show(info)
+	elseif kind == "Party" then
+		party.Set(info)
+	elseif kind == "Duel" then
+		duel.Begin(info)
+	elseif kind == "DuelEnd" then
+		duel.End(info)
+	elseif kind == "DuelHit" then
+		duel.Hit(info)
 	elseif kind == "BoardReward" then
 		leaders.Reward(info)
 	elseif kind == "OpenSell" then
@@ -415,6 +462,9 @@ Fight.Start(fight)
 Gather.Start(gather)
 ClassFx.Start(ability)
 campBar.Start()
+duel.Start()
+party.Start()
+game:GetService("RunService").Heartbeat:Connect(ask.Tick)
 PetView.Start()
 DropFx.Start()
 Birds.Start()

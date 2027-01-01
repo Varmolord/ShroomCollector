@@ -24,7 +24,7 @@ local ROW = 6 -- výška řádku ve studech
 local ROWS = math.ceil(SIZE / SCALE / ROW) + 2
 local REDRAW = 45 -- po kolika studech se znovu rozmístí cesty, řeky a stromy
 local PINS = 26
-local COLORS = { Enemy = Color3.fromRGB(226, 71, 76), Player = Color3.fromRGB(127, 208, 255), Fire = Color3.fromRGB(255, 146, 60) }
+local COLORS = { Enemy = Color3.fromRGB(226, 71, 76), Player = Color3.fromRGB(127, 208, 255), Party = Color3.fromRGB(143, 208, 111), Fire = Color3.fromRGB(255, 146, 60) }
 local WHITE = Color3.new(1, 1, 1)
 
 -- Barvy vzorků se pamatují, při chůzi se tak dopočítá jen nový okraj.
@@ -218,7 +218,8 @@ function MiniMap.Create(gui)
 			for _, player in ipairs(Players:GetPlayers()) do
 				local other = player ~= Players.LocalPlayer and player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 				if other then
-					pin(other.Position.X, other.Position.Z, COLORS.Player, 10)
+					local party = player:GetAttribute("Party")
+					pin(other.Position.X, other.Position.Z, party and party == Players.LocalPlayer:GetAttribute("Party") and COLORS.Party or COLORS.Player, 10)
 				end
 			end
 		end

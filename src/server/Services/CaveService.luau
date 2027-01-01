@@ -12,6 +12,7 @@ local Economy = require(script.Parent:WaitForChild("Economy"))
 local EnemyService = require(script.Parent:WaitForChild("EnemyService"))
 local HouseService = require(script.Parent:WaitForChild("HouseService"))
 local JobService = require(script.Parent:WaitForChild("JobService"))
+local PartyService = require(script.Parent:WaitForChild("PartyService"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
 local CaveService = {}
@@ -29,6 +30,9 @@ function CaveService.Enter(player, id, outside)
 		Economy.Popup(player, "It is too dangerous in there. Come back at level " .. cave.Level, "warn")
 		return false
 	end
+	PartyService.Call(player, cave.Name, cave.Level, function(other)
+		HouseService.Send(other, Caves.Inside(id), cave.Name, outside)
+	end)
 	return HouseService.Send(player, Caves.Inside(id), cave.Name, outside)
 end
 

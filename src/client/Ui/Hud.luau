@@ -29,7 +29,8 @@ local BUTTONS = {
 	{ "Dex", "IconBook", "J" },
 	{ "Map", "ArrowSign", "M" },
 	{ "Premium", "Gem", "O" },
-	{ "Settings", "IconGear", "P" },
+	{ "Party", "Party", "P" },
+	{ "Settings", "IconGear" },
 }
 local DIGITS = { "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine" }
 local SLOT, GAP = 48, 5
@@ -237,7 +238,7 @@ function Hud.Create(gui, onButton, action)
 		if info[1] == "Bag" then
 			showPack = draw
 		end
-		if not touch then
+		if not touch and info[3] then
 			Theme.Label({ Name = "Key", Text = info[3], TextSize = 13, Outline = 1.5, Position = UDim2.fromOffset(4, 0), Size = UDim2.fromOffset(20, 16), ZIndex = 3, Parent = face })
 		end
 		if info[1] == "Dex" then
@@ -252,7 +253,7 @@ function Hud.Create(gui, onButton, action)
 			return
 		end
 		for _, info in ipairs(BUTTONS) do
-			if input.KeyCode == Enum.KeyCode[info[3]] then
+			if info[3] and input.KeyCode == Enum.KeyCode[info[3]] then
 				Sounds.Play("UiClick", Sounds.Vary(0.05))
 				onButton(info[1])
 				return

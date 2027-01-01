@@ -8,7 +8,7 @@ local ActionHint = {}
 
 local New = Theme.New
 ActionHint.Bottom = 182 -- výška nad spodkem obrazovky, přesně ji dopočítá Layout
-ActionHint.Order = { "Fish", "Gather" } -- když se nabízí víc věcí, vyhrává první
+ActionHint.Order = { "Stone", "Fish", "Gather" } -- když se nabízí víc věcí, vyhrává první
 
 local root, button, key, caption, track, fill = nil, nil, nil, nil, nil, nil
 local offers = {}

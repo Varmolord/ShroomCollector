@@ -59,7 +59,7 @@ local TEMPLATE = {
 	Quests = { Story = 1, Zones = {} }, -- Active = právě přijatý úkol, Zones = [biom] = kolik úkolů má hráč hotových
 	Board = { Week = 0, Points = {} }, -- body do týdenních žebříčků (LeaderService)
 	BoardClaim = {}, -- { Week, Points } skončeného týdne, který ještě nebyl vyhodnocený
-	Stats = { Collected = 0, CoinsEarned = 0, Bosses = 0, Skips = 0 },
+	Stats = { Collected = 0, CoinsEarned = 0, Bosses = 0, Skips = 0, Throw = 0, Duels = 0 },
 }
 
 local profiles = {}

@@ -21,7 +21,7 @@ local CombatService = {}
 local EARLY = 0.85 -- o kolik dřív smí přijít další útok, vyrovná to výkyvy sítě
 local COMBO_SECONDS = 1.6 -- po jaké pauze začíná série ran znovu
 
-local targets = {} -- [cíl] = true. Cíl = { Body, Radius, Level, Hit = function(player, damage, crit, info) }
+local targets = {} -- [cíl] = true. Cíl = { Body, Radius, Level, Hit = function(player, damage, crit, info), Only = jediný hráč, který ho smí trefit (duel) }
 local fighters = setmetatable({}, { __mode = "k" })
 
 local function stateOf(player)
@@ -103,12 +103,12 @@ end
 CombatService.Fires = {}
 function CombatService.Peaceful(player)
 	local root = bodyOf(player)
-	return root ~= nil and Camps.Peaceful(CombatService.Fires, root.Position)
+	return root ~= nil and player:GetAttribute("Duel") == nil and Camps.Peaceful(CombatService.Fires, root.Position)
 end
 
 local function strike(player, target, kind, factor, direction)
 	local data = PlayerData.Get(player)
-	if not data or not targets[target] or CombatService.Peaceful(player) then
+	if not data or not targets[target] or target.Only and target.Only ~= player or CombatService.Peaceful(player) then
 		return
 	end
 	if not kind.Pet then
@@ -124,12 +124,17 @@ local function strike(player, target, kind, factor, direction)
 	end
 end
 
--- Cíle v dosahu sečné nebo bodné zbraně od nejbližšího.
-function CombatService.Near(kind, from, direction, list)
+-- Smí hráč na tenhle cíl útočit? Soupeř v duelu je cíl jen pro toho druhého.
+local function mayHit(target, player)
+	return target.Only == nil or target.Only == player
+end
+
+-- Cíle v dosahu sečné nebo bodné zbraně od nejbližšího. player = kdo útočí.
+function CombatService.Near(kind, from, direction, list, player)
 	local found = {}
 	for target in pairs(list or targets) do
 		local position = target.Body.Position
-		if Weapons.Reaches(kind, from, direction, position, target.Radius) then
+		if mayHit(target, player) and Weapons.Reaches(kind, from, direction, position, target.Radius) then
 			table.insert(found, { Target = target, Distance = (position - from).Magnitude - target.Radius })
 		end
 	end
@@ -144,10 +149,10 @@ function CombatService.Near(kind, from, direction, list)
 end
 
 -- První cíl v dráze střely a jak je daleko.
-function CombatService.First(from, direction, range, list)
+function CombatService.First(from, direction, range, list, player)
 	local best, bestDistance = nil, range
 	for target in pairs(list or targets) do
-		local distance = Weapons.Along(from, direction, target.Body.Position, target.Radius + 0.6, range)
+		local distance = mayHit(target, player) and Weapons.Along(from, direction, target.Body.Position, target.Radius + 0.6, range)
 		if distance and distance < bestDistance then
 			best, bestDistance = target, distance
 		end
@@ -173,7 +178,7 @@ end
 
 local function shoot(player, kind, factor, from, direction, character)
 	local range = wallAhead(from, direction, kind.Range, character)
-	local target, distance = CombatService.First(from, direction, range)
+	local target, distance = CombatService.First(from, direction, range, nil, player)
 	local spot = from + direction * distance
 	Remotes.Effect:FireAllClients("Shot", { By = player, Kind = kind.Blast and "Staff" or "Bow", From = from, To = spot, Speed = kind.Speed, Power = factor, Hit = target ~= nil })
 	task.delay(distance / kind.Speed, function()
@@ -187,7 +192,7 @@ local function shoot(player, kind, factor, from, direction, character)
 		local count = 0
 		for other in pairs(table.clone(targets)) do
 			local offset = other.Body.Position - spot
-			if count < kind.Targets and offset.Magnitude - other.Radius <= kind.Blast then
+			if count < kind.Targets and mayHit(other, player) and offset.Magnitude - other.Radius <= kind.Blast then
 				count += 1
 				strike(player, other, kind, factor, offset.Magnitude > 0.5 and offset.Unit or direction)
 			end
@@ -236,7 +241,7 @@ function CombatService.Attack(player, direction)
 			shoot(player, kind, factor * step, place.Position + Vector3.new(0, 1.2, 0) + direction * 1.5, direction, character)
 			return
 		end
-		for _, target in ipairs(CombatService.Near(kind, place.Position, direction)) do
+		for _, target in ipairs(CombatService.Near(kind, place.Position, direction, nil, player)) do
 			strike(player, target, kind, step, direction)
 		end
 	end)
@@ -247,10 +252,10 @@ end
 CombatService.IsDirection = isDirection
 
 -- Všechno v okruhu kolem místa.
-function CombatService.Around(position, radius)
+function CombatService.Around(position, radius, player)
 	local found = {}
 	for target in pairs(targets) do
-		if (target.Body.Position - position).Magnitude - target.Radius <= radius then
+		if mayHit(target, player) and (target.Body.Position - position).Magnitude - target.Radius <= radius then
 			table.insert(found, target)
 		end
 	end
@@ -258,13 +263,13 @@ function CombatService.Around(position, radius)
 end
 
 -- Všechno v pruhu před hráčem. direction je vodorovný.
-function CombatService.Lane(from, direction, range, width)
+function CombatService.Lane(from, direction, range, width, player)
 	local found = {}
 	for target in pairs(targets) do
 		local offset = target.Body.Position - from
 		local along = offset.X * direction.X + offset.Z * direction.Z
 		local side = math.abs(offset.X * direction.Z - offset.Z * direction.X)
-		if along > -target.Radius and along < range + target.Radius and side < width + target.Radius and math.abs(offset.Y) < 10 + target.Radius then
+		if mayHit(target, player) and along > -target.Radius and along < range + target.Radius and side < width + target.Radius and math.abs(offset.Y) < 10 + target.Radius then
 			table.insert(found, target)
 		end
 	end
@@ -356,9 +361,10 @@ function CombatService.Block(player, wanted)
 end
 
 -- Zraní hráče. Úskok ránu úplně mine, štít ji ztlumí. Vrací skutečné poškození.
-function CombatService.Hurt(player, humanoid, damage)
+-- duel = rána od soupeře v duelu. Ta nezabije, a nikdo jiný hráči během duelu neublíží.
+function CombatService.Hurt(player, humanoid, damage, duel)
 	local data, state, now = PlayerData.Get(player), stateOf(player), os.clock()
-	if not data or now < (state.SafeUntil or 0) or CombatService.Peaceful(player) then
+	if not data or not duel and player:GetAttribute("Duel") ~= nil or now < (state.SafeUntil or 0) or CombatService.Peaceful(player) then
 		return 0
 	end
 	if player:GetAttribute("Blocking") then
@@ -373,6 +379,9 @@ function CombatService.Hurt(player, humanoid, damage)
 	local wall = (player:GetAttribute("WallUntil") or 0) > workspace:GetServerTimeNow() and player:GetAttribute("WallShare") or 0
 	damage = math.max(1, math.floor(damage * (1 - (boost and boost.Guard or 0)) * (1 - Classes.Bonus(data, "Guard")) * (1 - math.min(0.3, Pets.Stat(data, "Guard"))) * (1 - wall) + 0.5))
 	state.HurtAt = now
+	if duel then
+		damage = math.min(damage, math.max(0, humanoid.Health - 1))
+	end
 	humanoid:TakeDamage(damage) -- respektuje ochranu po oživení
 	return damage
 end

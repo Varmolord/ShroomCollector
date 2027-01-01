@@ -7,10 +7,12 @@ local RunService = game:GetService("RunService")
 local TeleportService = game:GetService("TeleportService")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Parties = require(Modules:WaitForChild("Parties"))
 local Places = require(Modules:WaitForChild("Places"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
+local PartyService = require(script.Parent:WaitForChild("PartyService"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
 local TravelService = {}
@@ -89,7 +91,7 @@ end
 
 local function teleport(placeId, players, from)
 	local options = Instance.new("TeleportOptions")
-	options:SetTeleportData({ From = from })
+	options:SetTeleportData({ From = from, Parties = PartyService.Pack(players) })
 	for attempt = 1, TravelService.Tries do
 		local ok, problem = pcall(function()
 			TeleportService:TeleportAsync(placeId, players, options)
@@ -154,7 +156,19 @@ function TravelService.Go(player, zoneId, back)
 	if not group or #group.Players >= MOST then
 		group = { Players = {}, PlaceId = placeId, From = Places.Here() }
 		groups[zoneId] = group
-		task.delay(TravelService.Gather, depart, zoneId, group)
+		-- Vůdce počká na zbytek party, ostatním vyskočí výzva jít za ním.
+		local wait_ = PartyService.Call(player, zone.Name, zone.Level, function(other)
+			local root = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+			TravelService.Go(other, zoneId, root and root.CFrame or back)
+		end) and Parties.Wait or TravelService.Gather
+		task.spawn(function()
+			local started = os.clock()
+			task.wait(TravelService.Gather)
+			while os.clock() - started < wait_ and PartyService.Pending(player) do
+				task.wait(0.2)
+			end
+			depart(zoneId, group)
+		end)
 	end
 	leaving[player] = { Tries = 0, Back = back, Group = group }
 	table.insert(group.Players, player)
@@ -176,6 +190,7 @@ function TravelService.Arrive(player)
 	-- Údaje z teleportu jdou přes klienta, proto se z nich bere jen to, ze které strany hráč přišel.
 	local sent = ok and joined and joined.TeleportData
 	local from = type(sent) == "table" and sent.From or nil
+	PartyService.Arrive(player, type(sent) == "table" and sent.Parties or nil)
 	if data.Level < WorldMap.Zone(here).Level and not (RunService:IsStudio() and not from) then
 		TravelService.Go(player, Places.Start, Places.HomeFrame())
 		return "home"

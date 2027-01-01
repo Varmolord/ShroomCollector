@@ -15,6 +15,44 @@ function Stones.Needle(seconds)
 	return math.sin(seconds / Stones.Sweep * math.pi * 2 - math.pi / 2)
 end
 
+Stones.Studs = 3 -- kolik studů je jeden metr na měřítku
+Stones.Shore, Stones.Room = 10, 20 -- jak blízko musí voda být a kolik studů jí musí být před hráčem
+Stones.Longest = 190
+
+-- Kolik metrů je to vodorovně odsud tam.
+function Stones.Meters(from, to)
+	return math.floor(math.sqrt((to.X - from.X) ^ 2 + (to.Z - from.Z) ^ 2) / Stones.Studs * 10 + 0.5) / 10
+end
+
+-- Kam se dá od hráče házet žabky: nejdelší kus vody zhruba tam, kam se dívá. Vrací { Way, Start, Length } nebo nil.
+function Stones.Water(from, look, height, water)
+	local flat = Vector3.new(look.X, 0, look.Z)
+	if flat.Magnitude < 0.01 or from.Y - water > 12 or from.Y < water - 1 then
+		return nil
+	end
+	local base, best, bestScore = math.atan2(flat.X, flat.Z), nil, 0
+	for step = -6, 6 do
+		local angle = base + step * 0.16
+		local way = Vector3.new(math.sin(angle), 0, math.cos(angle))
+		local start, length = nil, 0
+		for distance = 1, Stones.Longest, 2 do
+			local wet = height(from.X + way.X * distance, from.Z + way.Z * distance) < water - 0.6
+			if wet then
+				start = start or distance
+				length = distance - start + 2
+			elseif start or distance > Stones.Shore then
+				break
+			end
+		end
+		-- Mírně se dává přednost směru, kterým se hráč dívá.
+		local score = length * (1 - math.abs(step) * 0.05)
+		if start and length >= Stones.Room and score > bestScore then
+			best, bestScore = { Way = way, Start = start, Length = length }, score
+		end
+	end
+	return best
+end
+
 function Stones.At(piece, t)
 	return piece.From + piece.Speed * t - Vector3.new(0, Stones.Gravity / 2 * t * t, 0)
 end

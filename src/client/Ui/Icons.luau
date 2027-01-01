@@ -218,7 +218,7 @@ local function slant(name, model)
 end
 
 function Icons.Model(name, properties)
-	if name == "IconPaw" or name == "Gem" then
+	if name == "IconPaw" or name == "Gem" or name == "Party" then
 		return Icons.Supply(name, properties)
 	end
 	if Materials.Has(name) or Items.Goods[name] and Items.Goods[name].Meal then
@@ -269,6 +269,17 @@ local SUPPLIES = {
 		{ ROUND, v(0.5, 2.1, 2.1), v(0, 1, 0), v(0, 0, 90), rgb(214, 104, 72), Enum.Material.SmoothPlastic },
 		{ BLOCK, v(0.9, 0.8, 0.1), v(0, -0.2, 0.96), v(0, 0, 0), rgb(255, 246, 226), Enum.Material.SmoothPlastic },
 	},
+	-- Dva kamarádi s houbovými čepicemi.
+	Party = {
+		{ ROUND, v(1.2, 1.5, 1.5), v(-0.85, -1, -0.5), v(0, 0, 90), rgb(70, 115, 168), Enum.Material.SmoothPlastic },
+		{ BALL, v(1.15, 1.15, 1.15), v(-0.85, 0.1, -0.5), v(0, 0, 0), rgb(232, 195, 158), Enum.Material.SmoothPlastic },
+		{ ROUND, v(0.55, 1.6, 1.6), v(-0.85, 0.72, -0.5), v(0, 0, 90), rgb(224, 176, 82), Enum.Material.SmoothPlastic },
+		{ ROUND, v(1.3, 1.7, 1.7), v(0.6, -1.1, 0.5), v(0, 0, 90), rgb(76, 146, 112), Enum.Material.SmoothPlastic },
+		{ BALL, v(1.3, 1.3, 1.3), v(0.6, 0.15, 0.5), v(0, 0, 0), rgb(240, 205, 168), Enum.Material.SmoothPlastic },
+		{ ROUND, v(0.6, 1.85, 1.85), v(0.6, 0.85, 0.5), v(0, 0, 90), rgb(201, 73, 60), Enum.Material.SmoothPlastic },
+		{ BALL, v(0.36, 0.36, 0.36), v(0.35, 1.1, 1.25), v(0, 0, 0), rgb(255, 246, 226), Enum.Material.SmoothPlastic },
+		{ BALL, v(0.28, 0.28, 0.28), v(1.05, 0.98, 1.2), v(0, 0, 0), rgb(255, 246, 226), Enum.Material.SmoothPlastic },
+	},
 	IconPaw = {
 		{ BALL, v(1.5, 1.5, 1.5), v(0, -0.45, 0), v(0, 0, 0), rgb(255, 214, 178), Enum.Material.SmoothPlastic },
 		{ BALL, v(1.1, 1.1, 1.1), v(-0.45, -0.7, 0), v(0, 0, 0), rgb(255, 214, 178), Enum.Material.SmoothPlastic },
@@ -311,6 +322,7 @@ for index, turn in ipairs({ -28, 4, 34 }) do
 end
 VIEWS.IconPaw, VIEWS.Pet, VIEWS.Egg = { 0.25, 0.08, 1 }, { math.pi + 0.5, 0.12, 1 }, { 0.3, 0.1, 1 }
 VIEWS.Campfire, VIEWS.Pot, VIEWS.Mat, VIEWS.Bench, VIEWS.StarPowder = { 0.5, 0.32, 1 }, { 0.5, 0.14, 1 }, { 0.7, 0.5, 1 }, { 0.5, 0.3, 1 }, { 0.3, 0.12, 1 }
+VIEWS.Party = { 0.2, 0.1, 1 }
 VIEWS.Jar = { 0.3, 0.16, 1 }
 VIEWS.Rope, VIEWS.Nails, VIEWS.Map, VIEWS.Dust, VIEWS.Gem = { 0.25, 0.15, 1 }, { 0.2, 0.1, 1 }, { 0.2, 0.12, 1 }, { 0.3, 0.12, 1 }, { 0.3, 0.12, 1 }
 

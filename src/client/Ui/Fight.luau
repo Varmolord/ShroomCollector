@@ -290,6 +290,10 @@ function Fight.Create(gui, isBusy)
 				table.insert(list, model.PrimaryPart.Position)
 			end
 		end
+		local rival = Fight.Extra and Fight.Extra()
+		if rival then
+			table.insert(list, rival)
+		end
 		return list
 	end
 
@@ -519,6 +523,8 @@ function Fight.Hide(character, hidden)
 	end
 end
 
+Fight.Custom = nil -- funkce, která vrací vlastní postoj hráče (házení kamínku)
+Fight.Extra = nil -- koho má míření brát jako nepřítele navíc (soupeř v duelu)
 function Fight.Start(self)
 	folder = Instance.new("Folder")
 	folder.Name = "FightEffects"
@@ -553,6 +559,9 @@ function Fight.Start(self)
 				pose = Fight.Hold("Block", 1)
 			elseif player == Players.LocalPlayer and self.Drawn then
 				pose = Fight.Hold("Draw", self.Drawn)
+			end
+			if player == Players.LocalPlayer and Fight.Custom then
+				pose = Fight.Custom()
 			end
 			if pose then
 				apply(character, pose)

@@ -7,6 +7,7 @@ local Places = require(Modules:WaitForChild("Places"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
 local HouseService = require(script.Parent:WaitForChild("HouseService"))
+local PartyService = require(script.Parent:WaitForChild("PartyService"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 local TravelService = require(script.Parent:WaitForChild("TravelService"))
 
@@ -50,6 +51,10 @@ function TunnelService.Enter(player, portal)
 	if not Places.Has(portal.To) then
 		return TravelService.Go(player, portal.To, TunnelService.Exit(portal))
 	end
+	PartyService.Call(player, zone.Name, zone.Level, function(other)
+		waiting[other] = os.clock() + AGAIN
+		HouseService.Move(other, TunnelService.Exit(portal.Pair), zone.Name)
+	end)
 	return HouseService.Move(player, TunnelService.Exit(portal.Pair), zone.Name)
 end
 

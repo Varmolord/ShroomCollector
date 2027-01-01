@@ -4018,6 +4018,148 @@ do
 	check("koupený prášek se vždycky připíše", mine.Supplies.StarPowder == Supplies.Max + 5)
 end
 
+---------------------------------------------------------------- duely a party
+do
+	local w = newWorld()
+	local M, S, V = "src/shared/Modules/", "src/server/Services/", roblox.Vector3.new
+	local Duels, Parties = w.load(M .. "Duels.luau"), w.load(M .. "Parties.luau")
+	check("silnější bere víc, ale ne všechno", Duels.Loss(1, 10, 10) == Duels.Hit and Duels.Loss(1, 1000, 1) <= Duels.Hit * 1.6 and Duels.Loss(1, 1, 1000) >= Duels.Hit * 0.6 and Duels.Loss(4, 10, 10) < 0.5)
+	check("po čase vyhrává víc zdraví", Duels.Judge(0.5, 0.2) == 1 and Duels.Judge(0.1, 0.2) == 2 and Duels.Judge(0.5, 0.505) == 0)
+	local test = { Leader = "a", Members = { "a", "b", "c" } }
+	check("zve jen vůdce a jen volné", Parties.Problem("a", "d", test, nil) == nil and Parties.Problem("b", "d", test, nil) and Parties.Problem("a", "b", test, test) and Parties.Problem("a", "d", test, {}) and Parties.Problem("a", "a") and Parties.Problem("x", "y") == nil)
+	check("po odchodu vůdce vede další", Parties.Without(test, "a") == "b" and #test.Members == 2 and Parties.Without(test, "c") == nil)
+
+	local PD, Duel, Party, Combat = w.load(S .. "PlayerData.luau"), w.load(S .. "DuelService.luau"), w.load(S .. "PartyService.luau"), w.load(S .. "CombatService.luau")
+	local people, seen = {}, {}
+	w.env.ReplicatedStorageSeen = seen
+	local function someone(id, x)
+		local player = w.join(id)
+		local root = { Position = V(x, 3, 0), CFrame = roblox.CFrame.new(x, 3, 0) }
+		local human = { Health = 100, MaxHealth = 100 }
+		human.TakeDamage = function(self, damage) self.Health -= damage end
+		player.Character = { FindFirstChild = function(_, name) return name == "HumanoidRootPart" and root or nil end, FindFirstChildOfClass = function(_, name) return name == "Humanoid" and human or nil end, PivotTo = function() end }
+		local attributes = {}
+		player.GetAttribute = function(_, name) return attributes[name] end
+		player.SetAttribute = function(_, name, value) attributes[name] = value end
+		player.IsDescendantOf = function() return not player.Gone end
+		player.DisplayName = "P" .. id
+		people[player.UserId] = player
+		PD.Open(player).Level = 20
+		return player, root, human
+	end
+	local a, rootA, humanA = someone(701, 0)
+	local b, rootB, humanB = someone(702, 6)
+	local c, rootC = someone(703, 9)
+	local d = someone(704, 12)
+	w.services.Players.GetPlayerByUserId = function(_, id) return people[id] end
+	check("sám sebe ani nikoho hráč nevyzve", not Duel.Ask(a, a.UserId) and not Duel.Ask(a, 99) and not Duel.Ask(a, "x") and not Duel.Answer(b, true))
+	rootB.Position = V(200, 3, 0)
+	check("z dálky ne", not Duel.Ask(a, b.UserId))
+	rootB.Position = V(6, 3, 0)
+	check("výzva a odmítnutí", Duel.Ask(a, b.UserId) and not Duel.Answer(b, false) and Duel.Of(a) == nil and not Duel.Ask(a, b.UserId))
+	w.clock += 20
+	check("výzva a přijetí", Duel.Ask(a, b.UserId) and Duel.Answer(b, true) and Duel.Of(a) ~= nil and Duel.Of(a) == Duel.Of(b) and a:GetAttribute("Duel") == b.UserId)
+	check("třetí se nepřipojí", not Duel.Ask(c, a.UserId))
+	local function swing(who, way) w.clock += 3 return #Combat.Around(who.Character:FindFirstChild("HumanoidRootPart").Position, 12, who) end
+	check("cíl je jen soupeř a jen pro soupeře", #Combat.Around(V(3, 3, 0), 20, a) == 1 and #Combat.Around(V(3, 3, 0), 20, c) == 0 and #Combat.Around(V(3, 3, 0), 20) == 0 and #Combat.Lane(V(0, 3, 0), V(1, 0, 0), 20, 4, a) == 1)
+	local rival = Combat.Around(V(3, 3, 0), 20, a)[1]
+	Combat.Strike(a, rival, 1, { Push = 0, Direction = V(1, 0, 0) })
+	check("při odpočtu se nezraní", humanB.Health == 100)
+	w.clock += 4
+	check("nikdo cizí během duelu neublíží", Combat.Hurt(a, humanA, 50) == 0 and humanA.Health == 100)
+	Combat.Strike(c, rival, 1, { Push = 0, Direction = V(1, 0, 0) })
+	check("třetí hráč netrefí", humanB.Health == 100)
+	local hits = 0
+	while Duel.Of(a) and hits < 200 do
+		Combat.Strike(a, rival, 1, { Push = 0, Direction = V(1, 0, 0) })
+		hits += 1
+		check("duel nezabije", humanB.Health >= 1)
+	end
+	check("duel trvá rozumně dlouho " .. hits, hits >= 5 and hits <= 30)
+	check("po duelu jsou oba zdraví a vítěz má bod", humanB.Health == 100 and humanA.Health == 100 and PD.Get(a).Stats.Duels == 1 and PD.Get(b).Stats.Duels == 0 and a:GetAttribute("Duel") == nil and #Combat.Around(V(3, 3, 0), 20, a) == 0)
+	w.clock += 20
+	Duel.Ask(a, b.UserId) Duel.Answer(b, true)
+	w.clock += 5
+	rootA.Position = V(300, 3, 0)
+	Duel.Step()
+	check("kdo uteče, prohrál", Duel.Of(a) == nil and PD.Get(b).Stats.Duels == 1)
+	rootA.Position = V(0, 3, 0)
+	w.clock += 20
+	Duel.Ask(a, b.UserId) Duel.Answer(b, true)
+	w.clock += Duels.Seconds + 10
+	Duel.Step()
+	check("po vypršení času duel končí", Duel.Of(a) == nil and Duel.Of(b) == nil)
+
+	-- Party.
+	check("nesmysly", not Party.Do(a, nil) and not Party.Do(a, { Do = "Hack" }) and not Party.Do(a, { Do = "Invite", Id = a.UserId }) and not Party.Do(a, { Do = "Kick", Id = b.UserId }) and not Party.Do(a, { Do = "Answer", Yes = true }))
+	check("pozvání a přijetí", Party.Do(a, { Do = "Invite", Id = b.UserId }) and Party.Of(a) == nil and Party.Do(b, { Do = "Answer", Yes = true }) and Party.Of(a) == Party.Of(b) and Party.Of(a).Leader == a and a:GetAttribute("Party") == b:GetAttribute("Party"))
+	check("člen nezve ani nevyhazuje", not Party.Do(b, { Do = "Invite", Id = c.UserId }) and not Party.Do(b, { Do = "Kick", Id = a.UserId }) and not Party.Do(b, { Do = "Lead", Id = b.UserId }))
+	check("vůdce předá vedení", Party.Do(a, { Do = "Lead", Id = b.UserId }) and Party.Of(a).Leader == b and Party.Do(b, { Do = "Invite", Id = c.UserId }) and Party.Do(c, { Do = "Answer", Yes = true }) and #Party.Of(a).Members == 3)
+	local went = {}
+	check("za vůdcem jde, kdo chce", Party.Call(b, "Cave", 5, function(who) went[who] = true end) and not Party.Call(a, "Cave", 5, function() end) and Party.Pending(b) and Party.Do(a, { Do = "Follow", Yes = true }) and not Party.Do(c, { Do = "Follow", Yes = false }) and went[a] and not went[c] and not Party.Pending(b))
+	PD.Get(c).Level = 2
+	check("nízký level nejde", Party.Call(b, "Cave", 5, function() end) and not Party.Do(c, { Do = "Follow", Yes = true }))
+	humanA.Health = 50
+	Party.Step()
+	check("zdraví vidí ostatní", a:GetAttribute("PartyHealth") == 0.5 and a:GetAttribute("PartyPlace") == "Mosswood Forest")
+	local pack = Party.Pack({ a, b, d })
+	check("do jiného place jde party jednou", #pack == 1 and #pack[1].Members == 3 and pack[1].Leader == b.UserId)
+	check("vyhození", Party.Do(b, { Do = "Kick", Id = c.UserId }) and Party.Of(c) == nil and #Party.Of(b).Members == 2)
+	check("když zbyde jeden, party končí", Party.Do(b, { Do = "Leave" }) and Party.Of(a) == nil and Party.Of(b) == nil and a:GetAttribute("Party") == nil)
+	pack[1].Id = ("x"):rep(36)
+	check("po teleportu se party složí, cizí se nevetře", Party.Arrive(a, pack) and Party.Arrive(b, pack) and Party.Of(a) == Party.Of(b) and Party.Of(a).Leader == b and Party.Arrive(d, pack) == nil and Party.Arrive(d, "x") == nil and Party.Of(d) == nil)
+
+	-- Okna.
+	local w2 = newWorld()
+	local gui = roblox.Instance.new("ScreenGui")
+	local hudFrame = roblox.Instance.new("Frame") hudFrame.Name, hudFrame.Parent = "Hud", gui
+	w2.services.Players.LocalPlayer = { UserId = 1, DisplayName = "Me", GetAttribute = function() return nil end }
+	local friend = { UserId = 2, DisplayName = "Nikol", Name = "Nikol", GetAttribute = function(_, name) return name == "PartyHealth" and 0.3 or nil end, FindFirstChild = function() return nil end }
+	w2.services.Players.GetPlayerByUserId = function(_, id) return id == 2 and friend or nil end
+	w2.services.Players.GetPlayers = function() return { w2.services.Players.LocalPlayer, friend } end
+	w2.env.task.spawn = function() end
+	local sent = {}
+	local panel = w2.load("src/client/Ui/PartyPanel.luau").Create(gui, function(what, id) sent[what] = id or true end, function() end)
+	panel.Toggle()
+	activated[gui.Party.Body.People.Nikol.Invite].Fire()
+	check("pozvat jde z okna", sent.Invite == 2 and gui.Party.Body.People.Nikol.Invite:FindFirstChild("Caption", true).Text == "Sent" and not gui.Hud.PartyRow.Visible)
+	panel.Set({ Leader = 1, Members = { { UserId = 1, Name = "Me", Level = 9, Class = "Scout" }, { UserId = 2, Name = "Nikol", Level = 12 } } })
+	check("avatary se zdravím jsou nad mincemi", gui.Hud.PartyRow.Visible and gui.Hud.PartyRow.Face2.Track.Fill.Size.X.Scale > 0.29 and gui.Hud.PartyRow.Face2.Track.Fill.Size.X.Scale < 0.31 and gui.Hud.PartyRow.Face1:FindFirstChild("Crown") and not gui.Hud.PartyRow.Face2:FindFirstChild("Crown"))
+	activated[gui.Party.Body.Place2.Kick].Fire()
+	activated[gui.Party.Body.Place2.Lead].Fire()
+	check("vůdce vyhazuje a předává", sent.Kick == 2 and sent.Lead == 2 and not gui.Party.Body.Place1:FindFirstChild("Kick"))
+	panel.Set({ Leader = 2, Members = { { UserId = 1, Name = "Me" }, { UserId = 2, Name = "Nikol" } } })
+	check("člen nevyhazuje", not gui.Party.Body.Place2:FindFirstChild("Kick") and gui.Party.Body:FindFirstChild("Leave"))
+	panel.Set({ Members = {} })
+	check("bez party avatary zmizí", not gui.Hud.PartyRow.Visible)
+	local replies = {}
+	local ask = w2.load("src/client/Ui/Ask.luau").Create(gui, function(kind, yes) table.insert(replies, { kind, yes }) end)
+	ask.Show({ Kind = "Duel", UserId = 2, Title = "Nikol wants a duel", Text = "x", Seconds = 15 })
+	ask.Show({ Kind = "Party", UserId = 2, Title = "Party", Text = "x", Seconds = 15 })
+	activated[gui.Ask.Yes].Fire()
+	check("výzvy jdou jedna po druhé", replies[1][1] == "Duel" and replies[1][2] == true and gui.Ask.Visible and gui.Ask.Title.Text == "Party")
+	activated[gui.Ask.No].Fire()
+	check("a pak zmizí", replies[2][2] == false and not gui.Ask.Visible and not ask.Busy())
+	local Fx = w2.load("src/client/Ui/DuelFx.luau")
+	check("odpočet", Fx.Count(2.4) == "3" and Fx.Count(0.2) == "1" and Fx.Count(-0.2) == "Fight!" and Fx.Count(-2) == "")
+end
+
+---------------------------------------------------------------- zakládání places
+do
+	local w = newWorld()
+	local made, allow = {}, true
+	w.services.AssetService = {
+		GetGamePlacesAsync = function() return { IsFinished = true, GetCurrentPage = function() return { { Name = "Shroom Collector", PlaceId = 1 }, { Name = "Frost Ridge", PlaceId = 2 } } end } end,
+		CreatePlaceAsync = function(_, name) if not allow then error("403") end table.insert(made, name) return 100 + #made end,
+	}
+	w.env.print, w.env.warn = function() end, function() end
+	w.env.task.wait = function() end
+	local Maker, WM = w.load("src/tools/PlaceMaker.luau"), w.load("src/shared/Modules/WorldMap.luau")
+	check("založí jen kraje, které chybí", Maker.Run() == #WM.Zones - 2 and #made == #WM.Zones - 2 and not table.find(made, "Frost Ridge") and not table.find(made, "Mosswood Forest"))
+	allow = false
+	check("po odmítnutí se zastaví", Maker.Run() == 0)
+end
+
 ---------------------------------------------------------------- strom z plamene
 do
 	local w = newWorld()
@@ -4134,6 +4276,23 @@ do
 	for index = 2, #pieces do joined = joined and (Stones.At(pieces[index - 1], pieces[index - 1].Time) - pieces[index].From).Magnitude < 1.5 and pieces[index - 1].End == "Skip" end
 	check("dráha navazuje a končí ve vodě", joined and #pieces == skips + 1 and pieces[#pieces].End == "Sink")
 	check("překážka hod zastaví", select(2, Stones.Throw(V(0, 1, 0), V(0, 0, -1), 1, function() return -20 end, -4, math.random, function(_, b) return b.Z < -10 end)) == 0)
+	-- Voda před hráčem: najde ji i kousek stranou, louži a řeku v dálce ne.
+	local function pond(x, z) return z < -6 and z > -90 and math.abs(x) < 40 and -12 or 4 end
+	local found = Stones.Water(V(0, 3, 0), V(0.3, -0.2, -1), pond, 0)
+	check("u vody se nabídne hod", found and found.Way.Z < -0.8 and found.Start <= 8 and found.Length > 70)
+	check("zády, z kopce a u louže ne", Stones.Water(V(0, 3, 0), V(0, 0, 1), pond, 0) == nil and Stones.Water(V(0, 40, 0), V(0, 0, -1), pond, 0) == nil and Stones.Water(V(0, 3, 0), V(0, 0, -1), function(_, z) return z < -3 and z > -12 and -12 or 4 end, 0) == nil)
+	check("metry", Stones.Meters(V(0, 0, 0), V(0, 9, -30)) == 10)
+	do
+		local Show = w.load("src/client/Ui/StoneThrow.luau")
+		local marks = Show.Marks(60)
+		check("měřítko končí u druhého břehu", #marks == 5 and marks[2][1] == 10 and marks[2][2] and not marks[1][2])
+		local scene = { Feet = V(0, 0, 0), Way = V(0, 0, -1), Right = V(1, 0, 0) }
+		for _, stage in { "Aim", "Throw", "Fly", "Card" } do
+			local from, look, view = Show.Camera(scene, stage, 1, V(0, 1, -20), 60)
+			check("kamera se má kam dívat: " .. stage, (from - look).Magnitude > 3 and view > 40 and view < 65)
+		end
+		check("postoj se na konci uvolní", Show.Pose(2).Weight == 1 and Show.Pose(4, 2.5).Weight == 0)
+	end
 	check("uprostřed je nejlepší", Stones.Flat(0) == 1 and Stones.Flat(0.95) == 0 and Stones.Flat(0.4) == Stones.Flat(-0.4) and math.abs(Stones.Needle(0) + 1) < 0.001)
 
 	check("týden končí v pondělí v noci", os.date("!%A %H:%M", 1798813417 + Leaders.Left(1798813417)) == "Monday 00:00" and Leaders.Week(1798813417 + Leaders.Left(1798813417)) == Leaders.Week(1798813417) + 1)

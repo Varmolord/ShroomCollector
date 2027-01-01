@@ -67,6 +67,9 @@
       "WonderBuilder": {
         "$path": "src/tools/WonderBuilder.luau"
       },
+      "PlaceMaker": {
+        "$path": "src/tools/PlaceMaker.luau"
+      },
       "BuildStamp": {
         "$path": "src/tools/BuildStamp.luau"
       },

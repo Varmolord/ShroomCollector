@@ -137,7 +137,7 @@ end
 -- Pruh před hráčem. Speed = vlna letí a zasahuje postupně.
 function Kinds.Lane(player, spell, root, direction)
 	local flat = flatten(direction, root)
-	for _, target in ipairs(CombatService.Lane(root.Position, flat, spell.Range, spell.Width)) do
+	for _, target in ipairs(CombatService.Lane(root.Position, flat, spell.Range, spell.Width, player)) do
 		local seconds = spell.Speed and (target.Body.Position - root.Position).Magnitude / spell.Speed or 0.12
 		task.delay(seconds, hit, player, target, spell, { Push = spell.Push, Direction = flat })
 	end
@@ -148,7 +148,7 @@ function Kinds.Ring(player, spell, root)
 	local function pulse()
 		local place = rootOf(player)
 		if place then
-			for _, target in ipairs(CombatService.Around(place.Position, spell.Radius)) do
+			for _, target in ipairs(CombatService.Around(place.Position, spell.Radius, player)) do
 				hit(player, target, spell, { Push = spell.Push, From = place.Position })
 			end
 		end
@@ -175,7 +175,7 @@ end
 function Kinds.Cloud(player, spell, _, _, center)
 	for step = 1, spell.Seconds / TICK do
 		task.delay(step * TICK, function()
-			for _, target in ipairs(CombatService.Around(center, spell.Radius)) do
+			for _, target in ipairs(CombatService.Around(center, spell.Radius, player)) do
 				CombatService.Strike(player, target, spell.Power, { Push = 0, Direction = Vector3.new(0, 0, 1) })
 				if spell.Stun and step == 1 then
 					CombatService.Affect(target, "Stun", spell.Stun)
@@ -201,7 +201,7 @@ function Kinds.Wall(player, spell, root)
 		heal(root.Position, spell.Radius, spell.Heal)
 	end
 	if spell.Power then
-		for _, target in ipairs(CombatService.Around(root.Position, spell.Radius)) do
+		for _, target in ipairs(CombatService.Around(root.Position, spell.Radius, player)) do
 			hit(player, target, spell, { Push = spell.Push, From = root.Position })
 		end
 	end
@@ -223,7 +223,7 @@ local function centerOf(player, spell, root, direction)
 	local far = down > 0.02 and math.clamp(3 / down, 8, spell.Ahead) or spell.Ahead
 	-- Když je blíž nepřítel, mrak padne na něj.
 	local near = nil
-	for _, target in ipairs(CombatService.Lane(root.Position, flat, spell.Ahead, spell.Radius * 0.6)) do
+	for _, target in ipairs(CombatService.Lane(root.Position, flat, spell.Ahead, spell.Radius * 0.6, player)) do
 		local distance = (target.Body.Position - root.Position).Magnitude
 		near = (near == nil or distance < near) and distance or near
 	end

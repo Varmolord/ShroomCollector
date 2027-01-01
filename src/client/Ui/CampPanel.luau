@@ -63,6 +63,9 @@ end
 -- Ohniště, v jehož klidném okruhu hráč stojí. Uvnitř se nebojuje a místo kouzel jsou v HUDu věci k ohni (Ui/CampBar).
 function CampPanel.Peaceful()
 	local player = Players.LocalPlayer
+	if player.GetAttribute and player:GetAttribute("Duel") then
+		return nil
+	end
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	for _, core in ipairs(root and CollectionService:GetTagged("Campfire") or {}) do
 		if Camps.Peaceful({ core }, root.Position) then

@@ -107,6 +107,7 @@ function Economy.Snapshot(player)
 		Variants = data.Variants,
 		Upgrades = data.Upgrades,
 		Count = Economy.BackpackCount(data),
+		Stats = { Throw = data.Stats.Throw or 0, Duels = data.Stats.Duels or 0 },
 		Capacity = Progression.BackpackSize(data.Upgrades, data),
 		SellMultiplier = Progression.SellMultiplier(data.Upgrades, data.Level, data),
 		RarityPass = Economy.HasRarityPass(player),

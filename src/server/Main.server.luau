@@ -19,6 +19,7 @@ local ClassService = require(Services:WaitForChild("ClassService"))
 local CraftService = require(Services:WaitForChild("CraftService"))
 local GatherService = require(Services:WaitForChild("GatherService"))
 local DeathService = require(Services:WaitForChild("DeathService"))
+local DuelService = require(Services:WaitForChild("DuelService"))
 local DropService = require(Services:WaitForChild("DropService"))
 local EquipmentService = require(Services:WaitForChild("EquipmentService"))
 local FishingService = require(Services:WaitForChild("FishingService"))
@@ -33,6 +34,7 @@ local StoneService = require(Services:WaitForChild("StoneService"))
 local ToolService = require(Services:WaitForChild("ToolService"))
 local MarketService = require(Services:WaitForChild("MarketService"))
 local MushroomSpawner = require(Services:WaitForChild("MushroomSpawner"))
+local PartyService = require(Services:WaitForChild("PartyService"))
 local PetService = require(Services:WaitForChild("PetService"))
 local PremiumService = require(Services:WaitForChild("PremiumService"))
 local PlayerData = require(Services:WaitForChild("PlayerData"))
@@ -129,6 +131,12 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return CampService.Build(player, argument)
 	elseif action == "wake" then
 		return CampService.GetUp(player)
+	elseif action == "duel" then
+		return DuelService.Ask(player, argument)
+	elseif action == "duelAnswer" then
+		return DuelService.Answer(player, argument)
+	elseif action == "party" then
+		return PartyService.Do(player, argument)
 	elseif action == "sell" then
 		return sell(player, argument)
 	elseif action == "keep" then
@@ -255,6 +263,8 @@ task.spawn(MarketService.Run)
 task.spawn(PetService.Run)
 task.spawn(WonderService.Run)
 task.spawn(CampService.Run)
+task.spawn(DuelService.Run)
+task.spawn(PartyService.Run)
 task.spawn(LeaderService.Run)
 
 while true do
