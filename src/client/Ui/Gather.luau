@@ -15,6 +15,7 @@ local Chests = require(script.Parent:WaitForChild("Chests"))
 local Fight = require(script.Parent:WaitForChild("Fight"))
 local Plates = require(script.Parent:WaitForChild("Plates"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local ActionHint = require(script.Parent:WaitForChild("ActionHint"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local Gather = {}
@@ -83,23 +84,24 @@ function Gather.Around(at)
 	return best, bestInfo, bestSpot
 end
 
--- Text nápovědy a jestli na to hráč stačí.
+-- Jméno, text nápovědy ("mine copper ore") a jestli na to hráč stačí. Když nestačí, je text celá věta.
 function Gather.Describe(state, info)
 	if info.Kind == "Page" then
-		return "Lost recipe", "Pick up", true
+		return "Lost recipe", "pick up the recipe", true
 	end
 	local item = Materials.List[info.Item]
 	local level = Professions.Level(state, item.Job)
 	if level < item.Level then
-		return item.Name, item.Job .. " level " .. item.Level, false
+		return item.Name, item.Name .. " needs " .. item.Job:lower() .. " level " .. item.Level, false
 	end
 	local tool = Professions.Get(item.Job).Tool
 	if item.Hand then
-		return item.Name, "Pick up", true
+		return item.Name, "pick up the " .. item.Name:lower(), true
 	elseif tool and not Equipment.Worn(state, tool) then
-		return item.Name, "You need " .. (tool == "Axe" and "an axe" or "a pickaxe"), false
+		return item.Name, "You need " .. (tool == "Axe" and "an axe" or "a pickaxe") .. " for this", false
 	end
-	return item.Name, (info.Kind == "Tree" or info.Kind == "Fallen") and "Chop" or info.Kind == "Rock" and "Mine" or "Pick", true
+	local wood = info.Kind == "Tree" or info.Kind == "Fallen"
+	return item.Name, info.Kind == "Tree" and "chop down the tree" or wood and "chop the log" or info.Kind == "Rock" and "mine " .. item.Name:lower() or "pick the " .. item.Name:lower(), true
 end
 
 ---------------------------------------------------------------- co je vidět
@@ -181,28 +183,23 @@ end
 function Gather.Create(gui, isBusy)
 	local self = { State = nil }
 	local anchor = New("Attachment", { Name = "GatherHint" })
-	local plate, column = Plates.Create(anchor, 260, 96, 60)
-	local title = Plates.Title(column, "", 20)
-	local bar, fill = Theme.Bar({ LayoutOrder = 2, Size = UDim2.fromOffset(130, 14), Parent = column }, Theme.Sets.Gold.Main, Theme.Sets.Gold.Light, 1)
-	local touch = UserInputService.TouchEnabled
-	local button = Theme.Button({ Name = "Work", LayoutOrder = 3, Size = UDim2.fromOffset(150, 38), Parent = column }, Theme.Sets.Wood, { Text = "", TextSize = 18, Radius = 13, Lip = 4 }, function() end)
-	local caption = button:FindFirstChildWhichIsA("TextLabel", true)
-	plate.Active, plate.Enabled = true, false
+	-- Nad věcí visí jen malá značka, text je dole uprostřed (Ui/ActionHint).
+	local plate, column = Plates.Create(anchor, 60, 40, 60)
+	local mark = New("Frame", { Name = "Mark", LayoutOrder = 1, Size = UDim2.fromOffset(17, 17), Rotation = 45, BackgroundColor3 = Theme.Coin, BorderSizePixel = 0, Parent = column }, { Theme.Corner(4), Theme.Stroke(Theme.Ink, 2.5, true) })
+	plate.Enabled = false
 	plate.Parent = gui.Parent
 	local target, able, held, nextWork = nil, false, false, 0
 
 	local function press(on)
 		held = on
 	end
-	button.MouseButton1Down:Connect(function() press(true) end)
-	button.MouseButton1Up:Connect(function() press(false) end)
 	UserInputService.InputBegan:Connect(function(input, processed)
-		if not processed and (input.KeyCode == Enum.KeyCode.X or input.KeyCode == Enum.KeyCode.ButtonY) then
+		if not processed and (input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonY) then
 			press(true)
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
-		if input.KeyCode == Enum.KeyCode.X or input.KeyCode == Enum.KeyCode.ButtonY or input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		if input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonY or input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 			press(false)
 		end
 	end)
@@ -222,19 +219,15 @@ function Gather.Create(gui, isBusy)
 			anchor.WorldPosition = spot + edge + v(0, (info.Kind == "Tree" or info.Kind == "Fallen") and 5.5 or info.Kind == "Rock" and 4.4 or 3.8, 0)
 		end
 		target = model
+		self.Near = model ~= nil
 		if not model then
+			ActionHint.Set("Gather", nil)
 			return
 		end
-		local name, text, ready = Gather.Describe(self.State, info)
+		local _, text, ready = Gather.Describe(self.State, info)
 		able = ready
-		title.Text = name
-		if caption then
-			caption.Text = ready and text .. (touch and "" or "  [X]") or text
-			caption.TextColor3 = ready and Theme.White or Theme.Sets.Red.Light
-		end
-		local left = model:GetAttribute("Left") or 1
-		bar.Visible = left < 1
-		Theme.Fill(fill, left)
+		mark.BackgroundColor3 = ready and Theme.Coin or Theme.Bad
+		ActionHint.Set("Gather", { Text = text, Plain = not ready and text or nil, Bad = not ready, Progress = model:GetAttribute("Left") or 1, Press = press })
 		if held and now >= nextWork then
 			nextWork = now + EVERY
 			Remotes.Fight:FireServer("Gather", model)

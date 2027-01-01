@@ -504,6 +504,27 @@ function Fight.Create(gui, isBusy)
 	return self
 end
 
+-- V ruce je vždycky jen jedna věc: s prutem, nástrojem nebo kamínkem zbraň i štít zmizí.
+-- Mění se přímo Transparency. LocalTransparencyModifier si u vlastní postavy přepisuje kamera Robloxu a zbraň by se zase ukázala.
+function Fight.Hide(character, hidden)
+	for _, name in ipairs({ "ShroomWeapon", "ShroomShield" }) do
+		local model = character:FindFirstChild(name)
+		if model and (model:GetAttribute("Hidden") == true) ~= hidden then
+			model:SetAttribute("Hidden", hidden)
+			for _, item in ipairs(model:GetDescendants()) do
+				if item:IsA("BasePart") then
+					if hidden then
+						item:SetAttribute("Solid", item.Transparency)
+					end
+					item.Transparency = hidden and 1 or item:GetAttribute("Solid") or 0
+				elseif item:IsA("Light") or item:IsA("ParticleEmitter") or item:IsA("Trail") or item:IsA("Fire") then
+					item.Enabled = not hidden
+				end
+			end
+		end
+	end
+end
+
 function Fight.Start(self)
 	folder = Instance.new("Folder")
 	folder.Name = "FightEffects"
@@ -517,18 +538,7 @@ function Fight.Start(self)
 			if not root or (root.Position - workspace.CurrentCamera.CFrame.Position).Magnitude > SEE then
 				continue
 			end
-			local fishing = character:FindFirstChild("ShroomRod") ~= nil or character:FindFirstChild("ShroomTool") ~= nil
-			for _, name in ipairs({ "ShroomWeapon", "ShroomShield" }) do
-				local model = character:FindFirstChild(name)
-				if model and model:GetAttribute("Hidden") ~= fishing then
-					model:SetAttribute("Hidden", fishing)
-					for _, item in ipairs(model:GetChildren()) do
-						if item:IsA("BasePart") then
-							item.LocalTransparencyModifier = fishing and 1 or 0
-						end
-					end
-				end
-			end
+			Fight.Hide(character, character:FindFirstChild("ShroomRod") ~= nil or character:FindFirstChild("ShroomTool") ~= nil)
 			local swing = swings[player]
 			local pose = nil
 			if swing then

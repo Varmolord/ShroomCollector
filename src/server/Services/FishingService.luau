@@ -110,6 +110,13 @@ function FishingService.State(player)
 	return sessions[player] and sessions[player].State
 end
 
+-- Má hráč tuhle návnadu u sebe? Vrací její pravidla.
+function FishingService.HasBait(data, id)
+	local rules = type(id) == "string" and Fishing.BaitFor(id)
+	local has = id == "Slime" and data.Slime > 0 or id ~= "Slime" and data.Inventory[id] ~= nil
+	return has and rules or nil
+end
+
 function FishingService.Cast(player, spot)
 	local root, data = rootOf(player), PlayerData.Get(player)
 	local rod = data and Equipment.Rod(data)
@@ -128,18 +135,24 @@ function FishingService.Cast(player, spot)
 		return false
 	end
 	spot = Vector3.new(spot.X, WorldMap.WaterLevel, spot.Z)
-	-- Sliz na háčku: spotřebuje se při každém nahození.
-	local bait = nil
-	if player:GetAttribute("Bait") then
-		if data.Slime > 0 then
+	-- Návnada se spotřebuje při každém nahození. Když dojde poslední, chytá se dál bez ní.
+	local bait = player:GetAttribute("Bait")
+	local rules = bait and FishingService.HasBait(data, bait)
+	if rules then
+		if bait == "Slime" then
 			Economy.AddSupply(player, "Slime", -1)
-			bait = "Slime"
 		else
+			Economy.TakeOne(player, bait)
+		end
+		if not FishingService.HasBait(data, bait) then
 			player:SetAttribute("Bait", nil)
 		end
+	elseif bait then
+		bait = nil
+		player:SetAttribute("Bait", nil)
 	end
 	local wait = Fishing.BiteMin + math.random() * (Fishing.BiteMax - Fishing.BiteMin)
-	sessions[player] = { State = "Wait", Spot = spot, Start = root.Position, Zone = zone, Rod = rod, Bait = bait, At = os.clock() + 1 + wait / rod.Speed }
+	sessions[player] = { State = "Wait", Spot = spot, Start = root.Position, Zone = zone, Rod = rod, Bait = bait, At = os.clock() + 1 + wait / (rod.Speed * (rules and rules.Speed or 1)) }
 	takeOut(player, rod)
 	tell("Cast", player, { Spot = spot, Ice = WorldMap.IsFrozen(spot.X, spot.Z) })
 	return true
@@ -194,7 +207,7 @@ function FishingService.Land(player, caught)
 		stop(player, "lost")
 		return false
 	end
-	local size, value, share = Fishing.Weigh(fish.Id, session.Zone.Id, math.random())
+	local size, value, share = Fishing.Weigh(fish.Id, session.Zone.Id, math.random(), session.Bait ~= nil and Fishing.BaitFor(session.Bait).Big)
 	value = math.floor(value * (session.Rod.Value or 1) + 0.5)
 	if not Economy.Collect(player, fish.Id, value) then
 		stop(player, "lost")
@@ -244,13 +257,13 @@ function FishingService.BuyRod(player, id)
 	return true
 end
 
--- Zapne nebo vypne slizovou návnadu.
-function FishingService.ToggleBait(player)
+-- Hráč si vybral návnadu na příští nahození. Nil = bez návnady.
+function FishingService.ChooseBait(player, id)
 	local data = PlayerData.Get(player)
-	if not data or sessions[player] then
+	if not data or sessions[player] or id ~= nil and not FishingService.HasBait(data, id) then
 		return false
 	end
-	player:SetAttribute("Bait", not player:GetAttribute("Bait") and data.Slime > 0 or nil)
+	player:SetAttribute("Bait", id)
 	return true
 end
 

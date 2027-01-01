@@ -307,7 +307,7 @@ function Place.Pot(player, _, fire)
 	local model = CampModels.Place(CampModels.Create("Pot"), CFrame.new(fire.Position))
 	model.Parent = fire.Folder
 	local item = prompt(anchor(model, "Cook", CFrame.new(fire.Position + Vector3.new(0, 5, 0))), "Cook", "Pot, one meal", 0.2, 11)
-	item.KeyboardKeyCode, item.GamepadKeyCode, item.Exclusivity = Enum.KeyCode.F, Enum.KeyCode.ButtonB, Enum.ProximityPromptExclusivity.AlwaysShow
+	item.KeyboardKeyCode, item.GamepadKeyCode, item.Exclusivity = Enum.KeyCode.H, Enum.KeyCode.ButtonB, Enum.ProximityPromptExclusivity.AlwaysShow
 	fire.Pot = { Model = model, Prompt = item, Position = fire.Position }
 	item.Triggered:Connect(function(who)
 		Remotes.Effect:FireClient(who, "OpenKitchen", { X = fire.Position.X, Z = fire.Position.Z })

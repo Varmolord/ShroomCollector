@@ -1236,7 +1236,7 @@ do
 		order[id] = true
 	end
 	for id in Items.Goods do check("věc je v seznamu: " .. id, order[id] == true) end
-	for id in Hotbar.Tools do check("nástroj existuje: " .. id, Items.Goods[id] and Items.Goods[id].Lost and Hotbar.CanHold(id)) end
+	for id in Hotbar.Tools do check("nástroj existuje: " .. id, id == "Pebble" or Items.Goods[id] and Items.Goods[id].Lost and Hotbar.CanHold(id)) end
 	check("kradené a ponožka do lišty nepatří", not Hotbar.CanHold("StolenVase") and not Hotbar.CanHold("LostSock"))
 
 	local p, other = w.join(1), w.join(2)
@@ -1595,6 +1595,39 @@ do
 	FS.Step(p, w.clock)
 	check("kdo odejde, sbalí prut", FS.State(p) == nil)
 
+	-- Návnady.
+	root.Position -= V(9, 0, 0)
+	local attributes = {}
+	p.GetAttribute = function(_, name) return attributes[name] end
+	p.SetAttribute = function(_, name, value) attributes[name] = value end
+	check("co je návnada", F.BaitFor("Worm") == F.Baits.Worm and F.BaitFor("FishMinnow") == F.Baits.Small and F.BaitFor("FishCapcarp") == nil and F.BaitFor("FishBoot") == nil and F.BaitFor("Small") == nil and F.BaitFor("Red") == nil)
+	data.Inventory = { Worm = { Count = 2, Value = 6 }, FishMinnow = { Count = 1, Value = 30 }, Red = { Count = 1, Value = 5 } }
+	data.Slime = 1
+	check("hráč vidí, co může dát na háček", #F.BaitsOf(data) == 3 and F.BaitsOf(data)[1].Id == "Worm")
+	check("cizí návnada nejde", not FS.ChooseBait(p, "FishPerch") and not FS.ChooseBait(p, "Red") and not FS.ChooseBait(p, 5) and attributes.Bait == nil)
+	check("červík se vybere a spotřebuje", FS.ChooseBait(p, "Worm") and FS.Cast(p, spot) and data.Inventory.Worm.Count == 1 and attributes.Bait == "Worm")
+	FS.Stop(p, "left") FS.Cast(p, spot) FS.Stop(p, "left")
+	check("poslední kus a návnada se odloží", data.Inventory.Worm == nil and attributes.Bait == nil)
+	check("sliz funguje pořád", FS.ChooseBait(p, "Slime") and FS.Cast(p, spot) and data.Slime == 0)
+	FS.Stop(p, "left")
+	check("bez návnady", FS.ChooseBait(p, nil) and FS.Cast(p, spot) and data.Inventory.FishMinnow.Count == 1)
+	FS.Stop(p, "left")
+	do
+		local function share(bait)
+			local good, size = 0, 0
+			for index = 1, 2000 do
+				local fish = F.Fish[F.Roll("Forest", 0, (index - 0.5) / 2000, bait, 1)]
+				good += fish.RarityLevel >= 3 and 1 or 0
+				size += select(3, F.Weigh("FishTrout", "Forest", (index - 0.5) / 2000, bait ~= nil and F.BaitFor(bait).Big))
+			end
+			return good / 2000, size / 2000
+		end
+		local plain, usual = share(nil)
+		local small, big = share("FishMinnow")
+		check("na rybku berou vzácnější a větší ryby, ale pomaleji", small > plain * 2 and big > usual * 1.3 and F.Baits.Small.Speed < 1 and F.Baits.Worm.Speed > 1)
+	end
+	data.Inventory, data.Slime = {}, 0
+
 	-- Obrazovky.
 	w.services.Players.LocalPlayer = p
 	local gui, sent = roblox.Instance.new("ScreenGui"), {}
@@ -1613,11 +1646,34 @@ do
 	local ui = Game.Create(gui)
 	ui.Update(state)
 	ui.Phase({ Phase = "Cast" })
-	check("čeká se na záběr", gui.Fishing.Note.Visible and not gui.Fishing.Cast.Visible)
+	local Hint = w.load("src/client/Ui/ActionHint.luau")
+	check("čeká se na záběr", gui.Fishing.Note.Visible and Hint.Current.Text == "stop fishing" and not gui.Fishing.Baits.Visible)
 	ui.Phase({ Phase = "Bite" })
-	check("záběr je vidět", gui.Fishing.Alarm.Visible and gui.Fishing.Cast.Visible)
+	check("záběr je vidět", gui.Fishing.Alarm.Visible and Hint.Current.Text == "pull!")
 	ui.Phase({ Phase = "End", Reason = "caught", Id = "FishTrout", Size = 51, Value = 60, Record = true })
 	check("karta úlovku", gui.CatchCard:FindFirstChild("Size", true).Text == "51 cm" and gui.CatchCard:FindFirstChild("Record", true) ~= nil and not gui.Fishing.Alarm.Visible)
+	check("po výlovu se nic nenabízí", Hint.Current == nil)
+	Hint.Create(gui)
+	Hint.Set("Gather", { Text = "mine copper ore", Progress = 0.5 })
+	check("nápověda uprostřed", gui.Action.Visible and gui.Action:FindFirstChild("Caption", true).Text == "to mine copper ore" and gui.Action:FindFirstChild("Track", true).Visible)
+	Hint.Set("Gather", { Plain = "You need an axe for this", Text = "x", Bad = true })
+	check("když něco chybí, klávesa se nenabízí", not gui.Action:FindFirstChild("Key", true).Visible and gui.Action:FindFirstChild("Caption", true).Text == "You need an axe for this")
+	Hint.Set("Gather", nil)
+	check("a zase zmizí", not gui.Action.Visible)
+	do
+		-- Zbraň zmizí, když má hráč v ruce něco jiného, a pak se vrátí taková, jaká byla.
+		local Fight = w.load("src/client/Ui/Fight.luau")
+		local character, weapon = roblox.Instance.new("Model"), roblox.Instance.new("Model")
+		weapon.Name, weapon.Parent = "ShroomWeapon", character
+		local blade, glass = roblox.Instance.new("Part"), roblox.Instance.new("Part")
+		blade.Transparency, glass.Transparency = 0, 0.5
+		blade.Parent, glass.Parent = weapon, weapon
+		Fight.Hide(character, true)
+		check("zbraň je schovaná", blade.Transparency == 1 and glass.Transparency == 1)
+		Fight.Hide(character, true)
+		Fight.Hide(character, false)
+		check("a vrátí se", blade.Transparency == 0 and math.abs(glass.Transparency - 0.5) < 0.001)
+	end
 	for _, phase in { "Cast", "Bite", "Reel" } do
 		for step = 0, 40 do
 			check("splávek zůstává u svého místa", (Fx.Float(phase, 0.8 + step * 0.13, V(0, 0, 0), V(20, -4, 0)) - V(20, -4, 0)).Magnitude < 2.6)
@@ -2437,7 +2493,7 @@ do
 	for _ in Mats.List do listed += 1 end
 	check("seznam materiálů sedí", listed == #Mats.Order)
 	for asset, wood in Mats.Trees do check("strom dává dřevo: " .. asset, Mats.List[wood].Hits ~= nil) end
-	for asset, id in Mats.Nature do check("z krajiny se něco získá: " .. asset, Mats.List[id] ~= nil and Mats.List[id].Job ~= "Woodcutting") end
+	for asset, id in Mats.Nature do check("z krajiny se něco získá: " .. asset, Mats.List[id] ~= nil and (Mats.List[id].Job ~= "Woodcutting" or Mats.List[id].Hand)) end
 	for _, zone in Map.Zones do check("kmen v zóně dává dřevo: " .. zone.Id, Mats.List[Mats.Wood("Log", zone.Id)].Hits ~= nil) end
 	check("zvláštní kraje mají zvláštní dřevo", Mats.Wood("GiantOakA", "Forest") == "OakLog" and Mats.Wood("GiantBeechA", "Forest") == "BeechLog" and Mats.Wood("GiantOakA", "Grove") == "GlowLog" and Mats.Wood("GiantSpruceA", "Starfall") == "StarLog" and Mats.Wood("Skull", "Canyon") == nil)
 	check("nejbližší místo na kmeni", (Mats.Closest(V(0, 0, 0), V(10, 0, 0), V(6, 0, 3)) - V(6, 0, 0)).Magnitude < 0.01 and (Mats.Closest(V(0, 0, 0), V(10, 0, 0), V(60, 0, 3)) - V(10, 0, 0)).Magnitude < 0.01 and Mats.Closest(V(1, 0, 0), nil, V(6, 0, 3)) == V(1, 0, 0))
@@ -2632,7 +2688,7 @@ do
 	check("let začne a skončí na větvi a neskáče", (last - to).Magnitude < 0.01 and (Birds.Flight(from, to, 0, 12) - from).Magnitude < 0.01 and jump < 2)
 	check("hejno krouží nad korunami", (function() for t = 0, 200, 5 do for index = 1, 7 do if Birds.Circle(V(0, 0, 0), index, t).Y < 118 then return false end end end return true end)())
 	local _, text, ready = Ga.Describe({ Jobs = {}, Gears = {}, Worn = {} }, { Kind = "Tree", Item = "OakLog" })
-	check("řekne, že chybí sekera", not ready and text == "You need an axe")
+	check("řekne, že chybí sekera", not ready and text == "You need an axe for this" and select(2, Ga.Describe({ Jobs = {}, Gears = {}, Worn = {} }, { Kind = "Herb", Item = "Branch" })) == "pick up the branch" and select(2, Ga.Describe({ Jobs = {}, Gears = {}, Worn = {} }, { Kind = "Rock", Item = "Pebble" })) == "pick up the pebble")
 	local gui = roblox.Instance.new("ScreenGui")
 	w2.services.Players.LocalPlayer = { Character = nil }
 	w2.env.task.spawn = function() end
@@ -4000,6 +4056,127 @@ do
 	check("Shelby chce ovoce", gui.SellPanel.Title.Text == "Shelby" and body.Cards:FindFirstChild("Apple") and not body.Cards:FindFirstChild("Red"))
 end
 
+---------------------------------------------------------------- kamínky a žebříčky
+do
+	local w = newWorld()
+	local S, M, V = "src/server/Services/", "src/shared/Modules/", roblox.Vector3.new
+	local Stones, Leaders, Materials = w.load(M .. "Stones.luau"), w.load(M .. "Leaders.luau"), w.load(M .. "Materials.luau")
+	check("kamínky i větvičky se sbírají rukou", Materials.Nature.SmallStones == "Pebble" and Materials.Nature.Twigs == "Branch" and Materials.List.Branch.Hand and Materials.List.Pebble.Hand and Materials.List.Branch.Hits == 1)
+	local function average(flat, height, ground)
+		local sum, seed = 0, 7
+		local function random() seed = (seed * 16807) % 2147483647 return seed / 2147483647 end
+		for _ = 1, 200 do sum += select(2, Stones.Throw(V(0, height, 0), V(0, 0, -1), flat, function() return ground or -20 end, -4, random)) end
+		return sum / 200
+	end
+	check("plochý hod skáče, vysoký ne", average(1, 1) > 6 and average(0.7, 1) > 1.5 and average(0.7, 1) < 5 and average(0, 1) == 0)
+	check("z útesu a na zemi žabky nejsou", average(1, 30) == 0 and average(1, 1, -2) == 0)
+	local pieces, skips = Stones.Throw(V(0, 1, 0), V(0, 0, -1), 1, function() return -20 end, -4, function() return 0.5 end)
+	local joined = true
+	for index = 2, #pieces do joined = joined and (Stones.At(pieces[index - 1], pieces[index - 1].Time) - pieces[index].From).Magnitude < 1.5 and pieces[index - 1].End == "Skip" end
+	check("dráha navazuje a končí ve vodě", joined and #pieces == skips + 1 and pieces[#pieces].End == "Sink")
+	check("překážka hod zastaví", select(2, Stones.Throw(V(0, 1, 0), V(0, 0, -1), 1, function() return -20 end, -4, math.random, function(_, b) return b.Z < -10 end)) == 0)
+	check("uprostřed je nejlepší", Stones.Flat(0) == 1 and Stones.Flat(0.95) == 0 and Stones.Flat(0.4) == Stones.Flat(-0.4) and math.abs(Stones.Needle(0) + 1) < 0.001)
+
+	check("týden končí v pondělí v noci", os.date("!%A %H:%M", 1798813417 + Leaders.Left(1798813417)) == "Monday 00:00" and Leaders.Week(1798813417 + Leaders.Left(1798813417)) == Leaders.Week(1798813417) + 1)
+	check("místa", Leaders.Place(1) == "1st" and Leaders.Place(2) == "2nd" and Leaders.Place(3) == "3rd" and Leaders.Place(11) == "11th" and Leaders.Place(23) == "23rd")
+	local kinds = {}
+	for _ = 1, 300 do
+		local seen = {}
+		local list = Leaders.Roll(1, 20)
+		check("první dostane tři různé odměny", #list == 3)
+		for _, item in list do
+			local key = item.Kind == "Supply" and item.Id or item.Kind
+			check("neopakují se a mají jméno", not seen[key] and #Leaders.Name(item) > 3)
+			check("výbava je vzácná", item.Kind ~= "Gear" or item.Item.Rarity >= 4)
+			seen[key], kinds[key] = true, true
+		end
+	end
+	for _, entry in Leaders.Pool do check("všechno může padnout: " .. entry[1], kinds[entry[1]]) end
+	check("jedenáctý nic", #Leaders.Roll(11, 20) == 0 and #Leaders.Roll(10, 20) == 1)
+
+	-- Server: body, zápis, pořadí a odměny po konci týdne.
+	local ordered, broken = {}, false
+	w.services.DataStoreService.GetOrderedDataStore = function(_, name)
+		ordered[name] = ordered[name] or {}
+		local store = ordered[name]
+		return {
+			SetAsync = function(_, key, value) if broken then error("down") end store[key] = value end,
+			GetSortedAsync = function(_, _, count)
+				if broken then error("down") end
+				local list = {}
+				for key, value in store do table.insert(list, { key = key, value = value }) end
+				table.sort(list, function(a, b) return a.value > b.value end)
+				for index = #list, count + 1, -1 do list[index] = nil end
+				return { GetCurrentPage = function() return list end }
+			end,
+		}
+	end
+	w.services.Players.GetNameFromUserIdAsync = function(_, id) return "Hero" .. id end
+	w.clock = 1798813417
+	local PD, Board, Jobs = w.load(S .. "PlayerData.luau"), w.load(S .. "LeaderService.luau"), w.load(S .. "JobService.luau")
+	local one, two = w.join(51), w.join(52)
+	local first, second = PD.Open(one), PD.Open(two)
+	first.Level, second.Level = 20, 20
+	Jobs.Add(one, "Fishing", 300) Jobs.Add(two, "Fishing", 100) Jobs.Add(two, "Mining", 50)
+	Board.Add(two, "Skips", 7) Board.Add(two, "Skips", 4)
+	check("žabky: platí nejlepší hod", first.Board.Points.Skips == nil and second.Board.Points.Skips == 7)
+	broken = true
+	Board.Write()
+	broken = false
+	Board.Write()
+	local week = Leaders.Week(w.clock)
+	check("po výpadku se body dopíšou", ordered["Boards1_Fishing_" .. week]["51"] == 300 and ordered["Boards1_Fishing_all"]["51"] == 300 and ordered["Boards1_Skips_" .. week]["52"] == 7)
+	ordered["Boards1_Fishing_" .. week]["99"] = 200
+	Board.Read("Fishing", week)
+	local shown = Board.Show(two, { Id = "Fishing" })
+	check("pořadí i s vlastním místem", #shown.Rows == 3 and shown.Rows[1].UserId == 51 and shown.Rows[2].Name == "Hero99" and shown.Place == 3 and shown.Mine == 100)
+	check("nesmysly", not Board.Show(two, { Id = "Hack" }) and not Board.Show(two, nil))
+	check("během týdne se nic nerozdává", Board.Claim(one) == nil)
+	w.clock += Leaders.Left(w.clock) + 30
+	check("hned po konci se čeká na ostatní servery", Board.Claim(one) == nil and next(first.Board.Points) == nil)
+	w.clock += Leaders.Wait
+	broken = true
+	check("bez úložiště odměna počká", Board.Claim(one) == nil and first.BoardClaim.Week == week)
+	broken = false
+	local coins, gems = first.Coins, first.Supplies.Gem or 0
+	local won = Board.Claim(one)
+	check("první místo v rybaření", #won == 1 and won[1].Id == "Fishing" and won[1].Place == 1 and #won[1].Rewards == 3)
+	check("a podruhé už nic", Board.Claim(one) == nil and first.BoardClaim.Week == nil)
+	local other = Board.Claim(two)
+	check("víc žebříčků najednou", #other == 3)
+	Jobs.Add(one, "Fishing", 10)
+	check("nový týden začíná od nuly", first.Board.Points.Fishing == 10 and first.Jobs.Fishing == 310)
+
+	-- Hod ze serveru.
+	w.env.workspace = { Raycast = function() return nil end, GetServerTimeNow = function() return w.clock end }
+	w.env.RaycastParams = { new = function() return {} end }
+	local Throw = w.load(S .. "StoneService.luau")
+	w.load(M .. "WorldMap.luau").Height = function() return -20 end
+	one.Character = { FindFirstChild = function(_, name) return name == "HumanoidRootPart" and { Position = V(0, 0, 0) } or nil end, FindFirstChildOfClass = function() return { Health = 50 } end }
+	one.SetAttribute = function() end
+	first.Inventory = { Pebble = { Count = 3, Value = 9 } }
+	check("nesmyslný hod", not Throw.Throw(one, nil) and not Throw.Throw(one, { Way = V(5, 0, 0), Flat = 1 }) and not Throw.Throw(one, { Way = V(0, 1, 0), Flat = 1 }) and first.Inventory.Pebble.Count == 3)
+	check("hod spotřebuje kamínek a zapíše rekord", Throw.Throw(one, { Way = V(0, 0, -1), Flat = 1 }, function() return 0.5 end) and first.Inventory.Pebble.Count == 2 and first.Stats.Skips >= 5 and first.Board.Points.Skips == first.Stats.Skips)
+	check("dva hody naráz ne", not Throw.Throw(one, { Way = V(0, 0, -1), Flat = 1 }))
+
+	-- Okno.
+	local w2 = newWorld()
+	w2.services.Players.LocalPlayer = { UserId = 51 }
+	w2.env.task.spawn = function(fn) coroutine.resume(coroutine.create(fn)) end
+	w2.env.task.wait = function() coroutine.yield() end
+	local gui, asked = roblox.Instance.new("ScreenGui"), nil
+	local panel = w2.load("src/client/Ui/LeaderPanel.luau").Create(gui, function(_, query) asked = query return { Id = query.Id, All = query.All, Rows = { { UserId = 51, Name = "Me", Value = 900 }, { UserId = 2, Name = "Nikol", Value = 40 } }, Mine = 900, Place = 1 } end, function() end)
+	panel.Open("Fishing")
+	local middle = gui.Leaders.Body.Middle
+	check("okno ukáže pořadí", asked.Id == "Fishing" and middle.Rows.Row2.Player.Text == "Nikol" and middle.Mine.Place.Text == "You are 1st")
+	activated[middle.All].Fire()
+	check("celkové pořadí ukazuje level", asked.All == true and gui.Leaders.Body.Middle.Rows.Row1.Value.Text:find("Level") ~= nil)
+	panel.Reward({ { Id = "Skips", Place = 2, Rewards = { { Kind = "Coins", Count = 50 } } } })
+	check("výhra je vidět", gui.BoardReward.List.WinSkips.Text == "2nd place in stone skipping")
+	activated[gui.BoardReward.Great].Fire()
+	check("a jde zavřít", gui:FindFirstChild("BoardReward") == nil)
+end
+
 ---------------------------------------------------------------- stavitel světa
 do
 	local w = newWorld()
@@ -4283,6 +4460,12 @@ do
 	check("v lese leží staré kmeny", kinds.HollowLogA >= 6 and kinds.HollowLogB >= 6 and kinds.FallenGiant >= 4 and kinds.OldStump >= 10 and kinds.BrokenTreeA + kinds.BrokenTreeB >= 12)
 	check("v krajině jsou skalní úkazy i kamínky", kinds.RockArch >= 5 and kinds.RockTower >= 7 and kinds.BalancedRock >= 8 and kinds.SmallStones > 60 and kinds.BoulderA >= 20)
 	check("les je hustý a rostou v něm obři", forest > 2200 and kinds.GiantOakA + kinds.GiantOakB + kinds.GiantBeechA + kinds.GiantBeechB + kinds.GiantKapokA + kinds.GiantFigA + kinds.GiantTwin > 250)
+	do
+		local open, giants = kinds.GiantOakHollow + kinds.GiantOakCross + kinds.GiantOakStilt, 0
+		for kind, number in kinds do giants += Builder.Assets[kind] and Builder.Assets[kind].Tree and kind:sub(1, 5) == "Giant" and number or 0 end
+		print("průchozí stromy:", kinds.GiantOakHollow, kinds.GiantOakCross, kinds.GiantOakStilt, "z", giants, "větviček:", kinds.Twigs, "kamínků:", kinds.SmallStones)
+		check("průchozích stromů je málo, ale od každého pár", open / giants < 0.05 and kinds.GiantOakHollow >= 3 and kinds.GiantOakCross >= 3 and kinds.GiantOakStilt >= 3)
+	end
 	check("sekvoje v lese nejsou", kinds.Sequoia == nil)
 	check("počet dílů je únosný", meshes < 400000 and kinds.BerryBush >= 12)
 	print("kulis:", #props, "z toho v lese:", forest, "dílů:", meshes, "obrů:", kinds.GiantOakA + kinds.GiantOakB + kinds.GiantOakHollow + kinds.GiantBeechA + kinds.GiantBeechB + kinds.GiantSpruceA + kinds.GiantSpruceB, "kmenů:", kinds.Log + kinds.Uprooted, "kořenů:", kinds.Roots, "borůvek:", kinds.BerryBush)

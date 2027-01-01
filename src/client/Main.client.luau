@@ -18,6 +18,7 @@ local Gather = require(Ui:WaitForChild("Gather"))
 local GearShop = require(Ui:WaitForChild("GearShop"))
 local JobPanel = require(Ui:WaitForChild("JobPanel"))
 local Mood = require(Ui:WaitForChild("Mood"))
+local ActionHint = require(Ui:WaitForChild("ActionHint"))
 local AuraFx = require(Ui:WaitForChild("AuraFx"))
 local BossBar = require(Ui:WaitForChild("BossBar"))
 local ChallengeFx = require(Ui:WaitForChild("ChallengeFx"))
@@ -30,6 +31,7 @@ local Chests = require(Ui:WaitForChild("Chests"))
 local Coins = require(Ui:WaitForChild("Coins"))
 local Creatures = require(Ui:WaitForChild("Creatures"))
 local ClassFx = require(Ui:WaitForChild("ClassFx"))
+local LeaderPanel = require(Ui:WaitForChild("LeaderPanel"))
 local LookFx = require(Ui:WaitForChild("LookFx"))
 local PremiumShop = require(Ui:WaitForChild("PremiumShop"))
 local Birds = require(Ui:WaitForChild("Birds"))
@@ -61,6 +63,7 @@ local Sounds = require(Ui:WaitForChild("Sounds"))
 local Theme = require(Ui:WaitForChild("Theme"))
 local Trader = require(Ui:WaitForChild("Trader"))
 local TraderShop = require(Ui:WaitForChild("TraderShop"))
+local StoneThrow = require(Ui:WaitForChild("StoneThrow"))
 local Tools = require(Ui:WaitForChild("Tools"))
 local Tutorial = require(Ui:WaitForChild("Tutorial"))
 local Workshop = require(Ui:WaitForChild("Workshop"))
@@ -73,10 +76,13 @@ gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-local fishing, tools, handcraft, classPanel, petPanel, jobPanel, premium, camp, bag, sell
+local fishing, tools, handcraft, classPanel, petPanel, jobPanel, leaders, premium, camp, bag, sell, stones
 local function action(name, argument)
 	if name == "rod" then
 		fishing.Use()
+		return
+	elseif name == "useTool" and argument == "Pebble" then
+		stones.Use()
 		return
 	elseif name == "useTool" then
 		tools.Use(argument)
@@ -169,6 +175,8 @@ local function openTab(name)
 		if open ~= "Jobs" then
 			jobPanel.Toggle()
 		end
+	elseif name == "Leaders" then
+		leaders.Open()
 	else
 		bag.Open(name)
 	end
@@ -191,7 +199,11 @@ petPanel = PetPanel.Create(gui, action, onToggle("Pets"))
 closers.Pets = petPanel.Close
 jobPanel = JobPanel.Create(gui, onToggle("Jobs"))
 closers.Jobs = jobPanel.Close
-for name, window in pairs({ Class = gui.Class, Pets = gui.Pets, Jobs = gui.Jobs }) do
+leaders = LeaderPanel.Create(gui, function(name, argument)
+	return Remotes.Action:InvokeServer(name, argument)
+end, onToggle("Leaders"))
+closers.Leaders = leaders.Close
+for name, window in pairs({ Class = gui.Class, Pets = gui.Pets, Jobs = gui.Jobs, Leaders = gui.Leaders }) do
 	BagTabs.Add(window, window.Body, name, openTab)
 end
 hud = Hud.Create(gui, function(name)
@@ -234,7 +246,11 @@ handcraft = CraftScene.Create(gui, function(name, argument)
 	return Remotes.Action:InvokeServer(name, argument)
 end, onToggle("Craft"))
 closers.Craft = handcraft.Close
+ActionHint.Create(gui)
 fishing = FishingGame.Create(gui)
+fishing.Covered = function()
+	return open ~= nil
+end
 local openQuest, closeQuest = QuestDialog.Create(gui, action, onToggle("Quest"))
 closers.Quest = closeQuest
 Guide.Create(gui)
@@ -245,6 +261,9 @@ local celebrate = Celebrate.Create(gui, action)
 Effects.Hud = hud
 local fight = Fight.Create(gui, function()
 	-- Při otevřeném okně nebo s prutem v ruce se nebojuje.
+	return open ~= nil or not gui.Enabled or fishing.Busy() or camp.Busy() or stones.Busy()
+end)
+stones = StoneThrow.Create(gui, fight, action, function()
 	return open ~= nil or not gui.Enabled or fishing.Busy() or camp.Busy()
 end)
 local ability = ClassFx.Create(gui, fight, function()
@@ -254,6 +273,9 @@ Danger.Create(gui)
 local gather = Gather.Create(gui, function()
 	return open ~= nil or not gui.Enabled or fishing.Busy() or camp.Busy()
 end)
+fishing.Blocked = function()
+	return gather.Near == true -- F sbírá, když je co
+end
 local bossBar = BossBar.Create(gui)
 local miniMap = MiniMap.Create(gui)
 PlayerList.Create(gui)
@@ -265,7 +287,7 @@ Coins.Arrived = function(player, kind, position)
 end
 
 -- Na malých displejích se UI zmenší, na velkých mírně zvětší. Okna se navíc musí vejít na výšku celá.
-local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true, Market = true, Forge = true, Enchant = true, SellPanel = true, Jobs = true, Class = true, Pets = true, PremiumShop = true, Kitchen = true }
+local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true, Market = true, Forge = true, Enchant = true, SellPanel = true, Leaders = true, Jobs = true, Class = true, Pets = true, PremiumShop = true, Kitchen = true }
 local function rescale()
 	local size = workspace.CurrentCamera.ViewportSize
 	local hudScale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.65, 1.3)
@@ -335,6 +357,10 @@ Remotes.Effect.OnClientEvent:Connect(function(kind, info)
 		forge.Open()
 	elseif kind == "OpenKitchen" then
 		kitchen.Open(info and info.X and info or nil)
+	elseif kind == "Stone" then
+		StoneThrow.Play(info)
+	elseif kind == "BoardReward" then
+		leaders.Reward(info)
 	elseif kind == "OpenSell" then
 		sell.Open(info)
 	elseif kind == "OpenEnchant" then
@@ -390,6 +416,7 @@ bossBar.Start()
 ChallengeFx.Start()
 FishingFx.Start()
 fishing.Start()
+stones.Start()
 miniMap.Start()
 tools.Start()
 AuraFx.Start()

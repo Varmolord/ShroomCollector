@@ -38,7 +38,7 @@ local rgb = Color3.fromRGB
 
 ---------------------------------------------------------------- modely z importu
 -- Kolize, které kopírují tvar: dá se vejít dovnitř nebo projít skrz.
-local PRECISE = { GiantFrozen = true, GiantBaobab = true, GiantPrism = true, GiantMangrove = true, GiantWisteria = true, GiantPoplar = true, GiantCharred = true, GiantStar = true, IceArch = true, Hoodoo = true, SeaStack = true, Driftwood = true, CrystalArch = true, Geode = true, Bamboo = true, StoneLantern = true, BlossomGate = true, Windmill = true, Scarecrow = true, BanditTent = true, BanditLoot = true, Basalt = true, FloatIsle = true, Meteor = true, Shipwreck = true, CastleKeep = true, CastleGate = true, CastleWall = true, CastleTowerA = true, CastleTowerB = true, CastleTilt = true, CastleKnight = true, GiantKapokA = true, GiantKapokB = true, GiantFigA = true, GiantFigB = true, GiantTwin = true, BrokenTreeA = true, BrokenTreeB = true, LogPile = true, RockArch = true, RockTower = true, BalancedRock = true, BoulderA = true, BoulderB = true, HollowLogA = true, HollowLogB = true, FallenGiant = true, RootArch = true, OldStump = true, GiantCherry = true, GiantPalmA = true, GiantPalmB = true, GiantCypress = true, GiantSpruceSnow = true, GiantAcacia = true, GiantSaguaro = true, GiantDead = true, BushGrapes = true, BeeHive = true, Tannery = true, Inn = true, Fountain = true, HouseA = true, HouseB = true, HouseC = true, HouseD = true, CapRed = true, CapGold = true, CapBlue = true, GiantOakA = true, GiantOakB = true, GiantOakHollow = true, GiantBeechA = true, GiantBeechB = true, GiantSpruceA = true, GiantSpruceB = true, GiantShroom = true, Arch = true, Cabin = true, Wagon = true, Ruin = true, Well = true, Roots = true, Uprooted = true, Fence = true }
+local PRECISE = { GiantFrozen = true, GiantBaobab = true, GiantPrism = true, GiantMangrove = true, GiantWisteria = true, GiantPoplar = true, GiantCharred = true, GiantStar = true, IceArch = true, Hoodoo = true, SeaStack = true, Driftwood = true, CrystalArch = true, Geode = true, Bamboo = true, StoneLantern = true, BlossomGate = true, Windmill = true, Scarecrow = true, BanditTent = true, BanditLoot = true, Basalt = true, FloatIsle = true, Meteor = true, Shipwreck = true, CastleKeep = true, CastleGate = true, CastleWall = true, CastleTowerA = true, CastleTowerB = true, CastleTilt = true, CastleKnight = true, GiantKapokA = true, GiantKapokB = true, GiantFigA = true, GiantFigB = true, GiantTwin = true, BrokenTreeA = true, BrokenTreeB = true, LogPile = true, RockArch = true, RockTower = true, BalancedRock = true, BoulderA = true, BoulderB = true, HollowLogA = true, HollowLogB = true, FallenGiant = true, RootArch = true, OldStump = true, GiantCherry = true, GiantPalmA = true, GiantPalmB = true, GiantCypress = true, GiantSpruceSnow = true, GiantAcacia = true, GiantSaguaro = true, GiantDead = true, BushGrapes = true, BeeHive = true, Tannery = true, Inn = true, Fountain = true, HouseA = true, HouseB = true, HouseC = true, HouseD = true, CapRed = true, CapGold = true, CapBlue = true, GiantOakA = true, GiantOakB = true, GiantOakHollow = true, GiantBeechA = true, GiantBeechB = true, GiantSpruceA = true, GiantSpruceB = true, GiantShroom = true, Arch = true, Cabin = true, Wagon = true, Ruin = true, Well = true, Roots = true, Uprooted = true, Fence = true, GiantOakCross = true, GiantOakStilt = true }
 
 local function near(a, b)
 	return math.abs(a - b) <= 0.02 * math.max(a, b)
@@ -608,6 +608,8 @@ WorldBuilder.Assets = {
 	GiantOakA = { Radius = 15, Scale = { 0.85, 1.15 }, Tree = true, Reach = 10 },
 	GiantOakB = { Radius = 15, Scale = { 0.85, 1.15 }, Tree = true, Reach = 10 },
 	GiantOakHollow = { Radius = 16, Scale = { 0.95, 1.15 }, Tree = true, Reach = 10 },
+	GiantOakCross = { Radius = 18, Scale = { 0.95, 1.1 }, Tree = true, Reach = 10 }, -- čtyři vchody do jedné síně
+	GiantOakStilt = { Radius = 17, Scale = { 0.95, 1.15 }, Tree = true, Reach = 10 }, -- stojí na kořenech, dá se pod ním projít
 	GiantBeechA = { Radius = 12, Scale = { 0.85, 1.12 }, Tree = true, Reach = 8 },
 	GiantBeechB = { Radius = 12, Scale = { 0.85, 1.12 }, Tree = true, Reach = 8 },
 	GiantSpruceA = { Radius = 10, Scale = { 0.8, 1.15 }, Tree = true, Reach = 7 },
@@ -774,10 +776,12 @@ local LAYERS = {
 
 -- Chance = jaká část míst v mřížce se osadí. Jména v seznamu se losují stejnou vahou.
 -- Stromy jsou jen obří, pod nimi roste podrost. Kameny, květiny i kmeny jdou všechny zpracovat (Materials.Nature a Fallen).
+-- Stromy, kterými se dá projít: jeden průchod, síň se čtyřmi vchody, nebo strom stojící na kořenech. Musí zůstat vzácné (Share = jaký díl obrů).
+local WALK_IN = { Share = 0.055, "GiantOakHollow", "GiantOakCross", "GiantOakStilt" }
 local BIOMES = {
 	-- Prales: husté kapradí, mechové kameny a spadlé kmeny.
 	Forest = {
-		Giant = { Chance = 0.97, "GiantOakA", "GiantOakB", "GiantBeechA", "GiantBeechB", "GiantSpruceA", "GiantKapokA", "GiantKapokB", "GiantFigA", "GiantFigB", "GiantTwin", "GiantTwin", "GiantKapokA", "GiantOakHollow" },
+		Giant = { Chance = 0.97, "GiantOakA", "GiantOakB", "GiantBeechA", "GiantBeechB", "GiantSpruceA", "GiantKapokA", "GiantKapokB", "GiantFigA", "GiantFigB", "GiantTwin", "GiantTwin", "GiantKapokA", Rare = WALK_IN },
 		Mid = { Chance = 0.92, "BushRound", "BushRound", "BushLow", "VineMound", "VineMound", "ElephantEar", "ElephantEar", "MossLogA", "MossLogB", "MossRockB", "SplitLog", "LogPile", "BoulderB", "Uprooted", "BrokenTreeA" },
 		Small = { Chance = 0.96, "FernBig", "FernBig", "FernBig", "BushRound", "BushLow", "Croton", "Croton", "ElephantEar", "BigLeaf", "VineMound", "MossRockA", "RockA", "RockB", "Log", "MossLogB", "Stump", "Roots", "TitanBloom" },
 		Detail = { Chance = 0.97, "FernSmall", "FernSmall", "FernBig", "BigLeaf", "Broadleaf", "SmallStones", "SmallStones", "Twigs", "Tuft", "Daisies", "Tulips", "Bells", "Bromeliad", "Bromeliad", "Heliconia", "Heliconia", "WildOrchid", "Pitcher" },
@@ -807,7 +811,7 @@ local BIOMES = {
 		Thicket = { Chance = 0.7, "PalmLow", "PalmLow", "BigLeaf", "Hibiscus", "ElephantEar", "Tuft" },
 	},
 	Grove = {
-		Giant = { Chance = 0.88, "GiantPrism", "GiantPrism", "GiantPrism", "GiantOakA", "GiantBeechA", "GiantFigB" },
+		Giant = { Chance = 0.88, "GiantPrism", "GiantPrism", "GiantPrism", "GiantOakA", "GiantBeechA", "GiantFigB", Rare = WALK_IN },
 		Mid = { Chance = 0.76, "Crystal", "Crystal", "BushRound", "VineMound", "Geode", "MossRockB", "MossLogA", "ElephantEar" },
 		Small = { Chance = 0.82, "Crystal", "FernBig", "FernBig", "BushLow", "BushRound", "ElephantEar", "Roots", "MossRockA" },
 		Detail = { Chance = 0.86, "GlowBloom", "GlowBloom", "GlowBloom", "Broadleaf", "FernSmall", "BigLeaf", "SmallStones" },
@@ -1234,6 +1238,9 @@ function WorldBuilder.PlanProps(random, region)
 						chance *= layer.Grove -- světlinky mezi houštinami
 					end
 					local asset = options[math.min(#options, math.floor(pick * #options) + 1)]
+					if options.Rare and pick < options.Rare.Share then
+						asset = options.Rare[math.min(#options.Rare, math.floor(pick / options.Rare.Share * #options.Rare) + 1)]
+					end
 					if asset and roll < chance and WorldMap.Height(x, z) > WorldMap.WaterLevel + 2 and not isLava(x, z) then
 						plant(asset, biome, x, z, pick)
 						-- Houština roste v trsech: ke každé rostlině ještě pár stejných vedle.

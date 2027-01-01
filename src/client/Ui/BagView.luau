@@ -2,6 +2,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Fishing = require(Modules:WaitForChild("Fishing"))
 local Hotbar = require(Modules:WaitForChild("Hotbar"))
 local Items = require(Modules:WaitForChild("Items"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
@@ -20,7 +21,7 @@ function BagView.Filter(id)
 		return "Mushrooms"
 	elseif item.Lost or item.Stolen then
 		return "Treasures"
-	elseif item.Material or id == "Stinger" then
+	elseif item.Material or id == "Stinger" or id == "Worm" then
 		return "Materials"
 	end
 	return "Food"
@@ -109,7 +110,8 @@ function BagView.About(id)
 	elseif item.Stolen then
 		return "Stolen from somebody's house. Traders won't touch it, but the market asks no questions"
 	end
-	return nil
+	local bait = Fishing.BaitFor(id)
+	return bait and "Fishing bait: " .. bait.Text:sub(1, 1):lower() .. bait.Text:sub(2) or nil
 end
 
 return BagView

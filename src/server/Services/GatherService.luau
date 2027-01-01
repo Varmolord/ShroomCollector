@@ -303,6 +303,19 @@ function GatherService.Bugs(player, zone, position, random)
 	return came
 end
 
+-- Pod kamenem nebo v trouchnivém dřevě bývá červ na ryby.
+local function worm(player, chance, most)
+	if math.random() < chance then
+		local got = 0
+		for _ = 1, math.random(1, most) do
+			got += Economy.Collect(player, "Worm", value("Pebble")) and 1 or 0
+		end
+		if got > 0 then
+			Economy.Popup(player, "+" .. got .. (got == 1 and " worm" or " worms") .. ". Good bait for fishing", "good")
+		end
+	end
+end
+
 local function breakUp(player, data, model, log, near)
 	hide(model, log, Materials.Regrow.Fallen)
 	Remotes.Effect:FireAllClients("Mined", { Position = near + Vector3.new(0, 2, 0) })
@@ -314,6 +327,7 @@ local function breakUp(player, data, model, log, near)
 	if math.random() < 0.5 then
 		dropAt("Branch", near.X - 1, near.Z - 2.5)
 	end
+	worm(player, 0.65, 3)
 	GatherService.Bugs(player, log.Zone, near)
 end
 
@@ -342,6 +356,7 @@ local function collect(player, data, model, entry, near)
 	JobService.Add(player, info.Job, info.XP * got)
 	Economy.Popup(player, "+" .. got .. " " .. info.Name:lower(), "good")
 	Remotes.Effect:FireAllClients("Mined", { Position = near + Vector3.new(0, 1.5, 0) })
+	worm(player, info.Hand and entry.Item == "Pebble" and 0.3 or entry.Kind == "Herb" and 0.07 or 0.15, 2)
 	if model:GetAttribute("Endless") then
 		entry.HP = entry.Most
 		model:SetAttribute("Left", 1)

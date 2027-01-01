@@ -17,6 +17,9 @@ function JobService.Add(player, id, amount)
 	end
 	local before = Professions.Level(data, id)
 	data.Jobs[id] = (data.Jobs[id] or 0) + math.max(0, math.floor(amount + 0.5))
+	if JobService.Gained then
+		JobService.Gained(player, id, math.max(0, math.floor(amount + 0.5))) -- žebříčky (LeaderService)
+	end
 	local after = Professions.Level(data, id)
 	if after > before then
 		Economy.Popup(player, Professions.Get(id).Name .. " level " .. after .. "!", "good")

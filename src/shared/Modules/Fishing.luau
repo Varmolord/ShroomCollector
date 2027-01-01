@@ -104,6 +104,12 @@ end
 
 -- Ryby, které berou jen na návnadu. Bait = na co, Chance = jak často na ni zabere právě ona.
 Fishing.Bait = { Slime = { Fish = "FishGulper", Chance = 0.6 } }
+-- Návnady: Speed = kolikrát rychleji ryba zabere, Luck = o kolik častější jsou vzácné, Big = posune délku k větším kusům, Plain = jak často berou ty obyčejné.
+Fishing.Baits = {
+	Worm = { Name = "Worm", Text = "Fish bite sooner", Speed = 1.5, Luck = 0.3 },
+	Small = { Name = "Small fish", Text = "Bigger and rarer fish, but a longer wait", Speed = 0.5, Luck = 1.4, Big = true, Plain = 0.3 },
+	Slime = { Name = "Snail slime", Text = "Something strange likes it" },
+}
 Fishing.Fish.FishGulper = {
 	Id = "FishGulper",
 	Model = "SwimMudcat",
@@ -123,14 +129,41 @@ Fishing.Fish.FishGulper = {
 }
 table.insert(Fishing.Order, "FishGulper")
 
+-- Je věc z batohu návnada? Vrací pravidla návnady. Malá rybka je každá obyčejná ryba kromě boty.
+function Fishing.BaitFor(id)
+	local fish = Fishing.Fish[id]
+	return Fishing.Baits[id ~= "Small" and id or ""] or fish and fish.Rarity == "Common" and not fish.Junk and Fishing.Baits.Small or nil
+end
+
+-- Co si hráč může dát na háček: { { Id, Count, Info } }. state = data hráče nebo přehled u klienta.
+function Fishing.BaitsOf(state)
+	local list = {}
+	if state.Inventory.Worm then
+		table.insert(list, { Id = "Worm", Count = state.Inventory.Worm.Count, Info = Fishing.Baits.Worm })
+	end
+	for _, id in ipairs(Fishing.Order) do
+		if state.Inventory[id] and Fishing.BaitFor(id) then
+			table.insert(list, { Id = id, Count = state.Inventory[id].Count, Info = Fishing.Baits.Small })
+		end
+	end
+	if (state.Slime or 0) > 0 then
+		table.insert(list, { Id = "Slime", Count = state.Slime, Info = Fishing.Baits.Slime })
+	end
+	return list
+end
+
 -- Co jde v biomu chytit a s jakou vahou.
-function Fishing.Table(zoneId, luck)
+function Fishing.Table(zoneId, luck, bait)
+	luck += bait and bait.Luck or 0
 	local result, total = {}, 0
 	for _, id in ipairs(Fishing.Order) do
 		local fish = Fishing.Fish[id]
 		if not fish.Bait and (fish.Zone == zoneId or fish.Zone == nil) then
 			local rarity = RARITY[fish.Rarity]
 			local weight = fish.Junk and JUNK_WEIGHT / (1 + luck) or rarity.Weight * (1 + rarity.Luck * luck)
+			if bait and bait.Plain and fish.Rarity == "Common" then
+				weight *= bait.Plain
+			end
 			total += weight
 			table.insert(result, { Id = id, Weight = weight })
 		end
@@ -144,7 +177,7 @@ function Fishing.Roll(zoneId, luck, random, bait, lure)
 	if special and lure < special.Chance then
 		return special.Fish
 	end
-	local options, total = Fishing.Table(zoneId, luck)
+	local options, total = Fishing.Table(zoneId, luck, bait and Fishing.BaitFor(bait))
 	local target = random * total
 	for _, option in ipairs(options) do
 		target -= option.Weight
@@ -156,9 +189,10 @@ function Fishing.Roll(zoneId, luck, random, bait, lure)
 end
 
 -- Velikost ryby (většinou menší, výjimečně obr) a její cena. Ryba odkudkoli má cenu podle biomu.
-function Fishing.Weigh(id, zoneId, random)
+-- big = návnada na velké ryby.
+function Fishing.Weigh(id, zoneId, random, big)
 	local fish = Fishing.Fish[id]
-	local share = random ^ 1.6
+	local share = random ^ (big and 0.75 or 1.6)
 	local size = math.floor(fish.MinSize + (fish.MaxSize - fish.MinSize) * share + 0.5)
 	local value = fish.Value
 	if fish.Zone == nil and not fish.Junk then

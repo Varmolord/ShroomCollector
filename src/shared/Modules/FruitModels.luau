@@ -220,6 +220,13 @@ SHAPES.Stinger = {
 	{ "Cylinder", Vector3.new(0.5, 0.26, 0.26), Vector3.new(0, -0.35, 0), rgb(70, 58, 54), Vector3.new(0, 0, 90) },
 	{ "Cylinder", Vector3.new(0.5, 0.11, 0.11), Vector3.new(0, -0.8, 0), rgb(120, 104, 96), Vector3.new(0, 0, 90) },
 }
+SHAPES.Worm = {
+	{ "Ball", Vector3.new(0.5, 0.5, 0.5), Vector3.new(-0.72, -0.2, 0), rgb(226, 138, 128) },
+	{ "Cylinder", Vector3.new(0.6, 0.44, 0.44), Vector3.new(-0.42, 0.08, 0), rgb(214, 120, 112), Vector3.new(0, 0, 42) },
+	{ "Cylinder", Vector3.new(0.36, 0.5, 0.5), Vector3.new(-0.04, 0.28, 0), rgb(238, 168, 156) },
+	{ "Cylinder", Vector3.new(0.62, 0.42, 0.42), Vector3.new(0.36, 0.06, 0.04), rgb(214, 120, 112), Vector3.new(0, 0, -44) },
+	{ "Ball", Vector3.new(0.4, 0.4, 0.4), Vector3.new(0.72, -0.2, 0.06), rgb(200, 104, 98) },
+}
 SHAPES.Rosehip = {
 	{ "Ball", Vector3.new(0.75, 0.75, 0.75), Vector3.new(-0.35, 0, 0), rgb(240, 86, 46) },
 	{ "Ball", Vector3.new(0.75, 0.75, 0.75), Vector3.new(0.4, -0.15, 0.1), rgb(228, 70, 40) },

@@ -5,7 +5,7 @@ local BagTabs = {}
 
 local New = Theme.New
 BagTabs.Width, BagTabs.Height = 1090, 580
-BagTabs.List = { { "Bag", "Bag and gear", 156 }, { "Craft", "Crafting", 120 }, { "Class", "Class", 96 }, { "Pets", "Pets", 88 }, { "Jobs", "Jobs", 88 } }
+BagTabs.List = { { "Bag", "Bag and gear", 156 }, { "Craft", "Crafting", 120 }, { "Class", "Class", 96 }, { "Pets", "Pets", 88 }, { "Jobs", "Jobs", 88 }, { "Leaders", "Leaderboards", 148 } }
 
 -- Srovná okno na společnou velikost a přidá záložky. Obsah menších oken zůstane uprostřed. Vrací funkci, která záložku zvýrazní.
 function BagTabs.Add(window, body, current, onTab)
@@ -16,7 +16,7 @@ function BagTabs.Add(window, body, current, onTab)
 	body.Size = UDim2.fromOffset(inner.X, inner.Y)
 	body.Position = UDim2.fromOffset(52 + (room.X - inner.X) / 2, 110 + (room.Y - inner.Y) / 2)
 	window.Title.Visible, window.Emblem.Visible = false, false
-	local row = New("Frame", { Name = "Tabs", BackgroundTransparency = 1, Position = UDim2.fromOffset(46, 36), Size = UDim2.fromOffset(600, 56), ZIndex = 4, Parent = window }, { Theme.List("Horizontal", 4, "Left", "Bottom") })
+	local row = New("Frame", { Name = "Tabs", BackgroundTransparency = 1, Position = UDim2.fromOffset(46, 36), Size = UDim2.fromOffset(730, 56), ZIndex = 4, Parent = window }, { Theme.List("Horizontal", 4, "Left", "Bottom") })
 	local tabs = {}
 	for index, info in ipairs(BagTabs.List) do
 		local tab = New("TextButton", { Name = info[1], Text = "", AutoButtonColor = false, LayoutOrder = index, Size = UDim2.fromOffset(info[3], 52), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Parent = row }, { Theme.Corner(9) })

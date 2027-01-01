@@ -179,6 +179,7 @@ local MORE = {
 	{ "Starberry", "Starberries", "Starberry bushes", false, 33, 700, 1300, 230, 320, Color3.fromRGB(255, 232, 138) },
 	{ "BeeHoney", "Honey", "Hives in giant trees", false, 1, 60, 120, 14, 22, Color3.fromRGB(255, 181, 46) },
 	{ "Stinger", "Bee stinger", "Angry bees", false, 1, 14, 26, 4, 7, Color3.fromRGB(70, 58, 54) },
+	{ "Worm", "Worm", "Under stones and in old logs", false, 1, 3, 6, 2, 3, Color3.fromRGB(214, 120, 112) },
 	{ "Chestnut", "Chestnut", "Chestnut bushes", "Chestnut tree", 1, 20, 38, 5, 9, Color3.fromRGB(122, 66, 36) },
 	{ "SnowPear", "Snow pear", "Snow pear bushes", "Snow pear tree", 3, 36, 70, 11, 18, Color3.fromRGB(214, 236, 246) },
 	{ "Fig", "Fig", "Fig bushes", "Fig tree", 6, 70, 140, 22, 34, Color3.fromRGB(108, 60, 110) },
@@ -212,6 +213,7 @@ for _, info in ipairs(MORE) do
 end
 
 Items.Goods.Stinger.Rarity = "Sharp find"
+Items.Goods.Worm.Rarity = "Fishing bait"
 
 -- Ryby (viz Fishing). Kupuje je jen rybář Finn.
 Items.FishOrder = Fishing.Order
@@ -297,7 +299,7 @@ function Items.Category(id)
 		return mushroom.MinHP and "Bosses" or "Mushrooms"
 	end
 	local item = Items.Goods[id]
-	return item.Material and "Materials" or item.Meal and "Meals" or (item.Lost or item.Stolen or id == "Stinger") and "Items" or item.Fish and "Fish" or "Fruit"
+	return item.Material and "Materials" or item.Meal and "Meals" or (item.Lost or item.Stolen or id == "Stinger" or id == "Worm") and "Items" or item.Fish and "Fish" or "Fruit"
 end
 
 function Items.IsMushroom(id)

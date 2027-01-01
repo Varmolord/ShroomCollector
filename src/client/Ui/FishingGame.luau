@@ -1,4 +1,4 @@
--- Rybaření u hráče: tlačítko k nahození, vykřičník při záběru, souboj s rybou a karta úlovku.
+-- Rybaření u hráče: výběr návnady a nápověda k nahození (Ui/ActionHint), vykřičník při záběru, souboj s rybou a karta úlovku.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -10,6 +10,7 @@ local Fishing = require(Modules:WaitForChild("Fishing"))
 local Items = require(Modules:WaitForChild("Items"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local ActionHint = require(script.Parent:WaitForChild("ActionHint"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
@@ -37,27 +38,76 @@ end
 
 function FishingGame.Create(gui)
 	local touch = UserInputService.TouchEnabled
-	local key = touch and "" or " [F]"
 	local self = {}
 	local state, phase, spot, reel, rod, since = nil, "Idle", nil, nil, nil, 0
 	local holding, hinted, busy = false, nil, false
 
-	local root = New("Frame", { Name = "Fishing", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -192), Size = UDim2.fromOffset(560, 170), BackgroundTransparency = 1, Parent = gui }, { New("UIScale", { Name = "Scale" }) })
+	local root = New("Frame", { Name = "Fishing", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -ActionHint.Bottom - 46), Size = UDim2.fromOffset(560, 170), BackgroundTransparency = 1, Parent = gui }, { New("UIScale", { Name = "Scale" }) })
 
-	-- Velké tlačítko: nahodit, zaseknout, držet.
-	local button = Theme.Button({ Name = "Cast", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(250, 58), Visible = false, Parent = root }, Theme.Sets.Blue, { Text = "Cast" .. key, TextSize = 23, Radius = 20, Lip = 6 }, function()
-		self.Press()
-	end)
-	local caption = button:FindFirstChild("Caption", true)
-	local note = Theme.Pill({ Name = "Note", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Visible = false, Parent = root }, { Text = "", TextSize = 20, Height = 40, Border = true, Outline = 2 })
-	-- Přepínač návnady vedle nahazování: sliz na háček.
-	local bait, baitFace = Theme.Button({ Name = "Bait", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0.5, 134, 1, 0), Size = UDim2.fromOffset(150, 58), Visible = false, Parent = root }, Theme.Sets.Grey, { Radius = 20, Lip = 6 }, function()
+	local note = Theme.Pill({ Name = "Note", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -4), Visible = false, Parent = root }, { Text = "", TextSize = 18, Height = 36, Border = true })
+
+	-- Návnady: co hráč má u sebe. Vybírá se kliknutím nebo klávesou H, dokud nenahodí.
+	local baits = New("Frame", { Name = "Baits", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.new(1, 0, 0, 76), BackgroundTransparency = 1, Visible = false, Parent = root })
+	local baitRow = New("Frame", { Name = "Row", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 48), BackgroundTransparency = 1, Parent = baits }, { Theme.List("Horizontal", 7, "Center", "Center") })
+	local baitText = Theme.Label({ Name = "About", Text = "", TextSize = 15, TextColor3 = Theme.Teal, Outline = 2, Center = true, Size = UDim2.new(1, 0, 0, 22), Parent = baits })
+	local drawn = nil
+	local function choose(id)
 		task.spawn(function()
-			Remotes.Action:InvokeServer("bait")
+			Remotes.Action:InvokeServer("bait", id)
 		end)
-	end)
-	Icons.Supply("Slime", { Position = UDim2.fromOffset(8, 5), Size = UDim2.fromOffset(42, 42), Parent = baitFace })
-	local baitText = Theme.Label({ Name = "Text", Text = "", TextSize = 17, Outline = 2, TextWrapped = true, Position = UDim2.fromOffset(54, 4), Size = UDim2.new(1, -60, 1, -14), Parent = baitFace })
+	end
+	-- Návnada, která je v řadě za tou vybranou. Nil = bez návnady.
+	local function nextBait()
+		local list, now = Fishing.BaitsOf(state), Players.LocalPlayer:GetAttribute("Bait")
+		for index, bait in ipairs(list) do
+			if bait.Id == now then
+				return list[index + 1] and list[index + 1].Id or nil
+			end
+		end
+		return list[1] and list[1].Id or nil
+	end
+	local function showBaits()
+		local list, now = Fishing.BaitsOf(state), Players.LocalPlayer:GetAttribute("Bait")
+		local look = tostring(now)
+		for _, bait in ipairs(list) do
+			look ..= ";" .. bait.Id .. bait.Count
+		end
+		if look == drawn then
+			return
+		end
+		drawn = look
+		for _, child in ipairs(baitRow:GetChildren()) do
+			if child:IsA("GuiObject") then
+				child:Destroy()
+			end
+		end
+		local info = nil
+		local function chip(index, id, count)
+			local on = now == id
+			local _, face = Theme.Button({ Name = id or "None", LayoutOrder = index, Size = UDim2.fromOffset(48, 48), Parent = baitRow }, on and Theme.Sets.Chosen or Theme.Sets.Slot, { Radius = 10, Lip = 0 }, function()
+				choose(id)
+			end)
+			if id then
+				local place = { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(40, 40), Parent = face }
+				if id == "Slime" then
+					Icons.Supply(id, place)
+				else
+					Icons.Item(id, place)
+				end
+				Theme.Label({ Name = "Count", Text = tostring(count), TextSize = 15, Outline = 2, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -4, 1, -1), Size = UDim2.fromOffset(36, 17), ZIndex = 3, Parent = face })
+			else
+				Theme.Label({ Text = "None", TextSize = 14, TextColor3 = Theme.Muted, Center = true, Size = UDim2.fromScale(1, 1), Parent = face })
+			end
+		end
+		chip(0, nil)
+		for index, bait in ipairs(list) do
+			if index <= 7 then
+				chip(index, bait.Id, bait.Count)
+			end
+			info = bait.Id == now and bait.Info or info
+		end
+		baitText.Text = (info and info.Name .. ": " .. info.Text:sub(1, 1):lower() .. info.Text:sub(2) or "Choose a bait") .. (touch and "" or "  [H]")
+	end
 	local alarm = Theme.Label({ Name = "Alarm", Text = "!", TextSize = 92, TextColor3 = Theme.Gold, Outline = 6, Center = true, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -62), Size = UDim2.fromOffset(120, 100), Visible = false, Parent = root })
 
 	-- Souboj: ryba jezdí po dráze, hráč nad ní drží zelené pole.
@@ -81,15 +131,24 @@ function FishingGame.Create(gui)
 		end)
 	end
 
+	local function press(on)
+		if on then
+			self.Press()
+		end
+		holding = on
+	end
 	local function show()
-		button.Visible = phase == "Idle" and spot ~= nil and rod ~= nil and not note.Visible or phase == "Bite"
-		local using = Players.LocalPlayer:GetAttribute("Bait") == true
-		bait.Visible = button.Visible and phase == "Idle" and state ~= nil and (state.Slime or 0) > 0
-		baitText.Text = using and "Bait on" or "Use slime"
-		Theme.Paint(baitFace, using and Theme.Sets.Green or Theme.Sets.Grey)
+		local covered = self.Covered ~= nil and self.Covered()
+		local ready = phase == "Idle" and spot ~= nil and rod ~= nil and not covered
+		baits.Visible = ready and not note.Visible and #Fishing.BaitsOf(state) > 0
+		if baits.Visible then
+			showBaits()
+		end
 		alarm.Visible = phase == "Bite"
 		panel.Visible = phase == "Reel"
-		caption.Text = (phase == "Bite" and "Pull!" or "Cast") .. key
+		-- Když je u vody co sebrat, má F přednost pro sbírání.
+		local offer = phase == "Bite" and "pull!" or phase == "Wait" and "stop fishing" or ready and not (self.Blocked and self.Blocked()) and "fish" or nil
+		ActionHint.Set("Fish", offer and { Text = offer, Press = press } or nil)
 	end
 
 	local function finish(caught)
@@ -154,6 +213,7 @@ function FishingGame.Create(gui)
 		if info.Phase == "Cast" then
 			phase = "Wait"
 			say("Wait for a bite...", 60)
+			baits.Visible = false
 		elseif info.Phase == "Bite" then
 			phase = "Bite"
 			note.Visible = false
@@ -227,9 +287,11 @@ function FishingGame.Create(gui)
 		UserInputService.InputBegan:Connect(function(input, processed)
 			if phase == "Reel" and isHold(input) then
 				holding = true
-			elseif not processed and (input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonL2) then
+			elseif not processed and not (input.KeyCode == Enum.KeyCode.F and self.Blocked and self.Blocked()) and (input.KeyCode == Enum.KeyCode.F or input.KeyCode == Enum.KeyCode.ButtonL2) then
 				self.Press()
 				holding = true -- kdo klávesu po záseku nepustí, rovnou táhne
+			elseif not processed and input.KeyCode == Enum.KeyCode.H and baits.Visible then
+				choose(nextBait())
 			end
 		end)
 		UserInputService.InputEnded:Connect(function(input)

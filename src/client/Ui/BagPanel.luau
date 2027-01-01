@@ -324,6 +324,9 @@ function BagPanel.Create(gui, action, onToggle, go)
 		y += 48
 		if food or tool then
 			wide(frame, "Eat", y, Theme.Sets.Gold, food and "Eat" or tool.Button, function()
+				if id == "Pebble" then
+					close() -- hází se až ve světě
+				end
 				action(food and "eat" or "useTool", id)
 			end)
 			wide(frame, "Slot", y + 49, Theme.Sets.Line, view.Assign and "Back" or "Put in the quick bar", function()

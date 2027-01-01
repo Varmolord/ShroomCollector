@@ -21,7 +21,7 @@ Materials.List = {
 	Gold = { Name = "Gold ore", Job = "Mining", Level = 20, XP = 48, Value = 140, Hits = 16, Color = rgb(255, 204, 64), Rock = true, Zones = { Canyon = 1, Blossom = 2, Kingdom = 3, FrostCave = 1 } },
 	Moonstone = { Name = "Moonstone", Job = "Mining", Level = 28, XP = 75, Value = 260, Hits = 21, Color = rgb(150, 200, 255), Glow = true, Rock = true, Zones = { Grove = 1, Kingdom = 1, Volcano = 2, Starfall = 3 } },
 
-	Branch = { Name = "Branch", Job = "Woodcutting", Level = 1, XP = 2, Value = 4, Color = rgb(140, 98, 62) },
+	Branch = { Name = "Branch", Job = "Woodcutting", Level = 1, XP = 2, Value = 4, Hits = 1, Color = rgb(140, 98, 62), Hand = true },
 	OakLog = { Name = "Oak log", Job = "Woodcutting", Level = 1, XP = 9, Value = 12, Hits = 8, Color = rgb(150, 106, 66) },
 	BeechLog = { Name = "Beech log", Job = "Woodcutting", Level = 2, XP = 11, Value = 16, Hits = 9, Color = rgb(206, 178, 142) },
 	AcaciaLog = { Name = "Acacia log", Job = "Woodcutting", Level = 6, XP = 17, Value = 29, Hits = 11, Color = rgb(206, 122, 62) },
@@ -74,7 +74,7 @@ Materials.Order = {
 -- Co se dá v krajině zpracovat: který strom dává jaké dřevo, který kámen se těží a kterou květinu jde utrhnout.
 -- Všechno z těchto seznamů označí stavitel světa a obsluhuje GatherService.
 Materials.Trees = {
-	GiantOakA = "OakLog", GiantOakB = "OakLog", GiantOakHollow = "OakLog", GiantBeechA = "BeechLog", GiantBeechB = "BeechLog",
+	GiantOakA = "OakLog", GiantOakB = "OakLog", GiantOakHollow = "OakLog", GiantOakCross = "OakLog", GiantOakStilt = "OakLog", GiantBeechA = "BeechLog", GiantBeechB = "BeechLog",
 	GiantSpruceA = "PineLog", GiantSpruceB = "PineLog", GiantSpruceSnow = "PineLog", GiantAcacia = "AcaciaLog", GiantPalmA = "PalmLog", GiantPalmB = "PalmLog",
 	GiantKapokA = "KapokLog", GiantKapokB = "KapokLog", GiantFigA = "FigLog", GiantFigB = "FigLog", GiantTwin = "MahoganyLog",
 	GiantCypress = "SwampLog", GiantCherry = "CherryLog", GiantDead = "CharredLog",
@@ -92,13 +92,13 @@ function Materials.Wood(asset, zone)
 end
 Materials.Nature = {
 	RockA = "Stone", RockB = "Stone", MossRockA = "Stone", MossRockB = "Stone", Spire = "Stone", Crystal = "CrystalShard", GiantCrystal = "CrystalShard", IceSpikes = "IceShard",
-	BoulderA = "Stone", BoulderB = "Stone", RockArch = "Stone", RockTower = "Stone", BalancedRock = "Stone", SmallStones = "Pebble",
+	BoulderA = "Stone", BoulderB = "Stone", RockArch = "Stone", RockTower = "Stone", BalancedRock = "Stone", SmallStones = "Pebble", Pebbles = "Pebble", Twigs = "Branch",
 	Bromeliad = "Bromeliad", Heliconia = "Heliconia", WildOrchid = "WildOrchid", Pitcher = "PitcherPlant", TitanBloom = "TitanBloom",
 	Daisies = "DaisyFlower", Tulips = "TulipFlower", Bells = "Bluebell", GlowBloom = "GlowBlossom", Lily = "WaterLily",
 	IceArch = "IceShard", SnowRock = "Stone", Hoodoo = "Stone", SeaStack = "Stone", CoralA = "CoralPiece", CoralB = "CoralPiece", CrystalArch = "CrystalShard", Geode = "CrystalShard", Basalt = "Stone", Obsidian = "ObsidianShard", Meteor = "StarShard",
 	FrostLily = "FrostLily", DesertRose = "DesertRose", Hibiscus = "Hibiscus", Cattail = "CattailReed", Wheat = "Wheat", Sunflowers = "Sunflower", EmberLily = "EmberLily", StarBloom = "StarBloom",
 }
-Materials.TreeFruit = { GiantOakA = "Acorn", GiantOakB = "Acorn", GiantOakHollow = "Acorn", GiantPalmA = "PalmNut", GiantPalmB = "PalmNut" } -- co spadne spolu se stromem
+Materials.TreeFruit = { GiantOakA = "Acorn", GiantOakB = "Acorn", GiantOakHollow = "Acorn", GiantOakCross = "Acorn", GiantOakStilt = "Acorn", GiantPalmA = "PalmNut", GiantPalmB = "PalmNut" } -- co spadne spolu se stromem
 Materials.Endless = { IceArch = true, Hoodoo = true, SeaStack = true, CrystalArch = true, RockArch = true, RockTower = true, BalancedRock = true } -- skalní úkazy: dá se v nich těžit pořád dokola a nezmizí
 Materials.OreChance = 0.22 -- jak často je v obyčejném kameni i ruda
 Materials.Regrow = { Rock = 12 * 60, Herb = 6 * 60, Fallen = 15 * 60 }

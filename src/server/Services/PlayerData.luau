@@ -57,7 +57,9 @@ local TEMPLATE = {
 	Slots = {}, -- ["1" až "9"] = co si hráč dal do rychlé lišty
 	Slime = 0, -- skleničky šnečího slizu
 	Quests = { Story = 1, Zones = {} }, -- Active = právě přijatý úkol, Zones = [biom] = kolik úkolů má hráč hotových
-	Stats = { Collected = 0, CoinsEarned = 0, Bosses = 0 },
+	Board = { Week = 0, Points = {} }, -- body do týdenních žebříčků (LeaderService)
+	BoardClaim = {}, -- { Week, Points } skončeného týdne, který ještě nebyl vyhodnocený
+	Stats = { Collected = 0, CoinsEarned = 0, Bosses = 0, Skips = 0 },
 }
 
 local profiles = {}

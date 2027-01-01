@@ -27,7 +27,9 @@ local EnemyService = require(Services:WaitForChild("EnemyService"))
 local ForageService = require(Services:WaitForChild("ForageService"))
 local GearService = require(Services:WaitForChild("GearService"))
 local HouseService = require(Services:WaitForChild("HouseService"))
+local LeaderService = require(Services:WaitForChild("LeaderService"))
 local LootService = require(Services:WaitForChild("LootService"))
+local StoneService = require(Services:WaitForChild("StoneService"))
 local ToolService = require(Services:WaitForChild("ToolService"))
 local MarketService = require(Services:WaitForChild("MarketService"))
 local MushroomSpawner = require(Services:WaitForChild("MushroomSpawner"))
@@ -132,6 +134,10 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return sell(player, argument)
 	elseif action == "keep" then
 		return Economy.SetKeep(player, argument)
+	elseif action == "throw" then
+		return StoneService.Throw(player, argument)
+	elseif action == "board" then
+		return LeaderService.Show(player, argument)
 	elseif action == "drop" then
 		return DropService.Drop(player, argument)
 	elseif action == "buyOffer" then
@@ -191,7 +197,7 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 	elseif action == "useMap" then
 		return ChestService.UseMap(player)
 	elseif action == "bait" then
-		return FishingService.ToggleBait(player)
+		return FishingService.ChooseBait(player, argument)
 	elseif action == "slot" then
 		return Economy.SetSlot(player, argument)
 	elseif action == "tutorial" then
@@ -251,6 +257,7 @@ task.spawn(PetService.Run)
 task.spawn(BanditService.Run)
 task.spawn(WonderService.Run)
 task.spawn(CampService.Run)
+task.spawn(LeaderService.Run)
 
 while true do
 	task.wait(0.1)

@@ -32,6 +32,7 @@ Hotbar.Tools = {
 	LostSpyglass = { Text = "Shows what is far away", Button = "Look" },
 	LostWhistle = { Text = "Shelby whistles back", Button = "Blow", Wait = 5 },
 	LostCoin = { Text = "Heads brings you luck", Button = "Flip", Wait = 150, Server = true },
+	Pebble = { Text = "Throw it. On water it skips when you throw it flat", Button = "Throw", Wait = 0.7 },
 	LostLetter = { Text = "Somebody wrote to Shelby", Button = "Read", Wait = 2 },
 }
 
@@ -61,6 +62,8 @@ for _, id in ipairs(Items.GoodsOrder) do
 		table.insert(AUTO, id)
 	end
 end
+
+table.insert(AUTO, "Pebble")
 
 -- Vrací [slot] = { Id, Count, Pinned }. memory = kde co bylo minule, aby věci neskákaly z místa na místo.
 function Hotbar.Layout(state, memory)
