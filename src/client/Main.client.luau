@@ -50,6 +50,7 @@ local Effects = require(Ui:WaitForChild("Effects"))
 local Hand = require(Ui:WaitForChild("Hand"))
 local Guide = require(Ui:WaitForChild("Guide"))
 local Burglar = require(Ui:WaitForChild("Burglar"))
+local FountainFx = require(Ui:WaitForChild("FountainFx"))
 local LockPick = require(Ui:WaitForChild("LockPick"))
 local Hud = require(Ui:WaitForChild("Hud"))
 local MarketPanel = require(Ui:WaitForChild("MarketPanel"))
@@ -85,7 +86,7 @@ gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-local fishing, tools, handcraft, classPanel, petPanel, jobPanel, leaders, premium, camp, bag, sell, stones, toss, party, duel, lockpick
+local fishing, tools, handcraft, classPanel, petPanel, jobPanel, leaders, premium, camp, bag, sell, stones, toss, party, duel, lockpick, fountain
 local function action(name, argument)
 	if name == "slime" and duel.Near() then
 		return -- G u jiného hráče zve do party
@@ -310,10 +311,12 @@ local campBar
 lockpick = LockPick.Create(gui, function(what)
 	action("lock", what)
 end, hud.Show)
+fountain = FountainFx.Create(gui, action, onToggle("Fountain"), hud.Show)
+closers.Fountain = fountain.Close
 local burglar = Burglar.Create(gui, action)
 local fight = Fight.Create(gui, function()
 	-- Při otevřeném okně, s prutem v ruce ani u ohně se nebojuje.
-	return open ~= nil or campBar.Peace() or not gui.Enabled or fishing.Busy() or camp.Busy() or stones.Busy() or toss.Busy() or lockpick.Busy()
+	return open ~= nil or campBar.Peace() or not gui.Enabled or fishing.Busy() or camp.Busy() or stones.Busy() or toss.Busy() or lockpick.Busy() or fountain.Busy()
 end)
 toss = Toss.Create(gui, action, function()
 	return open ~= nil or campBar.Peace() or not gui.Enabled or fishing.Busy() or camp.Busy() or duel.Busy()
@@ -336,7 +339,7 @@ duel = DuelFx.Create(gui, {
 })
 Fight.Extra = duel.Rival
 local ability = ClassFx.Create(gui, fight, function()
-	return open ~= nil or lockpick.Busy() or stones.Filming() or campBar.Peace() or not gui.Enabled or fishing.Busy() or camp.Busy()
+	return open ~= nil or lockpick.Busy() or fountain.Busy() or stones.Filming() or campBar.Peace() or not gui.Enabled or fishing.Busy() or camp.Busy()
 end, spellCards.Open)
 campBar = CampBar.Create(gui, function()
 	return open ~= nil or not gui.Enabled or fishing.Busy() or camp.Busy() or stones.Busy()
@@ -347,7 +350,7 @@ end, Say = function(text)
 end })
 Danger.Create(gui)
 local gather = Gather.Create(gui, function()
-	return open ~= nil or not gui.Enabled or fishing.Busy() or camp.Busy() or Prompts.Busy() or stones.Offering() or stones.Filming() or lockpick.Busy()
+	return open ~= nil or not gui.Enabled or fishing.Busy() or camp.Busy() or Prompts.Busy() or stones.Offering() or stones.Filming() or lockpick.Busy() or fountain.Busy()
 end)
 fishing.Blocked = function()
 	return gather.Near == true or Prompts.Busy() or stones.Offering() or stones.Filming() -- F sbírá, když je co
@@ -363,7 +366,7 @@ Coins.Arrived = function(player, kind, position)
 end
 
 -- Na malých displejích se UI zmenší, na velkých mírně zvětší. Okna se navíc musí vejít na výšku celá.
-local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true, Market = true, Forge = true, Enchant = true, SellPanel = true, Leaders = true, Jobs = true, Class = true, Pets = true, Party = true, PremiumShop = true, Kitchen = true, SpellCards = true }
+local WINDOWS = { Fountain = true, PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true, Market = true, Forge = true, Enchant = true, SellPanel = true, Leaders = true, Jobs = true, Class = true, Pets = true, Party = true, PremiumShop = true, Kitchen = true, SpellCards = true }
 local function rescale()
 	local size = workspace.CurrentCamera.ViewportSize
 	local hudScale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.65, 1.3)
@@ -414,6 +417,7 @@ local function onState(state)
 	fishing.Update(state)
 	tools.Update(state)
 	burglar.Update(state)
+	fountain.Update(state)
 	-- Brýle do mlhy pomáhají, jen když je má hráč na hlavě (nebo si je nasadí samy).
 	Mood.Owned = state.Outfit == "" and state.Passes.AutoEquip and state.Owned or { ["Gear" .. state.Outfit] = true }
 	updateBanner(state)
@@ -442,6 +446,10 @@ Remotes.Effect.OnClientEvent:Connect(function(kind, info)
 		forge.Open()
 	elseif kind == "OpenKitchen" then
 		kitchen.Open(info and info.X and info or nil)
+	elseif kind == "OpenFountain" then
+		fountain.Open()
+	elseif kind == "Wish" then
+		fountain.Wish(info)
 	elseif kind == "LockPick" then
 		lockpick.Open(info)
 	elseif kind == "LockKey" then
@@ -530,6 +538,7 @@ FishingFx.Start()
 fishing.Start()
 stones.Start()
 lockpick.Start()
+fountain.Start()
 burglar.Start()
 miniMap.Start()
 tools.Start()

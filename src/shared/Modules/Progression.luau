@@ -69,6 +69,9 @@ end
 -- Násobič váhy při výběru houby. Nejběžnější houby (RarityLevel 1) se nemění.
 function Progression.RarityWeight(rarityLevel, upgrades, hasRarityPass)
 	local weight = 1 + 0.08 * (upgrades.Luck or 0) * (rarityLevel - 1)
+	if rarityLevel > 1 then
+		weight *= 1 + (upgrades.Boost or 0) -- štěstí z kašny
+	end
 	if hasRarityPass then
 		weight *= 1 + 0.25 * rarityLevel
 	end

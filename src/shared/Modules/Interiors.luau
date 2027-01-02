@@ -1,48 +1,63 @@
 -- Vnitřky domů. Místnosti stojí vysoko nad vesnicí (nikdo je zvenku nevidí) a hráč se do nich přenese dveřmi.
 -- Items = { nábytek, x, z, natočení ve stupních, velikost }. Střed místnosti je 0, 0, zadní stěna je na -Z a dveře na +Z.
+local HouseData = require(script.Parent:WaitForChild("HouseData"))
+
 local Interiors = {}
 
 local rgb = Color3.fromRGB
 Interiors.BaseHeight = 1200
 Interiors.Step = 70
 
--- Door = kde jsou na domě dveře, vztaženo k jeho středu (dům je čelem k +Z).
+-- Loft = patro nad zadní částí místnosti: { Y = výška podlahy, Edge = kde končí (Z) }. Vede na něj schodiště podél levé zdi.
+-- Šestá hodnota u nábytku je výška, ve které stojí (podlaha patra).
 Interiors.Rooms = {
-	HouseA = { Name = "Cosy house", Door = 6, Width = 32, Depth = 26, Height = 15, Wall = rgb(241, 228, 200), Floor = rgb(150, 104, 66), Items = {
-		{ "Fireplace", 0, -10.6 }, { "Rug", 0, -1 }, { "Table", 8, 1 }, { "Stool", 4.6, 1.6 }, { "Stool", 11.4, 0.4 }, { "Bed", -12.5, -7.6 }, { "Shelf", 9.5, -11.6 }, { "Plant", 14, 10.6 }, { "Dresser", -14.4, 4, 90 }, { "Barrel", -14, 10.6 },
+	HomeCottage = { Name = "Cosy cottage", Width = 32, Depth = 30, Height = 19, Wall = rgb(241, 228, 200), Floor = rgb(150, 104, 66), Loft = { Y = 9.5, Edge = -3 }, Items = {
+		{ "Fireplace", 2, -12.6, 0, 0.55 }, { "Rug", 3, 3 }, { "Table", 9, 3 }, { "Stool", 5.6, 3.6 }, { "Stool", 12.4, 2.4 }, { "Shelf", 10.5, -13.6 }, { "Dresser", -7, -13.3 }, { "Barrel", 14, 12 }, { "Bed", 11, -9, 0, 1, 9.5 }, { "Trunk", 3, -12.6, 0, 1, 9.5 }, { "Plant", -5, -12.6, 0, 1, 9.5 },
 	} },
-	HouseB = { Name = "Bookworm's house", Door = 5.5, Width = 30, Depth = 26, Height = 16, Wall = rgb(214, 224, 226), Floor = rgb(122, 86, 60), Items = {
-		{ "Shelf", -9, -11.6 }, { "Shelf", -3.6, -11.6 }, { "Shelf", 1.8, -11.6 }, { "Shelf", 7.2, -11.6 }, { "Rug", 0, -1 }, { "Table", 0, -1 }, { "Stool", 0, 3 }, { "Stool", -3.6, -1 }, { "Bed", 12, -2, 0 }, { "Plant", -13, 10.4 }, { "Fireplace", -13, 0, 90, 0.85 },
+	Townhouse = { Name = "Bookworm's house", Width = 30, Depth = 30, Height = 20, Wall = rgb(214, 224, 226), Floor = rgb(122, 86, 60), Loft = { Y = 9.5, Edge = -2 }, Items = {
+		{ "Shelf", -3.6, -13.6 }, { "Shelf", 2, -13.6 }, { "Shelf", 7.6, -13.6 }, { "Rug", 2, 3 }, { "Table", 3, 3 }, { "Stool", 3, 7 }, { "Stool", -0.8, 3 }, { "Dresser", 13.3, 2, -90 }, { "Plant", 12.6, 12 }, { "Bed", 10, -9.4, 0, 1, 9.5 }, { "Wardrobe", 2, -13, 0, 1, 9.5 }, { "Shelf", -5, -13.6, 0, 1, 9.5 },
 	} },
-	HouseC = { Name = "Family house", Door = 6, Width = 38, Depth = 28, Height = 16, Wall = rgb(238, 212, 170), Floor = rgb(142, 96, 60), Items = {
-		{ "LongTable", 5, -2 }, { "Fireplace", 0, -11.6 }, { "Bed", -16, -8.6 }, { "Bed", -10, -8.6 }, { "Bed", 16, -8.6, 0, 0.8 }, { "Shelf", 9, -12.6 }, { "Dresser", -17.4, 3, 90 }, { "Plant", 17, 11.4 }, { "Barrel", -17, 11 }, { "Barrel", -14.2, 11.6, 0, 0.8 }, { "Rug", -9, 3 },
+	Farmhouse = { Name = "Farmer's house", Width = 38, Depth = 30, Height = 16, Wall = rgb(238, 212, 170), Floor = rgb(142, 96, 60), Items = {
+		{ "LongTable", 5, -1 }, { "Fireplace", 0, -12.6 }, { "Bed", -16, -9.4 }, { "Bed", -10, -9.4 }, { "Shelf", 9, -13.6 }, { "Wardrobe", 15.2, -13 }, { "Dresser", -17.3, 3, 90 }, { "Plant", 17, 12.4 }, { "Barrel", -17, 12 }, { "Barrel", -14.2, 12.6, 0, 0.8 }, { "Stool", 5, 5 }, { "Rug", -8, 3 },
 	} },
-	HouseD = { Name = "Gardener's house", Door = 5.5, Width = 30, Depth = 26, Height = 15, Wall = rgb(222, 234, 204), Floor = rgb(150, 112, 74), Items = {
-		{ "Plant", -13, -11 }, { "Plant", -9.6, -11.4, 40, 1.25 }, { "Plant", 13, -11, 80, 1.2 }, { "Plant", -13, 10.4, 20 }, { "Plant", 13, 10.4, 60 }, { "Bed", 10, -7.4 }, { "Fireplace", -2, -10.6 }, { "Table", -7, 2 }, { "Stool", -10.4, 2.6 }, { "Rug", 3, 1 }, { "Dresser", 13.4, 3, -90 },
+	Stonehouse = { Name = "Old soldier's house", Width = 32, Depth = 30, Height = 20, Wall = rgb(168, 162, 154), Floor = rgb(120, 92, 70), Stone = true, Loft = { Y = 9.5, Edge = -2 }, Items = {
+		{ "Rack", 0, -14.3 }, { "Armor", 7, -12.6 }, { "Trunk", 12.4, -12.6 }, { "Rug", 3, 3 }, { "Table", 8, 4 }, { "Stool", 4.6, 4.6 }, { "Stool", 11.4, 3.4 }, { "Barrel", 14, 12 }, { "Dresser", -6, -13.3 }, { "Bed", 11, -9.4, 0, 1, 9.5 }, { "Wardrobe", 3, -13, 0, 1, 9.5 }, { "Armor", -4, -12.6, 0, 1, 9.5 },
 	} },
-	CapRed = { Name = "Toadstool cottage", Door = 6.3, Round = 15, Width = 30, Depth = 30, Height = 15, Wall = rgb(246, 232, 208), Floor = rgb(160, 110, 74), Items = {
-		{ "Fireplace", 0, -12.2 }, { "Rug", 0, 0 }, { "Bed", -9.4, -5.6, 40 }, { "Table", 7.4, -2 }, { "Stool", 4.4, -0.4 }, { "Stool", 10, 0.6 }, { "Plant", 10.6, 6.6 }, { "Dresser", -11.8, 4.4, 110 },
+	Watchtower = { Name = "Watchtower", Round = 15, Width = 30, Depth = 30, Height = 17, Wall = rgb(172, 168, 162), Floor = rgb(126, 92, 72), Stone = true, Items = {
+		{ "Bed", -9.4, -5.6, 40 }, { "Table", 6.6, -1 }, { "Stool", 3.4, 0 }, { "Shelf", 0, -12.9 }, { "Trunk", 9.4, -8, -45 }, { "Rack", -11.4, 4, 110, 0.8 }, { "Barrel", 11, 5.6 }, { "Rug", 0, 2 },
 	} },
-	CapGold = { Name = "Golden cap cottage", Door = 5.6, Round = 14, Width = 28, Depth = 28, Height = 14, Wall = rgb(248, 226, 176), Floor = rgb(140, 92, 56), Items = {
-		{ "Fireplace", 0, -11.2, 0, 0.9 }, { "Rug", 0, 0 }, { "Table", 0, 0 }, { "Stool", -3.6, 0.4 }, { "Stool", 3.6, 0.4 }, { "Bed", 8.4, -5.4, -40 }, { "Shelf", -10, -5, 65, 0.9 }, { "Plant", -9.6, 6.4 },
+	Tavern = { Name = "The Sleepy Snail", Width = 46, Depth = 36, Height = 21, Wall = rgb(236, 210, 164), Floor = rgb(124, 80, 50), Loft = { Y = 10, Edge = -6 }, Items = {
+		{ "Counter", 8, -8 }, { "Potions", 8, -16.8 }, { "Barrel", 0, -15.6 }, { "Barrel", -3, -15.2 }, { "Barrel", 15, -15.4 }, { "LongTable", 12, 3 }, { "LongTable", 12, 11.6 }, { "Fireplace", -9, -15.6, 0, 0.6 }, { "Table", -5, 9 }, { "Stool", -8.4, 9.6 }, { "Stool", -1.6, 8.4 }, { "Rug", 0, 1 }, { "Bed", 19, -12, 0, 1, 10 }, { "Bed", 11, -12, 0, 1, 10 }, { "Trunk", 15, -15.8, 0, 0.8, 10 }, { "Wardrobe", 3, -16, 0, 1, 10 }, { "Bed", -4, -12, 0, 1, 10 },
 	} },
-	CapBlue = { Name = "Blue cap cottage", Door = 5.1, Round = 14, Width = 28, Depth = 28, Height = 14, Wall = rgb(214, 224, 244), Floor = rgb(126, 92, 72), Items = {
-		{ "Bed", 0, -8 }, { "Shelf", -8.8, -7, 50, 0.9 }, { "Fireplace", 9.8, -5.4, -60, 0.9 }, { "Rug", 0, 1 }, { "Table", -7, 3 }, { "Stool", -4, 4.6 }, { "Plant", 9.4, 6.8 },
+	Bakery = { Name = "Bakery", Width = 32, Depth = 28, Height = 16, Wall = rgb(246, 232, 204), Floor = rgb(156, 112, 74), Items = {
+		{ "Hearth", 7, -9.4 }, { "Workbench", -6, -10.6 }, { "Counter", -3, -1 }, { "Shelf", -13.4, -12.6 }, { "Shelf", 14.6, 2, -90 }, { "Barrel", -14, -3 }, { "Barrel", -14, 0.4 }, { "Table", -9, 8 }, { "Stool", -5.6, 8.6 }, { "Plant", 13.6, 11.4 },
 	} },
-	Inn = { Name = "The Sleepy Snail Inn", Door = 7.1, Width = 44, Depth = 32, Height = 17, Wall = rgb(236, 210, 164), Floor = rgb(124, 80, 50), Items = {
-		{ "Counter", -10, -9 }, { "Potions", -10, -14.8 }, { "Barrel", -18, -13.4 }, { "Barrel", -20.4, -10.4 }, { "Barrel", -2.6, -14 }, { "LongTable", 10, -6 }, { "LongTable", 10, 5 }, { "Fireplace", 10, -13.6 }, { "Table", -13, 4 }, { "Stool", -16.4, 4.6 }, { "Stool", -9.6, 4.4 }, { "Plant", 20.4, 13 }, { "Plant", -20.4, 13 }, { "Rug", -2, 6 },
+	Manor = { Name = "Mayor's manor", Width = 48, Depth = 36, Height = 23, Wall = rgb(242, 230, 208), Floor = rgb(116, 72, 48), Loft = { Y = 10.5, Edge = -5 }, Items = {
+		{ "Fireplace", 8, -15.6, 0, 0.64 }, { "LongTable", 11, 5 }, { "Stool", 11, 10.4 }, { "Armor", 1, -15.6 }, { "Armor", 15, -15.6 }, { "Shelf", -8, -16.6 }, { "Shelf", -2.4, -16.6 }, { "Dresser", 22.3, -2, -90 }, { "Trunk", 20, -15.4 }, { "Rug", 0, 4 }, { "Plant", 21.4, 15 }, { "Plant", -14, 15 }, { "Bed", 16, -12, 0, 1.15, 10.5 }, { "Wardrobe", 8, -16, 0, 1, 10.5 }, { "Trunk", 1, -15.6, 0, 1, 10.5 }, { "Shelf", -6, -16.6, 0, 1, 10.5 },
 	} },
-	Tannery = { Name = "Nettie's workshop", Door = 6.3, Round = 15, Width = 30, Depth = 30, Height = 15, Wall = rgb(228, 200, 162), Floor = rgb(118, 78, 50), Items = {
-		{ "Workbench", 0, -9.6 }, { "Hides", -9.6, -6.6, 45 }, { "Hides", 9.6, -6.6, -45 }, { "Barrel", 12, 1.6 }, { "Barrel", 11.4, 4.6, 0, 0.8 }, { "Shelf", -12.6, 2.6, 95, 0.9 }, { "Rug", 0, 1 }, { "Stool", 0, -5.4 },
+	Chapel = { Name = "Chapel", Width = 28, Depth = 40, Height = 22, Wall = rgb(190, 186, 178), Floor = rgb(132, 126, 120), Stone = true, Items = {
+		{ "Table", 0, -14 }, { "Trunk", 10, -17 }, { "Shelf", -10, -18.6 }, { "Rug", 0, -6 }, { "LongTable", -8, 2, 0, 0.7 }, { "LongTable", 8, 2, 0, 0.7 }, { "LongTable", -8, 9, 0, 0.7 }, { "LongTable", 8, 9, 0, 0.7 }, { "Plant", 5, -15 }, { "Plant", -5, -15 },
 	} },
-	Smithy = { Name = "Bram's smithy", Door = 5.6, Width = 34, Depth = 28, Height = 17, Wall = rgb(150, 142, 138), Floor = rgb(108, 102, 98), Stone = true, Items = {
-		{ "Hearth", -9, -10.6 }, { "Anvil", -4, -1 }, { "Rack", 6, -13.4 }, { "Counter", 9, -4, 0, 0.85 }, { "Barrel", -15, -2 }, { "Barrel", -15, 1.4 }, { "Workbench", 14, 5, -90 }, { "Rack", -16.4, 7, 90, 0.8 },
-	}, Keeper = { Id = "Bram", X = -5.6, Z = -5.1 } },
-	Store = { Name = "Mabel's lucky charms", Door = 6.6, Width = 34, Depth = 28, Height = 16, Wall = rgb(226, 208, 240), Floor = rgb(130, 88, 70), Items = {
-		{ "Potions", -9, -13 }, { "Potions", 0, -13 }, { "Potions", 9, -13 }, { "Counter", 0, -5 }, { "Rug", 0, 5 }, { "Shelf", -15.6, 1, 90 }, { "Shelf", 15.6, 1, -90 }, { "Plant", 14.6, 11.4 }, { "Plant", -14.6, 11.4 },
-	}, Keeper = { Id = "Mabel", X = 0, Z = -8.6 } },
-	Fishery = { Name = "Finn's fishery", Door = 5.1, Width = 30, Depth = 26, Height = 15, Wall = rgb(207, 220, 214), Floor = rgb(140, 108, 78), Items = {
-		{ "Counter", 0, -5 }, { "Barrel", -12.6, -10 }, { "Barrel", -9.8, -10.6, 0, 0.8 }, { "Barrel", 12.6, -10 }, { "Shelf", 6, -11.6 }, { "Fireplace", -13, 0, 90, 0.85 }, { "Rug", 0, 3 }, { "Table", 9, 3 }, { "Stool", 5.6, 3.6 }, { "Stool", 12.4, 2.4 }, { "Workbench", -3, -11 },
+	Herbalist = { Name = "Herbalist's house", Width = 30, Depth = 28, Height = 16, Wall = rgb(222, 234, 204), Floor = rgb(150, 112, 74), Items = {
+		{ "Potions", -9, -13 }, { "Potions", 0, -13 }, { "Workbench", 9.4, -10.6 }, { "Plant", -13, 10.4, 20 }, { "Plant", 13, 11, 60 }, { "Plant", -13, 5, 80, 1.2 }, { "Bed", 11, -1.6 }, { "Table", -7, 2 }, { "Stool", -10.4, 2.6 }, { "Rug", 1, 2 }, { "Trunk", 12, 6.6, -90 }, { "Barrel", -13.4, -2 },
+	} },
+	PorciniHouse = { Name = "Mr. Porcini's house", Width = 32, Depth = 28, Height = 16, Wall = rgb(246, 232, 208), Floor = rgb(140, 92, 56), Items = {
+		{ "Shelf", -9, -12.6 }, { "Shelf", -3.4, -12.6 }, { "Workbench", 6, -10.6 }, { "Barrel", 13.6, -11 }, { "Barrel", 14, -7.6 }, { "Bed", -12.4, -3 }, { "Rug", 0, 2 }, { "Table", 8, 3 }, { "Stool", 4.6, 3.6 }, { "Plant", 14, 11.4 }, { "Trunk", -13, 7, 90 },
+	} },
+	Tannery = { Name = "Nettie's workshop", Width = 32, Depth = 28, Height = 16, Wall = rgb(228, 200, 162), Floor = rgb(118, 78, 50), Items = {
+		{ "Workbench", 0, -10.6 }, { "Hides", -9.6, -11.6 }, { "Hides", 9.6, -11.6 }, { "Barrel", 14, 1.6 }, { "Barrel", 13.4, 4.6, 0, 0.8 }, { "Shelf", -14.6, 0, 90 }, { "Rug", 0, 1 }, { "Stool", 0, -6 }, { "Wardrobe", 14, -5, -90 }, { "Trunk", -13, 8, 90 }, { "Plant", 13.6, 11.4 },
+	} },
+	Smithy = { Name = "Bram's house", Width = 34, Depth = 28, Height = 17, Wall = rgb(150, 142, 138), Floor = rgb(108, 102, 98), Stone = true, Items = {
+		{ "Hearth", -9, -9.6 }, { "Anvil", -3, 1 }, { "Rack", 6, -13.4 }, { "Workbench", 12, -10.6 }, { "Barrel", -15, -2 }, { "Barrel", -15, 1.4 }, { "Bed", 13.4, 1 }, { "Rack", -16.4, 7, 90, 0.8 }, { "Trunk", 14, 9, -90 }, { "Armor", 1, -12 },
+	} },
+	Store = { Name = "Mabel's house", Width = 34, Depth = 28, Height = 16, Wall = rgb(226, 208, 240), Floor = rgb(130, 88, 70), Items = {
+		{ "Potions", -9, -13 }, { "Potions", 0, -13 }, { "Potions", 9, -13 }, { "Table", 7, -3 }, { "Stool", 3.6, -2.4 }, { "Rug", 0, 3 }, { "Shelf", -15.6, 1, 90 }, { "Bed", -11, -5 }, { "Dresser", 15.3, 3, -90 }, { "Plant", 14.6, 11.4 }, { "Plant", -14.6, 11.4 },
+	} },
+	EnchanterHouse = { Name = "Velvet's tower", Round = 16, Width = 32, Depth = 32, Height = 17, Wall = rgb(206, 208, 236), Floor = rgb(96, 82, 116), Items = {
+		{ "Potions", 0, -14 }, { "Table", 0, -3 }, { "Stool", -3.6, -2.4 }, { "Bed", 10, -5, -40 }, { "Shelf", -10.4, -8.4, 50 }, { "Trunk", -12.4, 1, 90 }, { "Wardrobe", 12.6, 4, -105, 0.9 }, { "Rug", 0, 3 }, { "Plant", -10, 8 },
+	} },
+	Fishery = { Name = "Finn's fishery", Width = 30, Depth = 26, Height = 15, Wall = rgb(207, 220, 214), Floor = rgb(140, 108, 78), Items = {
+		{ "Counter", 0, -5 }, { "Barrel", -12.6, -10 }, { "Barrel", -9.8, -10.6, 0, 0.8 }, { "Barrel", 12.6, -10 }, { "Shelf", 6, -11.6 }, { "Fireplace", -13, 0, 90, 0.85 }, { "Rug", 0, 3 }, { "Table", 9, 3 }, { "Stool", 5.6, 3.6 }, { "Stool", 12.4, 2.4 }, { "Bed", -4, -8.4, 90, 0.8 },
 	} },
 	-- Shelbyho domeček v lese. Odemyká ho Starý klíč, Loot = co se tam dá vzít: { věc, x, z }.
 	Cottage = { Name = "A very small, very slow house", Key = "LostKey", Door = 6.7, Width = 28, Depth = 26, Height = 13, Wall = rgb(244, 226, 190), Floor = rgb(122, 84, 58), Items = {
@@ -50,7 +65,16 @@ Interiors.Rooms = {
 	}, Loot = { { "StolenTeapot", -5.6, 4.4 }, { "StolenPortrait", 5.2, -9 }, { "StolenVase", 8.4, 0.2 }, { "StolenSnail", 0, 3.2 }, { "StolenRecipe", -5.2, -8.6 } } },
 }
 
-Interiors.Order = { "HouseA", "HouseB", "HouseC", "HouseD", "CapRed", "CapGold", "CapBlue", "Inn", "Tannery", "Smithy", "Store", "Fishery", "Cottage" }
+-- Kde má dům dveře a kam patří tabulka s číslem, je dané jeho modelem (HouseData).
+for id, room in pairs(Interiors.Rooms) do
+	local data = HouseData[id]
+	if data and data.Door then
+		room.Door, room.DoorX = data.Door.Z, data.Door.X
+		room.Plate = Vector3.new(-data.Wide / 2 - 2.1, 3.1, room.Round and id == "Watchtower" and -1.9 or -1)
+	end
+end
+
+Interiors.Order = { "HomeCottage", "Townhouse", "Farmhouse", "Stonehouse", "Watchtower", "Tavern", "Bakery", "Manor", "Chapel", "Herbalist", "PorciniHouse", "Tannery", "Smithy", "Store", "EnchanterHouse", "Fishery", "Cottage" }
 Interiors.Flat = { Rug = true, Lamp = true, Window = true, Door = true, Stool = true } -- přes tohle se dá projít
 
 -- Střed podlahy místnosti ve světě.

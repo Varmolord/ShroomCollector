@@ -741,19 +741,49 @@ WorldMap.Givers = { Forest = { Id = "Forest", X = camp.X, Z = camp.Z, Height = c
 -- Domy ve vesnici, na jejichž místě nic neroste.
 WorldMap.Buildings = {
 	{ Model = "Tannery", X = -60, Z = 10, Yaw = 90, Radius = 20 },
-	{ Model = "Smithy", X = 46, Z = 38, Yaw = -129.6, Radius = 20 },
+	{ Model = "Smithy", X = 58, Z = 20, Yaw = -98, Radius = 22 },
 	{ Model = "Store", X = 20, Z = -58, Yaw = -19, Radius = 17 },
+	{ Model = "PorciniHouse", X = 37.6, Z = -10.6, Yaw = -90, Radius = 16 },
+	{ Model = "EnchanterHouse", X = -66, Z = -41, Yaw = 58, Radius = 17 },
 	{ Model = "Fishery", X = 14, Z = -84, Yaw = 180, Radius = 17 },
 	{ Model = "Shrine", X = -44, Z = -27, Yaw = 58, Radius = 11 },
-	{ Model = "Kitchen", X = 42, Z = -30, Yaw = -54, Radius = 9 },
+	{ Model = "Kitchen", X = 50, Z = -42, Yaw = -50, Radius = 9 },
 	{ Model = "Market", X = -32, Z = 34, Yaw = 137, Radius = 13 },
-	{ Model = "Fountain", X = -18, Z = -12, Yaw = 0, Radius = 9 },
+	{ Model = "Fountain", X = -18, Z = -12, Yaw = 0, Radius = 10 },
 }
 -- Kotlík na vaření pod přístřeškem.
-WorldMap.Kitchen = { X = 42, Z = -30, Yaw = -54 }
+WorldMap.Kitchen = { X = 50, Z = -42, Yaw = -50 }
 -- Velvet vylepšuje výbavu v kruhu z kamenů.
 WorldMap.Velvet = { X = -44, Z = -27, Yaw = 58 }
-WorldMap.Nettie = { X = -47, Z = 13, Yaw = 90 }
+-- Kdo kde stojí u svého domu. Dovnitř se k nim nechodí, domy jsou zamčené.
+local function beside(model, x, z, turn)
+	for _, building in ipairs(WorldMap.Buildings) do
+		if building.Model == model then
+			local yaw = math.rad(building.Yaw)
+			return { X = building.X + math.cos(yaw) * x + math.sin(yaw) * z, Z = building.Z - math.sin(yaw) * x + math.cos(yaw) * z, Yaw = building.Yaw + (turn or 0) }
+		end
+	end
+end
+WorldMap.Nettie = beside("Tannery", -7, 15)
+WorldMap.Keepers = { Bram = beside("Smithy", 17.6, 1.4), Mabel = beside("Store", -9.5, 14.5) }
+-- Domy vesničanů. Radius = kolik místa dům zabere.
+WorldMap.Houses = {
+	{ Model = "Tavern", X = 96, Z = -6, Radius = 18 },
+	{ Model = "Bakery", X = 58, Z = -70, Radius = 13 },
+	{ Model = "Townhouse", X = 84, Z = -42, Radius = 12 },
+	{ Model = "HomeCottage", X = 92, Z = -72, Radius = 14 },
+	{ Model = "Manor", X = 130, Z = -34, Radius = 20 },
+	{ Model = "Herbalist", X = -56, Z = 66, Radius = 15 },
+	{ Model = "Watchtower", X = -62, Z = 98, Radius = 11 },
+	{ Model = "Chapel", X = 40, Z = 112, Radius = 20 },
+	{ Model = "Farmhouse", X = 136, Z = 68, Radius = 22 },
+	{ Model = "Stable", X = 10, Z = 86, Radius = 17 },
+	{ Model = "Stonehouse", X = 78, Z = 118, Radius = 14 },
+	{ Model = "Townhouse", X = 126, Z = -72, Radius = 12 },
+}
+for _, house in ipairs(WorldMap.Houses) do
+	house.Yaw = house.Yaw or math.deg(math.atan2(-house.X, -house.Z))
+end
 -- Rybář Finn stojí na konci mola. Local = kde přesně vzhledem k rybárně.
 WorldMap.Finn = { X = 17.8, Z = -110, Local = Vector3.new(-3.8, 1.18, 26) }
 WorldMap.Stands = { { Zone = "Forest", X = 26, Z = -6, Height = 0, Yaw = 90 } }
@@ -900,6 +930,11 @@ function WorldMap.IsClear(x, z, space)
 		-- I prostor před otvorem zůstává volný, ať je vchod vidět od cesty.
 		local yaw = math.rad(cave.Yaw)
 		if length(x - cave.X, z - cave.Z) < cave.Space + space or length(x - cave.X - math.sin(yaw) * 24, z - cave.Z - math.cos(yaw) * 24) < 13 + space then
+			return false
+		end
+	end
+	for _, building in ipairs(WorldMap.Houses) do
+		if length(x - building.X, z - building.Z) < building.Radius + space then
 			return false
 		end
 	end

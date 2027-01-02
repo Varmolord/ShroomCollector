@@ -1124,7 +1124,7 @@ do
 			end
 		end
 	end
-	check("vykrást jde většina domů", robbable >= 8)
+	check("vykrást jde většina domů", robbable == 16)
 
 	local p, q = w.join(1), w.join(2)
 	PD.Open(p)
@@ -1138,10 +1138,10 @@ do
 		local attributes = { Room = room, Outside = CFrame.new(x, 3, z) }
 		return { Parent = { Position = V0(x, 4, z), CFrame = CFrame.new(x, 4, z) }, GetAttribute = function(_, name) return attributes[name] end, SetAttribute = function(_, name, value) attributes[name] = value end }
 	end
-	local doors = { prompt("HouseA", 60, 0), prompt("Tannery", -40, 0), prompt("HouseB", 0, 90), prompt("Cottage", 10, 10), prompt("Smithy", 5, 5) }
+	local doors = { prompt("HomeCottage", 60, 0), prompt("Tannery", -40, 0), prompt("Townhouse", 0, 90), prompt("Cottage", 10, 10), prompt("Stable", 5, 5) }
 	Burglary.Register(doors)
 	check("domy mají čísla od návsi ven", doors[2]:GetAttribute("Home") == "Forest1" and doors[1]:GetAttribute("Home") == "Forest2" and doors[3]:GetAttribute("Home") == "Forest3" and doors[1].ObjectText == "House 2")
-	check("chaloupka ani kovárna s kovářem zámek nemají", doors[4]:GetAttribute("Home") == nil and doors[5]:GetAttribute("Home") == nil)
+	check("chaloupka ani stáj zámek nemají", doors[4]:GetAttribute("Home") == nil and doors[5]:GetAttribute("Home") == nil)
 	local function last(kind)
 		for index = #w.sent, 1, -1 do
 			if w.sent[index][1] == "Effect" and w.sent[index][3] == kind then return w.sent[index][4] end
@@ -1212,7 +1212,7 @@ do
 	data.Supplies.Lockpick = nil
 	local name = Burglary.FindKey(p, function() return 0.5 end)
 	check("klíč k domu 2", name == "Key to house 2" and data.Keys.Forest2 and Homes.KeyName("Kingdom4") == "Key to house 4 (Kingdom)")
-	check("s klíčem rovnou dovnitř", Burglary.Enter(p, "Forest2") and last("LockKey").Number == 2 and last("Loot").Room == "HouseA")
+	check("s klíčem rovnou dovnitř", Burglary.Enter(p, "Forest2") and last("LockKey").Number == 2 and last("Loot").Room == "HomeCottage")
 	Burglary.FindKey(p)
 	Burglary.FindKey(p)
 	check("všechny klíče už má", Burglary.FindKey(p) == nil)
@@ -1235,6 +1235,71 @@ do
 	local lock = { Turn = 0.5, Strain = 0.5 }
 	for _ = 1, 60 do Lock.Step(lock, 1, false, 1 / 60) end
 	check("puštěný zámek se vrátí", lock.Turn == 0 and lock.Strain == 0)
+end
+
+---------------------------------------------------------------- kašna přání
+do
+	local w = newWorld()
+	local root = roblox.Instance.new("Folder")
+	pcall(roblox.implementMethod, "Folder", "GetServerTimeNow", function() return w.clock end)
+	w.env.workspace = root
+	w.env.task.delay = function(_, fn) fn() end
+	local M, S = "src/shared/Modules/", "src/server/Services/"
+	local F, Auras, PD, Wish, Progression = w.load(M .. "Fountain.luau"), w.load(M .. "Auras.luau"), w.load(S .. "PlayerData.luau"), w.load(S .. "FountainService.luau"), w.load(M .. "Progression.luau")
+	local low, lowTime = F.Luck(25, 1)
+	local top, topTime = F.Luck(F.Full(1), 1)
+	check("nejmíň 3 % na minutu, nejvíc 25 % na 5 minut", low == 3 and lowTime == 60 and top == 25 and topTime == 300)
+	local more, longer = F.Luck(999999, 1)
+	check("víc už to nejde", more == 25 and longer == 300 and F.Luck(10, 1) == 0)
+	check("vyšší level platí víc", F.Full(20) > F.Full(1) and F.Luck(1000, 20) < 25)
+	local before = 0
+	for coins = 25, 2000, 25 do
+		local percent = F.Luck(coins, 3)
+		check("víc mincí, víc štěstí", percent >= before)
+		before = percent
+	end
+	check("nesmysly neprojdou", F.Clean("x") == nil and F.Clean(-5) == nil and F.Clean(0 / 0) == nil and F.Clean(99.7) == 99)
+	for _ = 1, 200 do
+		local spot = F.Spot(math.random).Position
+		local reach = math.sqrt(spot.X ^ 2 + spot.Z ^ 2)
+		check("mince leží na dně nádrže", reach > 2.6 and reach < 6.7 and spot.Y > 1 and spot.Y < 1.4)
+	end
+	for _, stream in F.Streams do
+		local foot = F.Foot(stream)
+		local last = nil
+		for step = 0, 40 do
+			local at, size, share = F.Bead(stream, 0, step * 0.05)
+			check("voda neteče pod hladinu ani mimo kašnu", at.Position.Y > stream.To - 0.1 and math.sqrt(at.Position.X ^ 2 + at.Position.Z ^ 2) < 7.4 and size.Z > 0)
+			if last and share > last.Share and share > 0.6 and last.Share > 0.6 then check("voda padá dolů", at.Position.Y < last.Y) end
+			last = { Share = share, Y = at.Position.Y }
+		end
+		check("proud dopadne do vody", math.abs(foot.Y - stream.To) < 0.01 and math.sqrt(foot.X ^ 2 + foot.Z ^ 2) < 6.9)
+	end
+	local origin = roblox.CFrame.new(-18, 0, -12)
+	w.services.CollectionService.GetTagged = function(_, tag) return tag == "Fountain" and { { GetAttribute = function(_, name) return name == "Origin" and origin or 1 end } } or {} end
+	Wish.Start()
+	local p = w.join(1)
+	PD.Open(p)
+	local data, here = PD.Get(p), V0(-18, 3, 0)
+	p.Parent = true
+	p.Character = { FindFirstChild = function() return { Position = here } end }
+	data.Coins, data.Level = 500, 1
+	check("na víc nemá", not Wish.Wish(p, 600) and data.Coins == 500)
+	here = V0(60, 3, 0)
+	check("z dálky ne", not Wish.Wish(p, 100))
+	here = V0(-18, 3, 0)
+	check("hod do kašny", Wish.Wish(p, 100) and data.Coins == 400 and Wish.Count() == F.Pieces(100))
+	local percent = F.Luck(100, 1)
+	local active = Auras.Active(p)
+	check("štěstí působí", active ~= nil and math.abs(active.Luck - percent / 100) < 0.001)
+	check("hned znovu ne", not Wish.Wish(p, 100))
+	w.clock += 10
+	check("slabší přání silnější nepřebije", Wish.Wish(p, 25) and math.abs(Auras.Active(p).Luck - percent / 100) < 0.001 and data.Coins == 375)
+	check("štěstí přidá jen vzácným", Progression.RarityWeight(1, { Boost = 0.25 }) == 1 and Progression.RarityWeight(4, { Boost = 0.25 }) == 1.25)
+	Wish.Fill(origin, 1, 500)
+	check("na dně jich není nekonečně", Wish.Count() == F.Shown)
+	local Fx = w.load("src/client/Ui/FountainFx.luau")
+	check("postoj při hodu začíná i končí v klidu", Fx.Pose(0).Weight == 0 and Fx.Pose(0.7).Weight == 1 and Fx.Pose(5).Weight == 0)
 end
 
 ---------------------------------------------------------------- seznam itemů
@@ -2179,6 +2244,13 @@ do
 			local x, z = item[2], item[3]
 			local edge = room.Round and room.Round - math.sqrt(x * x + z * z) or math.min(room.Width / 2 - math.abs(x), room.Depth / 2 - math.abs(z))
 			check("nábytek je v místnosti: " .. id .. " " .. item[1], edge > 0.5)
+			-- Patro: nahoře jen nad podlahou patra, dole nic u schodů.
+			local loft = room.Loft
+			if loft and item[6] then
+				check("nahoře stojí na patře: " .. id .. " " .. item[1], item[6] == loft.Y and z + reach < loft.Edge + 0.6)
+			elseif loft then
+				check("schody jsou volné: " .. id .. " " .. item[1], Interiors.Flat[item[1]] or x - math.min(reach, 2) > 5 - room.Width / 2 or z < loft.Edge - 1)
+			end
 			check("u dveří je volno: " .. id .. " " .. item[1], Interiors.Flat[item[1]] or math.sqrt((x - inside.X) ^ 2 + (z - inside.Z) ^ 2) > 5)
 		end
 	end
@@ -2190,7 +2262,7 @@ do
 	p.Character = { PivotTo = function(_, target) place = target end }
 	check("neznámý dům nejde otevřít", not HS.Enter(p, "Castle"))
 	local outside = roblox.CFrame.new(5, 3, 7)
-	check("vstup do domu", HS.Enter(p, "Inn", outside) and not HS.Enter(p, "Inn", outside))
+	check("vstup do domu", HS.Enter(p, "Tavern", outside) and not HS.Enter(p, "Tavern", outside))
 	delayed[1]()
 	check("hráč je uvnitř", Interiors.Contains(place.Position))
 	HS.Leave(p)
@@ -2315,7 +2387,7 @@ do
 	check("sundat a nasadit", ES.Wear(p, pack) and Progression.BackpackSize(data.Upgrades, data) == size and ES.Wear(p, pack) and data.Worn.Pack == pack and not ES.Wear(p, "g99") and not ES.Wear(p, {}))
 
 	-- Bram.
-	local root = { Position = w.load(M .. "Interiors.luau").Origin("Smithy") }
+	local root = { Position = roblox.Vector3.new(Map.Keepers.Bram.X, 3, Map.Keepers.Bram.Z) }
 	p.Character = { FindFirstChild = function(_, name) return name == "HumanoidRootPart" and root or nil end, FindFirstChildOfClass = function() return nil end }
 	data.Coins, data.Inventory, data.Slime, data.Supplies = 1000, { Moss = { Count = 5, Value = 50 }, Acorn = { Count = 4, Value = 40 } }, 3, {}
 	local Craft, Rules = w.load(S .. "CraftService.luau"), w.load(M .. "Crafting.luau")
@@ -2342,7 +2414,7 @@ do
 	w.clock += 60
 	check("skvělá polévka", (function() local r = Craft.Finish(p, { 1, 1, 1, 1, 1, 1 }, function() return 0.999 end) return r.Tier == 4 and r.Count == 3 and data.Inventory.FineMushroomSoup.Count == 3 and data.Jobs.Cooking > 0 end)())
 	check("jídlo jde sníst a vydrží déle", w.load(M .. "Hotbar.luau").Food("FineMushroomSoup").Status.Heal == 4 and w.load(M .. "Auras.luau").Duration("FineMushroomSoup") == 40)
-	root.Position = w.load(M .. "Interiors.luau").Origin("Smithy")
+	root.Position = roblox.Vector3.new(Map.Keepers.Bram.X, 3, Map.Keepers.Bram.Z)
 	data.Gears, data.Worn = {}, {}
 	local three = {}
 	for index = 1, 3 do three[index] = ES.Give(p, Gear.Roll({ Kind = "Boots", Rarity = 2, Level = 10 })) end
@@ -4844,7 +4916,7 @@ do
 			if key == "GetChildren" then return function() return storage:GetChildren() end end
 		end,
 	})
-	w.modulePaths = { TraderRoute = "src/shared/Modules/TraderRoute.luau", WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau", Items = "src/shared/Modules/Items.luau", QuestGivers = "src/shared/Modules/QuestGivers.luau", Spawning = "src/shared/Modules/Spawning.luau", Caves = "src/shared/Modules/Caves.luau", CraftProps = "src/shared/Modules/CraftProps.luau", Cooking = "src/shared/Modules/Cooking.luau", Materials = "src/shared/Modules/Materials.luau", Interiors = "src/shared/Modules/Interiors.luau", Canopy = "src/shared/Modules/Canopy.luau", Places = "src/shared/Modules/Places.luau", Wonders = "src/shared/Modules/Wonders.luau", Pets = "src/shared/Modules/Pets.luau" }
+	w.modulePaths = { Fountain = "src/shared/Modules/Fountain.luau", HouseData = "src/shared/Modules/HouseData.luau", TraderRoute = "src/shared/Modules/TraderRoute.luau", WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau", Items = "src/shared/Modules/Items.luau", QuestGivers = "src/shared/Modules/QuestGivers.luau", Spawning = "src/shared/Modules/Spawning.luau", Caves = "src/shared/Modules/Caves.luau", CraftProps = "src/shared/Modules/CraftProps.luau", Cooking = "src/shared/Modules/Cooking.luau", Materials = "src/shared/Modules/Materials.luau", Interiors = "src/shared/Modules/Interiors.luau", Canopy = "src/shared/Modules/Canopy.luau", Places = "src/shared/Modules/Places.luau", Wonders = "src/shared/Modules/Wonders.luau", Pets = "src/shared/Modules/Pets.luau" }
 	local replicated, modulesFolder, mapModule = Instance.new("Folder"), Instance.new("Folder"), Instance.new("ModuleScript")
 	modulesFolder.Name, mapModule.Name = "Modules", "WorldMap"
 	mapModule.Parent, modulesFolder.Parent = modulesFolder, replicated
@@ -4857,7 +4929,7 @@ do
 	local routeModule = Instance.new("ModuleScript")
 	routeModule.Name = "TraderRoute"
 	routeModule.Parent = modulesFolder
-	for _, name in { "Items", "QuestGivers", "Spawning", "Interiors", "Caves", "CraftProps", "Cooking", "Materials", "Canopy", "Places", "Wonders", "Pets" } do
+	for _, name in { "Items", "QuestGivers", "Spawning", "Interiors", "HouseData", "Caves", "CraftProps", "Cooking", "Materials", "Canopy", "Places", "Wonders", "Pets" } do
 		local extra = Instance.new("ModuleScript")
 		extra.Name = name
 		extra.Parent = modulesFolder
@@ -4987,7 +5059,7 @@ do
 	check("ve vesnici je dost domů", #Builder.PlanHouses() >= 7)
 	print("domů:", #Builder.PlanHouses())
 	for _, house in Builder.PlanHouses() do
-		check("dům má vnitřek: " .. house.Model, w.load("src/shared/Modules/Interiors.luau").Rooms[house.Model] ~= nil)
+		check("dům má vnitřek: " .. house.Model, house.Model == "Stable" or w.load("src/shared/Modules/Interiors.luau").Rooms[house.Model] ~= nil)
 	end
 	local props = Builder.PlanProps(random)
 	local kinds, forest, meshes, regions = {}, 0, 0, {}

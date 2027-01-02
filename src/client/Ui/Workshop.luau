@@ -6,7 +6,6 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Book = require(Modules:WaitForChild("Book"))
 local Cooking = require(Modules:WaitForChild("Cooking"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
-local Interiors = require(Modules:WaitForChild("Interiors"))
 local Items = require(Modules:WaitForChild("Items"))
 local Recipes = require(Modules:WaitForChild("Recipes"))
 local Supplies = require(Modules:WaitForChild("Supplies"))
@@ -319,14 +318,8 @@ function Workshop.Create(gui, place, action, onToggle)
 			local character = Players.LocalPlayer.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			if window.Visible and root then
-				local away
-				if place == "Forge" then
-					away = math.abs(root.Position.Y - Interiors.Origin("Smithy").Y) > 30
-				else
-					local spot = place == "Kitchen" and (view.Spot or WorldMap.Kitchen) or WorldMap.Velvet
-					away = Vector3.new(root.Position.X - spot.X, 0, root.Position.Z - spot.Z).Magnitude > 34
-				end
-				if away then
+				local spot = place == "Forge" and WorldMap.Keepers.Bram or place == "Kitchen" and (view.Spot or WorldMap.Kitchen) or WorldMap.Velvet
+				if Vector3.new(root.Position.X - spot.X, 0, root.Position.Z - spot.Z).Magnitude > 34 then
 					close()
 				end
 			end

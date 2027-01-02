@@ -25,18 +25,22 @@ local function publish(player)
 	end
 end
 
+-- seconds = vlastní délka (štěstí z kašny).
 -- Dá hráči efekt houby, nebo mu ho prodlouží na celou dobu. Stejný druh efektu se nenásobí.
-function AuraService.Give(player, id)
+function AuraService.Give(player, id, seconds)
 	local status = Auras.StatusOf(id)
 	if not status then
 		return
 	end
 	local list = active[player] or {}
 	active[player] = list
-	local total = Auras.Duration(id)
+	local total = seconds or Auras.Duration(id)
 	local ending = workspace:GetServerTimeNow() + total
 	for index, effect in ipairs(list) do
-		if Auras.StatusOf(effect.Id) == status then
+		local other = Auras.StatusOf(effect.Id)
+		if status.Group and other.Group == status.Group and other.Luck > status.Luck then
+			return -- silnější přání ještě působí
+		elseif other == status or status.Group and other.Group == status.Group then
 			if effect.Until < ending - 0.9 or effect.Id ~= id then
 				effect.Id, effect.Until, effect.Total = id, math.max(ending, effect.Until), total
 				table.insert(list, table.remove(list, index))

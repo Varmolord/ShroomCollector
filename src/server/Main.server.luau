@@ -31,6 +31,7 @@ local GearService = require(Services:WaitForChild("GearService"))
 local HouseService = require(Services:WaitForChild("HouseService"))
 local LeaderService = require(Services:WaitForChild("LeaderService"))
 local BurglaryService = require(Services:WaitForChild("BurglaryService"))
+local FountainService = require(Services:WaitForChild("FountainService"))
 local LootService = require(Services:WaitForChild("LootService"))
 local StoneService = require(Services:WaitForChild("StoneService"))
 local ToolService = require(Services:WaitForChild("ToolService"))
@@ -232,6 +233,8 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return SlimeService.Make(player)
 	elseif action == "makeLockpick" then
 		return SlimeService.MakeLockpick(player)
+	elseif action == "wish" then
+		return FountainService.Wish(player, argument)
 	elseif action == "lock" then
 		return BurglaryService.Pick(player, argument)
 	elseif action == "steal" then
@@ -261,6 +264,7 @@ QuestService.Start()
 ForageService.Start()
 HouseService.Start()
 LootService.Start()
+FountainService.Start()
 ChestService.FindKey = BurglaryService.FindKey
 task.spawn(BurglaryService.Start)
 EquipmentService.Start()

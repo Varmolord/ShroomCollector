@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Auras = require(Modules:WaitForChild("Auras"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Fishing = require(Modules:WaitForChild("Fishing"))
 local Professions = require(Modules:WaitForChild("Professions"))
@@ -184,7 +185,7 @@ function FishingService.Step(player, now)
 		return false
 	elseif session.State == "Wait" and now >= session.At then
 		session.State, session.At = "Bite", now + Fishing.BiteWindow
-		session.Fish = Fishing.Roll(session.Zone.Id, session.Rod.Luck + Professions.Bonus(PlayerData.Get(player), "Fishing"), math.random(), session.Bait, math.random())
+		session.Fish = Fishing.Roll(session.Zone.Id, session.Rod.Luck + Professions.Bonus(PlayerData.Get(player), "Fishing") + ((Auras.Active(player) or {}).Luck or 0), math.random(), session.Bait, math.random())
 		tell("Bite", player)
 	elseif session.State == "Bite" and now >= session.At + 0.3 then -- rezerva na zpoždění sítě
 		stop(player, "late")

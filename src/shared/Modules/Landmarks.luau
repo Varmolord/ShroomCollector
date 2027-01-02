@@ -33,9 +33,9 @@ add({ Id = "Shelby", Name = "Shelby", Role = "Fruit and nut trader", Text = "Buy
 add({ Id = "Nettie", Name = "Nettie", Role = "Leatherworker", Text = "Sells clothes and gear against cold, heat, fog and bees.", Icon = "FolkNettie", Set = "Red", Zone = "Forest", X = WorldMap.Nettie.X, Z = WorldMap.Nettie.Z })
 add({ Id = "Finn", Name = "Finn", Role = "Fisherman", Text = "Sells fishing rods and buys every fish you catch.", Icon = "FolkFinn", Set = "Blue", Zone = "Forest", X = WorldMap.Finn.X, Z = WorldMap.Finn.Z })
 do
-	local x, z = door("Store")
-	add({ Id = "Mabel", Name = "Mabel", Role = "Upgrades and luck", Text = "Sells upgrades: a bigger bag, stronger clicks, speed and luck. You find her inside.", Icon = "FolkMabel", Set = "Purple", Zone = "Forest", X = x, Z = z })
-	x, z = door("Smithy")
+	local x, z = WorldMap.Keepers.Mabel.X, WorldMap.Keepers.Mabel.Z
+	add({ Id = "Mabel", Name = "Mabel", Role = "Upgrades and luck", Text = "Sells upgrades: a bigger bag, stronger clicks, speed and luck.", Icon = "FolkMabel", Set = "Purple", Zone = "Forest", X = x, Z = z })
+	x, z = WorldMap.Keepers.Bram.X, WorldMap.Keepers.Bram.Z
 	add({ Id = "Bram", Name = "Bram", Role = "Blacksmith", Text = "Crafts gear from what you find, glues three pieces into a better one and grinds old gear into magic dust.", Icon = "FolkBram", Set = "Crimson", Zone = "Forest", X = x, Z = z })
 end
 do

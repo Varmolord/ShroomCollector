@@ -1,6 +1,7 @@
 -- Co kolem hub létá a jaký efekt dají hráči, který k nim přijde.
 local Cooking = require(script.Parent:WaitForChild("Cooking"))
 local Camps = require(script.Parent:WaitForChild("Camps"))
+local Fountain = require(script.Parent:WaitForChild("Fountain"))
 local MushroomData = require(script.Parent:WaitForChild("MushroomData"))
 
 local Auras = {}
@@ -162,6 +163,13 @@ for _, boost in ipairs(Camps.Boosts) do
 	end
 end
 
+-- Štěstí z kašny, pro každé procento jedno. Group = z jedné skupiny působí vždy jen ten nejsilnější.
+for percent = 1, Fountain.MostLuck do
+	local id = "Wish" .. percent
+	Auras.Status[id] = { Name = "Fountain's luck", Text = "+" .. percent .. "% luck", Luck = percent / 100, Group = "Wish" }
+	Auras.List[id] = { Item = "Ball", Count = 6, Motion = "Orbit", Size = 0.17, Colors = { rgb(255, 215, 94), rgb(190, 236, 255) }, Glow = true, Status = id }
+end
+
 function Auras.StatusOf(mushroomId)
 	local aura = Auras.List[mushroomId]
 	return aura and aura.Status and Auras.Status[aura.Status]
@@ -224,6 +232,8 @@ function Auras.Active(player)
 				sum[name] = (sum[name] or 0) + value
 			elseif name == "Value" or name == "XP" or name == "AllXP" or name == "Power" or name == "Energy" then
 				sum[name] = math.max(sum[name] or 1, value)
+			elseif name == "Luck" then
+				sum.Luck = math.max(sum.Luck or 0, value)
 			elseif name == "Guard" then
 				sum.Guard = math.max(sum.Guard or 0, value)
 			end

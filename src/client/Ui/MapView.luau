@@ -34,7 +34,7 @@ local TREES = {
 	Blossom = rgb(222, 132, 166), Kingdom = rgb(108, 158, 66), Volcano = rgb(48, 42, 44), Starfall = rgb(96, 76, 156),
 }
 
-local ROOFS = { Tannery = rgb(196, 124, 62), Smithy = rgb(92, 88, 98), Store = rgb(146, 92, 190), Fishery = rgb(70, 132, 168), Market = rgb(236, 176, 60), Fountain = rgb(120, 206, 226) }
+local ROOFS = { Tannery = rgb(196, 124, 62), Smithy = rgb(92, 88, 98), Store = rgb(146, 92, 190), Fishery = rgb(70, 132, 168), PorciniHouse = rgb(190, 146, 74), EnchanterHouse = rgb(96, 110, 176), Market = rgb(236, 176, 60), Fountain = rgb(120, 206, 226) }
 
 local function share(value, center)
 	return 0.5 + (value - center) / (HALF * 2)
@@ -180,6 +180,12 @@ function MapView.Lines(piece, atX, atZ, far, thick, route)
 				piece(building.X, building.Z, side, side, roof, 8, -building.Yaw, 0.1)
 				piece(building.X, building.Z, side, side * 0.14, roof:Lerp(WHITE, 0.35), 9, -building.Yaw, 0)
 			end
+		end
+		for _, house in ipairs(WorldMap.Houses) do
+			local side = house.Radius * 1.2
+			piece(house.X, house.Z, side + 3, side * 0.8 + 3, rgb(66, 44, 34), 7, -house.Yaw, 0.1)
+			piece(house.X, house.Z, side, side * 0.8, rgb(150, 92, 62), 8, -house.Yaw, 0.08)
+			piece(house.X, house.Z, side, side * 0.1, rgb(206, 148, 110), 9, -house.Yaw, 0)
 		end
 		piece(14, -103, 6, 24, rgb(150, 108, 70), 6, 0, 0)
 		piece(14, -110, 13, 6, rgb(150, 108, 70), 6, 0, 0)

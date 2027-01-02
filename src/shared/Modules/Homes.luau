@@ -20,9 +20,10 @@ local PLACES = {
 	Shelf = { At = Vector3.new(0, 4, 1.1), Look = "Search the shelf" },
 	Barrel = { At = Vector3.new(0, 2.4, 0), Look = "Search the barrel" },
 	Potions = { At = Vector3.new(0, 4.4, 1), Look = "Search the bottles" },
-	Chest = { At = Vector3.new(0, 1.8, 1), Look = "Search the chest" },
+	Trunk = { At = Vector3.new(0, 1.8, 1), Look = "Search the chest" },
 	Wardrobe = { At = Vector3.new(0, 4, 1.6), Look = "Search the wardrobe" },
 	Hides = { At = Vector3.new(0, 3, 1), Look = "Search the hides" },
+	Armor = { At = Vector3.new(0, 3.4, 1), Look = "Search the armor" },
 	Rack = { At = Vector3.new(0, 3.4, 1), Look = "Search the rack" },
 }
 
@@ -62,7 +63,7 @@ Homes.Merchants = {
 	Shelby = { Name = "Shelby", Goods = {}, Line = "That. Is. Mine. I would have caught you sooner, but I am a snail" },
 }
 -- Komu patří který dům. Ostatní patří vesničanům, ti nikoho nechytají.
-Homes.Owners = { Porcini = "Porcini", Tannery = "Nettie", Fishery = "Finn", Smithy = "Bram", Store = "Mabel", Enchanter = "Velvet", Cottage = "Shelby" }
+Homes.Owners = { PorciniHouse = "Porcini", Tannery = "Nettie", Fishery = "Finn", Smithy = "Bram", Store = "Mabel", EnchanterHouse = "Velvet", Cottage = "Shelby" }
 
 -- Obyčejné věci z domácnosti a jak často se najdou.
 local COMMON = { { "Plate", 22 }, { "BreadLoaf", 20 }, { "OldBook", 17 }, { "CheeseWheel", 14 }, { "Candlestick", 12 }, { "HandMirror", 7 }, { "Goblet", 5 }, { "Hourglass", 3.5 }, { "MusicBox", 1.6 }, { "JewelBox", 0.6 } }

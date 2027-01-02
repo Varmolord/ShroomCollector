@@ -629,6 +629,8 @@ function Hud.Create(gui, onButton, action)
 		local place = { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(36, 36), ZIndex = 2, Parent = plate }
 		if effect.Id:sub(1, 4) == "Fire" then
 			Icons.Camp(effect.Id, place) -- bonus od ohně vypadá jako to, co ho dalo
+		elseif effect.Id:sub(1, 4) == "Wish" then
+			Icons.Model("Coin", place)
 		elseif Items.IsMushroom(effect.Id) then
 			Icons.Mushroom(effect.Id, place)
 		else

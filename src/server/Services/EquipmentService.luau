@@ -6,7 +6,6 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Premium = require(Modules:WaitForChild("Premium"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Hotbar = require(Modules:WaitForChild("Hotbar"))
-local Interiors = require(Modules:WaitForChild("Interiors"))
 local Items = require(Modules:WaitForChild("Items"))
 local Professions = require(Modules:WaitForChild("Professions"))
 local Recipes = require(Modules:WaitForChild("Recipes"))
@@ -146,8 +145,8 @@ local function rootOf(player)
 end
 
 local function nearBram(player)
-	local root = rootOf(player)
-	return root ~= nil and math.abs(root.Position.Y - Interiors.Origin("Smithy").Y) < 30
+	local root, spot = rootOf(player), WorldMap.Keepers.Bram
+	return root ~= nil and (root.Position.X - spot.X) ^ 2 + (root.Position.Z - spot.Z) ^ 2 < TALK_DISTANCE ^ 2
 end
 
 local function nearVelvet(player)

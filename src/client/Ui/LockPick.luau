@@ -1,5 +1,6 @@
 -- Vylamování zámku: hráč si klekne ke dveřím, kamera najede na zámek a myší se hledá místo, kde šperhák sedí.
 -- Tam se zámek (klávesa D) otočí. Jinde se zasekne, rozklepe a šperhák praskne.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -157,6 +158,32 @@ function LockPick.Build(at, parent)
 	return self
 end
 
+---------------------------------------------------------------- dveře
+-- Křídlo dveří domu (kloub Door v modelu). Otevře se jen u hráče, který zámek vylomil.
+local function leafOf(id, door)
+	for _, prompt in ipairs(CollectionService:GetTagged("DoorPrompt")) do
+		if prompt:GetAttribute("Home") == id then
+			local parts, left = {}, 0
+			for _, item in ipairs(prompt.Parent.Parent:GetChildren()) do
+				if item:IsA("BasePart") and item:GetAttribute("Joint") == "Door" then
+					table.insert(parts, { Item = item, At = door:ToObjectSpace(item.CFrame) })
+					left = math.min(left, parts[#parts].At.Position.X - item.Size.X / 2)
+				end
+			end
+			return parts, left
+		end
+	end
+	return {}, 0
+end
+
+local function swing(scene, share)
+	local hinge = CFrame.new(scene.Hinge, 0, -0.1)
+	local turn = hinge * CFrame.Angles(0, -1.9 * share, 0) * hinge:Inverse()
+	for _, piece in ipairs(scene.Leaf) do
+		piece.Item.CFrame = scene.Door * turn * piece.At
+	end
+end
+
 ---------------------------------------------------------------- scéna a ovládání
 -- send(co) = zpráva na server, show(ano/ne) = ukázat HUD.
 function LockPick.Create(gui, send, show)
@@ -182,20 +209,19 @@ function LockPick.Create(gui, send, show)
 			Theme.List("Horizontal", 10, "Left", "Center"),
 			New("UIPadding", { PaddingLeft = UDim.new(0, 7), PaddingRight = UDim.new(0, 16) }),
 		})
-		local box = New("Frame", { Name = "Cap", LayoutOrder = 1, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(36, 36), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Parent = pill }, { Theme.Corner(8, true), New("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9) }) })
-		Theme.Label({ Text = cap, TextSize = 18, Center = true, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Parent = box })
+		local box = New("Frame", { Name = "Cap", LayoutOrder = 1, Size = UDim2.fromOffset(math.max(36, 18 + #cap * 10), 36), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Parent = pill }, { Theme.Corner(8, true) })
+		Theme.Label({ Text = cap, TextSize = 18, Center = true, Size = UDim2.fromScale(1, 1), Parent = box })
 		Theme.Label({ Text = text, LayoutOrder = 2, TextSize = 18, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Parent = pill })
 		caps[name] = box
 		if press then
-			pill.InputBegan:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-					press(true)
-				end
+			pill.MouseButton1Down:Connect(function()
+				press(true)
 			end)
-			pill.InputEnded:Connect(function(input)
-				if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
-					press(false)
-				end
+			pill.MouseButton1Up:Connect(function()
+				press(false)
+			end)
+			pill.MouseLeave:Connect(function()
+				press(false)
 			end)
 		end
 	end
@@ -232,6 +258,10 @@ function LockPick.Create(gui, send, show)
 		for _, part in ipairs(old.Hidden) do
 			part.LocalTransparencyModifier = 0
 		end
+		-- Dveře se zavřou, až bude hráč uvnitř.
+		if old.Opened then
+			task.delay(1.2, swing, old, 0)
+		end
 		Fight.Custom = nil
 		hud.Visible = false
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
@@ -255,11 +285,12 @@ function LockPick.Create(gui, send, show)
 		if scene or not root then
 			return
 		end
-		-- Nabídka visí 0,8 studu před dveřmi a 4 nad prahem.
-		local door = info.Door * CFrame.new(0, -4, -0.72)
+		-- Nabídka visí 0,8 studu před středem dveří a 4 nad prahem.
+		local door = info.Door * CFrame.new(0, -4, -0.6)
 		local lock = door * CFrame.new(1.05, 3.3, 0)
 		scene = { Info = info, Stage = "Pick", Began = os.clock(), Door = door, At = lock, Root = root, Stand = root.CFrame, State = { Turn = 0, Strain = 0 }, Picks = info.Picks, Spot = math.random() * 4.4 - 2.2, Hidden = {}, From = workspace.CurrentCamera.CFrame }
 		scene.Lock = LockPick.Build(lock, workspace)
+		scene.Leaf, scene.Hinge = leafOf(info.Id, door)
 		aim, held = 0, false
 		root.Anchored = true
 		local feet = door * CFrame.new(1.05, 0, 3)
@@ -306,8 +337,10 @@ function LockPick.Create(gui, send, show)
 		Sounds.At("PorciniPlop", scene.At.Position, 1.5)
 		send("Open")
 		-- Ze škvíry vyjde teplé světlo.
-		scene.Glow = New("Part", { Name = "DoorGlow", Size = v(0.1, 6.6, 0.1), Color = rgb(255, 214, 140), Material = Enum.Material.Neon, Anchored = true, CanCollide = false, CanTouch = false, CanQuery = false, CastShadow = false, Transparency = 1, CFrame = scene.Door * CFrame.new(1.7, 3.3, 0.1), Parent = workspace }, { New("PointLight", { Color = rgb(255, 190, 110), Range = 16, Brightness = 0 }) })
-		TweenService:Create(scene.Glow, TweenInfo.new(0.9, Enum.EasingStyle.Quad), { Transparency = 0.1, Size = v(0.5, 6.6, 0.1) }):Play()
+		scene.Glow = New("Part", { Name = "DoorGlow", Size = v(0.1, 6.6, 0.1), Color = rgb(255, 214, 140), Material = Enum.Material.Neon, Anchored = true, CanCollide = false, CanTouch = false, CanQuery = false, CastShadow = false, Transparency = 1, CFrame = scene.Door * CFrame.new(1.7, 3.3, -0.35), Parent = workspace }, { New("PointLight", { Color = rgb(255, 190, 110), Range = 16, Brightness = 0 }) })
+		if #scene.Leaf == 0 then
+			TweenService:Create(scene.Glow, TweenInfo.new(0.9, Enum.EasingStyle.Quad), { Transparency = 0.1, Size = v(0.5, 6.6, 0.1) }):Play()
+		end
 		TweenService:Create(scene.Glow.PointLight, TweenInfo.new(0.9), { Brightness = 3 }):Play()
 	end
 
@@ -372,6 +405,13 @@ function LockPick.Create(gui, send, show)
 		end
 		caps.Turn.BackgroundColor3 = turning and Theme.Gold or Theme.Panel
 		caps.Move.BackgroundColor3 = working and not turning and Theme.Gold or Theme.Panel
+		if scene.Opened then
+			swing(scene, smooth(0.45, 1.35, now - scene.Opened))
+			if now - scene.Opened > 0.4 then
+				scene.Lock.Model:Destroy()
+				return
+			end
+		end
 		scene.Lock.Set({
 			Aim = aim,
 			Turn = scene.Opened and 1 or state.Turn,

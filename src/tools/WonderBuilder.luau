@@ -483,7 +483,7 @@ return function(kit)
 			part(parent, { Name = "Wall", Size = v(8, 15, 4.4), CFrame = at(site, side * 19.8, 7.2, front), Color = rgb(217, 207, 192), Material = M.Slate })
 		end
 		model("CastleKeep", 0, -18, 0)
-		create(kit.models, "Fountain", at(site, 0, 0, 28), { Parent = parent, Scale = 0.75 })
+		kit.fountain(kit.models, parent, at(site, 0, 0, 28), 0.75)
 		for _, side in ipairs({ -1, 1 }) do
 			model("CastleKnight", side * 9, 46, side * -0.3, 1.1)
 			model("CastleKnight", side * 9.5, 74, side * 0.2, 1.1)
@@ -494,13 +494,13 @@ return function(kit)
 		end
 		model("CastleTilt", 98, -44, 1.2)
 		-- Městečko pod hradbami. Dveře vedou dovnitř.
-		local TOWN = { { "HouseB", 28, 92 }, { "HouseA", -28, 94 }, { "CapRed", 54, 82 }, { "HouseC", -56, 84 }, { "HouseD", 80, 62 }, { "CapGold", -82, 62 }, { "HouseA", 30, 124 }, { "CapBlue", -30, 126 }, { "HouseB", 62, 112 }, { "HouseD", -64, 112 }, { "CapRed", -102, 32 }, { "HouseC", 102, 28 }, { "Inn", -100, -6 }, { "CapGold", -92, -46 } }
+		local TOWN = { { "Townhouse", 32, 96 }, { "Bakery", -32, 96 }, { "Stonehouse", 72, 78 }, { "Herbalist", -70, 82 }, { "Tavern", -36, 136 }, { "Townhouse", 36, 134 }, { "Watchtower", 72, 118 }, { "HomeCottage", -106, 32 }, { "Farmhouse", 112, 30 }, { "Chapel", -108, -14 } }
 		for _, house in ipairs(TOWN) do
 			local x, z = house[2], house[3]
 			local yaw = math.atan2(math.abs(x) < 70 and -x or -x * 0.7, math.abs(x) < 70 and 0 or -z * 0.7 + 60)
 			local where = CFrame.new(spot.X + x, surface(spot.X + x, spot.Z + z, 5) - 0.3, spot.Z + z) * CFrame.Angles(0, yaw, 0)
 			if kit.PathDistance(spot.X + x, spot.Z + z) > 17 then
-				kit.door(create(kit.models, house[1], where, { Parent = parent }), house[1], where)
+				kit.door(kit.house(kit.models, parent, house[1], where), house[1], where)
 			end
 		end
 		for index = 1, 12 do

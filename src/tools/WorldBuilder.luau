@@ -22,6 +22,7 @@ local Places = require(Modules.Places)
 local Caves = require(Modules.Caves)
 local CraftProps = require(Modules.CraftProps)
 local Materials = require(Modules.Materials)
+local HouseData = require(Modules.HouseData)
 local Interiors = require(Modules.Interiors)
 local QuestGivers = require(Modules.QuestGivers)
 local Spawning = require(Modules.Spawning)
@@ -31,7 +32,6 @@ local Pets = require(Modules.Pets)
 local Stamp = require(ServerStorage.BuildStamp:Clone())
 
 local WorldBuilder = {}
-local HOUSE_SPACE = 15 -- kolik místa potřebuje domek ve vesnici
 
 local M = Enum.Material
 local rgb = Color3.fromRGB
@@ -1092,7 +1092,7 @@ function WorldBuilder.PlanProps(random, region)
 	local function isClear(x, z, space)
 		if x * x + z * z < 200 * 200 then
 			for _, house in ipairs(houses) do
-				if (house.X - x) ^ 2 + (house.Z - z) ^ 2 < (HOUSE_SPACE + space) ^ 2 then
+				if (house.X - x) ^ 2 + (house.Z - z) ^ 2 < (house.Radius + space) ^ 2 then
 					return false
 				end
 			end
@@ -1556,7 +1556,6 @@ local function buildStand(models, parent, stand)
 	local model = Instance.new("Model")
 	model.Name = "SellStand"
 	model:SetAttribute("Zone", stand.Zone)
-	create(models, "Stall", at, { Parent = model })
 	for _, item in ipairs(create(models, "Bench", at, { Parent = model }):GetChildren()) do
 		item.CanCollide, item.CanTouch, item.CanQuery = false, false, false
 	end
@@ -1727,49 +1726,25 @@ local function buildGiver(models, parent, spot)
 	anchor:FindFirstChildOfClass("ProximityPrompt"):SetAttribute("Giver", spot.Id)
 end
 
--- Domky kolem návsi. Postaví se jen ty, které nestojí na cestě.
-local HOUSES = {
-	{ "HouseA", -34, -58 }, { "CapRed", 40, -50 }, { "HouseB", 62, -24 }, { "HouseC", 58, 40 }, { "CapGold", -30, 58 }, { "HouseD", 84, -58 }, { "CapBlue", -62, -34 },
-	{ "HouseB", 100, 4 }, { "HouseA", 92, 62 }, { "HouseD", 8, 92 }, { "CapRed", 24, -92 }, { "Inn", -4, 60 }, { "CapGold", 34, 70 }, { "HouseC", -64, 62 },
-}
-local HOUSE_COUNT = 11
-local MORE_HOUSES = { "HouseB", "CapRed", "HouseD", "Inn", "CapBlue", "HouseA", "CapGold", "HouseC" }
+-- Domy vesničanů stojí tam, kde je má WorldMap.Houses.
 function WorldBuilder.PlanHouses()
-	local result = {}
-	local function try(name, x, z)
-		if WorldMap.Path(x, z) <= HOUSE_SPACE or WorldMap.RiverDistance(x, z) <= 34 then
-			return
-		end
-		for _, other in ipairs(WorldMap.Buildings) do
-			if (other.X - x) ^ 2 + (other.Z - z) ^ 2 <= (other.Radius + HOUSE_SPACE) ^ 2 then
-				return
-			end
-		end
-		for _, other in ipairs(result) do
-			if (other.X - x) ^ 2 + (other.Z - z) ^ 2 <= 27 ^ 2 then
-				return
-			end
-		end
-		for _, stand in ipairs(WorldMap.Stands) do
-			if (stand.X - x) ^ 2 + (stand.Z - z) ^ 2 <= 28 ^ 2 then
-				return
-			end
-		end
-		table.insert(result, { Model = name, X = x, Z = z, Yaw = math.deg(math.atan2(-x, -z)) })
+	return WorldMap.Houses
+end
+
+-- Dům z balíčku. Zastavují o něj jednoduché kvádry, ne jeho tvar, a pod ním je kamenný základ, aby na svahu nevisel.
+local function buildHouse(models, parent, name, at)
+	local model = create(models, name, at, { Parent = parent })
+	for _, item in ipairs(model:GetChildren()) do
+		item.CanCollide, item.CanQuery = false, false
 	end
-	for _, info in ipairs(HOUSES) do
-		try(info[1], info[2], info[3])
-	end
-	-- Co se nevešlo na vybraná místa, doplní se dokola kolem návsi.
-	for radius = 62, 122, 6 do
-		for step = 0, 23 do
-			if #result < HOUSE_COUNT then
-				local angle = step / 24 * math.pi * 2 + radius
-				try(MORE_HOUSES[#result % #MORE_HOUSES + 1], math.floor(math.cos(angle) * radius), math.floor(math.sin(angle) * radius))
-			end
+	local data = HouseData[name]
+	for index, solid in ipairs(data.Solid) do
+		part(model, { Name = "Solid", Size = solid[1], CFrame = at * CFrame.new(solid[2]), Transparency = 1, CastShadow = false })
+		if solid[2].Y - solid[1].Y / 2 < 0.2 and solid[1].X > 9 and solid[1].Z > 9 then
+			part(model, { Name = "Base", Size = Vector3.new(solid[1].X + 0.6, 7, solid[1].Z + 0.6), CFrame = at * CFrame.new(solid[2].X, -3.2, solid[2].Z), Color = rgb(112, 108, 102), Material = M.Cobblestone })
 		end
 	end
-	return result
+	return model
 end
 
 -- Dveře domu: E přenese hráče dovnitř. Outside = kam se vrátí.
@@ -1778,11 +1753,12 @@ local function buildDoor(model, name, at)
 	if not room then
 		return
 	end
-	local anchor = prompt(model, at * CFrame.new(0, 4, room.Door + 0.8), Vector3.new(3.4, 6, 1), "DoorPrompt", "Enter", room.Name)
+	local across = room.DoorX or 0
+	local anchor = prompt(model, at * CFrame.new(across, 4, room.Door + 0.8), Vector3.new(3.4, 6, 1), "DoorPrompt", "Enter", room.Name)
 	local item = anchor:FindFirstChildOfClass("ProximityPrompt")
 	item.MaxActivationDistance = 9
 	item:SetAttribute("Room", name)
-	item:SetAttribute("Outside", at * CFrame.new(0, 3.5, room.Door + 5) * CFrame.Angles(0, math.pi, 0))
+	item:SetAttribute("Outside", at * CFrame.new(across, 3.5, room.Door + 5) * CFrame.Angles(0, math.pi, 0))
 end
 
 -- Postava, u které se nakupuje.
@@ -1907,6 +1883,16 @@ local function buildRoom(models, parent, id)
 	local function wall(at, length)
 		part(model, { Name = "Wall", Size = Vector3.new(length, height, 2), CFrame = at * CFrame.new(0, height / 2, -1), Color = room.Wall, Material = room.Stone and M.Cobblestone or M.SmoothPlastic })
 		part(model, { Name = "Skirting", Size = Vector3.new(length, 1.6, 0.5), CFrame = at * CFrame.new(0, 0.8, 0.2), Color = wood })
+		if not room.Round and not room.Stone then
+			-- Hrázdění: sloupky a šikmé vzpěry v rozích, dole kamenný sokl.
+			for _, x in ipairs({ -length / 2 + 0.5, -length / 6, 0, length / 6, length / 2 - 0.5 }) do
+				part(model, { Name = "Stud", Size = Vector3.new(0.8, height, 0.4), CFrame = at * CFrame.new(x, height / 2, 0.1), Color = wood, CanCollide = false })
+			end
+			for _, side in ipairs({ -1, 1 }) do
+				part(model, { Name = "Stud", Size = Vector3.new(0.55, 5, 0.34), CFrame = at * CFrame.new(side * (length / 2 - 2), height - 2.4, 0.1) * CFrame.Angles(0, 0, side * 0.72), Color = wood, CanCollide = false })
+			end
+			part(model, { Name = "Plinth", Size = Vector3.new(length, 2.6, 0.36), CFrame = at * CFrame.new(0, 1.3, 0.12), Color = rgb(132, 128, 120), Material = M.Cobblestone, CanCollide = false })
+		end
 		part(model, { Name = "Trim", Size = Vector3.new(length, 0.9, 0.6), CFrame = at * CFrame.new(0, height - 0.5, 0.2), Color = wood })
 	end
 	local windows = {}
@@ -1934,6 +1920,34 @@ local function buildRoom(models, parent, id)
 			part(model, { Name = "Beam", Size = Vector3.new(width, 1, 1), CFrame = center * CFrame.new(0, height - 0.6, index * depth * 0.3), Color = wood })
 		end
 	end
+	if room.Loft then
+		-- Patro nad zadní částí, zábradlí a schody podél levé zdi.
+		local tall, edge = room.Loft.Y, room.Loft.Edge
+		local deep = edge + depth / 2
+		part(model, { Name = "Loft", Size = Vector3.new(width, 0.8, deep), CFrame = center * CFrame.new(0, tall - 0.4, edge - deep / 2), Color = room.Floor, Material = M.WoodPlanks })
+		part(model, { Name = "Beam", Size = Vector3.new(width, 1.1, 1), CFrame = center * CFrame.new(0, tall - 1.2, edge - 0.5), Color = wood })
+		for _, x in ipairs({ -width / 2 + 5.4, width / 2 - 1 }) do
+			part(model, { Name = "Post", Size = Vector3.new(0.9, tall - 0.8, 0.9), CFrame = center * CFrame.new(x, (tall - 0.8) / 2, edge - 0.5), Color = wood })
+		end
+		local open = width - 5
+		part(model, { Name = "Rail", Size = Vector3.new(open, 0.35, 0.35), CFrame = center * CFrame.new(2.5, tall + 2.9, edge - 0.3), Color = wood })
+		for index = 0, math.floor(open / 2) do
+			part(model, { Name = "Rail", Size = Vector3.new(0.25, 2.9, 0.25), CFrame = center * CFrame.new(5 - width / 2 + 0.2 + index * (open - 0.4) / math.floor(open / 2), tall + 1.45, edge - 0.3), Color = wood, CanCollide = false })
+		end
+		part(model, { Name = "Solid", Size = Vector3.new(open, 3.2, 0.4), CFrame = center * CFrame.new(2.5, tall + 1.6, edge - 0.3), Transparency = 1 })
+		local count = math.ceil(tall / 0.9)
+		local run = math.min(depth / 2 - edge - 1.2, tall * 1.25)
+		for index = 1, count do
+			local high = index * tall / count
+			part(model, { Name = "Step", Size = Vector3.new(4.4, 0.4, run / count + 0.25), CFrame = center * CFrame.new(-width / 2 + 2.3, high - 0.2, edge + run - (index - 0.5) * run / count), Color = room.Floor:Lerp(wood, index % 2 * 0.35), Material = M.WoodPlanks, CanCollide = false })
+		end
+		-- Chodí se po neviditelné rampě, po schodech by se zakopávalo.
+		local ramp = Instance.new("WedgePart")
+		ramp.Name, ramp.Anchored, ramp.Transparency, ramp.CanTouch = "Ramp", true, 1, false
+		ramp.Size, ramp.CFrame = Vector3.new(4.4, tall, run), center * CFrame.new(-width / 2 + 2.3, tall / 2, edge + run / 2) * CFrame.Angles(0, math.pi, 0)
+		ramp.Parent = model
+		part(model, { Name = "Rail", Size = Vector3.new(0.35, 0.35, math.sqrt(run * run + tall * tall)), CFrame = center * CFrame.new(-width / 2 + 4.6, tall / 2 + 2.9, edge + run / 2) * CFrame.Angles(math.atan2(tall, run), 0, 0), Color = wood })
+	end
 	local function furnish(name, at, scale)
 		local item = create(models, "Furn" .. name, at, { Parent = model, Scale = scale })
 		local low, high = Vector3.new(math.huge, math.huge, math.huge), Vector3.new(-math.huge, -math.huge, -math.huge)
@@ -1948,7 +1962,7 @@ local function buildRoom(models, parent, id)
 		return item
 	end
 	for _, info in ipairs(room.Items) do
-		local at = center * CFrame.new(info[2], 0, info[3]) * CFrame.Angles(0, math.rad(info[4] or 0), 0)
+		local at = center * CFrame.new(info[2], info[6] or 0, info[3]) * CFrame.Angles(0, math.rad(info[4] or 0), 0)
 		local item = furnish(info[1], at, info[5])
 		if info[1] == "Bed" or info[1] == "Fireplace" then
 			local anchor = prompt(item, at * CFrame.new(0, 3, info[1] == "Bed" and 0 or 3), Vector3.new(3, 3, 3), "RestPrompt", "Rest", "")
@@ -1961,10 +1975,10 @@ local function buildRoom(models, parent, id)
 		end
 	end
 	for _, at in ipairs(windows) do
-		furnish("Window", at * CFrame.new(0, height * 0.52, 0.4))
+		furnish("Window", at * CFrame.new(0, room.Loft and 5.4 or height * 0.52, 0.4))
 	end
 	for _, side in ipairs(width > 36 and { -0.27, 0.27 } or { 0 }) do
-		local lamp = furnish("Lamp", center * CFrame.new(side * width, height - 2.4, 0))
+		local lamp = furnish("Lamp", center * CFrame.new(side * width, height - 2.4, room.Loft and 4 or 0))
 		local light = Instance.new("PointLight")
 		light.Color, light.Range, light.Brightness, light.Parent = rgb(255, 214, 160), 42, 1.7, lamp.PrimaryPart
 	end
@@ -2000,15 +2014,12 @@ local function buildRoom(models, parent, id)
 		item.MaxActivationDistance, item.HoldDuration = 6, 1
 		item:SetAttribute("Item", info[1])
 	end
-	if room.Keeper then
-		buildKeeper(models, model, room.Keeper.Id, center * CFrame.new(room.Keeper.X, 0, room.Keeper.Z), room.Keeper.Id == "Bram" and "ForgePrompt" or "ShopPrompt", room.Keeper.Id == "Bram" and "Craft" or nil)
-	end
 	model.Parent = parent
 end
 
 -- { velikost, střed, náklon }: domek, molo, plošina na konci a rampy z břehu.
 local PIER = {
-	{ Vector3.new(12.6, 9, 10.4), Vector3.new(0, 4.5, 0) },
+	{ Vector3.new(22, 0.4, 5.2), Vector3.new(0, 0.98, 9.2) },
 	{ Vector3.new(5, 0.4, 21.6), Vector3.new(0, 0.98, 17.4) },
 	{ Vector3.new(12, 0.4, 5), Vector3.new(0, 0.98, 26) },
 	{ Vector3.new(6.4, 0.4, 3.4), Vector3.new(5.35, -0.08, 8.7), -20 },
@@ -2582,6 +2593,22 @@ local function buildSpawn(parent, region)
 	spawn.Parent = parent
 end
 
+-- Kašna: vodu a mince řeší Ui/FountainFx a FountainService, potřebují znát střed a měřítko.
+local function buildFountain(models, parent, at, scale)
+	local model = create(models, "Fountain", at, { Parent = parent, Scale = scale })
+	model:SetAttribute("Origin", at)
+	model:SetAttribute("Scale", scale)
+	CollectionService:AddTag(model, "Fountain")
+	for _, item in ipairs(model:GetChildren()) do
+		if item:GetAttribute("Joint") then
+			item.CanCollide, item.CastShadow = false, false
+		end
+	end
+	local anchor = prompt(model, at * CFrame.new(0, 4.6 * scale, 0), Vector3.new(1, 1, 1), "FountainPrompt", "Toss a coin", "")
+	anchor:FindFirstChildOfClass("ProximityPrompt").MaxActivationDistance = 16
+	return model
+end
+
 local function buildVillage(models, parent, random)
 	for index = 0, 5 do
 		local angle = math.rad(index * 60 + 12)
@@ -2596,7 +2623,7 @@ local function buildVillage(models, parent, random)
 	end
 	for _, house in ipairs(WorldBuilder.PlanHouses()) do
 		local at = CFrame.new(house.X, surface(house.X, house.Z, 5) - 0.3, house.Z) * CFrame.Angles(0, math.rad(house.Yaw), 0)
-		buildDoor(create(models, house.Model, at, { Parent = parent }), house.Model, at)
+		buildDoor(buildHouse(models, parent, house.Model, at), house.Model, at)
 	end
 	for _, building in ipairs(WorldMap.Buildings) do
 		local at = CFrame.new(building.X, surface(building.X, building.Z, 5) - 0.2, building.Z) * CFrame.Angles(0, math.rad(building.Yaw), 0)
@@ -2610,7 +2637,11 @@ local function buildVillage(models, parent, random)
 			buildKitchen(parent, at)
 			continue
 		end
-		local model = create(models, building.Model, at, { Parent = parent })
+		if building.Model == "Fountain" then
+			buildFountain(models, parent, at, 1)
+			continue
+		end
+		local model = buildHouse(models, parent, building.Model, at)
 		buildDoor(model, building.Model, at)
 		if building.Model == "Fishery" then
 			-- Po molu se chodí po neviditelných rovných dílech, ať na prknech nikdo nezakopne.
@@ -2623,6 +2654,11 @@ local function buildVillage(models, parent, random)
 	-- Brašnářka Nettie před svou dílnou.
 	local spot = WorldMap.Nettie
 	buildKeeper(models, parent, "Nettie", CFrame.new(spot.X, surface(spot.X, spot.Z, 0.8), spot.Z) * CFrame.Angles(0, math.rad(spot.Yaw), 0), "GearPrompt")
+	-- Kovář Bram u kovadliny pod přístřeškem a Mabel před svým krámkem.
+	for id, place in pairs(WorldMap.Keepers) do
+		local y = surface(place.X, place.Z, 0.8) + (id == "Bram" and 0.1 or 0)
+		buildKeeper(models, parent, id, CFrame.new(place.X, y, place.Z) * CFrame.Angles(0, math.rad(place.Yaw), 0), id == "Bram" and "ForgePrompt" or "ShopPrompt", id == "Bram" and "Craft" or nil)
+	end
 	-- Dva keře s ovocem hned u vesnice, ať si jich nový hráč všimne.
 	for _, tree in ipairs({ { "AppleBush", -14, 34 }, { "PearBush", 38, -38 } }) do
 		createFruitBush(models, tree[1], CFrame.new(tree[2], surface(tree[2], tree[3]) - 0.1, tree[3]), { Parent = parent, Scale = 1.4 }, random)
@@ -2919,7 +2955,7 @@ local function buildWonders(models, parent, region)
 	folder.Name = "Wonders"
 	folder.Parent = parent
 	require(ServerStorage.WonderBuilder:Clone())({
-		models = models, Wonders = Wonders, create = create, part = part, surface = surface, prompt = prompt, rope = rope, paintText = paintText, door = buildDoor,
+		models = models, Wonders = Wonders, create = create, part = part, surface = surface, prompt = prompt, rope = rope, paintText = paintText, door = buildDoor, house = buildHouse, fountain = buildFountain,
 		nature = tagNature, edgeOf = edgeOf, deck = buildDeck, ropeBridge = buildRopeBridge, vine = buildVine, treeHut = buildTreeHut, lantern = hangLantern, RoadGates = WorldBuilder.RoadGates, PathDistance = WorldMap.Path,
 		tag = function(item, name)
 			CollectionService:AddTag(item, name)
