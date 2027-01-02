@@ -1,5 +1,5 @@
--- Rozdělaná práce obchodníků: kus kovu, který Bram ková, kalí a nese na stojan, a věci od Nettie a Mabel.
--- Co se vyrábí a od kdy, říká server na stojanu (Work, WorkAt, Slot), všechno ostatní se tu jen dopočítá.
+-- Rozdělaná práce obchodníků: kus kovu, který Bram ková, kalí a nese na místo, věci od Nettie a Mabel a Finnovy ryby.
+-- Co se vyrábí a od kdy, říká server na modelu Wares (Work, WorkAt, Slot), všechno ostatní se tu jen dopočítá.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -15,17 +15,16 @@ local FAR = 110
 local HOT, WARM = Color3.fromRGB(255, 214, 120), Color3.fromRGB(255, 96, 32)
 local IRON = Color3.fromRGB(92, 96, 106)
 
-local stands = {} -- [obchodník] = { Model, Origin, Home, … }
+local stands = {} -- [obchodník] = { Model, House, Home, … }
 
--- Kolikátá vteřina práce právě běží a kam na stojanu kus přijde.
+-- Kolikátá vteřina práce právě běží a kam hotový kus přijde.
 function Workshop.Time(id)
 	local stand = stands[id]
 	local from = stand and stand.Model:GetAttribute("WorkAt")
 	if not from then
 		return nil
 	end
-	local slot = Wares.Shops[id].Slots[stand.Model:GetAttribute("Slot") or 1]
-	return math.clamp(workspace:GetServerTimeNow() - from, 0, Wares.Shops[id].Every - 0.01), slot.X
+	return math.clamp(workspace:GetServerTimeNow() - from, 0, Wares.Shops[id].Every - 0.01), stand.Seat
 end
 
 local function drop(stand)
@@ -117,8 +116,8 @@ local function dress(stand)
 end
 
 local function update(id, stand, camera)
-	local look, t, x = stand.Model:GetAttribute("Work"), Workshop.Time(id)
-	if not look or not t or (stand.Origin.Position - camera).Magnitude > FAR then
+	local look, t = stand.Model:GetAttribute("Work"), Workshop.Time(id)
+	if not look or not t or (stand.Home.Position - camera).Magnitude > FAR then
 		if stand.Ware then
 			drop(stand)
 		end
@@ -127,7 +126,11 @@ local function update(id, stand, camera)
 	if stand.Look ~= look or stand.Ware and not stand.Ware.Parent then
 		prepare(stand, id, look)
 	end
-	local slot = Wares.Spot(id, stand.Model:GetAttribute("Slot") or 1, stand.Size.Y)
+	local slot = stand.Model:GetAttribute("Slot") or 1
+	if stand.SeatOf ~= look .. slot then
+		stand.SeatOf, stand.Seat = look .. slot, Wares.Seat(id, slot, look, stand.Size, stand.House, stand.Home)
+	end
+	local seat = stand.Seat
 	local before = stand.Before and stand.Before <= t and stand.Before or t
 	stand.Before = t
 	local function passed(moment)
@@ -137,7 +140,7 @@ local function update(id, stand, camera)
 		if not stand.Light then
 			dress(stand)
 		end
-		local at, shape = Forging.Ware(t, slot), Forging.Shape(t)
+		local at, shape = Forging.Ware(t, seat), Forging.Shape(t)
 		draw(stand, at and stand.Home * at, shape.Grow, Forging.Glow(t), shape)
 		local phase, since = Forging.Phase(t)
 		stand.Light.Brightness = (phase == "Heat" and 2.6 or 1) + math.sin(t * 11) * 0.25
@@ -149,31 +152,38 @@ local function update(id, stand, camera)
 			Sounds.At("BossSplash", stand.Steam.Parent.CFrame.Position, 1.8, 0.5)
 		end
 	else
-		local at, scale = Forging.Parcel(id, t, slot)
+		if id == "Finn" and t < Forging.Bring.Finn.Show then
+			for cast = 0, 2 do
+				for _, beat in ipairs({ { 1.9, 1.7, 0.4 }, { 8.8, 1.6, 0.5 }, { 11.2, 1.35, 0.7 }, { 13.05, 1, 0.8 } }) do
+					if passed(cast * 17 + beat[1]) then
+						Sounds.At(beat[1] > 13 and "PorciniPlop" or "BossSplash", stand.Home.Position, beat[2], beat[3])
+					end
+				end
+			end
+		end
+		local at, scale = Forging.Parcel(id, t, seat)
 		draw(stand, at and stand.Home * at, scale, 0)
 		if passed(Forging.Bring[id].Show + 0.1) then
 			Sounds.At("PackNew", stand.Home.Position, 1.2, 0.6)
 		end
 	end
 	if passed(Wares.Shops[id].Done - 0.3) then
-		Sounds.At("PorciniPlop", stand.Origin.Position, id == "Bram" and 0.8 or 1.1, 0.7)
+		Sounds.At("PorciniPlop", (stand.Home * seat.At).Position, id == "Bram" and 0.8 or 1.1, 0.7)
 	end
 end
 
 function Workshop.Start()
 	local function add(model)
-		local id, origin = model:GetAttribute("Shop"), model:GetAttribute("Origin")
-		if id and origin and Wares.Shops[id] then
-			local rack = id == "Bram" and Forging.Rack or Forging.Bring[id].Rack
-			-- Místo, kde obchodník pracuje: stojan je od něj vždycky stejně daleko.
-			stands[id] = { Model = model, Origin = origin, Home = origin * rack:Inverse() }
+		local id, house, home = model:GetAttribute("Shop"), model:GetAttribute("House"), model:GetAttribute("Home")
+		if id and house and home and Wares.Shops[id] then
+			stands[id] = { Model = model, House = house, Home = home }
 		end
 	end
-	CollectionService:GetInstanceAddedSignal("Display"):Connect(add)
-	for _, model in ipairs(CollectionService:GetTagged("Display")) do
+	CollectionService:GetInstanceAddedSignal("Wares"):Connect(add)
+	for _, model in ipairs(CollectionService:GetTagged("Wares")) do
 		add(model)
 	end
-	CollectionService:GetInstanceRemovedSignal("Display"):Connect(function(model)
+	CollectionService:GetInstanceRemovedSignal("Wares"):Connect(function(model)
 		for id, stand in pairs(stands) do
 			if stand.Model == model then
 				drop(stand)

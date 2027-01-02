@@ -23,6 +23,7 @@ local v, about, ease = Vector3.new, Puppet.About, Puppet.Ease
 local sin, cos, abs, max, pi = math.sin, math.cos, math.abs, math.max, math.pi
 local ONE = v(1, 1, 1)
 local GONE = { CFrame = CFrame.new(), Scale = v(0, 0, 0) }
+local HERE = { At = CFrame.new(0, 4, 3), Path = { v(0, 0, 0), v(0, 0, 0.1) }, Facing = 0 } -- když svět ještě nemá, kam věci dávat
 local HEAR = 55 -- jak daleko je práce postav slyšet
 
 -- Kostra paží odpovídá funkci arms v assets/source/folk.js: x = šířka ramen, y = jejich výška.
@@ -184,8 +185,8 @@ local function burst(J, name, count, from, t, reach, height)
 end
 
 -- Hotový kus ukáže, odnese na stolek vedle, vrátí se a odpočine si (Nettie a Mabel, viz Forging.Bring).
-local function errand(J, t, g, bones, id, phase, since, x, neck)
-	local place, turn, walking = Forging.Visit(id, t, x)
+local function errand(J, t, g, bones, id, phase, since, seat, neck)
+	local place, turn, walking = Forging.Visit(id, t, seat)
 	local info = { x = place.X, z = place.Z, ry = turn, y = 0, rz = 0, Away = walking or phase == "Put" }
 	if phase == "Show" or phase == "Walk" or phase == "Put" then
 		local free = phase == "Put" and ease(since, 0.8, 1) or 0
@@ -222,8 +223,8 @@ local SEAM = v(-0.62, 2.5, 2.75)
 Acts.Nettie = { Head = 4.1, Free = { Leather = true }, Rig = {
 	R = { Shoulder = v(1.2, 3.4, 0.3), Elbow = v(2.2, 3, 1), Hand = v(1.8, 3.6, 2.2), Pole = v(0.8, -1, 0.1) },
 	L = { Shoulder = v(-1.2, 3.4, 0.3), Elbow = v(-2.1, 2.6, 0.9), Hand = v(-1.4, 2.7, 2.2), Pole = v(-0.8, -1, 0.1) },
-}, Pose = function(J, t, g, bones, x)
-	t %= 72
+}, Pose = function(J, t, g, bones, seat)
+	t %= 76
 	local sewing = STITCHES * STITCH_SECONDS
 	-- Šije jeden šev za druhým, hotový kus ukáže, odnese na stolek vedle a chvíli odpočívá.
 	local phase, since = Forging.Errand("Nettie", t)
@@ -232,7 +233,7 @@ Acts.Nettie = { Head = 4.1, Free = { Leather = true }, Rig = {
 			J["Stitch" .. index] = GONE
 		end
 		J.Leather, J.Thread, J.Work, J.Item = GONE, GONE, GONE, GONE
-		return errand(J, t, g, bones, "Nettie", phase, since, x, v(0, 4.1, 0))
+		return errand(J, t, g, bones, "Nettie", phase, since, seat, v(0, 4.1, 0))
 	end
 	local cycle = math.min(t % (sewing + 0.9), sewing + 0.05)
 	local done = math.min(STITCHES, math.floor(cycle / STITCH_SECONDS))
@@ -267,12 +268,12 @@ end }
 Acts.Bram = { Head = 4.6, Free = { Tongs = true, Grip = true, Spark1 = true, Spark2 = true, Spark3 = true, Spark4 = true, Spark5 = true, Spark6 = true }, Rig = {
 	R = { Shoulder = v(1.5, 3.9, 0.2), Elbow = v(2.8, 3.6, 0.9), Hand = v(2.9, 5, 1.7), Pole = v(0.8, -1, 0.1) },
 	L = { Shoulder = v(-1.5, 3.9, 0.2), Elbow = v(-2.5, 2.8, 0.8), Hand = v(-1.9, 2.7, 2.3), Pole = v(-0.8, -1, 0.1) },
-}, Pose = function(J, t, g, bones, x)
-	t %= 60
+}, Pose = function(J, t, g, bones, seat)
+	t %= 56
 	local phase, since, long = Forging.Phase(t)
-	local place, turn, walking = Forging.Stand(t, x)
+	local place, turn, walking = Forging.Stand(t, seat)
 	local body = CFrame.new(place) * CFrame.Angles(0, turn, 0)
-	local ware = Forging.Ware(t, CFrame.new(x or 0, 3.5, 0.5))
+	local ware = seat and Forging.Ware(t, seat) or Forging.Ware(t, HERE)
 	local near = ware and body:PointToObjectSpace(ware.Position)
 	J.Tongs, J.Grip = GONE, GONE
 	local info = { x = place.X, z = place.Z, ry = turn, y = 0, rz = sin(t * 0.9) * 0.015 }
@@ -304,7 +305,7 @@ Acts.Bram = { Head = 4.6, Free = { Tongs = true, Grip = true, Spark1 = true, Spa
 		end
 	elseif phase == "Show" or phase == "Walk" or phase == "Hang" then
 		local free = phase == "Hang" and ease(since, 0.9, 1.2) or 0
-		local middle = v(near.X, math.clamp(near.Y, 3.2, 5), math.min(near.Z, 3))
+		local middle = v(near.X, math.clamp(near.Y, 3, 6.2), math.min(near.Z, 3))
 		arm(J, bones, "R", (middle + v(0.75, -0.3, -0.5)):Lerp(v(1.9, 2.7, 1.6), free))
 		arm(J, bones, "L", (middle + v(-0.75, -0.3, -0.5)):Lerp(v(-1.9, 2.7, 1.6), free))
 		J.Item = GONE
@@ -335,13 +336,13 @@ end }
 Acts.Mabel = { Head = 4.3, Rig = {
 	R = { Shoulder = v(1, 3.4, 0.2), Elbow = v(2.1, 2.9, 0.8), Hand = v(2.1, 3.7, 1.9), Pole = v(0.8, -1, 0.1) },
 	L = { Shoulder = v(-1, 3.4, 0.2), Elbow = v(-2, 2.3, 0.6), Hand = v(-1.8, 2.1, 1.7), Pole = v(-0.8, -1, 0.1) },
-}, Pose = function(J, t, g, bones, x)
-	t %= 80
+}, Pose = function(J, t, g, bones, seat)
+	t %= 84
 	local phase, since = Forging.Errand("Mabel", t)
 	J.Tail = about(v(0, 0.9, -1), 0, sin(t * 1.6) * 0.45 + g * sin(t * 9) * 0.3, 0)
 	if phase ~= "Work" then
 		J.Item = GONE
-		return errand(J, t, g, bones, "Mabel", phase, since, x, v(0, 4.3, 0))
+		return errand(J, t, g, bones, "Mabel", phase, since, seat, v(0, 4.3, 0))
 	end
 	-- Kolečko práce: protřepe lahvičku, přilije ji do kotlíku, zamíchá a přičichne.
 	local c = t % 14.5
@@ -361,7 +362,7 @@ Acts.Mabel = { Head = 4.3, Rig = {
 	return { y = 0, rz = sin(t * 1.1) * 0.035 }
 end }
 -- Finn doopravdy rybaří: nahodí vedle mola, čeká, splávek se potopí, zasekne, vytáhne rybu a hodí ji do kyblíku.
--- V kyblíku přibývají ocásky, po třetí rybě ho vyprázdní. Zdraví mávnutím volnou packou.
+-- V kyblíku přibývají ocásky, po třetí rybě jednu odnese na sušák. Zdraví mávnutím volnou packou.
 local FINN_CYCLE = 17
 local ROD_TIP = v(2.3, 10, 4)
 local BUCKET = v(-1.75, 0, 2.55) -- stejné místo má ve WorldBuilderu
@@ -372,7 +373,17 @@ end
 Acts.Finn = { Head = 5.2, Free = FINN_FREE, Rig = {
 	R = { Shoulder = v(1.1, 4, 0.2), Elbow = v(2.2, 3.4, 0.8), Hand = v(2.3, 4.1, 1.8), Pole = v(0.8, -1, 0.1) },
 	L = { Shoulder = v(-1.1, 4, 0.2), Elbow = v(-2.1, 2.9, 0.6), Hand = v(-2.2, 2.6, 1.9), Pole = v(-0.8, -1, 0.1) },
-}, Pose = function(J, t, g, bones)
+}, Pose = function(J, t, g, bones, seat)
+	t %= Forging.Bring.Finn.Every
+	local phase, since = Forging.Errand("Finn", t)
+	if phase ~= "Work" then
+		-- Tři ryby jsou v kyblíku: prut opře o zem, rybu vezme a jde ji pověsit na sušák.
+		local info = errand(J, t, g, bones, "Finn", phase, since, seat, v(0, 5.2, 0))
+		local lean = CFrame.new(2.35, 3.1, 1.5) * CFrame.Angles(0, 1.15, 0) * CFrame.Angles(-0.1, 0, 0) * CFrame.new(-bones.R.Hand)
+		J.Item = { CFrame = (CFrame.new(info.x, info.y, info.z) * CFrame.Angles(0, info.ry, 0)):Inverse() * lean, Scale = ONE }
+		J.OldLine, info.rz = GONE, 0
+		return info
+	end
 	local c = t % FINN_CYCLE
 	-- turn = kam prut ukazuje do strany (kladně k vodě), lean = jak moc je skloněný dopředu.
 	local windup = ease(c, 0.2, 0.8) * (1 - ease(c, 0.85, 1.05))
@@ -392,9 +403,22 @@ Acts.Finn = { Head = 5.2, Free = FINN_FREE, Rig = {
 	J.OldLine = GONE
 	return { y = happy * abs(sin(t * 8)) * 0.25, rx = -strike * 0.08, rz = sin(t * 1.1) * 0.02 - fight * strike * 0.06 }
 end, After = function(J, t, body, water)
+	t %= Forging.Bring.Finn.Every
+	local phase = Forging.Errand("Finn", t)
+	if phase ~= "Work" then
+		for name in pairs(FINN_FREE) do
+			J[name] = GONE
+		end
+		-- Jednu rybu odnesl, zbylé dvě se mrskají v kyblíku a v pauze je pustí zpátky.
+		for index = 1, phase == "Rest" and 0 or 2 do
+			local angle = index * 2.1
+			J["Tail" .. index] = Puppet.Put(BUCKET + v(cos(angle) * 0.32, 1.3, sin(angle) * 0.32), 0.9, sin(angle) * 0.35, angle, sin(t * 3 + index * 2) * 0.16)
+		end
+		return
+	end
 	local c = t % FINN_CYCLE
 	water = water or -3
-	local caught = math.floor(t / FINN_CYCLE) % 4 -- kolik ryb je v kyblíku na začátku kola, čtvrté kolo začíná znovu
+	local caught = math.floor(t / FINN_CYCLE) -- kolik ryb je v kyblíku na začátku kola
 	local function place(point)
 		return body.CFrame * (point * body.Scale)
 	end
@@ -425,7 +449,7 @@ end, After = function(J, t, body, water)
 	else
 		J.Fish = GONE
 	end
-	local inside = caught >= 3 and (c < 13.05 and (c < 0.6 and 3 or 0) or 1) or caught + (c >= 13.05 and 1 or 0)
+	local inside = caught + (c >= 13.05 and 1 or 0)
 	for index = 1, 3 do
 		local angle = index * 2.1
 		J["Tail" .. index] = index <= inside and Puppet.Put(BUCKET + v(cos(angle) * 0.32, 1.3 + abs(sin(t * 1.7 + index)) * 0.06, sin(angle) * 0.32), 0.9, sin(angle) * 0.35, angle, sin(t * (c > 13 and c < 14.5 and 22 or 3) + index * 2) * 0.16) or GONE
@@ -434,16 +458,16 @@ end, After = function(J, t, body, water)
 	local since = c >= 11.2 and c - 11.2 or c >= 8.8 and c - 8.8 or c >= 1.9 and c - 1.9 or -1
 	J.Ring = since >= 0 and since < 0.8 and { CFrame = CFrame.new(spot + v(0, 0.06, 0)) * CFrame.Angles(0, 0, pi / 2), Scale = v(0.6 + since * 3, 1, 0.6 + since * 3) } or GONE
 	burst(J, "Drop", 6, spot, since, 1.3, 1.5)
-end, Beats = { { FINN_CYCLE, 1.9, "BossSplash", 1.7, 0.4 }, { FINN_CYCLE, 8.8, "BossSplash", 1.6, 0.5 }, { FINN_CYCLE, 11.2, "BossSplash", 1.35, 0.7 }, { FINN_CYCLE, 13.05, "PorciniPlop", 1 } } }
+end }
 Folk.Acts = Acts
 
 -- Poloha všech kloubů v daném čase.
 -- water = hladina vody pod postavou (jen Finn).
--- slot = kam na stojan (posun do strany) nese hotový kus (Bram, Nettie, Mabel).
-function Folk.Solve(id, t, greet, yaw, water, slot)
+-- seat = kam nese hotový kus (Bram, Nettie, Mabel, Finn), viz Wares.Seat.
+function Folk.Solve(id, t, greet, yaw, water, seat)
 	local act = Acts[id]
 	local J = {}
-	local info = act.Pose(J, t, greet, act.Rig, slot)
+	local info = act.Pose(J, t, greet, act.Rig, seat)
 	if info.Away then
 		yaw = 0 -- jde něco odnést, za hráčem se neotáčí
 	end
@@ -485,8 +509,8 @@ local function update(model, npc, now, dt, root)
 		npc.NextBlink = now + 1.6 + math.random() * 4
 	end
 	local act, t = Acts[npc.Id], now % 3600 + npc.Seed
-	-- Kdo vyrábí na stojan, jede podle serveru, ať všichni vidí totéž.
-	local work, slot = Workshop.Time(npc.Id)
+	-- Kdo něco vyrábí, jede podle serveru, ať všichni vidí totéž.
+	local work, seat = Workshop.Time(npc.Id)
 	t = work or t
 	-- Zvuky práce: { délka kola, kdy v něm zazní, zvuk, výška, hlasitost }.
 	if offset and offset.Magnitude < HEAR and npc.Time then
@@ -497,7 +521,7 @@ local function update(model, npc, now, dt, root)
 		end
 	end
 	npc.Time = t
-	local joints, body = Folk.Solve(npc.Id, t, greet, npc.Yaw, model:GetAttribute("Water"), slot)
+	local joints, body = Folk.Solve(npc.Id, t, greet, npc.Yaw, model:GetAttribute("Water"), seat)
 	Puppet.Apply(npc.Parts, npc.Origin, joints, body, { Blink = now > npc.NextBlink, Free = act.Free })
 end
 

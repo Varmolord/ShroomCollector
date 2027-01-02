@@ -765,9 +765,7 @@ local function beside(model, x, z, turn)
 	end
 end
 WorldMap.Nettie = beside("Tannery", -7, 15)
-WorldMap.Keepers = { Bram = beside("Smithy", 17.6, 1.4), Mabel = beside("Store", -9.5, 14.5) }
--- Stojany, na které obchodníci vystavují, co vyrobili (viz Wares).
-WorldMap.Displays = { Bram = beside("Smithy", 28, 8, -35), Nettie = beside("Tannery", -14, 15.5, 20), Mabel = beside("Store", -15.5, 15.5, 25) }
+WorldMap.Keepers = { Bram = beside("Smithy", 17.6, 1.4), Mabel = beside("Store", -1, 15.4) }
 -- Domy vesničanů. Radius = kolik místa dům zabere.
 WorldMap.Houses = {
 	{ Model = "Tavern", X = 96, Z = -6, Radius = 18 },

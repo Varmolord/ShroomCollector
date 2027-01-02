@@ -2612,41 +2612,14 @@ local function buildFountain(models, parent, at, scale)
 	return model
 end
 
--- Stojan na hotové zboží: u kováře dřevěná zeď s háky, jinde stůl s látkou. Věci na něj dává WaresService.
-local function buildDisplay(parent, id, at)
+-- Kde obchodník odkládá hotové věci. Nic se nestaví, WaresService používá to, co u domu už je.
+local function markWares(parent, id, house, home)
 	local model = Instance.new("Model")
-	model.Name = "Display"
+	model.Name = "Wares"
 	model:SetAttribute("Shop", id)
-	model:SetAttribute("Origin", at)
-	local function add(size, x, y, z, color, rotation, material)
-		return part(model, { Name = "Piece", Size = size, CFrame = at * CFrame.new(x, y, z) * (rotation or CFrame.new()), Color = color, Material = material or M.Wood })
-	end
-	local v, oak, plank = Vector3.new, rgb(84, 60, 44), rgb(138, 102, 70)
-	if id == "Bram" then
-		for _, x in ipairs({ -4.7, 4.7 }) do
-			add(v(0.6, 7.6, 0.6), x, 2.6, 0, oak)
-			add(v(0.5, 0.4, 2.6), x, 0.2, 0, oak)
-			add(v(0.4, 2.8, 0.4), x, 1.1, -0.7, oak, CFrame.Angles(0.6, 0, 0))
-		end
-		for index = 0, 3 do
-			add(v(9.2, 1.15, 0.25), 0, 1.5 + index * 1.25, -0.05, plank:Lerp(oak, index % 2 * 0.3))
-		end
-		add(v(10.4, 0.5, 1.5), 0, 6.5, 0.15, oak, CFrame.Angles(0.16, 0, 0))
-		for index = 1, 5 do
-			add(v(0.16, 0.16, 0.6), (index - 3) * 1.75, 5.35, 0.3, rgb(64, 66, 74), nil, M.Metal)
-		end
-	else
-		local wide = id == "Nettie" and 8.6 or 7.6
-		add(v(wide, 0.35, 2.4), 0, 2.75, 0, plank)
-		add(v(wide + 0.1, 0.1, 1.5), 0, 2.97, 0, id == "Nettie" and rgb(168, 67, 58) or rgb(122, 75, 148), nil, M.Fabric)
-		add(v(wide + 0.1, 1.1, 0.08), 0, 2.45, 1.24, id == "Nettie" and rgb(168, 67, 58) or rgb(122, 75, 148), nil, M.Fabric)
-		for _, x in ipairs({ -wide / 2 + 0.5, wide / 2 - 0.5 }) do
-			for _, z in ipairs({ -0.9, 0.9 }) do
-				add(v(0.4, 3.8, 0.4), x, 0.7, z, oak)
-			end
-		end
-	end
-	CollectionService:AddTag(model, "Display")
+	model:SetAttribute("House", house)
+	model:SetAttribute("Home", home)
+	CollectionService:AddTag(model, "Wares")
 	model.Parent = parent
 end
 
@@ -2666,8 +2639,10 @@ local function buildVillage(models, parent, random)
 		local at = CFrame.new(house.X, surface(house.X, house.Z, 5) - 0.3, house.Z) * CFrame.Angles(0, math.rad(house.Yaw), 0)
 		buildDoor(buildHouse(models, parent, house.Model, at), house.Model, at)
 	end
+	local houses = {}
 	for _, building in ipairs(WorldMap.Buildings) do
 		local at = CFrame.new(building.X, surface(building.X, building.Z, 5) - 0.2, building.Z) * CFrame.Angles(0, math.rad(building.Yaw), 0)
+		houses[building.Model] = at
 		if building.Model == "Market" then
 			buildMarket(parent, at)
 			continue
@@ -2689,21 +2664,22 @@ local function buildVillage(models, parent, random)
 			for _, solid in ipairs(PIER) do
 				part(model, { Name = "Solid", Size = solid[1], CFrame = at * CFrame.new(solid[2]) * CFrame.Angles(0, 0, math.rad(solid[3] or 0)), Transparency = 1 })
 			end
-			buildKeeper(models, parent, "Finn", at * CFrame.new(WorldMap.Finn.Local) * CFrame.Angles(0, math.rad(90), 0), "FishPrompt")
+			local home = at * CFrame.new(WorldMap.Finn.Local) * CFrame.Angles(0, math.rad(90), 0)
+			buildKeeper(models, parent, "Finn", home, "FishPrompt")
+			markWares(parent, "Finn", at, home)
 		end
 	end
 	-- Brašnářka Nettie před svou dílnou.
 	local spot = WorldMap.Nettie
-	buildKeeper(models, parent, "Nettie", CFrame.new(spot.X, surface(spot.X, spot.Z, 0.8), spot.Z) * CFrame.Angles(0, math.rad(spot.Yaw), 0), "GearPrompt")
+	local sewing = CFrame.new(spot.X, surface(spot.X, spot.Z, 0.8), spot.Z) * CFrame.Angles(0, math.rad(spot.Yaw), 0)
+	buildKeeper(models, parent, "Nettie", sewing, "GearPrompt")
+	markWares(parent, "Nettie", houses.Tannery, sewing)
 	-- Kovář Bram u kovadliny pod přístřeškem a Mabel před svým krámkem.
 	for id, place in pairs(WorldMap.Keepers) do
 		local y = surface(place.X, place.Z, 0.8) + (id == "Bram" and 0.1 or 0)
-		buildKeeper(models, parent, id, CFrame.new(place.X, y, place.Z) * CFrame.Angles(0, math.rad(place.Yaw), 0), id == "Bram" and "ForgePrompt" or "ShopPrompt", id == "Bram" and "Craft" or nil)
-	end
-	for id, place in pairs(WorldMap.Displays) do
-		-- Ve stejné výšce jako obchodník, aby mu ruce na stojan vyšly přesně (nohy stojanu sahají pod zem).
-		local keeper = id == "Nettie" and WorldMap.Nettie or WorldMap.Keepers[id]
-		buildDisplay(parent, id, CFrame.new(place.X, surface(keeper.X, keeper.Z, 0.8), place.Z) * CFrame.Angles(0, math.rad(place.Yaw), 0))
+		local home = CFrame.new(place.X, y, place.Z) * CFrame.Angles(0, math.rad(place.Yaw), 0)
+		markWares(parent, id, houses[id == "Bram" and "Smithy" or "Store"], home)
+		buildKeeper(models, parent, id, home, id == "Bram" and "ForgePrompt" or "ShopPrompt", id == "Bram" and "Craft" or nil)
 	end
 	-- Dva keře s ovocem hned u vesnice, ať si jich nový hráč všimne.
 	for _, tree in ipairs({ { "AppleBush", -14, 34 }, { "PearBush", 38, -38 } }) do

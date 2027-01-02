@@ -7,15 +7,11 @@ local pi = math.pi
 
 Forging.Beat = 1.4 -- jedna rána kladivem
 -- Úseky kola: jméno a kdy začíná.
-Forging.Plan = { { "Heat", 0 }, { "Lay", 5 }, { "Beat", 6 }, { "Heat", 17.2 }, { "Lay", 21.4 }, { "Beat", 22.4 }, { "Quench", 30.8 }, { "Show", 34 }, { "Walk", 36.6 }, { "Hang", 41 }, { "Back", 42.2 }, { "Rest", 46.4 }, { "End", 60 } }
+Forging.Plan = { { "Heat", 0 }, { "Lay", 5 }, { "Beat", 6 }, { "Heat", 17.2 }, { "Lay", 21.4 }, { "Beat", 22.4 }, { "Quench", 30.8 }, { "Show", 34 }, { "Walk", 36.6 }, { "Hang", 39 }, { "Back", 40.2 }, { "Rest", 42.6 }, { "End", 56 } }
 
 Forging.Anvil = v(1.5, 3.55, 4.2)
 Forging.Fire = v(-2, 4.1, -3.2)
 Forging.Barrel = v(4.8, 2.7, 0.8)
--- Cesta od kovadliny ke stojanu.
-Forging.Route = { v(0, 0, 0), v(-1.9, 0, 2.6), v(-1.7, 0, 8.2) }
-Forging.Rack = CFrame.new(10.4, 0, 6.6) * CFrame.Angles(0, math.rad(-35), 0)
-
 local function ease(t, from, to)
 	t = math.clamp((t - from) / (to - from), 0, 1)
 	return t * t * (3 - 2 * t)
@@ -97,22 +93,18 @@ local function walk(route, since, long, back, goal)
 	return at(done), turn + lean
 end
 
--- Kde Bram stojí a kam je otočený. x = kam na stojanu jde věšet. Vrací posun, natočení a jestli právě jde.
-function Forging.Stand(t, x)
+-- Kde Bram stojí a kam je otočený. seat = místo, kam hotový kus nese (viz Wares.Seat). Vrací posun, natočení a jestli právě jde.
+function Forging.Stand(t, seat)
 	local phase, since, long = Forging.Phase(t)
 	local fire, barrel = math.atan2(Forging.Fire.X, Forging.Fire.Z), math.atan2(Forging.Barrel.X, Forging.Barrel.Z)
-	local facing = math.rad(-35) + pi
 	if phase == "Heat" then
 		return v(0, 0, 0), fire * ease(since, 0, 0.9) * (1 - ease(since, long - 0.9, long)), false
 	elseif phase == "Quench" then
 		return v(0, 0, 0), barrel * ease(since, 0, 0.7) * (1 - ease(since, long - 0.6, long)), false
-	elseif phase == "Walk" or phase == "Back" or phase == "Hang" then
-		local route = table.clone(Forging.Route)
-		route[#route + 1] = (Forging.Rack * CFrame.new(x or 0, 0, 3.4)).Position
-		if phase == "Hang" then
-			return route[#route], facing, false
-		end
-		local place, turn = walk(route, since, long, phase == "Back", facing)
+	elseif seat and phase == "Hang" then
+		return seat.Path[#seat.Path], seat.Facing, false
+	elseif seat and (phase == "Walk" or phase == "Back") then
+		local place, turn = walk(seat.Path, since, long, phase == "Back", seat.Facing)
 		return place, turn, true
 	end
 	return v(0, 0, 0), 0, false
@@ -121,10 +113,10 @@ end
 -- Na kovadlině leží naplocho: délka podél X, líc nahoru.
 local FLAT = CFrame.fromMatrix(v(0, 0, 0), v(0, 0, 1), v(1, 0, 0), v(0, 1, 0))
 
--- Kde je rozdělaná věc. body = posun a natočení Brama (Stand), slot = místo na stojanu. Nil = nic v ruce nemá.
-function Forging.Ware(t, slot)
+-- Kde je rozdělaná věc. body = posun a natočení Brama (Stand), seat = kam přijde. Nil = nic v ruce nemá.
+function Forging.Ware(t, seat)
 	local phase, since, long, index = Forging.Phase(t)
-	local place, turn = Forging.Stand(t, slot.X)
+	local place, turn = Forging.Stand(t, seat)
 	local body = CFrame.new(place) * CFrame.Angles(0, turn, 0)
 	local held = body * CFrame.new(-0.2, 3.6, 3.1) * FLAT
 	local anvil = CFrame.new(Forging.Anvil) * FLAT
@@ -147,16 +139,17 @@ function Forging.Ware(t, slot)
 	elseif phase == "Walk" then
 		return body * CFrame.new(0, 4.1, 2.9)
 	elseif phase == "Hang" then
-		return (body * CFrame.new(0, 4.1, 2.9)):Lerp(Forging.Rack * slot, ease(since, 0, 0.9))
+		return (body * CFrame.new(0, 4.1, 2.9)):Lerp(seat.At, ease(since, 0, 0.9))
 	end
 	return nil
 end
 
--- Nettie a Mabel: pracují na svém místě, pak hotový kus ukážou, donesou na stolek vedle a dají si pauzu.
--- Show, Walk, Put, Back, Rest = kdy co začíná. Rack = stolek vůči místu, kde stojí.
+-- Nettie, Mabel a Finn: pracují na svém místě, pak hotový kus ukážou, donesou ho tam, kde ho prodávají, a dají si pauzu.
+-- Show, Walk, Put, Back, Rest = kdy co začíná.
 Forging.Bring = {
-	Nettie = { Show = 52, Walk = 55, Put = 58.4, Back = 59.4, Rest = 62.4, Every = 72, Rack = CFrame.new(-7, 0, 0.5) * CFrame.Angles(0, math.rad(20), 0), Facing = math.rad(20) - pi, Route = { v(0, 0, 0), v(-3, 0, 0.8) } },
-	Mabel = { Show = 58, Walk = 61, Put = 64.4, Back = 65.4, Rest = 68.4, Every = 80, Rack = CFrame.new(-6, 0, 1) * CFrame.Angles(0, math.rad(25), 0), Facing = math.rad(25) - pi, Route = { v(0, 0, 0), v(-2, 0, 2.4) } },
+	Nettie = { Show = 52, Walk = 55, Put = 59, Back = 60, Rest = 64, Every = 76 },
+	Mabel = { Show = 58, Walk = 61, Put = 65, Back = 66, Rest = 70, Every = 84 },
+	Finn = { Show = 51, Walk = 53, Put = 60, Back = 61, Rest = 68, Every = 78 },
 }
 
 -- Úsek práce: "Work", "Show", "Walk", "Put", "Back", "Rest" a jak dlouho už trvá.
@@ -170,33 +163,31 @@ function Forging.Errand(id, t)
 	return "Work", t
 end
 
-function Forging.Visit(id, t, x)
+function Forging.Visit(id, t, seat)
 	local plan, phase, since = Forging.Bring[id], Forging.Errand(id, t)
-	if phase ~= "Walk" and phase ~= "Put" and phase ~= "Back" then
+	if not seat or phase ~= "Walk" and phase ~= "Put" and phase ~= "Back" then
 		return v(0, 0, 0), 0, false
 	end
-	local route = table.clone(plan.Route)
-	route[#route + 1] = (plan.Rack * CFrame.new(x or 0, 0, 2.9)).Position
 	if phase == "Put" then
-		return route[#route], plan.Facing, false
+		return seat.Path[#seat.Path], seat.Facing, false
 	end
-	local place, turn = walk(route, since, phase == "Walk" and plan.Put - plan.Walk or plan.Rest - plan.Back, phase == "Back", plan.Facing)
+	local place, turn = walk(seat.Path, since, phase == "Walk" and plan.Put - plan.Walk or plan.Rest - plan.Back, phase == "Back", seat.Facing)
 	return place, turn, true
 end
 
--- Kde je hotový kus, který nese na stolek (a jak je velký), nebo nil.
-function Forging.Parcel(id, t, slot)
+-- Kde je hotový kus, který nese (a jak je velký), nebo nil.
+function Forging.Parcel(id, t, seat)
 	local phase, since = Forging.Errand(id, t)
 	if phase == "Work" or phase == "Back" or phase == "Rest" then
 		return nil, 0
 	end
-	local place, turn = Forging.Visit(id, t, slot.X)
+	local place, turn = Forging.Visit(id, t, seat)
 	local body = CFrame.new(place) * CFrame.Angles(0, turn, 0)
 	local held = body * CFrame.new(0, 3.7, 2.7)
 	if phase == "Show" then
 		return body * CFrame.new(0, 3.7 + 0.7 * ease(since, 0.3, 1) * (1 - ease(since, 2.3, 3)), 2.7) * CFrame.Angles(0, math.sin(since * 2.6) * 0.6 * (1 - ease(since, 2.3, 3)), 0), ease(since, 0, 0.45)
 	elseif phase == "Put" then
-		return held:Lerp(Forging.Bring[id].Rack * slot, ease(since, 0, 0.9)), 1
+		return held:Lerp(seat.At, ease(since, 0, 0.9)), 1
 	end
 	return held, 1
 end

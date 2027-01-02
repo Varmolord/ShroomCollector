@@ -1,4 +1,4 @@
--- Obchodníci si sami vyrábějí zboží a vystavují ho na stojan. Kdo k němu přijde, koupí konkrétní kus rovnou tam.
+-- Obchodníci si sami vyrábějí zboží a odkládají ho kolem sebe (viz Wares.Shops). Kdo k němu přijde, koupí konkrétní kus rovnou tam.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,7 +11,7 @@ local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
 local WaresService = {}
 
-local stands = {} -- [obchodník] = { Origin, Model, Slots = { [místo] = { Good, Model, At } } }
+local stands = {} -- [obchodník] = { House, Model, Slots = { [místo] = { Good, Model, At } } }
 WaresService.Stands = stands
 
 -- Level, pro který se vyrábí: náhodný hráč na serveru, ať je na stojanu něco pro každého.
@@ -82,12 +82,13 @@ function WaresService.Put(id, slot, good)
 	local look = Wares.Look(good)
 	local entry = { Good = good, At = os.clock() }
 	stand.Slots[slot] = entry
-	local at = stand.Origin * shop.Slots[slot]
+	local at = stand.House * shop.Slots[slot].At
 	local model = Wares.Build(look)
 	if model then
 		model.Name = "Ware"
 		local size = Wares.Place(model, CFrame.new(), Wares.SizeOf(id, look))
-		local spot = stand.Origin * Wares.Spot(id, slot, size.Y)
+		local spot = stand.House * Wares.Spot(id, slot, look, size)
+		at = CFrame.new(spot.Position)
 		for _, item in ipairs(model:GetDescendants()) do
 			if item:IsA("BasePart") then
 				item.CFrame = spot * item.CFrame
@@ -98,7 +99,7 @@ function WaresService.Put(id, slot, good)
 	end
 	local anchor = Instance.new("Part")
 	anchor.Name = "Prompt"
-	anchor.Size, anchor.CFrame, anchor.Transparency = Vector3.new(1.4, 1.6, 1.2), at * CFrame.new(0, -0.4, 0.6), 1
+	anchor.Size, anchor.CFrame, anchor.Transparency = Vector3.new(1.4, 1.6, 1.2), at, 1
 	anchor.Anchored, anchor.CanCollide, anchor.CanTouch, anchor.CanQuery = true, false, false, false
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Buy " .. Wares.Name(look) .. " for"
@@ -130,10 +131,10 @@ local function work(id)
 end
 
 function WaresService.Start()
-	for _, model in ipairs(CollectionService:GetTagged("Display")) do
+	for _, model in ipairs(CollectionService:GetTagged("Wares")) do
 		local id = model:GetAttribute("Shop")
 		if Wares.Shops[id] then
-			stands[id] = { Origin = model:GetAttribute("Origin"), Model = model, Slots = {} }
+			stands[id] = { House = model:GetAttribute("House"), Model = model, Slots = {} }
 			-- Pár kusů už mají hotových.
 			for slot = 1, Wares.Shops[id].First do
 				WaresService.Put(id, slot, Wares.Roll(id, slot * 3))

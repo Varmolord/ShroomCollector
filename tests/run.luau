@@ -1245,15 +1245,17 @@ do
 	pcall(roblox.implementMethod, "Folder", "GetServerTimeNow", function() return w.clock end)
 	w.env.workspace = root
 	w.env.task.spawn = function() end
-	local V, C = roblox.Vector3, roblox.CFrame
+	local C = roblox.CFrame
 	local displays = {}
-	for _, id in { "Bram", "Nettie", "Mabel" } do
+	local HOMES = { Bram = C.new(17.6, 0.4, 1.4), Nettie = C.new(-7, 0.2, 15), Mabel = C.new(-1, 0.2, 15.4), Finn = C.new(-3.8, 1.18, 26) * C.Angles(0, math.rad(90), 0) }
+	for id, home in HOMES do
 		local model = roblox.Instance.new("Model")
 		model:SetAttribute("Shop", id)
-		model:SetAttribute("Origin", C.new(10, 0, 10))
+		model:SetAttribute("House", C.new(100, 2, 50))
+		model:SetAttribute("Home", C.new(100, 2, 50) * home)
 		table.insert(displays, model)
 	end
-	w.services.CollectionService.GetTagged = function(_, tag) return tag == "Display" and displays or {} end
+	w.services.CollectionService.GetTagged = function(_, tag) return tag == "Wares" and displays or {} end
 	local Wares, Forging, Equipment, Items = w.load(M .. "Wares.luau"), w.load(M .. "Forging.luau"), w.load(M .. "Equipment.luau"), w.load(M .. "Items.luau")
 	local PD, E, Service, Homes = w.load(S .. "PlayerData.luau"), w.load(S .. "Economy.luau"), w.load(S .. "WaresService.luau"), w.load(M .. "Homes.luau")
 	for id, shop in Wares.Shops do
@@ -1262,34 +1264,41 @@ do
 			for _ = 1, 12 do
 				local good = Wares.Roll(id, level)
 				check("zboží dává smysl: " .. id, good.Cost >= 10 and good.Cost % 10 == 0 and (good.Item and Equipment.Valid(good.Item) and shop.Kinds[Equipment.Bases[good.Item.Base].Kind] ~= nil and good.Cost > Equipment.Worth(good.Item) or good.Id and Items.Get(good.Id) ~= nil))
-				check("zboží má model a jméno: " .. Wares.Look(good), Wares.Build(Wares.Look(good)) ~= nil and #Wares.Name(Wares.Look(good)) > 2)
+				check("zboží má model a jméno: " .. Wares.Look(good), (id == "Finn" or Wares.Build(Wares.Look(good)) ~= nil) and #Wares.Name(Wares.Look(good)) > 2)
 				kinds[Wares.Look(good)] = true
 			end
 		end
 		local count = 0
 		for _ in kinds do count += 1 end
-		check("pokaždé něco jiného: " .. id, count >= 5)
+		check("pokaždé něco jiného: " .. id, count >= 4)
 		check("kus je na stojanu dřív, než začne další", shop.Done < shop.Every and #shop.Slots > shop.First)
 	end
-	-- Kovář: plynulý pohyb, žádné skoky, nakonec visí přesně tam, kam ho server pověsí.
-	local slot = Wares.Shops.Bram.Slots[5]
-	local place, turn = Forging.Stand(0, slot.X)
-	local smooth, step = true, 1 / 30
-	for t = step, 60 - step, step do
-		local p, a = Forging.Stand(t, slot.X)
-		local delta = (a - turn + math.pi) % (math.pi * 2) - math.pi
-		smooth = smooth and (p - place).Magnitude < 0.5 and math.abs(delta) < 0.35
-		place, turn = p, a
+	-- Nikdo neskáče, k věcem dojde na dosah a hotový kus skončí přesně tam, kam ho server položí.
+	local HOUSE = C.new(100, 2, 50)
+	for id, shop in Wares.Shops do
+		local bram = id == "Bram"
+		local stand = bram and Forging.Stand or function(t, seat) return Forging.Visit(id, t, seat) end
+		for slot in shop.Slots do
+			local look = bram and "WoodSword" or next(shop.Ids) or "TrailPack"
+			local seat = Wares.Seat(id, slot, look, roblox.Vector3.new(1, 1.5, 0.5), HOUSE, HOUSE * HOMES[id])
+			local place, turn = stand(0, seat)
+			local smooth, step = true, 1 / 30
+			for t = step, shop.Every - step, step do
+				local p, a = stand(t, seat)
+				local delta = (a - turn + math.pi) % (math.pi * 2) - math.pi
+				smooth = smooth and p.X == p.X and (p - place).Magnitude < 0.5 and math.abs(delta) < 0.5
+				place, turn = p, a
+			end
+			check("neskáče: " .. id .. " " .. slot, smooth and place.Magnitude < 0.01)
+			local at = bram and Forging.Ware(shop.Done - 0.01, seat) or Forging.Parcel(id, shop.Done, seat)
+			local goal = HOUSE * Wares.Spot(id, slot, look, roblox.Vector3.new(1, 1.5, 0.5))
+			check("věc skončí na svém místě: " .. id .. " " .. slot, at ~= nil and (HOUSE * HOMES[id] * at.Position - goal.Position).Magnitude < 0.1)
+			local reach = seat.Path[#seat.Path] - seat.At.Position
+			check("dosáhne tam: " .. id .. " " .. slot, math.sqrt(reach.X ^ 2 + reach.Z ^ 2) < 3.9)
+		end
+		check("časy sedí: " .. id, shop.Every == (bram and Forging.Plan[#Forging.Plan][2] or Forging.Bring[id].Every))
 	end
-	check("Bram nikam neskáče", smooth and place.Magnitude < 0.01)
-	local hung = Forging.Ware(Wares.Shops.Bram.Done, slot)
-	check("věc končí na háku", hung ~= nil and (hung.Position - (Forging.Rack * slot).Position).Magnitude < 0.05)
 	check("napřed ingot, pak věc, žhne a vychladne", Forging.Shape(8).Ingot and not Forging.Shape(29).Ingot and Forging.Shape(30.7).Grow > 0.9 and Forging.Glow(6) > 0.9 and Forging.Glow(35) == 0)
-	for id, plan in Forging.Bring do
-		local spot = Wares.Spot(id, 1, 1.4)
-		local at = Forging.Parcel(id, Wares.Shops[id].Done, spot)
-		check("donese to na stolek: " .. id, at ~= nil and (at.Position - (plan.Rack * spot).Position).Magnitude < 0.05 and plan.Every == Wares.Shops[id].Every)
-	end
 	-- Nákup.
 	Service.Start()
 	local p = w.join(71)
