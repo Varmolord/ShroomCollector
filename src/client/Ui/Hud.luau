@@ -549,6 +549,16 @@ function Hud.Create(gui, onButton, action)
 	function hud.Show(visible)
 		bar.Visible, column.Visible, vitals.Visible = visible, visible, visible
 	end
+	-- Spodní lišta sjede pod okraj, když ji hráč nepotřebuje (řídí Ui/Focus), a zase vyjede.
+	local barHome, columnHome = bar.Position, column.Position
+	function hud.Tuck(away)
+		hud.Tucked = away
+		local info = TweenInfo.new(away and 0.45 or 0.25, Enum.EasingStyle.Quad, away and Enum.EasingDirection.In or Enum.EasingDirection.Out)
+		TweenService:Create(bar, info, { Position = barHome + UDim2.fromOffset(0, away and 260 or 0) }):Play()
+		if not touch then
+			TweenService:Create(column, info, { Position = columnHome + UDim2.fromOffset(0, away and 200 or 0) }):Play()
+		end
+	end
 
 	-- Výdrž v zimě a v horku, nad lištou vpravo. Ukáže se, jen když není plná.
 	local comfort = New("Frame", { Name = "Comfort", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(0, -16, 1, -116), Size = UDim2.fromOffset(190, 26), BackgroundTransparency = 1, Visible = false, Parent = bar })

@@ -146,7 +146,11 @@ end
 
 local function room(stage, place)
 	if #CraftProps.Build(place == "Cook" and "Kitchen" or "Forge", ORIGIN, stage):GetChildren() > 0 then
-		for _, info in ipairs(place == "Cook" and { { v(2, 11, 9), 1.5, 36 }, { v(9, 9, -3), 1, 24 }, { v(-9, 7, 6), 0.7, 24 } } or { { v(2, 12, 9), 1.4, 36 }, { v(14, 9, -3), 0.9, 24 }, { v(-7, 9, 9), 0.7, 26 } }) do
+		-- Střecha a stěna za kamerou zastíní slunce, scéna tak vypadá ve dne i v noci stejně.
+		for _, shade in ipairs({ { v(64, 1, 64), v(0, 17.5, 8) }, { v(64, 40, 1), v(0, 0, 36) }, { v(1, 40, 64), v(-28, 0, 8) }, { v(1, 40, 64), v(28, 0, 8) } }) do
+			block(stage, shade[1], ORIGIN * CFrame.new(shade[2]), rgb(58, 46, 40)).CastShadow = true
+		end
+		for _, info in ipairs(place == "Cook" and { { v(2, 11, 9), 0.55, 34 }, { v(9, 9, -3), 0.35, 22 }, { v(-9, 7, 6), 0.25, 22 } } or { { v(2, 12, 9), 0.5, 34 }, { v(14, 9, -3), 0.35, 22 }, { v(-7, 9, 9), 0.25, 24 } }) do
 			local lamp = block(stage, v(0.4, 0.4, 0.4), ORIGIN * CFrame.new(info[1]), rgb(255, 255, 255))
 			lamp.Transparency = 1
 			New("PointLight", { Color = rgb(255, 232, 198), Range = info[3], Brightness = info[2], Parent = lamp })
@@ -524,7 +528,7 @@ CraftScene.Acts = Acts
 
 ---------------------------------------------------------------- obrazovka
 local function overlay(gui)
-	local screen = New("ScreenGui", { Name = "Craft", IgnoreGuiInset = true, ResetOnSpawn = false, DisplayOrder = 6, Enabled = false, Parent = gui.Parent })
+	local screen = New("ScreenGui", { Name = "Craft", ZIndexBehavior = Enum.ZIndexBehavior.Sibling, IgnoreGuiInset = true, ResetOnSpawn = false, DisplayOrder = 6, Enabled = false, Parent = gui.Parent })
 	local ui = { Screen = screen }
 	local scale = New("UIScale", { Name = "Scale" })
 	-- Nahoře co se má dělat a tečka za každý krok.
@@ -905,6 +909,7 @@ function CraftScene.Create(gui, action, onToggle)
 		run.Steam.Rate = 0
 		local cook = run.Place == "Cook"
 		run.Trophy = CraftScene.Prop(Icons.TakeModel(cook and Icons.Item(run.Id, {}) or Icons.Gear(run.Id, {})) or Instance.new("Model"), cook and 3.2 or 4.6, run.Stage)
+		run.Flip = not cook and Equipment.Bases[run.Id].Kind == "Shield"
 		run.Rays = {}
 		for index = 1, 12 do
 			local ray = block(run.Stage, v(0.16 + index % 2 * 0.22, 4.4, 0.05), CFrame.new(), rgb(255, 222, 140), Enum.Material.Neon)
@@ -913,7 +918,7 @@ function CraftScene.Create(gui, action, onToggle)
 		end
 		local lamp = block(run.Stage, v(0.2, 0.2, 0.2), at(TROPHY[run.Place] + v(0.6, 1.6, 3.4)), rgb(255, 255, 255))
 		lamp.Transparency = 1
-		New("PointLight", { Color = rgb(255, 246, 226), Range = 12, Brightness = 2.2, Parent = lamp })
+		New("PointLight", { Color = rgb(255, 246, 226), Range = 11, Brightness = 0.7, Parent = lamp })
 	end
 
 	local function finish()
@@ -993,7 +998,8 @@ function CraftScene.Create(gui, action, onToggle)
 			up = 1 - (1 - up) ^ 3
 			local goal = TROPHY[run.Place]
 			local spot = goal - v(0, 2 * (1 - up), 0) + v(0, math.sin(since * 1.8) * 0.1, 0)
-			run.Trophy.Put(at(spot) * CFrame.Angles(0, math.sin(since * 0.9) * 0.75, 0), 0.5 + up * 0.5)
+			-- Štít má líc na druhé straně než meč.
+			run.Trophy.Put(at(spot) * CFrame.Angles(0, math.sin(since * 0.9) * 0.75 + (run.Flip and math.pi or 0), 0), 0.5 + up * 0.5)
 			local back = CFrame.lookAt(at(goal).Position, run.Camera.Position) * CFrame.new(0, 0, 2.2)
 			for index, ray in ipairs(run.Rays) do
 				ray.Transparency = 1 - up * (index % 2 == 0 and 0.2 or 0.12)
@@ -1022,7 +1028,7 @@ function CraftScene.Create(gui, action, onToggle)
 				flame.CFrame = at(run.FireAt + v(math.cos(angle) * reach, tall * 0.4, math.sin(angle) * reach))
 			end
 		end
-		run.Light.Brightness = 0.6 + run.Heat * 2.4
+		run.Light.Brightness = 0.35 + run.Heat * 1.1
 		-- Měch se stlačuje, dokud hráč drží.
 		run.Squeeze = (run.Squeeze or 0) + ((run.Pump and 0.5 + 0.5 * math.sin(clock * 11) or 0) - (run.Squeeze or 0)) * math.min(1, dt * 14)
 		for _, lid in ipairs(run.Lids) do

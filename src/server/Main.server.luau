@@ -152,6 +152,8 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return StoneService.Throw(player, argument)
 	elseif action == "board" then
 		return LeaderService.Show(player, argument)
+	elseif action == "boardCheer" then
+		return LeaderService.Cheer(player)
 	elseif action == "drop" then
 		return DropService.Drop(player, argument)
 	elseif action == "buyOffer" then

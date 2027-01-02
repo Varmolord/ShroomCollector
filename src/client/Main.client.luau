@@ -13,6 +13,7 @@ local Bees = require(Ui:WaitForChild("Bees"))
 local FishingFx = require(Ui:WaitForChild("FishingFx"))
 local FishingGame = require(Ui:WaitForChild("FishingGame"))
 local FishShop = require(Ui:WaitForChild("FishShop"))
+local Focus = require(Ui:WaitForChild("Focus"))
 local Folk = require(Ui:WaitForChild("Folk"))
 local Gather = require(Ui:WaitForChild("Gather"))
 local GearShop = require(Ui:WaitForChild("GearShop"))
@@ -33,6 +34,7 @@ local Chests = require(Ui:WaitForChild("Chests"))
 local Coins = require(Ui:WaitForChild("Coins"))
 local Creatures = require(Ui:WaitForChild("Creatures"))
 local ClassFx = require(Ui:WaitForChild("ClassFx"))
+local BoardFx = require(Ui:WaitForChild("BoardFx"))
 local LeaderPanel = require(Ui:WaitForChild("LeaderPanel"))
 local LookFx = require(Ui:WaitForChild("LookFx"))
 local PremiumShop = require(Ui:WaitForChild("PremiumShop"))
@@ -85,6 +87,13 @@ gui.Name = "ShroomUI"
 gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+-- Scény mají vlastní vrstvu: když běží, zbytek UI zmizí (viz Ui/Focus).
+local stage = Instance.new("ScreenGui")
+stage.Name = "ShroomStage"
+stage.ResetOnSpawn = false
+stage.DisplayOrder = 4
+stage.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+stage.Parent = gui.Parent
 
 local fishing, tools, handcraft, classPanel, petPanel, jobPanel, leaders, premium, camp, bag, sell, stones, toss, party, duel, lockpick, fountain
 local function action(name, argument)
@@ -171,6 +180,7 @@ local function onToggle(source)
 		local bare = open == "Quest" or open == "Craft"
 		Motion.Dim(dim, open ~= nil and not bare)
 		hud.Show(not bare)
+		Focus.Set("Craft", open == "Craft")
 	end
 end
 
@@ -308,22 +318,44 @@ tools = Tools.Create(gui, popup, action)
 local celebrate = Celebrate.Create(gui, action)
 Effects.Hud = hud
 local campBar
-lockpick = LockPick.Create(gui, function(what)
+lockpick = LockPick.Create(stage, function(what)
 	action("lock", what)
-end, hud.Show)
-fountain = FountainFx.Create(gui, action, onToggle("Fountain"), hud.Show)
+end, function(show)
+	Focus.Set("Lock", not show)
+end)
+fountain = FountainFx.Create(gui, action, onToggle("Fountain"), function(show)
+	Focus.Set("Wish", not show)
+end)
 closers.Fountain = fountain.Close
 local burglar = Burglar.Create(gui, action)
 local fight = Fight.Create(gui, function()
 	-- Při otevřeném okně, s prutem v ruce ani u ohně se nebojuje.
-	return open ~= nil or campBar.Peace() or not gui.Enabled or fishing.Busy() or camp.Busy() or stones.Busy() or toss.Busy() or lockpick.Busy() or fountain.Busy()
+	return open ~= nil or campBar.Peace() or Focus.Covered() or fishing.Busy() or camp.Busy() or stones.Busy() or toss.Busy() or lockpick.Busy() or fountain.Busy()
 end)
 toss = Toss.Create(gui, action, function()
-	return open ~= nil or campBar.Peace() or not gui.Enabled or fishing.Busy() or camp.Busy() or duel.Busy()
+	return open ~= nil or campBar.Peace() or Focus.Covered() or fishing.Busy() or camp.Busy() or duel.Busy()
 end)
-stones = StoneThrow.Create(gui, fight, action, function()
-	return open ~= nil or not gui.Enabled or fishing.Busy() or camp.Busy() or duel.Busy()
-end, hud.Show)
+stones = StoneThrow.Create(stage, fight, action, function()
+	return open ~= nil or Focus.Covered() or fishing.Busy() or camp.Busy() or duel.Busy()
+end, function(show)
+	Focus.Set("Stone", not show)
+end)
+-- Předběhnutí v žebříčku a oslava odměn.
+local boardFx = BoardFx.Create(stage, {
+	Busy = function()
+		return open ~= nil or Focus.Covered() or Focus.Busy("Board") or fishing.Busy() or camp.Busy() or duel.Busy() or toss.Busy()
+	end,
+	Focus = function(on)
+		Focus.Set("Board", on)
+	end,
+	Cheer = function()
+		action("boardCheer")
+	end,
+	Reward = leaders.Reward,
+	Hurt = function()
+		return hud.Hurt ~= nil and os.clock() - hud.Hurt < 6
+	end,
+})
 duel = DuelFx.Create(gui, {
 	Ask = function(userId)
 		action("duel", userId)
@@ -334,15 +366,15 @@ duel = DuelFx.Create(gui, {
 	end,
 	-- Když je na F něco ke sbírání nebo hráč zrovna něco dělá, nabídky u lidí se neukazují.
 	Free = function()
-		return open == nil and gui.Enabled and not fishing.Busy() and not camp.Busy() and not stones.Busy() and not stones.Offering() and ActionHint.Current == nil
+		return open == nil and not Focus.Covered() and not Focus.Busy() and not fishing.Busy() and not camp.Busy() and not stones.Busy() and not stones.Offering() and ActionHint.Current == nil
 	end,
 })
 Fight.Extra = duel.Rival
 local ability = ClassFx.Create(gui, fight, function()
-	return open ~= nil or lockpick.Busy() or fountain.Busy() or stones.Filming() or campBar.Peace() or not gui.Enabled or fishing.Busy() or camp.Busy()
+	return open ~= nil or lockpick.Busy() or fountain.Busy() or stones.Filming() or campBar.Peace() or Focus.Covered() or fishing.Busy() or camp.Busy()
 end, spellCards.Open)
 campBar = CampBar.Create(gui, function()
-	return open ~= nil or not gui.Enabled or fishing.Busy() or camp.Busy() or stones.Busy()
+	return open ~= nil or Focus.Covered() or fishing.Busy() or camp.Busy() or stones.Busy()
 end, ability.Hide, { Build = camp.Begin, Buy = function()
 	premium.Open("Camp")
 end, Say = function(text)
@@ -350,7 +382,7 @@ end, Say = function(text)
 end })
 Danger.Create(gui)
 local gather = Gather.Create(gui, function()
-	return open ~= nil or not gui.Enabled or fishing.Busy() or camp.Busy() or Prompts.Busy() or stones.Offering() or stones.Filming() or lockpick.Busy() or fountain.Busy()
+	return open ~= nil or Focus.Covered() or fishing.Busy() or camp.Busy() or Prompts.Busy() or stones.Offering() or stones.Filming() or lockpick.Busy() or fountain.Busy()
 end)
 fishing.Blocked = function()
 	return gather.Near == true or Prompts.Busy() or stones.Offering() or stones.Filming() -- F sbírá, když je co
@@ -372,6 +404,10 @@ local function rescale()
 	local hudScale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.65, 1.3)
 	local panelScale = math.clamp(math.min(size.X / 1120, (size.Y - 58) / 680), 0.4, 1.4)
 	gui:SetAttribute("PanelScale", panelScale)
+	stage:SetAttribute("PanelScale", panelScale)
+	for _, item in ipairs(stage:GetChildren()) do
+		Motion.SetScale(item, hudScale)
+	end
 	menu.Rescale(math.clamp(math.min(size.X / 860, size.Y / 640), 0.42, 1.35), panelScale)
 	for _, item in ipairs(gui:GetChildren()) do
 		Motion.SetScale(item, WINDOWS[item.Name] and panelScale or hudScale)
@@ -476,7 +512,11 @@ Remotes.Effect.OnClientEvent:Connect(function(kind, info)
 	elseif kind == "DuelHit" then
 		duel.Hit(info)
 	elseif kind == "BoardReward" then
-		leaders.Reward(info)
+		boardFx.Won(info)
+	elseif kind == "BoardClimb" then
+		boardFx.Climb(info)
+	elseif kind == "Confetti" then
+		BoardFx.Confetti(info)
 	elseif kind == "OpenSell" then
 		sell.Open(info)
 	elseif kind == "OpenEnchant" then
@@ -492,6 +532,7 @@ Remotes.Effect.OnClientEvent:Connect(function(kind, info)
 	else
 		if kind == "EnemyHit" and info.By == Players.LocalPlayer and info.Body then
 			hud.Fighting(info.Body)
+			Focus.Wake(8)
 		end
 		Effects.Play(kind, info)
 	end
@@ -537,6 +578,16 @@ ChallengeFx.Start()
 FishingFx.Start()
 fishing.Start()
 stones.Start()
+boardFx.Start()
+Focus.Watch(gui, {
+	Hud = hud,
+	Smart = function()
+		return Options.Get("Smart")
+	end,
+	Window = function()
+		return open ~= nil or tutorial.Running == true or duel.Busy()
+	end,
+})
 lockpick.Start()
 fountain.Start()
 burglar.Start()

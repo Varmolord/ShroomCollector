@@ -48,14 +48,52 @@ local function enqueue(key, player, value)
 	queue[key][player.UserId] = math.floor(value)
 end
 
+-- Předběhl hráč někoho v týdenním žebříčku? Body se sbírají, dokud neuplyne CLIMB_SECONDS, pak dostane jednu zprávu se vším.
+local CLIMB_SECONDS = 40
+local climbs = setmetatable({}, { __mode = "k" }) -- [hráč] = { [žebříček] = { From = body na začátku, Next } }
+function LeaderService.Notice(player, id, week, before, now)
+	local rows = boards[keyOf(id, week)]
+	climbs[player] = climbs[player] or {}
+	local climb = climbs[player][id] or { From = before, Next = 0 }
+	climbs[player][id] = climb
+	if not rows or now <= before or os.clock() < climb.Next then
+		return nil
+	end
+	local others, place, was = {}, 1, 1
+	for _, row in ipairs(rows) do
+		if row.UserId ~= player.UserId then
+			table.insert(others, row)
+			place += row.Value >= now and 1 or 0
+			was += row.Value >= climb.From and 1 or 0
+		end
+	end
+	if #others == 0 or place >= was or place > Leaders.Rows then
+		return nil
+	end
+	climb.From, climb.Next = now, os.clock() + CLIMB_SECONDS
+	-- Na tabuli jsou nejvýš čtyři řádky: kdo je nad hráčem, on a dva až tři, které nechal za sebou.
+	local passed = math.min(was - place, 3)
+	local first = math.max(1, place - (passed < 3 and 1 or 0))
+	local shown = {}
+	for index = first, math.min(#others + 1, place + passed) do
+		local row = index == place and { UserId = player.UserId, Name = player.Name, Value = math.floor(now) } or others[index < place and index or index - 1]
+		table.insert(shown, row)
+	end
+	local info = { Id = id, Rows = shown, First = first, Passed = passed }
+	Remotes.Effect:FireClient(player, "BoardClimb", info)
+	return info
+end
+
 function LeaderService.Add(player, id, amount)
 	local data, board = PlayerData.Get(player), Leaders.Get(id)
 	if not data or not board or amount <= 0 then
 		return
 	end
 	local points, week = LeaderService.Points(data)
+	local before = points[id] or 0
 	points[id] = board.Best and math.max(points[id] or 0, amount) or (points[id] or 0) + amount
 	enqueue(keyOf(id, week), player, points[id])
+	LeaderService.Notice(player, id, week, before, points[id])
 	enqueue(keyOf(id), player, board.Best and (data.Stats.Skips or points[id]) or data.Jobs[id] or 0)
 end
 JobService.Gained = LeaderService.Add
@@ -152,6 +190,17 @@ function LeaderService.Show(player, info)
 end
 
 ---------------------------------------------------------------- odměny
+-- Kdo vyhrál, smí jednou spustit konfety, které uvidí všichni kolem.
+local cheers = setmetatable({}, { __mode = "k" })
+function LeaderService.Cheer(player)
+	if not cheers[player] then
+		return false
+	end
+	cheers[player] = nil
+	Remotes.Effect:FireAllClients("Confetti", { By = player })
+	return true
+end
+
 local function give(player, data, reward)
 	if reward.Kind == "Gear" and EquipmentService.Give(player, reward.Item, true) then
 		return reward
@@ -218,6 +267,7 @@ function LeaderService.Claim(player, random)
 	end
 	Economy.MarkDirty(player)
 	if #won > 0 then
+		cheers[player] = true
 		Remotes.Effect:FireClient(player, "BoardReward", won)
 	end
 	return won

@@ -4925,6 +4925,18 @@ do
 	check("po výpadku se body dopíšou", ordered["Boards1_Fishing_" .. week]["51"] == 300 and ordered["Boards1_Fishing_all"]["51"] == 300 and ordered["Boards1_Skips_" .. week]["52"] == 7)
 	ordered["Boards1_Fishing_" .. week]["99"] = 200
 	Board.Read("Fishing", week)
+	-- Předběhnutí: dvojka přeskočí jedničku i hrdinu 99, zpráva přijde jednou a ukáže, koho nechal za sebou.
+	local sent = {}
+	w.load(S .. "LeaderService.luau")
+	local climb = Board.Notice(two, "Fishing", week, 100, 250)
+	check("předběhl jednoho", climb ~= nil and climb.Passed == 1 and climb.First == 1 and #climb.Rows == 3 and climb.Rows[2].UserId == two.UserId and climb.Rows[3].UserId == 99)
+	check("hned znovu ne", Board.Notice(two, "Fishing", week, 250, 400) == nil)
+	w.clock += 60
+	local top = Board.Notice(two, "Fishing", week, 400, 500)
+	check("na první místo", top ~= nil and top.First == 1 and top.Rows[1].UserId == two.UserId and top.Passed == 1)
+	w.clock += 60
+	check("kdo nikoho nepředběhl, nic nedostane", Board.Notice(two, "Fishing", week, 500, 600) == nil and Board.Notice(two, "Skips", 1, 0, 5) == nil)
+	check("konfety jen po výhře", not Board.Cheer(two))
 	local shown = Board.Show(two, { Id = "Fishing" })
 	check("pořadí i s vlastním místem", #shown.Rows == 3 and shown.Rows[1].UserId == 51 and shown.Rows[2].Name == "Hero99" and shown.Place == 3 and shown.Mine == 100)
 	check("nesmysly", not Board.Show(two, { Id = "Hack" }) and not Board.Show(two, nil))
@@ -4939,6 +4951,7 @@ do
 	local won = Board.Claim(one)
 	check("první místo v rybaření", #won == 1 and won[1].Id == "Fishing" and won[1].Place == 1 and #won[1].Rewards == 3)
 	check("a podruhé už nic", Board.Claim(one) == nil and first.BoardClaim.Week == nil)
+	check("konfety jednou", Board.Cheer(one) and not Board.Cheer(one))
 	local other = Board.Claim(two)
 	check("víc žebříčků najednou", #other == 3)
 	Jobs.Add(one, "Fishing", 10)
@@ -4978,6 +4991,17 @@ do
 	check("výhra je vidět", gui.BoardReward.List.WinSkips.Text == "2nd place in stone skipping")
 	activated[gui.BoardReward.Great].Fire()
 	check("a jde zavřít", gui:FindFirstChild("BoardReward") == nil)
+	-- Předběhnutí na tabuli a chytrá lišta.
+	local Fx, Focus = w2.load("src/client/Ui/BoardFx.luau"), w2.load("src/client/Ui/Focus.luau")
+	local start, finish = Fx.Rows(4, 2, 2, 0), Fx.Rows(4, 2, 2, 5)
+	check("na začátku je dole, na konci nahoře", start[2].Y == 198 and start[3].Y == 66 and start[4].Y == 132 and math.abs(finish[2].Y - 66) < 0.5 and math.abs(finish[3].Y - 132) < 0.5 and math.abs(finish[4].Y - 198) < 0.5 and finish[2].Scale == 1)
+	local function see(change)
+		local base = { Smart = true, Foe = 999, Moving = 5, Still = 0, Awake = -1 }
+		for key, value in change do base[key] = value end
+		return Focus.Wants(base, true)
+	end
+	check("při chůzi lišta zmizí", not see({}) and see({ Moving = 0.5 }) and see({ Moving = 0, Still = 2 }))
+	check("v boji a po použití je zpátky", see({ Foe = 20 }) and see({ Hurt = true }) and see({ Awake = 2 }) and see({ Pointer = true }) and see({ Window = true }) and see({ Smart = false }))
 end
 
 ---------------------------------------------------------------- stavitel světa

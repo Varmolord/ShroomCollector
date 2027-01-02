@@ -6,6 +6,7 @@ Settings.Steps = 10 -- posuvníky mají 0 až 10 dílků
 Settings.List = {
 	{ Id = "Music", Name = "Music", Kind = "Slider", Default = 7, Icon = "IconBook" },
 	{ Id = "Sounds", Name = "Sounds", Kind = "Slider", Default = 10, Icon = "Coin" },
+	{ Id = "Smart", Name = "Smart interface", Kind = "Switch", Default = true, Text = "Hides the bottom bar while you walk, shows it when you fight" },
 	{ Id = "Shake", Name = "Camera shake", Kind = "Switch", Default = true, Text = "The screen shakes when a boss slams the ground" },
 	{ Id = "Sparkles", Name = "Mushroom effects", Kind = "Switch", Default = true, Text = "Turn off on slower phones and computers" },
 	{ Id = "TapRun", Name = "Tap to run", Kind = "Switch", Default = false, Text = "Press run once instead of holding it" },
