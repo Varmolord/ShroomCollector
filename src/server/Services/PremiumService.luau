@@ -1,4 +1,4 @@
--- Nákupy za Robux: vydání zboží, dárek VIP, vzhled a druhá class. Co se prodává, je v Premium.
+-- Nákupy za Robux: vydání zboží a petů, dárek VIP, vzhled a druhá class. Co se prodává, je v Premium.
 local MarketplaceService = game:GetService("MarketplaceService")
 local PolicyService = game:GetService("PolicyService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6,12 +6,14 @@ local RunService = game:GetService("RunService")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Classes = require(Modules:WaitForChild("Classes"))
+local Pets = require(Modules:WaitForChild("Pets"))
 local Premium = require(Modules:WaitForChild("Premium"))
 local Supplies = require(Modules:WaitForChild("Supplies"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local ClassService = require(script.Parent:WaitForChild("ClassService"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
+local PetService = require(script.Parent:WaitForChild("PetService"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
 local PremiumService = {}
@@ -20,27 +22,6 @@ local DAY = 24 * 60 * 60
 local RECEIPTS = 80 -- kolik posledních nákupů si hra pamatuje, aby žádný nevydala dvakrát
 
 ---------------------------------------------------------------- co hráč vlastní
--- Vydá pety z passů, na které hráč ještě nárok nevyužil.
-local function claimPets(player, data)
-	for _, item in ipairs(Premium.In("Pet")) do
-		if Economy.HasPass(player, item.Id) and not data.Claimed[item.Id] then
-			data.Claimed[item.Id] = true
-			data.PetSerial += 1
-			local stats = {}
-			for index, stat in ipairs(item.Stats) do
-				stats[index] = { stat[1], stat[2] }
-			end
-			local pet = { Kind = item.Pet, Skin = item.Skin, Level = 1, XP = 0, Stats = stats }
-			data.Pets["p" .. data.PetSerial] = pet
-			if #data.PetsOut == 0 then
-				data.PetsOut = { "p" .. data.PetSerial }
-			end
-			Remotes.Effect:FireClient(player, "EggHatch", { Pet = pet, Bought = true })
-			Economy.MarkDirty(player)
-		end
-	end
-end
-
 function PremiumService.Gift(player, data, now)
 	if not Economy.HasPass(player, "Vip") or math.floor(now / DAY) <= data.GiftDay then
 		return false
@@ -59,7 +40,6 @@ function PremiumService.Apply(player)
 	if not data then
 		return
 	end
-	claimPets(player, data)
 	PremiumService.Gift(player, data, os.time())
 	local function set(name, value)
 		if player:GetAttribute(name) ~= value then
@@ -107,6 +87,14 @@ function PremiumService.GiveProduct(player, item)
 		data.Supplies[item.Supply] = (data.Supplies[item.Supply] or 0) + item.Count -- koupené se nesmí ztratit ani přes strop
 		Economy.Popup(player, "Thank you! " .. item.Name .. " is in your supplies. Add it to any campfire", "good")
 		Economy.MarkDirty(player)
+		return
+	end
+	if item.Pet or item.Id == "PetRoll" then
+		-- Zaplacený pet se vydá, i kdyby jich hráč měl plno. Obyčejní hráči ho poznají podle Paid (viz výměny).
+		local pet = item.Pet and Pets.New(item.Pet, math.random, Premium.PetRarity) or Pets.RollAny(math.random)
+		pet.Paid = true
+		PetService.Add(player, pet, true)
+		Remotes.Effect:FireClient(player, "EggHatch", { Pet = pet, Bought = true })
 		return
 	end
 	data.Rolls += item.Rolls

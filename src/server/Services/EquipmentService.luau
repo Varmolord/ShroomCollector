@@ -224,19 +224,21 @@ function EquipmentService.TakeParts(player, base)
 	local first = data and starterOf(data, base)
 	if first then
 		return first == "Pack" and nearNettie(player) or first == "Weapon" and nearBram(player)
-	elseif not data or not recipe or recipe == Recipes.First or not nearBram(player) then
+	end
+	local who = recipe and recipe.At or "Bram"
+	if not data or not recipe or recipe == Recipes.First or not (who == "Nettie" and nearNettie or nearBram)(player) then
 		return false
 	end
-	if data.Level < Equipment.Bases[base].Level then
-		Economy.Popup(player, "Bram: Come back at level " .. Equipment.Bases[base].Level .. ". This one bites", "warn")
+	if data.Level < Recipes.Info(base).Level then
+		Economy.Popup(player, who .. ": Come back at level " .. Recipes.Info(base).Level .. ". This one bites", "warn")
 		return false
 	end
 	local missing = EquipmentService.Missing(data, recipe)
 	if missing then
-		Economy.Popup(player, "Bram: I still need more of this: " .. missing, "warn")
+		Economy.Popup(player, who .. ": I still need more of this: " .. missing, "warn")
 		return false
 	end
-	if countOf(data) >= EquipmentService.Room(player) then
+	if not recipe.Tack and countOf(data) >= EquipmentService.Room(player) then
 		Economy.Popup(player, "You carry too much gear. Break some down first", "warn")
 		return false
 	end
@@ -256,6 +258,12 @@ end
 -- Hotový kus. tier = jak se ruční práce povedla (viz Crafting.Tiers), čím líp, tím vzácnější věci padají.
 function EquipmentService.Make(player, base, tier, random)
 	local data = PlayerData.Get(player)
+	if Recipes.Get(base).Tack then
+		-- Výstroj pro koně nemá raritu. Kdo se vytáhl, má slušnou šanci, že materiál vystačil na dva kusy.
+		local count = tier == #Recipes.Luck and (random or math.random)() < 0.3 and 2 or 1
+		Economy.AddSupply(player, base, count)
+		return base
+	end
 	local first = starterOf(data, base)
 	if first then
 		-- První kus si hráč hned nasadí, k zbrani dostane i nářadí.

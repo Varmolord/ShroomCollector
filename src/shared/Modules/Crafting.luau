@@ -1,7 +1,6 @@
 -- Ruční výroba krok za krokem: postup pro každý recept a pravidla jednotlivých úkonů.
 -- Pravidla jsou čistá matematika, scénu a ovládání k nim přidává Ui/CraftScene, hlídá je CraftService.
 local Cooking = require(script.Parent:WaitForChild("Cooking"))
-local Equipment = require(script.Parent:WaitForChild("Equipment"))
 local Items = require(script.Parent:WaitForChild("Items"))
 local Recipes = require(script.Parent:WaitForChild("Recipes"))
 
@@ -61,11 +60,11 @@ local function cook(meal, camp)
 	return plan
 end
 
-local METAL = { Sword = true, Daggers = true, Hammer = true, Spear = true, Shield = true, KnightGloves = true, StonePickaxe = true, StoneAxe = true, MoonPickaxe = true, MoonAxe = true }
+local METAL = { Sword = true, Daggers = true, Hammer = true, Spear = true, Shield = true, KnightGloves = true, StonePickaxe = true, StoneAxe = true, MoonPickaxe = true, MoonAxe = true, Stirrups = true, Horseshoes = true }
 
 -- Kovárna: kov se žhaví, kuje a kalí, měkké věci se drtí, sešívají a lepí.
 local function forge(recipe)
-	local base = Equipment.Bases[recipe.Base]
+	local base = Recipes.Info(recipe.Base)
 	local first, second = recipe.Items[1], recipe.Items[2]
 	local plan = {}
 	if METAL[base.Type or recipe.Base] then
@@ -78,11 +77,11 @@ local function forge(recipe)
 			{ Kind = "Strike", Count = 9, Every = 0.78, Text = "Finish the edge", Tip = "Faster now. Tap when the ring closes" },
 			fill("Quench", "Quench it in water", "Hold to dip it, let go in the green", 0.4),
 		}
-	elseif recipe == Recipes.First then
+	elseif recipe == Recipes.First or recipe.Tack then
 		plan = {
 			add(first[1], first[2], "Bench"),
 			add(second[1], second[2], "Bench"),
-			{ Kind = "Stitch", Count = 8, Every = 0.9, Text = "Sew it together", Tip = "Tap each stitch when the ring closes" },
+			{ Kind = "Stitch", Count = recipe.Tack and 11 or 8, Every = recipe.Tack and 0.8 or 0.9, Text = "Sew it together", Tip = "Tap each stitch when the ring closes" },
 		}
 	else
 		plan = {

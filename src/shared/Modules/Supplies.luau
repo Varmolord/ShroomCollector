@@ -1,6 +1,8 @@
 -- Zásoby od Shelbyho a z beden: lepidlo, provázky a hřebíky na výrobu, mapa k truhle. Sliz se počítá zvlášť (data.Slime).
 local Book = require(script.Parent:WaitForChild("Book"))
 
+local Tack = require(script.Parent:WaitForChild("Tack"))
+
 local Supplies = {}
 
 Supplies.Max = 99
@@ -20,6 +22,11 @@ Supplies.List = {
 
 for id, info in pairs(Supplies.List) do
 	Book.Fill(info, id, "Cost")
+end
+-- Výstroj pro koně leží v batohu mezi zásobami.
+for _, id in ipairs(Tack.Order) do
+	table.insert(Supplies.Order, id)
+	Supplies.List[id] = Book.Fill({ Tack = true, Color = Color3.fromRGB(150, 92, 54) }, "Tack" .. id, "Cost")
 end
 
 -- Kolik jich hráč má. data = data hráče nebo přehled u klienta.

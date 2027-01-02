@@ -1,6 +1,7 @@
 -- Výroba u kováře Brama. Items = co se bere z batohu, Supplies = zásoby (sliz všechno drží pohromadě).
 -- Rarita a staty hotového kusu se losují, o štěstí rozhoduje ruční práce (viz Crafting).
 local Equipment = require(script.Parent:WaitForChild("Equipment"))
+local Tack = require(script.Parent:WaitForChild("Tack"))
 local Weapons = require(script.Parent:WaitForChild("Weapons"))
 
 local Recipes = {}
@@ -61,11 +62,39 @@ end)
 -- První batoh: hráč si ho ušije u Nettie z toho, co mu sama dá. V nabídce u Brama není.
 Recipes.First = { Base = "Satchel", Coins = 0, Items = { { "LeatherRoll", 2 }, { "SilkThread", 1 } }, Supplies = {} }
 
+-- Výstroj pro koně: vyrábí se stejně, jen výsledek nemá raritu ani staty.
+Recipes.Tack = {}
+for _, id in ipairs(Tack.Order) do
+	local info = Tack.List[id]
+	table.insert(Recipes.Tack, { Base = id, Tack = true, At = info.At, Coins = info.Coins, Items = info.Items, Supplies = info.Supplies })
+end
+
+-- Co u koho jde vyrobit ručně.
+function Recipes.At(who)
+	local list = who == "Bram" and table.clone(Recipes.List) or {}
+	for _, recipe in ipairs(Recipes.Tack) do
+		if recipe.At == who then
+			table.insert(list, recipe)
+		end
+	end
+	return list
+end
+
+-- Jméno, popis, level a druh toho, co z receptu vznikne.
+function Recipes.Info(base)
+	return Equipment.Bases[base] or Tack.List[base]
+end
+
 function Recipes.Get(base)
 	if base == Recipes.First.Base then
 		return Recipes.First
 	end
 	for _, recipe in ipairs(Recipes.List) do
+		if recipe.Base == base then
+			return recipe
+		end
+	end
+	for _, recipe in ipairs(Recipes.Tack) do
 		if recipe.Base == base then
 			return recipe
 		end

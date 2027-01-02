@@ -145,10 +145,10 @@ function Quests.NextAt(giverId, progress, playerLevel, random)
 	else
 		local foe = nil
 		for kind, enemy in pairs(EnemyData) do
-			foe = enemy.Zones[giverId] and kind or foe
+			foe = enemy.Zones[giverId] and enemy.PeacefulBelow < 900 and kind or foe -- plachá zvířata nikomu nic nedělají
 		end
 		if foe and random(3) == 1 then
-			quest = create({ Kind = "Enemy", Target = foe, Goal = 2 + random(4), Level = math.min(playerLevel, zone.Level + 6), Text = "Those " .. EnemyData[foe].Name:lower() .. "s are getting too bold. Would you chase a few of them away?" }, nil, 0.5)
+			quest = create({ Kind = "Enemy", Target = foe, Goal = 2 + random(4), Level = math.min(playerLevel, zone.Level + 6), Text = "Those " .. (EnemyData[foe].Name:lower() .. "s"):gsub("fs$", "ves") .. " are getting too bold. Would you chase a few of them away?" }, nil, 0.5)
 			quest.Giver = giverId
 			return quest
 		end

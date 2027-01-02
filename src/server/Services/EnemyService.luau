@@ -37,6 +37,7 @@ local CAMP_SAFE = 55
 local STAND_SAFE = 42
 local ROOF = 600 -- výš už jsou jen vnitřky domů
 local PUSH_SECONDS = 0.18
+local TAME_SHARE = 0.4 -- pod kolika životy se divoké zvíře nechá ochočit
 local STRIKE_SECONDS = 0.42 -- jak dlouho se nepřítel napřahuje, za tu dobu se dá uskočit
 
 EnemyService.Fires = {} -- ohniště hráčů (CampService), blízko k nim se nepřátelé neodváží
@@ -212,6 +213,12 @@ local function defeat(enemy)
 			ForageService.Drop(data.Loot, ground)
 		end
 	end
+	if data.Extra and math.random() < data.Extra[2] then
+		local ground = MushroomSpawner.GroundAt(enemy.Position.X, enemy.Position.Z)
+		if ground then
+			ForageService.Drop(data.Extra[1], ground)
+		end
+	end
 	enemy.Body:Destroy()
 end
 
@@ -274,6 +281,8 @@ local function spawn(kind, position, cave)
 			Remotes.Effect:FireAllClients("EnemyHit", { Kind = kind, Body = body, Position = body.Position, Damage = damage, Crit = crit, By = player })
 			if hp <= 0 then
 				defeat(enemy)
+			elseif data.Tames and hp <= data.HP * TAME_SHARE then
+				body:SetAttribute("Tame", data.Tames) -- zesláblé zvíře si Hunter může ochočit
 			end
 			return damage
 		end,
@@ -283,6 +292,29 @@ local function spawn(kind, position, cave)
 	body.Parent = folder
 	table.insert(enemies, enemy)
 	return enemy
+end
+
+---------------------------------------------------------------- ochočování (PetService)
+function EnemyService.Find(body)
+	for _, enemy in ipairs(enemies) do
+		if enemy.Body == body and not enemy.Dead then
+			return enemy
+		end
+	end
+	return nil
+end
+
+-- Zvíře chvíli žere a neútočí.
+function EnemyService.Calm(enemy, seconds)
+	enemy.Strike = nil
+	enemy.StunUntil = math.max(enemy.StunUntil or 0, os.clock() + seconds)
+end
+
+-- Odejde s hráčem: zmizí bez kořisti a bez zkušeností.
+function EnemyService.Leave(enemy)
+	enemy.Dead = true
+	enemy.Forget()
+	enemy.Body:Destroy()
 end
 
 local function move(enemy, goal, speed)

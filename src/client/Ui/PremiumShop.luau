@@ -7,6 +7,7 @@ local RunService = game:GetService("RunService")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Classes = require(Modules:WaitForChild("Classes"))
 local Looks = require(Modules:WaitForChild("Looks"))
+local Pets = require(Modules:WaitForChild("Pets"))
 local Premium = require(Modules:WaitForChild("Premium"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local HeroView = require(script.Parent:WaitForChild("HeroView"))
@@ -45,7 +46,7 @@ end
 
 -- Co je na tlačítku pod zbožím: { text, barva, co udělá } podle toho, jestli ho hráč má a jestli jde koupit.
 function PremiumShop.Offer(item, state, paidRolls, studio)
-	if item.Rolls and not paidRolls then
+	if item.Random and not paidRolls then
 		return "Not available for you", "Grey", nil
 	elseif (state.Passes or {})[item.Id] then
 		if item.Tab == "Trail" or item.Tab == "Aura" then
@@ -169,6 +170,22 @@ function PremiumShop.Create(gui, action, onToggle)
 			end
 			table_(frame, 1, rows, nil, 23)
 			text = "Each roll gives you one of these classes. If you already have it, or keep your old one, you get a point of mastery instead, or " .. Classes.MasteryDust .. " magic dust when mastery is full"
+		elseif item.Id == "PetRoll" then
+			-- Všechny šance najednou: druhy ve dvou sloupcích a pod nimi rarity.
+			local scroll = New("ScrollingFrame", { Name = "Chances", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 220), BackgroundColor3 = Theme.Ink, BorderSizePixel = 0, ScrollBarThickness = 7, ScrollBarImageColor3 = Theme.Muted, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Parent = frame }, {
+				Theme.Corner(16), Theme.Padding(12, 8), New("UIGridLayout", { CellSize = UDim2.new(0.5, -6, 0, 26), CellPadding = UDim2.fromOffset(10, 2), SortOrder = Enum.SortOrder.LayoutOrder }),
+			})
+			local function chance(order, name, value, color)
+				local row = New("Frame", { Name = name, LayoutOrder = order, BackgroundTransparency = 1, Parent = scroll })
+				Theme.Label({ Text = name, TextSize = 15, TextColor3 = color, Size = UDim2.new(1, -56, 1, 0), Parent = row })
+				Theme.Label({ Name = "Chance", Text = PremiumShop.Percent(value), TextSize = 15, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, 56, 1, 0), Parent = row })
+			end
+			for index, rarity in ipairs(Pets.RarityOdds()) do
+				chance(index, rarity[1], rarity[2], Theme.Rarity[rarity[1]].Light)
+			end
+			for index, entry in ipairs(Pets.Roll) do
+				chance(10 + index, Pets.List[entry[1]].Name, entry[2], Pets.List[entry[1]].Group == "Fantasy" and Theme.Coin or Theme.White)
+			end
 		elseif item.Id == "RARITY_BOOST" then
 			local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 			local zone = root and root.Position.Y < 1000 and WorldMap.ZoneAt(root.Position.X, root.Position.Z) or WorldMap.Zones[1]
@@ -184,13 +201,13 @@ function PremiumShop.Create(gui, action, onToggle)
 		else
 			local block = Theme.Block({ Name = "Picture", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 200), Parent = frame }, Theme.Sets[item.Tab == "Pet" and "Green" or "Gold"], 22, 7)
 			local place = { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(184, 184), Parent = block }
-			Icons.SpinAlways(item.Pet and Icons.Pet(item.Pet, place, item.Skin) or Icons.Model(item.Icon, place))
+			Icons.SpinAlways(item.Pet and Icons.Pet(item.Pet, place) or Icons.Model(item.Icon, place))
 		end
 		Theme.Label({ Name = "Title", LayoutOrder = 2, Text = item.Name, TextSize = 24, Center = true, Size = UDim2.new(1, 0, 0, 28), Parent = frame })
 		Theme.Text({ Name = "Text", LayoutOrder = 3, Text = text .. ".", TextSize = 15, TextColor3 = Theme.White, Center = true, Size = UDim2.new(1, 0, 0, item.Product and 70 or 40), Parent = frame })
 		local caption, set, what = PremiumShop.Offer(item, state, player:GetAttribute("PaidRolls") == true, RunService:IsStudio())
 		if item.Product and what == nil and caption:sub(1, 3) == "Not" then
-			Theme.Text({ LayoutOrder = 4, Text = "Buying rolls is not allowed in your region. You still get a free one every " .. Classes.RollEvery .. " levels.", TextSize = 15, TextColor3 = Theme.Gold, Center = true, Size = UDim2.new(1, 0, 0, 38), Parent = frame })
+			Theme.Text({ LayoutOrder = 4, Text = item.Rolls and "Buying rolls is not allowed in your region. You still get a free one every " .. Classes.RollEvery .. " levels." or "Random purchases are not allowed in your region. You can still hatch eggs and buy a pet you choose yourself.", TextSize = 15, TextColor3 = Theme.Gold, Center = true, Size = UDim2.new(1, 0, 0, 38), Parent = frame })
 			return
 		end
 		Theme.Button({ Name = "Buy", LayoutOrder = 5, Size = UDim2.new(1, 0, 0, 54), Parent = frame }, Theme.Sets[set], { Text = caption, TextSize = 23, Radius = 18, Lip = 6 }, what and function()
@@ -224,7 +241,7 @@ function PremiumShop.Create(gui, action, onToggle)
 				refresh()
 			end)
 			local place = { Position = UDim2.fromOffset(12, 5), Size = UDim2.fromOffset(tall - 16, tall - 16), Parent = face }
-			Icons.SpinOnHover(button, item.Pet and Icons.Pet(item.Pet, place, item.Skin) or Icons.Model(item.Icon, place))
+			Icons.SpinOnHover(button, item.Pet and Icons.Pet(item.Pet, place) or Icons.Model(item.Icon, place))
 			Theme.Label({ Text = item.Name, TextSize = 20, TextColor3 = chosen and Theme.Ink or Theme.White, Position = UDim2.fromOffset(78, 0), Size = UDim2.new(1, -220, 1, -4), Parent = face })
 			local owned, price = (state.Passes or {})[item.Id], PremiumShop.Price(item.Id)
 			Theme.Label({ Name = "Price", Text = owned and "Owned" or not Premium.Number(item.Id) and "Soon" or price and Theme.Number(price) .. " Robux" or "", TextSize = 17, TextColor3 = chosen and Theme.Sets.Gold.Dark or owned and Theme.Teal or Theme.Coin, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 0), Size = UDim2.new(0, 120, 1, -4), Parent = face })

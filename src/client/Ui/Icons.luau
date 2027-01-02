@@ -5,6 +5,7 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Camps = require(Modules:WaitForChild("Camps"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Scrolls = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Scrolls"))
+local Tack = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Tack"))
 local FruitModels = require(Modules:WaitForChild("FruitModels"))
 local Items = require(Modules:WaitForChild("Items"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
@@ -348,7 +349,7 @@ for index, turn in ipairs({ -28, 4, 34 }) do
 	table.insert(SUPPLIES.Nails, { ROUND, v(2, 0.26, 0.26), (lean * CFrame.new(0, 0, 0)).Position, v(0, 0, turn + 90), rgb(160, 172, 184), Enum.Material.Metal })
 	table.insert(SUPPLIES.Nails, { ROUND, v(0.18, 0.72, 0.72), (lean * CFrame.new(0, 1.02, 0)).Position, v(0, 0, turn + 90), rgb(198, 208, 218), Enum.Material.Metal })
 end
-VIEWS.IconPaw, VIEWS.Pet, VIEWS.Egg = { 0.25, 0.08, 1 }, { math.pi + 0.5, 0.12, 1 }, { 0.3, 0.1, 1 }
+VIEWS.IconPaw, VIEWS.Pet, VIEWS.Egg = { 0.25, 0.08, 1 }, { 0.5, 0.12, 1 }, { 0.3, 0.1, 1 }
 VIEWS.Campfire, VIEWS.Pot, VIEWS.Mat, VIEWS.Bench, VIEWS.StarPowder = { 0.5, 0.32, 1 }, { 0.5, 0.14, 1 }, { 0.7, 0.5, 1 }, { 0.5, 0.3, 1 }, { 0.3, 0.12, 1 }
 VIEWS.Party = { 0.2, 0.1, 1 }
 VIEWS.Jar = { 0.3, 0.16, 1 }
@@ -388,6 +389,9 @@ end
 
 -- Zásoba (Supplies) nebo čarovný prach.
 function Icons.Supply(id, properties)
+	if Tack.List[id] then
+		return Icons.Model(Tack.List[id].Icon, properties)
+	end
 	id = id:match("^HouseKey") or id
 	if id == "Slime" then
 		return Icons.Model("IconSlime", properties)
@@ -395,9 +399,9 @@ function Icons.Supply(id, properties)
 	return show(id, Icons.BuildSupply(id), properties)
 end
 
-function Icons.Pet(kind, properties, skin)
-	local frame = show("Pet", PetModels.Build(kind, skin), properties)
-	frame:SetAttribute("Pet", kind .. (skin or ""))
+function Icons.Pet(kind, properties, tack)
+	local frame = show("Pet", PetModels.Build(kind, tack), properties)
+	frame:SetAttribute("Pet", kind)
 	return frame
 end
 
@@ -419,6 +423,9 @@ end
 
 -- Kus výbavy, nebo jen jméno jeho základu.
 function Icons.Gear(item, properties)
+	if Tack.List[item] then
+		return Icons.Model(Tack.List[item].Icon, properties)
+	end
 	-- Zbraně se fotí čelem, štíty svou lícovou stranou.
 	local base = Equipment.Bases[type(item) == "table" and item.Base or item]
 	local source = WeaponModels.Has(base.Icon) and WeaponModels.Build(base.Icon) or template(base.Icon)

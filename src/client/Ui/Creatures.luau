@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local EnemyData = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("EnemyData"))
+local PetModels = require(ReplicatedStorage.Modules:WaitForChild("PetModels"))
 local CaveBeasts = require(script.Parent:WaitForChild("CaveBeasts"))
 local FruitModels = require(ReplicatedStorage.Modules:WaitForChild("FruitModels"))
 local Squirrel = require(script.Parent:WaitForChild("Squirrel"))
@@ -17,6 +18,9 @@ local Creatures = {}
 local SHOW_BAR_DISTANCE = 45
 local ACTION_SECONDS = 0.35
 local HALF_TURN = CFrame.Angles(0, math.pi, 0) -- modely jsou čelem k +Z
+
+Creatures.Tamer = nil -- funkce, která řekne, jestli umí hráč ochočovat
+Creatures.OnTame = nil -- hráč chce zvíře ochočit: funkce(tělo)
 
 local visuals = {}
 local flying = {}
@@ -131,6 +135,53 @@ local function animateSquirrel(visual, speed, dt)
 	end
 end
 
+-- Zvířata se stejnou podobou jako peti (assets/source/pets.js) se hýbou stejně jako oni.
+local function animatePet(visual, speed, dt)
+	local state, t = visual.Pet, os.clock()
+	state.Stride += speed * dt / visual.Scale
+	state.Pace += (math.clamp(speed / 15, 0, 1) - state.Pace) * (1 - math.exp(-dt * 8))
+	state.Rest = speed < 1 and state.Rest + dt or 0
+	local progress = (t - visual.ActionStart) / 0.5
+	state.T, state.Act = t + visual.Hop, progress < 1 and math.sin(progress * math.pi) or 0
+	local base = visual.CFrame * CFrame.new(0, -visual.Low, -state.Act * 1.8 * visual.Scale) * HALF_TURN
+	PetModels.Apply(visual.Parts, base, PetModels.Pose(visual.Shape, state), visual.Scale)
+end
+
+-- Zesláblé zvíře: kdo to umí, tomu se ukáže nabídka ochočení.
+local function offerTame(body)
+	local prompt = body:FindFirstChild("TamePrompt")
+	if prompt or not body:GetAttribute("Tame") then
+		return
+	end
+	prompt = Instance.new("ProximityPrompt")
+	prompt.Name, prompt.ActionText, prompt.ObjectText = "TamePrompt", "Tame", ""
+	prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.X, Enum.KeyCode.ButtonY
+	prompt.HoldDuration, prompt.MaxActivationDistance, prompt.RequiresLineOfSight = 0.8, 14, false
+	prompt.Style = Enum.ProximityPromptStyle.Custom
+	prompt.Enabled = Creatures.Tamer ~= nil and Creatures.Tamer() == true
+	prompt.Parent = body
+	prompt.Triggered:Connect(function()
+		if Creatures.OnTame then
+			Creatures.OnTame(body)
+		end
+	end)
+end
+
+-- Pokus o ochočení: nad zvířetem vyskočí srdce, nebo otazník.
+function Creatures.Tried(info)
+	local place = info.Position or info.Body and info.Body.Parent and info.Body.Position
+	if not place or not folder then
+		return
+	end
+	local pin = Instance.new("Attachment")
+	pin.Name, pin.Parent = "TamePin", workspace.Terrain
+	pin.WorldPosition = place + Vector3.new(0, 3, 0)
+	local gui = Theme.New("BillboardGui", { Name = "TameTry", Size = UDim2.fromOffset(90, 90), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 120, Adornee = pin, Parent = pin })
+	local label = Theme.Label({ Text = info.Done and "♥" or "?", TextColor3 = info.Done and Color3.fromRGB(255, 110, 140) or Theme.Coin, TextSize = 64, Outline = 4, Center = true, Size = UDim2.fromScale(1, 1), Parent = gui })
+	game:GetService("TweenService"):Create(label, TweenInfo.new(1.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = UDim2.fromScale(0, -0.5), TextTransparency = 1 }):Play()
+	task.delay(1.3, pin.Destroy, pin)
+end
+
 local function createBar(body, data)
 	local gui, column = Plates.Create(body, 200, 64, SHOW_BAR_DISTANCE)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, body.Size.Y / 2 + 0.7, 0)
@@ -149,7 +200,8 @@ local function add(body)
 	if not data or visuals[body] then
 		return
 	end
-	local model = createModel(data.Model or body.Name, Vector3.new(2, 3, 3), Color3.fromRGB(196, 98, 45))
+	local shape = data.Model and data.Model:match("^Pet(%a+)$")
+	local model = shape and PetModels.Build(shape) or createModel(data.Model or body.Name, Vector3.new(2, 3, 3), Color3.fromRGB(196, 98, 45))
 	for _, item in ipairs(data.Tint and model:GetDescendants() or {}) do
 		if item:IsA("BasePart") then
 			item.Color = item.Color:Lerp(data.Tint, 0.45)
@@ -162,6 +214,11 @@ local function add(body)
 	local visual = { Model = model, CFrame = body.CFrame, Hop = 0, ActionStart = -1, Kind = nil, Rig = model.PrimaryPart and Creatures.Rig(model), Hover = data.Hover or 0, Scale = data.Scale or 1 }
 	visual.Beast = visual.Rig and CaveBeasts[data.Model]
 	visual.Low = body.Size.Y / 2
+	if shape then
+		visual.Shape, visual.Parts = shape, PetModels.Collect(model, visual.Scale)
+		visual.Pet = { Stride = 0, Pace = 0, Rest = 0, Mood = 2 }
+		visual.Hop = math.random() * 9
+	end
 	visual.Squirrel = visual.Rig and visual.Rig.Groups.Rump ~= nil
 	visuals[body] = visual
 	if data.Guardian then
@@ -185,6 +242,10 @@ local function add(body)
 		local gui = Theme.New("BillboardGui", { Name = "Loot", Size = UDim2.fromOffset(64, 64), StudsOffsetWorldSpace = Vector3.new(0, body.Size.Y / 2 + 6.6, 0), AlwaysOnTop = true, LightInfluence = 0, MaxDistance = 160, Adornee = body, Parent = body })
 		Icons.Model("CoinPouch", { Size = UDim2.fromScale(1, 1), Parent = gui })
 	end)
+	body:GetAttributeChangedSignal("Tame"):Connect(function()
+		offerTame(body)
+	end)
+	offerTame(body)
 	body:GetAttributeChangedSignal("Stunned"):Connect(function()
 		ClassFx.Stun(body)
 	end)
@@ -227,7 +288,10 @@ local function animate(body, visual, dt)
 	visual.CFrame = before:Lerp(body.CFrame, blend)
 	local speed = (visual.CFrame.Position - before.Position).Magnitude / math.max(dt, 0.001)
 
-	if visual.Squirrel then
+	if visual.Pet then
+		animatePet(visual, speed, dt)
+		return
+	elseif visual.Squirrel then
 		animateSquirrel(visual, speed, dt)
 		return
 	elseif visual.Beast then

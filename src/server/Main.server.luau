@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Equipment = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Equipment"))
+local Pets = require(ReplicatedStorage.Modules:WaitForChild("Pets"))
 local Sale = require(ReplicatedStorage.Modules:WaitForChild("Sale"))
 local Services = script.Parent:WaitForChild("Services")
 local AuraService = require(Services:WaitForChild("AuraService"))
@@ -42,6 +43,7 @@ local MarketService = require(Services:WaitForChild("MarketService"))
 local MushroomSpawner = require(Services:WaitForChild("MushroomSpawner"))
 local PartyService = require(Services:WaitForChild("PartyService"))
 local PetService = require(Services:WaitForChild("PetService"))
+local RideService = require(Services:WaitForChild("RideService"))
 local PremiumService = require(Services:WaitForChild("PremiumService"))
 local PlayerData = require(Services:WaitForChild("PlayerData"))
 local QuestService = require(Services:WaitForChild("QuestService"))
@@ -81,6 +83,7 @@ local function onPlayerAdded(player)
 			EquipmentService.Give(player, Equipment.Roll({ Base = "Satchel", Rarity = 1, Level = 1 }), true)
 		end
 	end
+	Pets.Migrate(data)
 	EquipmentService.Open(player)
 	Economy.MarkDirty(player)
 	PremiumService.Open(player)
@@ -215,6 +218,16 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return PetService.Call(player, argument)
 	elseif action == "petFirst" then
 		return PetService.First(player, argument)
+	elseif action == "petPat" then
+		return PetService.Pat(player, argument)
+	elseif action == "petFeed" then
+		return PetService.Feed(player, argument)
+	elseif action == "petTack" then
+		return RideService.Tack(player, argument)
+	elseif action == "petRide" then
+		return RideService.Toggle(player, argument)
+	elseif action == "petTame" then
+		return PetService.Tame(player, argument)
 	elseif action == "releasePet" then
 		return PetService.Release(player, argument)
 	elseif action == "craftBegin" then

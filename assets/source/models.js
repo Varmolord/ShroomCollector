@@ -4,7 +4,7 @@ import { ICONS } from './icons.js'; import { GIANTS, WALKTHROUGH } from './giant
 import { TRADERS } from './traders.js';
 import { CAVE } from './cave.js'; import { CAVERN } from './cavern.js';
 import { PACKS } from './packs.js';
-import { squirrel2 } from './beasts.js';
+import { squirrel2 } from './beasts.js'; import { PETS } from './pets.js';
 const BARK = '#6e4c3b', MOSS = '#6f8f3c', WOOD = '#8a5f3f', LIGHT = '#c99a66', STEM = '#efe3cb', STONE = '#8b8f92', SPOT = '#fff4e0';
 const circle = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * Math.PI * 2 + R(0, .4), i));
 
@@ -161,4 +161,4 @@ export const MODELS = { Oak: oak, Beech: beech, Sequoia: sequoia, Linden: linden
   Log: () => log(false), Uprooted: () => log(true), Stump: stumpProp, Roots: roots, Bridge: bridge, RockA: () => rock(43, [[0, 0, 2.6], [2.6, 1.2, 1.5]]), RockB: () => rock(45, [[0, 0, 1.7], [-1.9, .8, 1], [1.2, -1.4, .8]]), Fern: fern, Bush: bush, Reeds: reeds, Lily: lily, Crystal: crystal, Cactus: cactus, Spire: spire, Ruin: ruin, Lantern: lantern, Camp: camp, Daisies: daisies, Tulips: tulips, Bells: bells, Broadleaf: broadleaf, Tuft: () => tuft('#6fb04a', 277), DryTuft: () => tuft(DRY, 281), GlowBloom: glowbloom, IceSpikes: icespikes,
   BarrelCactus: barrel, PearCactus: pear, Saguaro: saguaro, DryTree: drytree, DryBush: drybush, Tumbleweed: tumble, Skull: skull, Cabin: cabin, Wagon: wagon, Fence: fence, Well: well, Trader: snail, Coin: coin, CoinPouch: coinPouch, CoinSack: coinSack, ArrowSign: arrowSign, ZoneGate: zoneGate, Twigs: twigs, Pebbles: pebbles, Pinecones: pinecones, BerryBush: berry, Acorn: acorn, Squirrel: squirrel2, Stall: stall, Merchant: bolete, QuestMaster: stump, ...ICONS, ...SHROOMS, ...NEW, ...FOES, ...REEFBACK, ...FISHING, FolkFinn: FOLK.Fisher, ...FURNITURE, ...TOWN_FURNITURE, ...KEEPERS, ...MINIS, Bench: bench, ...PACKS, ...GIANTS, ...SCENERY, ...PLANTS, ...BIG, ...FOLKS, ...GEAR, ...TOWN, FolkBram: FOLK.Smith, Fountain: fountain, VillageLamp: lamp, FolkNettie: FOLK.Tanner, ...CAVE, ...CAVERN,
   ...Object.fromEntries(Object.entries(TRADERS).flatMap(([zone, [who, market]]) => [['Trader' + zone, who], ['Market' + zone, market]])),
-  ...UNDERGROWTH, ...JUNGLE, ...BIOMES, ...FLAMETREE, ...WALKTHROUGH, ...CRAFT, ...SQUARE, ...TREETOP, ...LOOKS };
+  ...UNDERGROWTH, ...JUNGLE, ...BIOMES, ...FLAMETREE, ...WALKTHROUGH, ...CRAFT, ...SQUARE, ...TREETOP, ...LOOKS, ...PETS };

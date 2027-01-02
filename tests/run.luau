@@ -955,6 +955,7 @@ do
 		local spot = Map.Givers.Frost
 		root.Position = roblox.Vector3.new(spot.X, 5, spot.Z)
 		data.Level, data.Inventory, data.Quests.Active = 40, {}, nil
+		giveBag(data)
 		Q.Talk(p, "Frost")
 		check("úkol od tučňačky", Q.Respond(p, "Frost") and data.Quests.Active.Giver == "Frost" and data.Quests.Active.Target == "Snowcap")
 		check("jinému zadavateli úkol odevzdat nejde", not Q.Respond(p, "Forest") and not Q.Respond(p, "Swamp") and not Q.Respond(p, {}))
@@ -1097,7 +1098,7 @@ do
 	end
 	check("veverka v klidu jí a při útoku ne", Creatures.SquirrelAction(nil, 0, 3) == "Eat" and Creatures.SquirrelAction(nil, 0, 1) == nil and Creatures.SquirrelAction("Throw", 0.2, 9) == "Throw")
 	local Enemies = w.load("src/shared/Modules/EnemyData.luau")
-	check("kanec je větší a silnější než veverka", Enemies.Boar.Scale > 1.4 and Enemies.Boar.HP > Enemies.Squirrel.HP * 2 and Enemies.Boar.BiteDamage > Enemies.Squirrel.BiteDamage and Enemies.Boar.ChaseSpeed < 25)
+	check("kanec je větší a silnější než veverka", Enemies.Boar.Body > 1.2 and Enemies.Boar.HP > Enemies.Squirrel.HP * 2 and Enemies.Boar.BiteDamage > Enemies.Squirrel.BiteDamage and Enemies.Boar.ChaseSpeed < 25)
 end
 
 ---------------------------------------------------------------- vloupání do domů
@@ -1427,12 +1428,14 @@ do
 	local Items, Supplies, Equipment, Gear, Camps, Packs, Fishing = w.load(M .. "Items.luau"), w.load(M .. "Supplies.luau"), w.load(M .. "Equipment.luau"), w.load(M .. "Gear.luau"), w.load(M .. "Camps.luau"), w.load(M .. "Backpacks.luau"), w.load(M .. "Fishing.luau")
 	for id, item in Items.Goods do same(id, item, item.MinValue) check("cena má rozpětí: " .. id, item.MaxValue >= item.MinValue) end
 	for id, mushroom in w.load(M .. "MushroomData.luau") do same(id, mushroom, mushroom.MinValue) end
-	for id, info in Supplies.List do same(id, info, info.Cost) end
+	for id, info in Supplies.List do same(info.Tack and "Tack" .. id or id, info, info.Cost) end
 	for id, base in Equipment.Bases do same(id, base, nil, true) end
 	for _, rod in Fishing.Rods do same(rod.Id, rod, rod.Cost) end
 	for _, item in Gear.List do same("Gear" .. item.Id, item, item.Cost) end
 	for _, item in Camps.List do same(item.Id, item) end
+	for id, info in w.load(M .. "Pets.luau").List do check("pet má jméno ze seznamu: " .. id, ids["Pet" .. id] ~= nil and info.Name == ids["Pet" .. id].Name and info.Model == ids["Pet" .. id].Image) used["Pet" .. id] = true end
 	used.Dust, used.HouseKey = true, true
+	for id, info in w.load(M .. "Tack.luau").List do used["Tack" .. id], used[id] = true, true check("výstroj má jméno ze seznamu: " .. id, info.Title == ids["Tack" .. id].Name and info.Cost == ids["Tack" .. id].Price) end
 	for id in ids do check("v seznamu není nic, co ve hře neexistuje: " .. id, used[id] == true) end
 	-- Obrázek v seznamu je ten, který se opravdu kreslí.
 	for id, base in Equipment.Bases do check("obrázek výbavy: " .. id, base.Icon == ids[id].Image) end
@@ -1595,7 +1598,7 @@ do
 	tutorial.Update(state)
 	finished("class")
 	tick()
-	check("pak pro zbraň k Bramovi", card.Title.Text == "Get your first weapon" and w.env.workspace:FindFirstChild("TutorialMarker") ~= nil and card.Compass.Visible)
+	check("pak pro zbraň k Bramovi", card.Title.Text == "Forge your first weapon" and w.env.workspace:FindFirstChild("TutorialMarker") ~= nil and card.Compass.Visible)
 	state = table.clone(state)
 	state.Gears, state.Worn, state.Hand = { g1 = { Base = "TwigBow", Rarity = 1, Level = 1, Stats = {} } }, { Weapon = "g1" }, "Weapon"
 	tutorial.Update(state)
@@ -1609,7 +1612,7 @@ do
 	finished("souboj")
 	state = table.clone(state)
 	state.Gears.g2, state.Worn.Pack = { Base = "Satchel", Rarity = 1, Level = 1, Stats = {} }, "g2"
-	check("pak batoh od Nettie", card.Title.Text == "Get a backpack")
+	check("pak batoh od Nettie", card.Title.Text == "Sew a backpack")
 	tutorial.Update(state)
 	finished("batoh od Nettie")
 	check("a teprve potom houby", card.Title.Text == "Pick 3 mushrooms")
@@ -2411,6 +2414,12 @@ do
 				part:SetAttribute("Joint", info.Joint)
 				part.Parent = model
 			end
+			local shape = foe.Model:match("^Pet(%a+)$")
+			if shape then
+				local joints = w.load(M .. "PetJoints.luau")[shape]
+				check("zvíře má klouby peta: " .. kind, joints ~= nil and joints.FR ~= nil and joints.BR ~= nil and joints.Head ~= nil)
+				continue
+			end
 			local rig = Creatures.Rig(model)
 			check("nepřítel má klouby: " .. kind, rig ~= nil and rig.Groups.LegA ~= nil and rig.Groups.Head ~= nil)
 			for joint, group in rig.Groups do
@@ -2938,9 +2947,10 @@ do
 		check("jídlo má efekt a jméno", #meal.Status.Text > 4 and Items.Get(meal.Id).Meal and Items.Get("Fine" .. meal.Id).Meal and Items.Category(meal.Id) == "Meals")
 	end
 	for _, recipe in Recipes.List do table.insert(all, { "Forge", recipe.Base }) end
+	for _, recipe in Recipes.Tack do table.insert(all, { "Forge", recipe.Base }) end
 	for _, one in all do
 		local plan = Crafting.Plan(one[1], one[2])
-		check("postup existuje: " .. one[2], #plan >= 6 and #plan <= 12)
+		check("postup existuje: " .. one[2], #plan >= 4 and #plan <= 12)
 		check("neděje se to samo", Crafting.LeastSeconds(plan) > 2.5 and Crafting.LeastSeconds(plan) < 60)
 	end
 	check("neznámý recept nemá postup", Crafting.Plan("Cook", "FineMushroomSoup") == nil and Crafting.Plan("Hack", "x") == nil and Crafting.Plan("Forge", {}) == nil)
@@ -3026,7 +3036,7 @@ do
 		end
 		return got, scene, time, gui
 	end
-	for _, one in { { "Cook", "MushroomSoup" }, { "Cook", "LemonCooler" }, { "Cook", "StarElixir" }, { "Forge", "WoodSword" }, { "Forge", "OakShield" }, { "Forge", "TwigBow" }, { "Forge", "TrailPack" }, { "Forge", "Satchel" }, { "Forge", "MoonSword" } } do
+	for _, one in { { "Cook", "MushroomSoup" }, { "Cook", "LemonCooler" }, { "Cook", "StarElixir" }, { "Forge", "WoodSword" }, { "Forge", "OakShield" }, { "Forge", "TwigBow" }, { "Forge", "TrailPack" }, { "Forge", "Satchel" }, { "Forge", "Saddle" }, { "Forge", "Horseshoes" }, { "Forge", "MoonSword" } } do
 		local plan = Crafting.Plan(one[1], one[2])
 		local got, scene, time, gui = craft(one[1], one[2], 1)
 		local good = got.craftFinish and Crafting.Score(plan, got.craftFinish) or 0
@@ -3471,7 +3481,27 @@ do
 
 	-- Peti: vejce, líhnutí, růst, pomoc.
 	for id in Pets.List do
-		check("pet má model a je v pořadí: " .. id, Looks.Has(id) and #Looks.Build(id):GetChildren() >= 10 and table.find(Pets.Order, id) ~= nil)
+		local info = Pets.List[id]
+		check("pet má model a je v pořadí: " .. id, Looks.Has(id) and w.load("src/tools/ModelManifest.luau")[info.Model] ~= nil and #Looks.Build(id):GetChildren() >= 2 and table.find(Pets.Order, id) ~= nil)
+		check("pet útočí a má co jíst: " .. id, info.Power > 0 and info.Every > 0.5 and info.Reach > 10 and ({ Bite = true, Swoop = true, Fire = true, Ice = true, Star = true, Spore = true })[info.Attack] and #info.Loves >= 2 and #info.Perk > 10)
+		for _, food in info.Loves do check("oblíbené jídlo existuje: " .. id .. " " .. food, Pets.Taste(id, food) == 2) end
+		-- Každý kloub modelu má bod otáčení a póza ho neodtrhne od těla.
+		if info.Model ~= "Squirrel" then
+			local joints = w.load(M .. "PetJoints.luau")[id]
+			for _, part in w.load("src/tools/ModelManifest.luau")[info.Model].Parts do
+				if part.Joint ~= "Body" and not joints[part.Joint] then check("kloub má střed: " .. id .. " " .. tostring(part.Joint), false) end
+			end
+			local fine = true
+			for t = 0, 60 do
+				local state = { T = t * 0.37, Stride = t * 0.9, Pace = (t % 5) / 4, Rest = t % 9, Act = (t % 3) / 2, Joy = (t % 4) / 4, Eat = (t % 6) / 6, Mood = t % 4 + 1, Fly = info.Fly ~= nil }
+				for name, pose in Looks.Pose(id, state) do
+					local pivot = joints[name] or roblox.Vector3.zero
+					local away = (pose * pivot - pivot).Magnitude
+					fine = fine and away == away and away < joints.Size.Y
+				end
+			end
+			check("póza drží pohromadě: " .. id, fine)
+		end
 	end
 	for id, egg in Pets.Eggs do
 		local total, seen = 0, {}
@@ -3480,16 +3510,30 @@ do
 			local number, turn = step / 1000, 0
 			local pet = Pets.Hatch(id, function() turn += 1 return turn == 1 and number or (number * 7 + turn * 0.37) % 1 end)
 			seen[pet.Kind] = (seen[pet.Kind] or 0) + 1
-			if not (Pets.Valid(pet) and pet.Stats[1][1] ~= pet.Stats[2][1] and pet.Stats[1][2] >= 0.25 and pet.Stats[1][2] <= 1) then check("pet je v pořádku", false) end
+			if not (Pets.Valid(pet) and (not pet.Stats[2] or pet.Stats[1][1] ~= pet.Stats[2][1]) and pet.Stats[1][2] >= 0.25 and pet.Stats[1][2] <= 1) then check("pet je v pořádku", false) end
 		end
 		local right = total == 100
 		for _, info in egg.Odds do right = right and math.abs(seen[info[1]] / 10 - info[2]) < 0.2 end
 		check("vejce dodrží šance: " .. id, right and #Looks.Egg(id):GetChildren() > 5)
 	end
-	local grown = { Kind = "Squirrel", Level = 1, XP = 0, Stats = { { "Damage", 1 }, { "Health", 1 } } }
+	local rolled, groups, whole = 0, {}, 0
+	for _, entry in Pets.Roll do rolled += entry[2] groups[entry[1]] = true end
+	for _, entry in Pets.RarityOdds() do whole += entry[2] end
+	check("pet roll má všechny pety a šance dají 100 %", math.abs(rolled - 100) < 1e-6 and math.abs(whole - 100) < 1e-6 and #Pets.Roll == #Pets.Order and groups.Dragon and groups.Chicken)
+	for _, egg in Pets.Eggs do for _, info in egg.Odds do check("fantasy a koně se z vajec nelíhnou", Pets.List[info[1]].Group ~= "Fantasy" and Pets.List[info[1]].Group ~= "Horse") end end
+	local weak, strong = Pets.New("Dog", function() return 0.5 end, 1), Pets.New("Dog", function() return 0.5 end, 6)
+	check("vzácnější pet dává větší rány a má víc statů", Pets.Power(strong) > Pets.Power(weak) * 2.5 and #strong.Stats > #weak.Stats)
+	local joy = Pets.Power(weak)
+	Pets.Tire(weak, 1e6)
+	check("zanedbaný pet je slabší", weak.Food == 0 and weak.Love == 0 and Pets.MoodIndex(weak) == 1 and Pets.Power(weak) < joy * 0.9)
+	check("pet sní jen, co mu chutná", not Pets.Feed(weak, "Stone") and not Pets.Feed(weak, "Nic") and Pets.Feed(weak, "Apple") and math.abs(weak.Food - 0.2) < 1e-9 and Pets.Feed(weak, "BreadLoaf") and weak.Food > 0.6)
+	local old = { Pets = { a = { Kind = "MoonMoth", Level = 7, XP = 1, Stats = {} }, b = { Kind = "Dragonling", Skin = "Ghost", Level = 2, XP = 0, Stats = {} }, c = { Kind = "Nic", Level = 1, XP = 0, Stats = {} } }, PetsOut = { "c", "a" } }
+	Pets.Migrate(old)
+	check("dřívější peti se promění", old.Pets.a.Kind == "Lynx" and old.Pets.a.Level == 7 and Pets.Valid(old.Pets.a) and old.Pets.b.Kind == "Dragon" and old.Pets.b.Paid and old.Pets.c == nil and #old.PetsOut == 1)
+	local grown = { Rarity = 1, Food = 1, Love = 1, Kind = "Squirrel", Level = 1, XP = 0, Stats = { { "Damage", 1 }, { "Health", 1 } } }
 	local small = Pets.ValueOf(grown, grown.Stats[1])
-	check("pet roste jen do stropu", Pets.Grow(grown, Pets.Need(1)) == 1 and grown.Level == 2 and Pets.Grow(grown, 1e9) == Pets.MaxLevel - 2 and grown.Level == Pets.MaxLevel and Pets.ValueOf(grown, grown.Stats[1]) == Pets.Stats.Damage.Most and small < Pets.Stats.Damage.Most / 2)
-	check("staty peta se počítají jen venku", Progression.MaxHealth(1, { Pets = { a = grown }, PetsOut = { "a" }, Gears = {}, Worn = {} }) == 160 and Progression.MaxHealth(1, { Pets = { a = grown }, PetsOut = {}, Gears = {}, Worn = {} }) == 100)
+	check("pet roste jen do stropu", Pets.Grow(grown, Pets.Need(1)) == 1 and grown.Level == 2 and Pets.Grow(grown, 1e9) == Pets.MaxLevel - 2 and grown.Level == Pets.MaxLevel and Pets.ValueOf(grown, grown.Stats[1]) > small * 3)
+	check("staty peta se počítají jen venku", Progression.MaxHealth(1, { Pets = { a = grown }, PetsOut = { "a" }, Gears = {}, Worn = {} }) > 130 and Progression.MaxHealth(1, { Pets = { a = grown }, PetsOut = {}, Gears = {}, Worn = {} }) == 100)
 	check("neznámý pet nic nerozbije", #Pets.Out({ Pets = { a = { Kind = "Ghost" } }, PetsOut = { "a", "b" } }) == 0)
 
 	local drops = {}
@@ -3513,17 +3557,17 @@ do
 	p:SetAttribute("SecondPet", true)
 	check("s druhým místem dva", PetS.Call(p, mine) and #data.PetsOut == 2)
 	PetS.Publish(p)
-	check("ostatní vidí pety", select(2, p:GetAttribute("Pets"):gsub(":", "")) == 4)
+	check("ostatní vidí pety", select(2, p:GetAttribute("Pets"):gsub(":", "")) == 10)
 	check("peta venku nejde pustit", not PetS.Release(p, mine) and PetS.Call(p, mine) and PetS.Release(p, mine) and data.Pets[mine] == nil and not PetS.Release(p, mine))
 	check("první peti nesmí překročit počet", (function()
-		for index = 1, Pets.Max do data.Pets["x" .. index] = { Kind = "Bat", Level = 1, XP = 0, Stats = {} } end
+		for index = 1, Pets.Max do data.Pets["x" .. index] = { Kind = "Owl", Rarity = 1, Level = 1, XP = 0, Stats = {} } end
 		data.Eggs = { { Kind = "Star", Walked = 0 } }
 		local none = PetS.Walk(p, 1e5, always(0)) == nil and #data.Eggs == 1
 		data.Pets = {}
 		return none and PetS.Walk(p, 1e5, always(0)) ~= nil
 	end)())
 	-- Dráček pomáhá jen proti tomu, s kým hráč bojuje.
-	local dragon = { Kind = "Dragonling", Level = 10, XP = 0, Stats = {} }
+	local dragon = { Rarity = 3, Food = 1, Love = 1, Kind = "Dragon", Level = 10, XP = 0, Stats = {} }
 	data.Pets, data.PetsOut, data.Class = { d = dragon }, { "d" }, "Warrior"
 	w.clock += 100
 	local calm = foe(0, -10)
@@ -3536,6 +3580,65 @@ do
 	w.clock += 100
 	check("na starý boj pet zapomene", not PetS.Help(p, "d", dragon, w.clock))
 	calm.Off()
+	-- Péče: hladit smí kdokoli u něj, krmit jen majitel.
+	do
+		local friend = w.join(7)
+		PD.Open(friend)
+		friend.Character = p.Character
+		dragon.Love, dragon.Food = 0.2, 0.2
+		check("pohladit jde i cizího peta, ale ne pořád dokola", PetS.Pat(friend, { Owner = p, Uid = "d" }, 1000) and dragon.Love > 0.3 and not PetS.Pat(friend, { Owner = p, Uid = "d" }, 1005) and PetS.Pat(p, { Uid = "d" }, 1005) and PetS.Pat(friend, { Owner = p, Uid = "d" }, 1020))
+		check("doma schovaného peta pohladit nejde", not PetS.Pat(friend, { Uid = "d" }, 2000) and not PetS.Pat(p, "x") and not PetS.Pat(p, { Uid = 5 }))
+		data.Inventory = { Apple = { Count = 2, Value = 30 }, Stone = { Count = 1, Value = 1 } }
+		check("krmí se z batohu", PetS.Feed(p, { Uid = "d", Item = "Apple" }) and data.Inventory.Apple.Count == 1 and dragon.Food > 0.35 and not PetS.Feed(p, { Uid = "d", Item = "Stone" }) and not PetS.Feed(p, { Uid = "d", Item = "Cherry" }) and not PetS.Feed(friend, { Uid = "d", Item = "Apple" }))
+		dragon.Food = 1
+		check("sytý pet nežere", not PetS.Feed(p, { Uid = "d", Item = "Apple" }) and data.Inventory.Apple.Count == 1)
+		local hungry = dragon.Food
+		PetS.Tire(p, 600)
+		check("venku pet vyhládne", dragon.Food < hungry)
+		-- Ochočování: čím zvíře nalákat.
+		data.Inventory = { Apple = { Count = 2, Value = 30 }, Acorn = { Count = 1, Value = 12 }, Stone = { Count = 3, Value = 3 }, Plum = { Count = 1, Value = 9 } }
+		data.Keep = {}
+		check("na kance platí nejlíp žalud", PetS.Lure(data, "Boar") == "Acorn")
+		data.Keep = { Acorn = true }
+		check("zamčené se nenabídne, vezme se nejlevnější", PetS.Lure(data, "Boar") == "Plum" and PetS.TameChance("Boar", 2) > PetS.TameChance("Boar", 1) and PetS.TameChance("Bear", 1) < PetS.TameChance("Bunny", 1))
+		check("ryby kance nezajímají", PetS.Lure({ Inventory = { FishTrout = { Count = 1 } }, Keep = {} }, "Boar") == nil)
+		check("ochočit jde jen skutečné zvíře", not PetS.Tame(p, nil) and not PetS.Tame(p, roblox.Instance.new("Part")))
+		data.Keep, data.Inventory = {}, {}
+	end
+	-- Koně: výstroj a jízda.
+	do
+		local Ride, Tack = w.load(S .. "RideService.luau"), w.load(M .. "Tack.luau")
+		local horse = Pets.New("Horse", function() return 0.5 end, 2)
+		local human = { Health = 100, HipHeight = 2, Sit = false, Parent = true }
+		local where = { Position = V(0, 5, 0) }
+		local before = p.Character
+		p.Character = { FindFirstChild = function() return where end, FindFirstChildOfClass = function() return human end }
+		data.Pets, data.PetsOut, data.Supplies = { h = horse, d = dragon }, { "h" }, { Saddle = 1, Blanket = 1, Stirrups = 1, Bridle = 1, Horseshoes = 1 }
+		check("bez sedla se nejezdí", not Ride.Toggle(p, "h") and not Ride.Toggle(p, "d") and p:GetAttribute("Ride") == nil)
+		check("drak výstroj nenosí", not Ride.Tack(p, { Uid = "d", Id = "Saddle" }) and not Ride.Tack(p, { Uid = "h", Id = "Nic" }) and not Ride.Tack(p, "x"))
+		check("sedlo jde z batohu na koně", Ride.Tack(p, { Uid = "h", Id = "Saddle" }) and horse.Tack.Saddle and data.Supplies.Saddle == nil)
+		check("jen se sedlem si kůň chodí, kam chce", Ride.Toggle(p, "h") and p:GetAttribute("Ride") == "h" and p:GetAttribute("RideFree") == true and human.HipHeight > 4)
+		for _, id in { "Blanket", "Stirrups", "Bridle" } do Ride.Tack(p, { Uid = "h", Id = id }) end
+		local slow = p:GetAttribute("RideSpeed")
+		Ride.Tack(p, { Uid = "h", Id = "Horseshoes" })
+		check("s celou výstrojí jde řídit a podkovy zrychlí", p:GetAttribute("RideFree") == nil and p:GetAttribute("RideSpeed") > slow * 1.1 and #Tack.Of(horse) == 5)
+		where.Position = V(0, 2000, 0)
+		Ride.Step(p)
+		check("do domu na koni ne", p:GetAttribute("Ride") == nil and human.HipHeight == 2)
+		where.Position = V(0, 5, 0)
+		Ride.Toggle(p, "h")
+		data.PetsOut = {}
+		Ride.Step(p)
+		check("když kůň odejde, jezdec sesedne", p:GetAttribute("Ride") == nil and not Ride.Riding(p))
+		data.PetsOut = { "h" }
+		Ride.Toggle(p, "h")
+		check("sundané sedlo shodí i jezdce", Ride.Tack(p, { Uid = "h", Id = "Saddle" }) and p:GetAttribute("Ride") == nil and data.Supplies.Saddle == 1)
+		PetS.Publish(p)
+		check("ostatní vidí i výstroj", p:GetAttribute("Pets"):sub(-38) == "Blanket+Stirrups+Bridle+Horseshoes" or p:GetAttribute("Pets"):find("Blanket+Stirrups+Bridle+Horseshoes", 1, true) ~= nil)
+		p.Character = before
+		data.Supplies = {}
+	end
+	for id, foe in Foes do if foe.Tames then check("z divokého zvířete je pet: " .. id, Pets.List[foe.Tames] ~= nil and Pets.List[foe.Tames].Group ~= "Fantasy") end end
 	-- Veverka nosí věci ze země.
 	w.env.workspace.FindFirstChild = nil
 	local held = roblox.Instance.new("Folder")
@@ -3608,20 +3711,41 @@ do
 	activated[pets.Detail.Call].Fire()
 	check("pet jde zavolat", acts.callPet == "b")
 	activated[pets.Eggs.Egg2].Fire()
-	check("u vejce jsou šance", pets.Detail:FindFirstChild("OddsMoonMoth") ~= nil and pets.Detail.First ~= nil)
+	check("u vejce jsou šance", pets.Detail:FindFirstChild("OddsLynx") ~= nil and pets.Detail.First ~= nil)
 	activated[pets.Detail.First].Fire()
 	check("vejce jde upřednostnit", acts.petFirst == 2)
-	local parsed = PetV.Parse("p1:Bat:3,p2:MoonMoth:12,p3:Ghost:1")
-	check("peti se přečtou z atributu", #parsed == 2 and parsed[2].Kind == "MoonMoth" and parsed[2].Level == 12 and #PetV.Parse(nil) == 0 and #PetV.Parse("") == 0)
+	local parsed = PetV.Parse("p1:Owl:3:2:4:,p2:Horse:12:5:1:Saddle+Bridle,p3:Ghost:1")
+	check("peti se přečtou z atributu", #parsed == 2 and parsed[1].Mood == 4 and parsed[2].Kind == "Horse" and parsed[2].Level == 12 and parsed[2].Rarity == 5 and #parsed[2].Tack == 2 and #PetV.Parse(nil) == 0 and #PetV.Parse("") == 0)
 
 	-- Pohyb za hráčem: běhací pet za ním, létající vedle, oba na opačných stranách.
 	local spot = roblox.CFrame.new(0, 3, 0)
 	check("peti si nepřekážejí", PetV.Spot(spot, 1).X > 0 and PetV.Spot(spot, 2).X < 0 and PetV.Spot(spot, 1).Z > 0)
-	for _, joint in { "Body", "Head", "Tail", "LegA", "LegB", "WingL", "WingR" } do
-		local fine = true
-		for t = 0, 40 do local pose = Looks.Pose(joint, t % 2 == 0, t * 0.17, t * 0.3, (t % 5) / 4, (t % 3) / 2) fine = fine and pose.Position.Magnitude < 3 end
-		check("kloub peta zůstane na místě: " .. joint, fine)
-	end
+	local leap = PetV.Leap(V(0, 0, 0), V(0, 0, -20), 0.45, 4, false)
+	check("výpad doskočí k cíli a vrátí se", leap.Z < -14 and leap.Z > -20 and leap.Y > 0 and PetV.Leap(V(0, 0, 0), V(0, 0, -20), 1, 4, false).Magnitude < 0.01)
+	-- Péče o peta.
+	local menuActs = {}
+	local care = w2.load("src/client/Ui/PetMenu.luau").Create(gui, function(name, value) menuActs[name] = value end, function() end)
+	local mine = { Pets = { b = dragon }, PetsOut = { "b" }, Eggs = {}, Keep = { Plum = true }, Inventory = { Apple = { Count = 3 }, Emberberry = { Count = 1 }, Plum = { Count = 9 }, Stone = { Count = 2 } } }
+	care.Update(mine)
+	care.Open("b")
+	local plate = gui.PetMenu.Body.Right
+	check("okno péče ukáže náladu a jen to, co pet sní", plate.Care.Mood.Text ~= "" and plate.Table.Food:FindFirstChild("Apple") and plate.Table.Food.Emberberry.LayoutOrder == 1 and not plate.Table.Food:FindFirstChild("Plum") and not plate.Table.Food:FindFirstChild("Stone"))
+	activated[plate.Table.Food.Apple].Fire()
+	check("kliknutím se krmí", menuActs.petFeed.Uid == "b" and menuActs.petFeed.Item == "Apple")
+	activated[plate.Pet].Fire()
+	check("tlačítko hladí", menuActs.petPat.Uid == "b")
+	local steed = Pets.New("PaintHorse", function() return 0.4 end, 3)
+	steed.Tack = { Saddle = true }
+	care.Update({ Pets = { k = steed }, PetsOut = { "k" }, Inventory = {}, Supplies = { Bridle = 1 }, Keep = {} })
+	care.Open("k")
+	plate = gui.PetMenu.Body.Right
+	check("kůň má místa na výstroj", plate.Tack.Saddle:FindFirstChild("State", true).Text == "On" and plate.Tack.Bridle:FindFirstChild("State", true).Text == "Put on" and plate.Tack.Blanket:FindFirstChild("State", true).Text == "Missing")
+	activated[plate.Tack.Bridle].Fire()
+	activated[plate.Ride].Fire()
+	check("výstroj se nasadí a nasedne se", menuActs.petTack.Id == "Bridle" and menuActs.petRide == "k")
+	local Riding = w2.load("src/client/Ui/Riding.luau")
+	local way, seconds = Riding.Wander(V(100, 0, 0), V(0, 0, 0), false, function() return 0.5 end)
+	check("zatoulaný kůň se vrací", way.X < -0.99 and seconds > 1 and Riding.Wander(V(5, 0, 0), V(0, 0, 0), false, function() return 0.1 end).Magnitude == 0 and math.abs(Riding.Wander(V(5, 0, 0), V(0, 0, 0), true, function() return 0.1 end).Magnitude - 1) < 1e-6)
 end
 
 ---------------------------------------------------------------- obchod za Robux
@@ -3632,9 +3756,9 @@ do
 	local V = roblox.Vector3.new
 	for _, item in Premium.List do
 		check("zboží má číslo v seznamu: " .. item.Id, Ids[item.Id] ~= nil and (item.Price or item.Id == "RARITY_BOOST") and not item.Coins)
-		check("zboží má vzhled: " .. item.Id, (item.Tab ~= "Trail" or Looks.Trails[item.Id]) and (item.Tab ~= "Aura" or Looks.Auras[item.Id]) and (item.Tab ~= "Pet" or #PetLooks.Build(item.Pet, item.Skin):GetChildren() > 9))
+		check("zboží má vzhled: " .. item.Id, (item.Tab ~= "Trail" or Looks.Trails[item.Id]) and (item.Tab ~= "Aura" or Looks.Auras[item.Id]) and (item.Tab ~= "Pet" or item.Id == "PetRoll" or PetLooks.Has(item.Pet) and Pets.List[item.Pet].Group == "Fantasy"))
 	end
-	for _, tab in Premium.Tabs do check("záložka se vejde: " .. tab.Id, #Premium.Offered(tab.Id, 0) >= 2 and #Premium.Offered(tab.Id, 0) <= 6) end
+	for _, tab in Premium.Tabs do check("záložka se vejde: " .. tab.Id, #Premium.Offered(tab.Id, 0) >= 2 and #Premium.Offered(tab.Id, 0) <= 8) end
 	do
 		local seen = {}
 		for turn = 0, 2 do
@@ -3694,17 +3818,15 @@ do
 	Shop.Apply(p)
 	Shop.Apply(p)
 	check("VIP dárek jednou denně", p:GetAttribute("Vip") and data.Dust == dust + Premium.Gift.Dust and data.Slime >= Premium.Gift.Slime)
-	Shop.Test(p, "PetGolden")
-	Shop.Apply(p)
-	Shop.Apply(p)
-	local found = 0
-	for _, pet in data.Pets do found += pet.Skin == "Golden" and Pets.Valid(pet) and 1 or 0 end
-	check("koupený pet přijde jednou", found == 1 and #data.PetsOut == 1)
+	Ids.PetDragon, Ids.PetRoll = 777, 778
+	local bought = { ProductId = 777, PurchaseId = "drak", PlayerId = 1 }
+	check("koupený drak přijde jednou, legendární", Shop.Receipt(p, bought) and Shop.Receipt(p, bought) and #data.PetsOut == 1 and Pets.Count(data) == 1 and data.Pets[data.PetsOut[1]].Kind == "Dragon" and data.Pets[data.PetsOut[1]].Rarity == Premium.PetRarity and data.Pets[data.PetsOut[1]].Paid)
+	check("pet roll dá nějakého peta", Shop.Receipt(p, { ProductId = 778, PurchaseId = "roll", PlayerId = 1 }) and Pets.Count(data) == 2)
 	local PetS = w.load(S .. "PetService.luau")
 	local uid = data.PetsOut[1]
 	PetS.Publish(p)
 	PetS.Call(p, uid)
-	check("koupeného peta nejde omylem pustit", p:GetAttribute("Pets") == uid .. ":Squirrel:1:Golden" and not PetS.Release(p, uid))
+	check("koupeného peta nejde omylem pustit", p:GetAttribute("Pets"):find(uid .. ":Dragon:1:5", 1, true) == 1 and not PetS.Release(p, uid))
 	check("nekoupený vzhled nejde nasadit", not Shop.Look(p, "TrailEmber") and not Shop.Look(p, "Vip") and not Shop.Look(p, 3))
 	Shop.Test(p, "TrailEmber")
 	Shop.Apply(p)

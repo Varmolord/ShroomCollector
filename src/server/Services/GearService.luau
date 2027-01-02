@@ -178,7 +178,7 @@ local function isAtNettie(player)
 end
 
 -- Co se u Nettie kupuje pořád dokola a po kolika kusech.
-GearService.Packs = { Jar = 3, Pot = 1, Mat = 1 }
+GearService.Packs = { Jar = 3, Pot = 1, Mat = 1, Blanket = 1, Saddle = 1, Bridle = 1, Stirrups = 1 }
 function GearService.BuySupply(player, id)
 	local data, pack = PlayerData.Get(player), type(id) == "string" and GearService.Packs[id]
 	if not data or not pack or not isAtNettie(player) or Economy.Refused(player, "Nettie") then

@@ -1,7 +1,6 @@
 -- Co všechno si hráč umí vyrobit a co mu k tomu chybí. Z toho kreslí záložku Crafting okno batohu (Ui/CraftTab).
 local Camps = require(script.Parent:WaitForChild("Camps"))
 local Cooking = require(script.Parent:WaitForChild("Cooking"))
-local Equipment = require(script.Parent:WaitForChild("Equipment"))
 local Homes = require(script.Parent:WaitForChild("Homes"))
 local Items = require(script.Parent:WaitForChild("Items"))
 local Recipes = require(script.Parent:WaitForChild("Recipes"))
@@ -15,6 +14,7 @@ Crafts.Groups = {
 	{ Id = "World", Name = "Make anywhere" },
 	{ Id = "Bought", Name = "Camping gear" },
 	{ Id = "Kitchen", Name = "At a cooking pot", Go = "Kitchen" },
+	{ Id = "Nettie", Name = "At Nettie's workbench", Go = "Nettie" },
 	{ Id = "Bram", Name = "At Bram the blacksmith", Go = "Bram" },
 }
 
@@ -58,9 +58,11 @@ function Crafts.All(state)
 			add({ Group = "Kitchen", Id = meal.Id, Name = meal.Name, Text = meal.Text, Level = meal.Level }, meal.Items)
 		end
 	end
-	for _, recipe in ipairs(Recipes.List) do
-		local base = Equipment.Bases[recipe.Base]
-		add({ Group = "Bram", Id = recipe.Base, Name = base.Name:sub(1, 1):upper() .. base.Name:sub(2), Text = base.Text, Coins = recipe.Coins, Level = base.Level }, recipe.Items, recipe.Supplies)
+	for _, who in ipairs({ "Nettie", "Bram" }) do
+		for _, recipe in ipairs(Recipes.At(who)) do
+			local base = Recipes.Info(recipe.Base)
+			add({ Group = who, Id = recipe.Base, Name = base.Name:sub(1, 1):upper() .. base.Name:sub(2), Text = base.Text, Coins = recipe.Coins, Level = base.Level }, recipe.Items, recipe.Supplies)
+		end
 	end
 	return list
 end

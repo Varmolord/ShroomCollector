@@ -2,11 +2,13 @@
 -- Price je cena, na kterou se má pass v Creator Hubu nastavit. Obchod ukazuje skutečnou cenu z Robloxu, tahle je záložní.
 local Gamepasses = require(script.Parent:WaitForChild("Gamepasses"))
 local MushroomData = require(script.Parent:WaitForChild("MushroomData"))
+local Pets = require(script.Parent:WaitForChild("Pets"))
 local Progression = require(script.Parent:WaitForChild("Progression"))
 local Variants = require(script.Parent:WaitForChild("Variants"))
 
 local Premium = {}
 
+Premium.PetRarity = 5 -- koupený pet je legendární
 Premium.ExtraGear = 60 -- kolik kusů výbavy navíc uveze Big chest
 Premium.Gift = { Dust = 15, Slime = 3 } -- denní dárek VIP, vždycky stejný
 
@@ -15,7 +17,7 @@ Premium.Tabs = {
 	{ Id = "Rolls", Name = "Class rolls", Set = "Crimson" },
 	{ Id = "Trail", Name = "Weapon trails", Set = "Blue" },
 	{ Id = "Aura", Name = "Auras", Set = "Purple" },
-	{ Id = "Pet", Name = "Special pets", Set = "Green" },
+	{ Id = "Pet", Name = "Pets", Set = "Green" },
 	{ Id = "Camp", Name = "Campfire", Set = "Gold" },
 }
 
@@ -27,8 +29,8 @@ Premium.List = {
 	{ Id = "BigChest", Tab = "Perks", Name = "Big chest", Price = 199, Icon = "IconPack", Text = "Room for 60 more pieces of gear" },
 	{ Id = "AutoEquip", Tab = "Perks", Name = "Helping hands", Price = 249, Icon = "GearFurHat", Text = "The right hat for the weather and every better piece of gear go on by themselves" },
 
-	{ Id = "Roll1", Tab = "Rolls", Product = true, Rolls = 1, Name = "1 class roll", Price = 49, Icon = "MoonSword", Text = "One more roll for your class" },
-	{ Id = "Roll5", Tab = "Rolls", Product = true, Rolls = 5, Name = "5 class rolls", Price = 199, Icon = "MoonSword", Text = "Five more rolls for your class" },
+	{ Id = "Roll1", Tab = "Rolls", Product = true, Random = true, Rolls = 1, Name = "1 class roll", Price = 49, Icon = "MoonSword", Text = "One more roll for your class" },
+	{ Id = "Roll5", Tab = "Rolls", Product = true, Random = true, Rolls = 5, Name = "5 class rolls", Price = 199, Icon = "MoonSword", Text = "Five more rolls for your class" },
 
 	-- Prášek do ohně je zásoba: koupí se do zásoby a hráč ho přihodí, kdy chce.
 	{ Id = "StarPowder1", Tab = "Camp", Product = true, Supply = "StarPowder", Count = 1, Name = "Star powder", Price = 29, Icon = "MiniStar", Text = "Put it by any campfire. For 15 minutes everyone around it gets 50% more XP from everything" },
@@ -50,13 +52,23 @@ Premium.List = {
 	{ Id = "AuraTide", Tab = "Aura", Rotates = true, Name = "Moon tide", Price = 399, Icon = "Gem", Text = "Ribbons of water dance around you under a silver moon" },
 	{ Id = "AuraStorm", Tab = "Aura", Rotates = true, Name = "Rune storm", Price = 449, Icon = "IconStar", Text = "Six old rune stones, one angry cloud and a lot of lightning" },
 
-	{ Id = "PetGolden", Tab = "Pet", Name = "Golden squirrel", Price = 199, Pet = "Squirrel", Skin = "Golden", Stats = { { "Luck", 0.6 }, { "Value", 0.6 } }, Text = "A squirrel made of gold. It picks things up like any other squirrel" },
-	{ Id = "PetCandy", Tab = "Pet", Name = "Candy cub", Price = 299, Pet = "FrostCub", Skin = "Candy", Stats = { { "Health", 0.6 }, { "Energy", 0.6 } }, Text = "A sweet pink cub. It keeps you warm like a frost cub" },
-	{ Id = "PetGhost", Tab = "Pet", Name = "Ghost dragonling", Price = 399, Pet = "Dragonling", Skin = "Ghost", Stats = { { "Damage", 0.6 }, { "Energy", 0.6 } }, Text = "A friendly little ghost. It spits fire like a shroom dragonling" },
+	-- Peti: produkty, aby si je šlo koupit znovu a vyměnit s kamarádem. Koupený druh je vždycky legendární, náhoda je jen v Pet rollu.
+	{ Id = "PetRoll", Tab = "Pet", Product = true, Random = true, Name = "Pet roll", Price = 99, Icon = "IconPaw", Text = "One random pet out of every pet in the game, with a random rarity" },
+	{ Id = "PetDragon", Tab = "Pet", Product = true, Price = 399, Pet = "Dragon" },
+	{ Id = "PetPhoenix", Tab = "Pet", Product = true, Price = 399, Pet = "Phoenix" },
+	{ Id = "PetGriffin", Tab = "Pet", Product = true, Price = 399, Pet = "Griffin" },
+	{ Id = "PetStag", Tab = "Pet", Product = true, Price = 399, Pet = "Stag" },
+	{ Id = "PetMossback", Tab = "Pet", Product = true, Price = 399, Pet = "Mossback" },
+	{ Id = "PetFrostWolf", Tab = "Pet", Product = true, Price = 399, Pet = "FrostWolf" },
+	{ Id = "PetNightmare", Tab = "Pet", Product = true, Price = 399, Pet = "Nightmare" },
 }
 local byId = {}
 for _, item in ipairs(Premium.List) do
 	byId[item.Id] = item
+	if item.Pet then
+		local info = Pets.List[item.Pet]
+		item.Name, item.Icon, item.Text = info.Name, info.Model, info.Perk
+	end
 end
 
 function Premium.Get(id)

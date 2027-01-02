@@ -10,7 +10,6 @@ local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Cooking = require(Modules:WaitForChild("Cooking"))
 local Crafting = require(Modules:WaitForChild("Crafting"))
 local CraftProps = require(Modules:WaitForChild("CraftProps"))
-local Equipment = require(Modules:WaitForChild("Equipment"))
 local Items = require(Modules:WaitForChild("Items"))
 local Recipes = require(Modules:WaitForChild("Recipes"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -926,7 +925,7 @@ function CraftScene.Create(gui, action, onToggle)
 		run.Steam.Rate = 0
 		local cook = run.Place == "Cook"
 		run.Trophy = CraftScene.Prop(Icons.TakeModel(cook and Icons.Item(run.Id, {}) or Icons.Gear(run.Id, {})) or Instance.new("Model"), cook and 3.2 or 4.6, run.Stage)
-		run.Flip = not cook and Equipment.Bases[run.Id].Kind == "Shield"
+		run.Flip = not cook and Recipes.Info(run.Id).Kind == "Shield"
 		run.Rays = {}
 		for index = 1, 12 do
 			local ray = block(run.Stage, v(0.16 + index % 2 * 0.22, 4.4, 0.05), CFrame.new(), rgb(255, 222, 140), Enum.Material.Neon)
@@ -975,7 +974,7 @@ function CraftScene.Create(gui, action, onToggle)
 				Motion.PopIn(star, index * 0.15)
 			end
 		end
-		local base = Equipment.Bases[run.Id]
+		local base = Recipes.Info(run.Id)
 		local name = result.Id and result.Count .. "x " .. Items.Get(result.Id).Name or base.Name:sub(1, 1):upper() .. base.Name:sub(2)
 		Theme.Label({ Name = "What", Text = name, TextSize = 21, Center = true, Position = UDim2.fromOffset(0, 116), Size = UDim2.new(1, 0, 0, 26), Parent = card })
 		local goal = Crafting.NextTier(result.Tier)
@@ -1164,7 +1163,7 @@ function CraftScene.Create(gui, action, onToggle)
 				run.Piece.Tint(glow, math.max(0, 1 - fill.Level * 1.15), fill.Level < 0.5)
 				run.Steam.Rate = fill.On and 60 or 0
 				run.Dip = (run.Dip or 0) + ((fill.On and 1 or 0) - (run.Dip or 0)) * math.min(1, dt * 8)
-				local type = Equipment.Bases[run.Id].Type
+				local type = Recipes.Info(run.Id).Type or run.Id
 				local down = (type == "Sword" or type == "Daggers" or type == "Spear") and math.rad(-135) or 0 -- čepelí napřed
 				run.Hammer.Fade(1)
 				run.Piece.Put(at(spots.Barrel + v(0, 3.6 - run.Dip * 2.4, 0)) * CFrame.Angles(0, 0, down))
@@ -1288,7 +1287,7 @@ function CraftScene.Create(gui, action, onToggle)
 		end
 		setupRun(place, id)
 		rescale()
-		ui.Title.Text = place ~= "Forge" and Cooking.Get(id).Name or Equipment.Bases[id].Name:sub(1, 1):upper() .. Equipment.Bases[id].Name:sub(2)
+		ui.Title.Text = place ~= "Forge" and Cooking.Get(id).Name or Recipes.Info(id).Name:sub(1, 1):upper() .. Recipes.Info(id).Name:sub(2)
 		ui.Shout.Visible = false
 		ui.Head.Visible, ui.Leave.Visible = true, true
 		ui.Screen.Enabled = true

@@ -1,4 +1,4 @@
--- Obchod brašnářky Nettie: výbava proti zimě, horku, mlze a včelám.
+-- Obchod brašnářky Nettie: batohy, výbava proti zimě, horku, mlze a včelám a výstroj pro koně, kterou si tu jde i ušít.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -7,7 +7,9 @@ local Backpacks = require(Modules:WaitForChild("Backpacks"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Gear = require(Modules:WaitForChild("Gear"))
 local Stock = require(Modules:WaitForChild("Stock"))
+local Recipes = require(Modules:WaitForChild("Recipes"))
 local Supplies = require(Modules:WaitForChild("Supplies"))
+local Tack = require(Modules:WaitForChild("Tack"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
@@ -19,7 +21,23 @@ local GearShop = {}
 local New = Theme.New
 local CLOSE_DISTANCE = 30
 -- Zásoba a kolik se jich kupuje najednou (stejně jako GearService.Packs).
-local GOODS = { { "Jar", 3 }, { "Pot", 1 }, { "Mat", 1 } }
+local GOODS = { { "Jar", 3 }, { "Pot", 1 }, { "Mat", 1 }, { "Blanket", 1 }, { "Saddle", 1 }, { "Bridle", 1 }, { "Stirrups", 1 } }
+
+-- Má hráč všechno na ruční výrobu? Vrací recept, nebo nil, když ho Nettie nešije, a jestli to jde hned.
+function GearShop.CanSew(state, id)
+	local info, recipe = Tack.List[id], Recipes.Get(id)
+	if not info or info.At ~= "Nettie" then
+		return nil, false
+	end
+	local ready = state.Coins >= recipe.Coins
+	for _, need in ipairs(recipe.Items) do
+		ready = ready and state.Inventory ~= nil and state.Inventory[need[1]] ~= nil and state.Inventory[need[1]].Count >= need[2]
+	end
+	for _, need in ipairs(recipe.Supplies) do
+		ready = ready and Supplies.Count(state, need[1]) >= need[2]
+	end
+	return recipe, ready
+end
 
 function GearShop.Create(gui, action, onToggle)
 	local state = nil
@@ -100,7 +118,15 @@ function GearShop.Create(gui, action, onToggle)
 			Theme.Label({ Text = Supplies.List[id].Name .. (pack > 1 and " x" .. pack or ""), TextSize = 18, TextWrapped = true, Position = UDim2.fromOffset(102, 12), Size = UDim2.new(1, -110, 0, 44), Parent = card })
 			Theme.Pill({ Name = "Have", Position = UDim2.fromOffset(102, 62), Parent = card }, { Text = "You have " .. Supplies.Count(state, id), TextSize = 15, Height = 26 })
 			Theme.Text({ Text = Supplies.List[id].Text .. ".", TextSize = 14, Position = UDim2.fromOffset(14, 100), Size = UDim2.new(1, -28, 0, 40), Parent = card })
-			local buy = Theme.Button({ Name = "Buy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -24, 0, 50), Parent = card }, left > 0 and state.Coins >= cost and Theme.Sets.Green or Theme.Sets.Grey, {
+			-- Kožené věci pro koně si hráč může i ušít: vlevo koupit, vpravo vyrobit.
+			local recipe, ready = GearShop.CanSew(state, id)
+			if recipe then
+				Theme.Button({ Name = "Sew", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -12, 1, -10), Size = UDim2.new(0.36, -4, 0, 50), Parent = card }, ready and Theme.Sets.Gold or Theme.Sets.Grey, { Text = "Sew", TextSize = 19 }, ready and function()
+					close()
+					action("handcraft", { Place = "Forge", Id = id })
+				end or nil)
+			end
+			local buy = Theme.Button({ Name = "Buy", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 12, 1, -10), Size = UDim2.new(recipe and 0.64 or 1, recipe and -16 or -24, 0, 50), Parent = card }, left > 0 and state.Coins >= cost and Theme.Sets.Green or Theme.Sets.Grey, {
 				Text = left > 0 and Theme.Number(cost) or restock.Text(back),
 				Icon = left > 0 and "Coin" or nil,
 				TextSize = 21,

@@ -21,7 +21,7 @@ local function picture(info, properties)
 		return Icons.Supply(info.Id == "SnailSlime" and "Slime" or info.Id, properties)
 	elseif Camps.Get(info.Id) then
 		return Icons.Show(info.Id, CampModels.Create(info.Id), properties)
-	elseif info.Group == "Bram" then
+	elseif info.Group == "Bram" or info.Group == "Nettie" then
 		return Icons.Gear(info.Id, properties)
 	end
 	return Icons.Item(info.Id, properties)
@@ -155,7 +155,7 @@ function CraftTab.Draw(parent, state, view, act)
 		elseif picked.Group == "Bought" then
 			hint[1] = "You don't have it."
 		else
-			hint[1] = picked.Level and state.Level < picked.Level and "You need level " .. picked.Level .. "." or picked.Make > 0 and "You have everything. It is made " .. (group.Id == "Bram" and "at Bram's anvil." or "at a cooking pot.") or "Earn some coins first."
+			hint[1] = picked.Level and state.Level < picked.Level and "You need level " .. picked.Level .. "." or picked.Make > 0 and "You have everything. It is made " .. (group.Id == "Bram" and "at Bram's anvil." or group.Id == "Nettie" and "at Nettie's workbench." or "at a cooking pot.") or "Earn some coins first."
 		end
 	end
 	Theme.Text({ Name = "Where", Text = table.concat(hint, "\n"), TextSize = 16, TextColor3 = Theme.White, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 26, 1, -18), Size = UDim2.new(1, -52 - (group.Go and 182 or 212), 0, 60), TextYAlignment = Enum.TextYAlignment.Center, Parent = panel })

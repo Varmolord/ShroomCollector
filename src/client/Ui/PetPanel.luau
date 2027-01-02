@@ -10,7 +10,6 @@ local Theme = require(script.Parent:WaitForChild("Theme"))
 local PetPanel = {}
 
 local New = Theme.New
-local RANKS = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6 }
 
 -- Peti seřazení: nejdřív ti venku, pak podle vzácnosti a levelu.
 function PetPanel.Sorted(state)
@@ -21,7 +20,7 @@ function PetPanel.Sorted(state)
 		end
 	end
 	table.sort(list, function(a, b)
-		local rankA, rankB = RANKS[Pets.List[a.Pet.Kind].Rarity], RANKS[Pets.List[b.Pet.Kind].Rarity]
+		local rankA, rankB = a.Pet.Rarity, b.Pet.Rarity
 		if a.Out ~= b.Out then
 			return a.Out
 		elseif rankA ~= rankB then
@@ -81,49 +80,51 @@ function PetPanel.Create(gui, action, onToggle)
 		local egg = state.Eggs[index]
 		local info = Pets.Eggs[egg.Kind]
 		local frame = detail()
-		Icons.SpinAlways(Icons.Egg(egg.Kind, { LayoutOrder = 1, Size = UDim2.fromOffset(110, 110), Parent = frame }))
+		Icons.SpinAlways(Icons.Egg(egg.Kind, { LayoutOrder = 1, Size = UDim2.fromOffset(#info.Odds > 5 and 62 or 104, #info.Odds > 5 and 62 or 104), Parent = frame }))
 		Theme.Label({ LayoutOrder = 2, Text = info.Name, TextSize = 24, Center = true, Size = UDim2.new(1, 0, 0, 28), Parent = frame })
 		Theme.Label({ LayoutOrder = 3, Name = "Left", Text = math.max(0, math.ceil((info.Steps - egg.Walked) / 10) * 10) .. " steps to go", TextSize = 16, TextColor3 = Theme.Gold, Center = true, Size = UDim2.new(1, 0, 0, 20), Parent = frame })
 		for order, odds in ipairs(info.Odds) do
-			local row = New("Frame", { Name = "Odds" .. odds[1], LayoutOrder = 3 + order, Size = UDim2.new(1, 0, 0, 44), BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Parent = frame }, { Theme.Corner(12) })
-			Icons.Pet(odds[1], { Position = UDim2.fromOffset(6, 2), Size = UDim2.fromOffset(40, 40), Parent = row })
-			Theme.Label({ Text = Pets.List[odds[1]].Name, TextSize = 15, TextColor3 = Theme.Rarity[Pets.List[odds[1]].Rarity].Light, Position = UDim2.fromOffset(54, 0), Size = UDim2.new(1, -110, 1, 0), Parent = row })
+			local row = New("Frame", { Name = "Odds" .. odds[1], LayoutOrder = 3 + order, Size = UDim2.new(1, 0, 0, #info.Odds > 5 and 26 or 42), BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Parent = frame }, { Theme.Corner(12) })
+			Icons.Pet(odds[1], { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 6, 0.5, 0), Size = UDim2.fromOffset(34, 34), Parent = row })
+			Theme.Label({ Text = Pets.List[odds[1]].Name, TextSize = 15, Position = UDim2.fromOffset(46, 0), Size = UDim2.new(1, -102, 1, 0), Parent = row })
 			Theme.Label({ Text = odds[2] .. "%", TextSize = 17, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.new(0, 50, 1, 0), Parent = row })
 		end
 		if index > 1 then
-			Theme.Button({ Name = "First", LayoutOrder = 10, Size = UDim2.new(1, 0, 0, 48), Parent = frame }, Theme.Sets.Green, { Text = "Hatch this one first", TextSize = 18, Radius = 16, Lip = 6 }, function()
+			Theme.Button({ Name = "First", LayoutOrder = 20, Size = UDim2.new(1, 0, 0, 44), Parent = frame }, Theme.Sets.Green, { Text = "Hatch this one first", TextSize = 18, Radius = 16, Lip = 6 }, function()
 				view.Id = 1
 				action("petFirst", index)
 			end)
 		else
-			Theme.Text({ LayoutOrder = 10, Text = "This egg is hatching. Keep walking!", TextSize = 16, Center = true, Size = UDim2.new(1, 0, 0, 42), Parent = frame })
+			Theme.Text({ LayoutOrder = 20, Text = "This egg is hatching. Keep walking!", TextSize = 16, Center = true, Size = UDim2.new(1, 0, 0, 42), Parent = frame })
 		end
 	end
 
 	local function drawPet(uid)
 		local pet = state.Pets[uid]
 		local info = Pets.List[pet.Kind]
-		local set, out = Theme.Rarity[info.Rarity], table.find(state.PetsOut, uid) ~= nil
+		local set, out = Theme.Rarity[Pets.RarityName(pet)], table.find(state.PetsOut, uid) ~= nil
 		local frame = detail()
-		local picture = Theme.Block({ LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 128), Parent = frame }, set, 18, 7)
-		Icons.SpinAlways(Icons.Pet(pet.Kind, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(122, 122), Parent = picture }, pet.Skin))
+		local picture = Theme.Block({ LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 116), Parent = frame }, set, 18, 7)
+		Icons.SpinAlways(Icons.Pet(pet.Kind, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -3), Size = UDim2.fromOffset(112, 112), Parent = picture }))
 		Theme.Label({ Name = "PetName", LayoutOrder = 2, Text = Pets.Name(pet), TextSize = 23, Center = true, Size = UDim2.new(1, 0, 0, 26), Parent = frame })
 		local most = pet.Level >= Pets.MaxLevel
 		local _, fill, label = Theme.Bar({ LayoutOrder = 3, Size = UDim2.new(1, 0, 0, 24), Parent = frame }, Theme.Gold, Theme.Sets.Gold.Light, 14)
 		label.Text = most and "Level " .. pet.Level .. ", grown up" or "Level " .. pet.Level .. ", " .. math.floor(pet.XP) .. " / " .. Pets.Need(pet.Level)
 		Theme.Fill(fill, most and 1 or pet.XP / Pets.Need(pet.Level))
-		Theme.Text({ Name = "About", LayoutOrder = 4, Text = info.Text .. ".", TextSize = 15, TextColor3 = Theme.White, Center = true, Size = UDim2.new(1, 0, 0, 58), Parent = frame })
+		local mood = Pets.Moods[Pets.MoodIndex(pet)]
+		Theme.Label({ Name = "Mood", LayoutOrder = 3, Text = Pets.RarityName(pet) .. ", " .. mood.Name:lower(), TextSize = 16, TextColor3 = set.Light, Center = true, Size = UDim2.new(1, 0, 0, 18), Parent = frame })
+		Theme.Text({ Name = "About", LayoutOrder = 4, Text = info.Perk .. ".", TextSize = 15, TextColor3 = Theme.White, Center = true, Size = UDim2.new(1, 0, 0, 40), Parent = frame })
 		for index, stat in ipairs(pet.Stats) do
-			local row = New("Frame", { Name = stat[1], LayoutOrder = 4 + index, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 22), Parent = frame })
-			Theme.Label({ Text = Pets.Stats[stat[1]].Name, TextSize = 17, Size = UDim2.new(0.6, 0, 1, 0), Parent = row })
+			local row = New("Frame", { Name = stat[1], LayoutOrder = 4 + index, BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 18), Parent = frame })
+			Theme.Label({ Text = Pets.Stats[stat[1]].Name, TextSize = 16, Size = UDim2.new(0.6, 0, 1, 0), Parent = row })
 			Theme.Label({ Text = Pets.Format(pet, stat), TextSize = 17, TextColor3 = Theme.Teal, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.4, 0, 1, 0), Parent = row })
 		end
-		Theme.Button({ Name = "Call", LayoutOrder = 8, Size = UDim2.new(1, 0, 0, 46), Parent = frame }, out and Theme.Sets.Grey or Theme.Sets.Green, { Text = out and "Send home" or "Take with you", TextSize = 19, Radius = 16, Lip = 6 }, function()
+		Theme.Button({ Name = "Call", LayoutOrder = 18, Size = UDim2.new(1, 0, 0, 44), Parent = frame }, out and Theme.Sets.Grey or Theme.Sets.Green, { Text = out and "Send home" or "Take with you", TextSize = 19, Radius = 16, Lip = 6 }, function()
 			action("callPet", uid)
 		end)
-		if not out and not pet.Skin then
+		if not out and not pet.Paid then
 			-- Napoprvé se jen zeptá, vypuštění nejde vzít zpátky.
-			Theme.Button({ Name = "Release", LayoutOrder = 9, Size = UDim2.new(1, 0, 0, 34), Parent = frame }, view.Sure and Theme.Sets.Red or Theme.Sets.Grey, { Text = view.Sure and "Really let it go?" or "Set free for dust", TextSize = 15, Radius = 12, Lip = 4 }, function()
+			Theme.Button({ Name = "Release", LayoutOrder = 19, Size = UDim2.new(1, 0, 0, 34), Parent = frame }, view.Sure and Theme.Sets.Red or Theme.Sets.Grey, { Text = view.Sure and "Really let it go?" or "Set it free", TextSize = 15, Radius = 12, Lip = 4 }, function()
 				if view.Sure then
 					view = {}
 					action("releasePet", uid)
@@ -150,10 +151,10 @@ function PetPanel.Create(gui, action, onToggle)
 			view = list[1] and { Kind = "Pet", Id = list[1].Uid } or state.Eggs[1] and { Kind = "Egg", Id = 1 } or {}
 		end
 		for index, info in ipairs(list) do
-			local _, face = Theme.Tile({ Name = info.Uid, LayoutOrder = index, Parent = grid }, Theme.Rarity[Pets.List[info.Pet.Kind].Rarity], view.Id == info.Uid, function()
+			local _, face = Theme.Tile({ Name = info.Uid, LayoutOrder = index, Parent = grid }, Theme.Rarity[Pets.RarityName(info.Pet)], view.Id == info.Uid, function()
 				select("Pet", info.Uid)
 			end)
-			Icons.Pet(info.Pet.Kind, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -5), Size = UDim2.fromOffset(76, 76), Parent = face }, info.Pet.Skin)
+			Icons.Pet(info.Pet.Kind, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -5), Size = UDim2.fromOffset(76, 76), Parent = face })
 			Theme.Label({ Text = "Lv " .. info.Pet.Level, TextSize = 14, Outline = 2, Position = UDim2.fromOffset(8, 4), Size = UDim2.fromOffset(50, 16), ZIndex = 3, Parent = face })
 			if info.Out then
 				Theme.Label({ Name = "Out", Text = "with you", TextSize = 13, TextColor3 = Theme.Gold, Outline = 2, Center = true, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -9), Size = UDim2.new(1, 0, 0, 16), ZIndex = 3, Parent = face })

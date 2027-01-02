@@ -1,168 +1,189 @@
--- Peti a vejce z obyčejných dílů. Každý díl patří ke kloubu, pohyb počítá PetModels.Pose.
--- Střed je na zemi pod zvířetem, dívá se na -Z. { kloub, tvar, velikost, poloha, natočení, barva, materiál }.
+-- Podoba petů z balíčku modelů (assets/source/pets.js), jejich pohyby a vejce. Veverka má vlastní pohyby (Ui/Squirrel).
+-- Model je čelem k +Z a stojí v počátku. Klouby: Body, Head, Tail, FR, FL, BR, BL (nohy) a WingR, WingL, kolem čeho se otáčejí, je v PetJoints.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local PetJoints = require(script.Parent:WaitForChild("PetJoints"))
 local Pets = require(script.Parent:WaitForChild("Pets"))
 
 local PetModels = {}
 
 local v, rgb = Vector3.new, Color3.fromRGB
 local M = Enum.Material
-local BOX, BALL, ROUND, WEDGE = Enum.PartType.Block, Enum.PartType.Ball, Enum.PartType.Cylinder, Enum.PartType.Wedge
-local BLACK, WHITE, PINK = rgb(34, 30, 36), rgb(255, 252, 246), rgb(255, 150, 170)
+local BALL = Enum.PartType.Ball
+local sin, cos, abs, max, min, pi = math.sin, math.cos, math.abs, math.max, math.min, math.pi
 
-local MODELS = {}
-
--- Společná očka s jiskrou, ať jsou všichni roztomilí.
-local function eyes(list, y, z, apart, size)
-	for _, side in ipairs({ -1, 1 }) do
-		table.insert(list, { "Head", BALL, v(size, size, size), v(side * apart, y, z), nil, BLACK })
-		table.insert(list, { "Head", BALL, v(size, size, size) * 0.4, v(side * apart + size * 0.16, y + size * 0.22, z - size * 0.36), nil, WHITE })
-	end
-end
-local function legs(list, size, x, front, back, y, color)
-	for index, spot in ipairs({ { -x, front }, { x, front }, { -x, back }, { x, back } }) do
-		table.insert(list, { (index == 1 or index == 4) and "LegA" or "LegB", BOX, size, v(spot[1], y, spot[2]), nil, color })
-	end
+local function template(name)
+	local icons = ReplicatedStorage:FindFirstChild("Icons")
+	return icons and icons:FindFirstChild(name)
 end
 
-local fur, cream, dark = rgb(206, 118, 58), rgb(252, 228, 190), rgb(150, 78, 38)
-MODELS.Squirrel = {
-	{ "Body", BALL, v(1.3, 1.3, 1.3), v(0, 0.95, 0.15), nil, fur }, { "Body", BALL, v(0.95, 0.95, 0.95), v(0, 0.85, -0.2), nil, cream },
-	{ "Head", BALL, v(1.35, 1.35, 1.35), v(0, 1.95, -0.35), nil, fur }, { "Head", BALL, v(0.62, 0.62, 0.62), v(0, 1.75, -0.85), nil, cream }, { "Head", BALL, v(0.2, 0.2, 0.2), v(0, 1.88, -1.14), nil, dark },
-	{ "Head", BOX, v(0.3, 0.55, 0.16), v(-0.42, 2.68, -0.25), v(0, 0, 14), dark }, { "Head", BOX, v(0.3, 0.55, 0.16), v(0.42, 2.68, -0.25), v(0, 0, -14), dark },
-	{ "Tail", BALL, v(0.9, 0.9, 0.9), v(0, 1.1, 1), nil, dark }, { "Tail", BALL, v(1.2, 1.2, 1.2), v(0, 1.85, 1.3), nil, fur }, { "Tail", BALL, v(1.05, 1.05, 1.05), v(0, 2.6, 1.1), nil, rgb(230, 150, 84) },
-	{ "Body", BALL, v(0.5, 0.5, 0.5), v(0, 1.05, -0.78), nil, rgb(150, 98, 52) }, { "Body", ROUND, v(0.16, 0.52, 0.52), v(0, 1.28, -0.78), v(0, 0, 90), rgb(96, 62, 40) },
-}
-legs(MODELS.Squirrel, v(0.38, 0.4, 0.55), 0.4, -0.3, 0.45, 0.2, dark)
-eyes(MODELS.Squirrel, 2.08, -0.88, 0.36, 0.32)
-
-local moss, belly = rgb(110, 160, 84), rgb(168, 206, 120)
-MODELS.Spiderling = {
-	{ "Body", BALL, v(1.6, 1.6, 1.6), v(0, 1.15, 0.65), nil, moss }, { "Body", BALL, v(0.5, 0.5, 0.5), v(-0.35, 1.8, 0.75), nil, belly }, { "Body", BALL, v(0.36, 0.36, 0.36), v(0.3, 1.85, 1), nil, belly }, { "Body", BALL, v(0.4, 0.4, 0.4), v(0.2, 1.9, 0.4), nil, belly },
-	{ "Head", BALL, v(1.3, 1.3, 1.3), v(0, 1.1, -0.55), nil, belly }, { "Head", BOX, v(0.12, 0.3, 0.12), v(-0.18, 0.55, -1.02), nil, WHITE }, { "Head", BOX, v(0.12, 0.3, 0.12), v(0.18, 0.55, -1.02), nil, WHITE },
-	{ "Head", BALL, v(0.2, 0.2, 0.2), v(-0.2, 1.62, -0.98), nil, BLACK }, { "Head", BALL, v(0.2, 0.2, 0.2), v(0.2, 1.62, -0.98), nil, BLACK },
-}
-for index = 0, 7 do
-	local side, row = index % 2 == 0 and -1 or 1, math.floor(index / 2)
-	local z = -0.65 + row * 0.42
-	table.insert(MODELS.Spiderling, { (row + index) % 2 == 0 and "LegA" or "LegB", BOX, v(0.9, 0.2, 0.2), v(side * 0.95, 1.15, z), v(0, 0, side * 32), dark })
-	table.insert(MODELS.Spiderling, { (row + index) % 2 == 0 and "LegA" or "LegB", BOX, v(0.18, 1.05, 0.18), v(side * 1.4, 0.72, z), v(0, 0, side * 14), rgb(88, 60, 44) })
-end
-eyes(MODELS.Spiderling, 1.18, -1.08, 0.32, 0.34)
-
-local night, wing = rgb(134, 104, 190), rgb(96, 72, 150)
-MODELS.Bat = {
-	{ "Body", BALL, v(1.4, 1.4, 1.4), v(0, 0.9, 0), nil, night }, { "Body", BALL, v(0.9, 0.9, 0.9), v(0, 0.72, -0.35), nil, rgb(206, 186, 236) },
-	{ "Head", BOX, v(0.5, 0.85, 0.16), v(-0.45, 1.75, 0), v(0, 0, 16), night }, { "Head", BOX, v(0.5, 0.85, 0.16), v(0.45, 1.75, 0), v(0, 0, -16), night }, { "Head", BOX, v(0.24, 0.5, 0.18), v(-0.45, 1.72, -0.03), v(0, 0, 16), PINK }, { "Head", BOX, v(0.24, 0.5, 0.18), v(0.45, 1.72, -0.03), v(0, 0, -16), PINK },
-	{ "Head", BOX, v(0.1, 0.2, 0.1), v(-0.14, 0.72, -0.78), nil, WHITE }, { "Head", BOX, v(0.1, 0.2, 0.1), v(0.14, 0.72, -0.78), nil, WHITE },
-	{ "Body", BOX, v(0.42, 0.42, 0.42), v(0, 0.2, -0.45), v(45, 45, 0), rgb(110, 230, 255), M.Neon },
-}
-for _, side in ipairs({ -1, 1 }) do
-	local joint = side < 0 and "WingL" or "WingR"
-	table.insert(MODELS.Bat, { joint, BOX, v(1.1, 0.14, 0.9), v(side * 1.15, 1.1, 0.1), v(0, 0, side * 12), wing })
-	table.insert(MODELS.Bat, { joint, BOX, v(0.95, 0.12, 0.65), v(side * 2.05, 1.2, 0.2), v(0, side * -14, side * -8), night })
-end
-eyes(MODELS.Bat, 1.08, -0.6, 0.3, 0.32)
-
-local snow, ice = rgb(236, 244, 250), rgb(170, 214, 240)
-MODELS.FrostCub = {
-	{ "Body", BALL, v(1.7, 1.7, 1.7), v(0, 1.15, 0.3), nil, snow }, { "Body", ROUND, v(0.3, 1.5, 1.5), v(0, 1.5, -0.35), v(0, 90, 0), rgb(222, 80, 76) }, { "Body", BOX, v(0.34, 0.8, 0.16), v(0.42, 1, -0.78), v(0, 0, 8), rgb(196, 60, 60) },
-	{ "Head", BALL, v(1.6, 1.6, 1.6), v(0, 2.2, -0.45), nil, snow }, { "Head", BALL, v(0.72, 0.72, 0.72), v(0, 1.98, -1.1), nil, WHITE }, { "Head", BALL, v(0.28, 0.28, 0.28), v(0, 2.14, -1.44), nil, BLACK },
-	{ "Head", BALL, v(0.58, 0.58, 0.58), v(-0.6, 2.88, -0.3), nil, snow }, { "Head", BALL, v(0.58, 0.58, 0.58), v(0.6, 2.88, -0.3), nil, snow }, { "Head", BALL, v(0.32, 0.32, 0.32), v(-0.6, 2.9, -0.5), nil, ice }, { "Head", BALL, v(0.32, 0.32, 0.32), v(0.6, 2.9, -0.5), nil, ice },
-	{ "Tail", BALL, v(0.5, 0.5, 0.5), v(0, 1.3, 1.2), nil, WHITE }, { "Body", BOX, v(0.26, 0.8, 0.26), v(-0.3, 2, 0.6), v(-24, 20, 12), ice, M.Glass }, { "Body", BOX, v(0.22, 0.6, 0.22), v(0.35, 1.95, 0.7), v(-30, 0, -16), ice, M.Glass },
-}
-legs(MODELS.FrostCub, v(0.55, 0.6, 0.6), 0.5, -0.3, 0.8, 0.3, rgb(214, 228, 238))
-eyes(MODELS.FrostCub, 2.4, -1.12, 0.4, 0.32)
-
-local red, gold = rgb(226, 74, 60), rgb(255, 204, 90)
-MODELS.Dragonling = {
-	{ "Body", BALL, v(1.5, 1.5, 1.5), v(0, 1.05, 0.2), nil, red }, { "Body", BALL, v(1.1, 1.1, 1.1), v(0, 0.92, -0.18), nil, gold },
-	{ "Head", BALL, v(1.35, 1.35, 1.35), v(0, 2.05, -0.5), nil, red }, { "Head", BALL, v(0.75, 0.75, 0.75), v(0, 1.85, -1.08), nil, rgb(240, 110, 84) },
-	-- Místo rohů má klobouk muchomůrky.
-	{ "Head", BALL, v(1.7, 0.9, 1.7), v(0, 2.72, -0.42), nil, rgb(206, 44, 48) }, { "Head", BALL, v(0.34, 0.2, 0.34), v(-0.4, 3.12, -0.6), nil, WHITE }, { "Head", BALL, v(0.4, 0.2, 0.4), v(0.3, 3.14, -0.3), nil, WHITE }, { "Head", BALL, v(0.28, 0.2, 0.28), v(-0.1, 3.08, -0.98), nil, WHITE },
-	{ "Tail", BALL, v(0.8, 0.8, 0.8), v(0, 0.95, 1.05), nil, red }, { "Tail", BALL, v(0.55, 0.55, 0.55), v(0, 1.1, 1.6), nil, red }, { "Tail", BOX, v(0.5, 0.5, 0.2), v(0, 1.35, 2), v(0, 0, 45), gold },
-}
-for _, side in ipairs({ -1, 1 }) do
-	local joint = side < 0 and "WingL" or "WingR"
-	table.insert(MODELS.Dragonling, { joint, BOX, v(1.1, 0.14, 0.95), v(side * 1.15, 1.7, 0.35), v(0, 0, side * 24), gold })
-	table.insert(MODELS.Dragonling, { joint, BOX, v(0.8, 0.12, 0.6), v(side * 1.9, 2.05, 0.45), v(0, side * -16, side * 14), rgb(255, 170, 70) })
-end
-legs(MODELS.Dragonling, v(0.42, 0.45, 0.55), 0.42, -0.15, 0.6, 0.25, rgb(186, 52, 44))
-eyes(MODELS.Dragonling, 2.2, -1.02, 0.38, 0.34)
-
-local moon, pale = rgb(176, 200, 255), rgb(236, 240, 255)
-MODELS.MoonMoth = {
-	{ "Body", BALL, v(1.2, 1.2, 1.2), v(0, 1, 0), nil, pale }, { "Body", BALL, v(0.95, 0.95, 0.95), v(0, 0.75, 0.65), nil, moon }, { "Body", BALL, v(0.65, 0.65, 0.65), v(0, 0.6, 1.2), nil, pale },
-	{ "Head", BALL, v(1.05, 1.05, 1.05), v(0, 1.45, -0.6), nil, pale }, { "Head", BOX, v(0.12, 0.85, 0.12), v(-0.35, 2.15, -0.75), v(-20, 0, 24), gold }, { "Head", BOX, v(0.12, 0.85, 0.12), v(0.35, 2.15, -0.75), v(-20, 0, -24), gold },
-	{ "Head", BALL, v(0.3, 0.3, 0.3), v(-0.55, 2.55, -0.9), nil, gold, M.Neon }, { "Head", BALL, v(0.3, 0.3, 0.3), v(0.55, 2.55, -0.9), nil, gold, M.Neon },
-}
-for _, side in ipairs({ -1, 1 }) do
-	local joint = side < 0 and "WingL" or "WingR"
-	table.insert(MODELS.MoonMoth, { joint, BOX, v(1.7, 0.12, 1.5), v(side * 1.25, 1.75, 0.1), v(42, side * 14, side * 30), moon })
-	table.insert(MODELS.MoonMoth, { joint, BOX, v(1.1, 0.1, 1), v(side * 1.05, 0.75, 0.5), v(42, side * -14, side * -18), rgb(150, 150, 230) })
-	table.insert(MODELS.MoonMoth, { joint, BALL, v(0.6, 0.6, 0.6), v(side * 1.45, 1.8, 0.02), nil, gold, M.Neon })
-end
-eyes(MODELS.MoonMoth, 1.55, -1.02, 0.28, 0.32)
-
--- Kolem čeho se klouby otáčejí.
-local PIVOTS = { Head = v(0, 1.6, -0.2), Tail = v(0, 0.9, 0.7), LegA = v(0, 0.6, 0), LegB = v(0, 0.6, 0), WingL = v(-0.6, 1.2, 0.1), WingR = v(0.6, 1.2, 0.1) }
-
-function PetModels.Has(id)
-	return MODELS[id] ~= nil
+function PetModels.Has(kind)
+	return Pets.List[kind] ~= nil and (PetJoints[kind] ~= nil or Pets.List[kind].Model == "Squirrel")
 end
 
--- Jiný vzhled peta: barva se počítá ze světlosti původní, oči zůstávají.
-local SKINS = {
-	Golden = function(light) return rgb(150, 92, 10):Lerp(rgb(255, 232, 130), light), M.SmoothPlastic, 0 end,
-	Candy = function(light) return rgb(214, 70, 140):Lerp(rgb(255, 224, 238), light), M.SmoothPlastic, 0 end,
-	Ghost = function(light) return rgb(92, 190, 214):Lerp(rgb(232, 255, 255), light), M.Neon, 0.35 end,
-}
+-- Rozměry zvířete v klidu (bez měřítka).
+local SQUIRREL = v(2, 4.6, 5.3)
+function PetModels.Size(kind)
+	return PetJoints[kind] and PetJoints[kind].Size or SQUIRREL
+end
 
-function PetModels.Build(id, skin)
-	local paint = SKINS[skin]
+-- Model peta, tack = seznam výstroje koně (Saddle, Bridle…). Dokud svět modely nemá, poslouží jednoduchá náhrada.
+function PetModels.Build(kind, tack)
 	local model = Instance.new("Model")
-	model.Name = id
-	for _, info in ipairs(MODELS[id]) do
+	model.Name = "Pet" .. kind
+	local function take(name)
+		local source = template(name)
+		for _, item in ipairs(source and source:GetChildren() or {}) do
+			if item:IsA("BasePart") and item:GetAttribute("Joint") ~= "Nut" then
+				local copy = item:Clone()
+				copy.Anchored, copy.CanCollide, copy.CanTouch, copy.CanQuery = true, false, false, false
+				copy.Parent = model
+			end
+		end
+		return source ~= nil
+	end
+	if take(Pets.List[kind].Model) then
+		for _, name in ipairs(tack or {}) do
+			take("Tack" .. name)
+		end
+		return model
+	end
+	local size = PetModels.Size(kind)
+	for index, info in ipairs({ { "Body", 0.3, 0.4, 0 }, { "Head", 0.24, 0.75, 0.35 } }) do
 		local item = Instance.new("Part")
-		item.Shape, item.Size, item.Color, item.Material = info[2], info[3], info[6], info[7] or M.SmoothPlastic
-		local turn = info[5] or v(0, 0, 0)
-		item.CFrame = CFrame.new(info[4]) * CFrame.Angles(math.rad(turn.X), math.rad(turn.Y), math.rad(turn.Z))
+		item.Name = info[1]
+		item.Shape, item.Size, item.CFrame = BALL, v(1, 1, 1) * size.Y * info[2] * 2, CFrame.new(0, size.Y * info[3], size.Z * info[4])
+		item.Color, item.Material = Pets.List[kind].Color:Lerp(Color3.new(1, 1, 1), (index - 1) * 0.2), M.SmoothPlastic
 		item.Anchored, item.CanCollide, item.CanTouch, item.CanQuery = true, false, false, false
-		if paint and info[6] ~= BLACK and info[6] ~= WHITE then
-			local _, _, bright = info[6]:ToHSV()
-			item.Color, item.Material, item.Transparency = paint(bright ^ 1.6)
-		end
-		if info[2] == BALL and (info[3].X ~= info[3].Y or info[3].X ~= info[3].Z) then
-			-- Kulatý díl umí být jen přesná koule, zploštělou nakreslí tahle síť.
-			item.Shape = BOX
-			local mesh = Instance.new("SpecialMesh")
-			mesh.MeshType = Enum.MeshType.Sphere
-			mesh.Parent = item
-		end
 		item:SetAttribute("Joint", info[1])
 		item.Parent = model
 	end
 	return model
 end
 
--- Pohyb kloubu. t = čas, stride = ujitá vzdálenost, pace = 0 stojí až 1 běží, act = 0 až 1 útočí nebo pomáhá.
-function PetModels.Pose(joint, flies, t, stride, pace, act)
-	local pivot = PIVOTS[joint]
-	local turn
-	if joint == "Head" then
-		turn = CFrame.Angles(math.sin(t * 2.1) * 0.05 - act * 0.35, math.sin(t * 0.9) * 0.22 * (1 - pace), 0)
-	elseif joint == "Tail" then
-		turn = CFrame.Angles(math.sin(t * 3) * 0.12, math.sin(t * (4 + pace * 6)) * 0.28, 0)
-	elseif joint == "LegA" or joint == "LegB" then
-		turn = CFrame.Angles(math.sin(stride * 1.9 + (joint == "LegB" and math.pi or 0)) * 0.75 * pace, 0, 0)
-	elseif joint == "WingL" or joint == "WingR" then
-		local flap = math.sin(t * (flies and 13 or 9)) * 0.75 + act * 0.4
-		turn = CFrame.Angles(0, 0, joint == "WingL" and -flap or flap)
-	else
-		return CFrame.new(0, flies and 0 or math.abs(math.sin(stride * 1.9)) * 0.28 * pace + math.sin(t * 2.4) * 0.03, 0)
+-- Díly připravené k pohybu. scale = měřítko, rovnou se jím upraví velikosti.
+function PetModels.Collect(model, scale)
+	local parts = {}
+	for _, item in ipairs(model:GetChildren()) do
+		if item:IsA("BasePart") then
+			table.insert(parts, { Part = item, Joint = item:GetAttribute("Joint") or "Body", Offset = item.CFrame })
+			item.Size *= scale
+		end
 	end
-	return CFrame.new(pivot) * turn * CFrame.new(-pivot)
+	return parts
 end
 
+---------------------------------------------------------------- pohyb
+local function around(pivot, x, y, z)
+	return CFrame.new(pivot) * CFrame.Angles(x or 0, y or 0, z or 0) * CFrame.new(-pivot)
+end
+
+-- Jak se kdo hýbe: Hop = skáče místo chůze, Sit = za chvíli klidu si sedne, Wag = jak moc mává ocasem, Slow = pomalé těžké kroky.
+-- Spread = o kolik se křídla za letu roztáhnou (v modelu jsou složená).
+local WAYS = {
+	Dog = { Sit = true, Wag = 1 }, Cat = { Sit = true, Wag = 0.45 }, Fox = { Sit = true, Wag = 0.5 }, Wolf = { Sit = true, Wag = 0.4 }, FrostWolf = { Sit = true, Wag = 0.4 }, Lynx = { Sit = true, Wag = 0.3 },
+	Bunny = { Hop = 1.5, Wag = 0.3 }, Hamster = { Hop = 0.5, Wag = 0.2 }, Marten = { Wag = 0.4 }, Rat = { Wag = 0.35 }, Boar = { Wag = 0.6 }, Chicken = { Wag = 0.1 },
+	Bear = { Slow = true, Wag = 0.2 }, PolarBear = { Slow = true, Wag = 0.2 }, Mossback = { Slow = true, Wag = 0.2 }, Owl = { Spread = 1.25, Wag = 0.1 },
+}
+local PLAIN = { Wag = 0.3 }
+
+-- state = { T = čas, Stride = ujitá cesta v měřítku modelu, Pace = 0 stojí až 1 běží, Rest = jak dlouho stojí, Act = 0 až 1 útočí, Joy = 0 až 1 hlazení, Eat = 0 až 1 žere, Mood = 1 až 4, Fly = letí }.
+-- Vrací pohyb každého kloubu.
+function PetModels.Pose(kind, state)
+	local joints, way = PetJoints[kind], WAYS[kind] or PLAIN
+	local t, pace, act, joy, eat = state.T, state.Pace, state.Act or 0, state.Joy or 0, state.Eat or 0
+	local calm, high = 1 - pace, joints.Size.Y
+	local leg = joints.FR or joints.BR
+	local long = leg and leg.Y or high * 0.3
+	local phase = state.Stride / max(0.5, long) * (way.Slow and 0.95 or 1.15)
+	local J = {}
+
+	local lift, pitch, roll = sin(t * 2.2) * 0.012 * high * calm, 0, 0
+	local run = max(0, (pace - 0.55) / 0.45) -- od svižného kroku přechází do cvalu
+	if state.Fly then
+		lift = sin(t * 6 - 0.6) * -0.05 * high
+		pitch = pace * 0.16
+	elseif way.Hop then
+		local hop = abs(sin(phase * 0.6)) * pace
+		lift += hop * way.Hop * 0.3 * high * 0.5
+		pitch = cos(phase * 1.2) * 0.16 * pace
+	else
+		lift += abs(sin(phase)) * 0.035 * high * pace + max(0, sin(phase + 0.9)) * 0.09 * high * run
+		pitch = cos(phase + 0.6) * 0.1 * run
+		roll = sin(phase) * (way.Slow and 0.05 or 0.02) * pace
+	end
+	-- Radost: poskakuje na místě. Útok: přikrčí se a vyrazí hlavou napřed.
+	lift += abs(sin(joy * pi * 3)) * 0.1 * high * (joy > 0 and joy < 1 and 1 or 0)
+	pitch += act * 0.14
+
+	-- Sedne si, když hráč chvíli stojí: zadek klesne, přední nohy zůstanou rovně.
+	local sit = way.Sit and not state.Fly and math.clamp(((state.Rest or 0) - 3.5) / 0.7, 0, 1) * (1 - min(1, act * 4 + eat * 4)) or 0
+	sit = sit * sit * (3 - 2 * sit)
+	local hip = joints.BR or v(0, high * 0.4, 0)
+	local body = CFrame.new(0, lift, 0) * around(v(0, high * 0.35, 0), pitch, 0, roll)
+	if sit > 0 then
+		body *= CFrame.new(0, -hip.Y * 0.42 * sit, 0) * around(v(0, hip.Y, hip.Z), -0.42 * sit)
+	end
+	J.Body = body
+
+	-- Nohy: chůze křížem, ve cvalu přední a zadní pár zvlášť.
+	local wide = way.Slow and 0.42 or 0.58
+	for _, side in ipairs({ "R", "L" }) do
+		local sign = side == "R" and 1 or -1
+		local front, back = joints["F" .. side], joints["B" .. side]
+		local stepF = sin(phase + (sign > 0 and 0 or pi) * (1 - run) + sign * 0.25 * run)
+		local stepB = sin(phase + (sign > 0 and pi or 0) * (1 - run) + (2.4 + sign * 0.25) * run)
+		if way.Hop then
+			stepF, stepB = sin(phase * 1.2 + 2.2), sin(phase * 1.2)
+		end
+		if front then
+			local swing = state.Fly and 0.55 or stepF * wide * pace + act * -0.5
+			J["F" .. side] = body * around(front, swing + 0.42 * sit)
+		end
+		if back then
+			local swing = state.Fly and 0.8 or stepB * wide * pace
+			J["B" .. side] = body * around(back, swing - 0.62 * sit)
+		end
+		local wing = joints["Wing" .. side]
+		if wing then
+			local flap
+			if state.Fly then
+				flap = (way.Spread or 0) + sin(t * (5 + pace * 3 + act * 6)) * 0.55 + 0.05
+			else
+				flap = (max(0, sin(t * 0.7)) ^ 20 * 0.25 + act + joy * (joy < 1 and 0.6 or 0)) * (0.5 + sin(t * 26) * 0.35)
+			end
+			J["Wing" .. side] = body * around(wing, 0, state.Fly and sign * -0.12 or 0, sign * flap)
+		end
+	end
+
+	-- Hlava: rozhlíží se, při běhu kývá, smutný ji nosí níž, při jídle ji skloní k zemi.
+	if joints.Head then
+		local look = math.floor(sin(t * 0.7) * 1.6 + 0.5) * 0.3 * calm * (1 - eat) * (1 - joy)
+		state.Look = (state.Look or 0) + (look - (state.Look or 0)) * 0.12
+		local droop = state.Mood == 1 and 0.22 or 0
+		local nod = sin(phase * 2) * 0.05 * pace + sin(t * 1.9) * 0.025 * calm
+		local peck = kind == "Chicken" and max(0, sin(t * 0.9 + 2)) ^ 16 * 0.9 * calm or 0
+		local down = (eat > 0 and eat < 1) and min(1, sin(eat * pi) * 2.2) * (0.55 + sin(t * 14) * 0.1) or 0
+		J.Head = body * around(joints.Head, nod + droop + peck + down - act * 0.4 - pitch * 0.5 + 0.3 * sit, state.Look, joy > 0 and joy < 1 and sin(joy * pi * 4) * 0.25 or 0)
+	end
+	if joints.Tail then
+		local happy = ({ 0.25, 0.7, 1, 1.4 })[state.Mood or 2]
+		local wag = way.Wag * (happy + joy)
+		J.Tail = body * around(joints.Tail, sin(t * 1.7) * 0.06 + pace * 0.12 - (state.Mood == 1 and 0.2 or 0), sin(t * (6 + 6 * wag)) * 0.55 * wag * (1 - run * 0.6), 0)
+	end
+	return J
+end
+
+-- Rozmístí díly. base = kde zvíře stojí a kam kouká (+Z), scale = měřítko.
+function PetModels.Apply(parts, base, joints, scale)
+	for _, info in ipairs(parts) do
+		local joint = joints[info.Joint] or joints.Body or CFrame.identity
+		local place = joint * info.Offset
+		info.Part.CFrame = base * CFrame.new(place.Position * scale) * place.Rotation
+	end
+end
+
+---------------------------------------------------------------- vejce
 function PetModels.Egg(kind)
 	local colors = Pets.Eggs[kind].Colors
 	local model = Instance.new("Model")

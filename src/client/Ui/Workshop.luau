@@ -83,8 +83,9 @@ local render = {}
 function render.Craft(body, state, view, action, refresh)
 	view.Recipe = view.Recipe or Recipes.List[1].Base
 	local grid = shelf(body, 66)
-	for index, recipe in ipairs(Recipes.List) do
-		local base, open = Equipment.Bases[recipe.Base], state.Level >= Equipment.Bases[recipe.Base].Level
+	for index, recipe in ipairs(Recipes.At("Bram")) do
+		local base = Recipes.Info(recipe.Base)
+		local open = state.Level >= base.Level
 		local tile, face = Theme.Tile({ Name = recipe.Base, LayoutOrder = index, Parent = grid }, open and Theme.Sets.Wood or Theme.Sets.Card, view.Recipe == recipe.Base, function()
 			view.Recipe = recipe.Base
 			refresh()
@@ -95,7 +96,7 @@ function render.Craft(body, state, view, action, refresh)
 		end
 	end
 	local recipe = Recipes.Get(view.Recipe)
-	local base = Equipment.Bases[recipe.Base]
+	local base = Recipes.Info(recipe.Base)
 	local detail = panel(body)
 	Theme.Label({ Name = "Name", Text = base.Name:sub(1, 1):upper() .. base.Name:sub(2), TextSize = 24, Center = true, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 30), Parent = detail })
 	Theme.Text({ Text = base.Text .. ".", TextSize = 14, Center = true, Position = UDim2.fromOffset(16, 48), Size = UDim2.new(1, -32, 0, 38), Parent = detail })

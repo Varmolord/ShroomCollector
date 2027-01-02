@@ -51,7 +51,6 @@ local TEMPLATE = {
 	Eggs = {}, -- { Kind, Walked }, líhne se první v řadě
 	SecondClass = "", -- druhá class s passem SecondClass
 	Looks = { Trail = "", Aura = "" }, -- nasazený koupený vzhled (viz Premium)
-	Claimed = {}, -- [pass] = true, už vydaní koupení peti
 	Receipts = {}, -- naposledy vydané nákupy za Robux
 	GiftDay = 0, -- kdy naposledy přišel dárek VIP
 	Dust = 0, -- čarovný prach z rozebrané výbavy

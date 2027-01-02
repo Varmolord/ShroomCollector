@@ -21,13 +21,18 @@ return {
 	AuraSakura = 0,
 	AuraTide = 0,
 	AuraStorm = 0,
-	PetGolden = 0,
-	PetCandy = 0,
-	PetGhost = 0,
 
 	-- Produkty (Developer Products): dají se kupovat opakovaně.
 	Roll1 = 0,
 	Roll5 = 0,
 	StarPowder1 = 0,
 	StarPowder5 = 0,
+	PetRoll = 0,
+	PetNightmare = 0,
+	PetFrostWolf = 0,
+	PetMossback = 0,
+	PetStag = 0,
+	PetGriffin = 0,
+	PetPhoenix = 0,
+	PetDragon = 0,
 }

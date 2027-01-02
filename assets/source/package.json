@@ -1,1 +1,1 @@
-{"type":"module","private":true,"dependencies":{"three":"*"}}
+{"type":"module","private":true,"dependencies":{"three":"*","meshoptimizer":"*"}}

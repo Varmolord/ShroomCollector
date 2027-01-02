@@ -40,8 +40,10 @@ local LookFx = require(Ui:WaitForChild("LookFx"))
 local PremiumShop = require(Ui:WaitForChild("PremiumShop"))
 local Birds = require(Ui:WaitForChild("Birds"))
 local PartyPanel = require(Ui:WaitForChild("PartyPanel"))
+local PetMenu = require(Ui:WaitForChild("PetMenu"))
 local PetPanel = require(Ui:WaitForChild("PetPanel"))
 local PetView = require(Ui:WaitForChild("PetView"))
+local Riding = require(Ui:WaitForChild("Riding"))
 local ClassPanel = require(Ui:WaitForChild("ClassPanel"))
 local CraftScene = require(Ui:WaitForChild("CraftScene"))
 local DropFx = require(Ui:WaitForChild("DropFx"))
@@ -242,6 +244,13 @@ local spellCards = SpellCards.Create(gui, action, onToggle("Spells"))
 closers.Spells = spellCards.Close
 petPanel = PetPanel.Create(gui, action, onToggle("Pets"))
 closers.Pets = petPanel.Close
+local petMenu = PetMenu.Create(gui, action, onToggle("PetMenu"))
+closers.PetMenu = petMenu.Close
+Riding.Create(gui, action)
+PetView.OnOpen = petMenu.Open
+PetView.OnPat = function(owner, uid)
+	action("petPat", { Owner = owner, Uid = uid })
+end
 jobPanel = JobPanel.Create(gui, onToggle("Jobs"))
 closers.Jobs = jobPanel.Close
 leaders = LeaderPanel.Create(gui, function(name, argument)
@@ -424,7 +433,9 @@ end
 workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(rescale)
 rescale()
 
+local hunter = false -- jen Hunter umí ochočovat
 local function onState(state)
+	hunter = state.Class == "Hunter"
 	Hand.Update(state)
 	Options.Load(state.Settings)
 	menu.Update(state)
@@ -449,6 +460,7 @@ local function onState(state)
 	classPanel.Update(state)
 	spellCards.Update(state)
 	petPanel.Update(state)
+	petMenu.Update(state)
 	premium.Update(state)
 	ability.Update(state)
 	campBar.Update(state)
@@ -536,7 +548,11 @@ Remotes.Effect.OnClientEvent:Connect(function(kind, info)
 	elseif kind == "OpenEnchant" then
 		enchant.Open()
 	elseif kind == "EggHatch" then
-		celebrate.Pet(info.Pet)
+		celebrate.Pet(info.Pet, info)
+	elseif kind == "TameTry" then
+		Creatures.Tried(info)
+	elseif kind == "PetLove" then
+		PetView.Love(info)
 	elseif kind == "EggFound" then
 		Sounds.Play("NewMushroom")
 	elseif kind == "NewGear" then
@@ -566,6 +582,12 @@ Npcs.Start()
 Folk.Start()
 Bees.Start()
 ZoneTraders.Start()
+Creatures.Tamer = function()
+	return hunter
+end
+Creatures.OnTame = function(body)
+	action("petTame", body)
+end
 Creatures.Start()
 Fight.Start(fight)
 Gather.Start(gather)
