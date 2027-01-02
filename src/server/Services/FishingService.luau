@@ -147,7 +147,7 @@ function FishingService.Cast(player, spot)
 		return false
 	end
 	if Economy.BackpackCount(data) >= Progression.BackpackSize(data.Upgrades, data) then
-		Economy.Popup(player, "Your backpack is full. Sell something first", "warn")
+		Economy.Full(player)
 		return false
 	end
 	spot = Vector3.new(spot.X, WorldMap.WaterLevel, spot.Z)

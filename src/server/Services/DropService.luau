@@ -93,7 +93,7 @@ local function place(player, bag, position, from)
 		end
 		local taken, left = DeathService.Empty(finder, bag)
 		if taken == 0 then
-			Economy.Popup(finder, "Your backpack is full. Make some room first", "warn")
+			Economy.Full(finder)
 			return
 		end
 		Remotes.Effect:FireClient(finder, "Collect", { Position = base.CFrame.Position, Value = 0 })

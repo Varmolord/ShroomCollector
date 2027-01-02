@@ -93,7 +93,7 @@ local function place(player, data, bag, position)
 	model.PrimaryPart = base
 	-- Leží tu přesně ten batoh, který měl hráč na zádech, jen trochu nakloněný.
 	local packs = ReplicatedStorage:FindFirstChild("Backpacks")
-	local template = packs and packs:FindFirstChild(Backpacks.For(data.Upgrades).Model)
+	local template = packs and packs:FindFirstChild((Backpacks.For(data) or {}).Model or Backpacks.Fallback)
 	local low = math.huge
 	for _, source in ipairs(template and template:GetChildren() or {}) do
 		if source:IsA("BasePart") then
@@ -127,7 +127,7 @@ local function place(player, data, bag, position)
 		end
 		local taken, left = DeathService.Empty(finder, bag)
 		if taken == 0 then
-			Economy.Popup(finder, "Your backpack is full. Make some room first", "warn")
+			Economy.Full(finder)
 			return
 		end
 		Economy.Popup(finder, (finder.UserId == owner and "You got back " or "You found ") .. taken .. " item" .. (taken == 1 and "" or "s"), "good")

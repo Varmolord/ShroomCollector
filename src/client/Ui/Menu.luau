@@ -1,4 +1,4 @@
--- Úvodní obrazovka: logo a Play. Nováčkovi se po kliknutí nabídne tutorial. V pozadí je vidět vesnice.
+-- Úvodní obrazovka: vlevo jméno hry a Play, za nimi pomalé záběry na vesnici. Nováčkovi se po kliknutí nabídne tutorial.
 -- Okno s nastavením se otevírá ze hry.
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
@@ -10,6 +10,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Classes = require(Modules:WaitForChild("Classes"))
 local Places = require(Modules:WaitForChild("Places"))
 local Settings = require(Modules:WaitForChild("Settings"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
@@ -24,25 +25,38 @@ local Menu = {}
 
 local New = Theme.New
 local BIND = "ShroomMenuCamera"
--- Kamera se pohupuje kolem nejhezčího záběru: fontána, hostinec a za ním obří strom.
+-- Záběry se střídají a mezi nimi se obraz na chvilku setmí: { odkud, kam dojede, kam se dívá na začátku a na konci }.
+-- Výška je nad zemí. To hlavní je vždycky vpravo, vlevo leží nápis.
+local SHOTS = {
+	{ { -24, 13, 36 }, { -34, 12, 22 }, { 18, 6, -14 }, { 14, 6, -18 } }, -- kašna, kotel a stánek
+	{ { 32, 11.5, -53 }, { 41, 11.5, -48 }, { 76, 8, -34 }, { 86, 8, -26 } }, -- ulička od Mabel k hospodě
+	{ { -44, 42, -74 }, { -26, 38, -82 }, { 26, 4, 4 }, { 32, 4, 0 } }, -- celé město shora
+}
+local SHOT_SECONDS, DARK_SECONDS = 15, 0.9
+-- V místech bez vesnice kamera krouží kolem bodu, kde hráč začíná.
 local VIEW_ANGLE, VIEW_SWING, VIEW_SPEED = 2.36, 0.3, 0.09
 local VIEW_RADIUS, VIEW_HEIGHT = 34, 15
 local FADE_SECONDS = 0.35
 local CREAM = Color3.fromRGB(255, 246, 226)
 
--- Kde je kamera v čase t. ground(x, z) = výška terénu.
+-- Kde je kamera v čase t, kam se dívá a jak moc je obraz setmělý (0 až 1). ground(x, z) = výška terénu.
 function Menu.CameraAt(t, ground)
-	local angle = VIEW_ANGLE + math.sin(t * VIEW_SPEED) * VIEW_SWING
-	-- V place bez vesnice krouží kolem místa, kde hráč začíná.
-	local homeX, homeZ = 0, 0
-	if not Places.Has("Forest") then
-		homeX, homeZ = Places.Home()
+	if Places.Has("Forest") then
+		local index, inside = math.floor(t / SHOT_SECONDS) % #SHOTS + 1, t % SHOT_SECONDS
+		local shot, k = SHOTS[index], inside / SHOT_SECONDS
+		local function point(from, to)
+			local x, y, z = from[1] + (to[1] - from[1]) * k, from[2] + (to[2] - from[2]) * k, from[3] + (to[3] - from[3]) * k
+			return Vector3.new(x, ground(x, z) + y, z)
+		end
+		local dark = math.max(t < SHOT_SECONDS and 0 or 1 - inside / DARK_SECONDS, 1 - (SHOT_SECONDS - inside) / DARK_SECONDS, 0)
+		return point(shot[1], shot[2]), point(shot[3], shot[4]), dark
 	end
+	local angle = VIEW_ANGLE + math.sin(t * VIEW_SPEED) * VIEW_SWING
+	local homeX, homeZ = Places.Home()
 	local middle = ground(homeX, homeZ)
 	local x, z = math.cos(angle) * VIEW_RADIUS, math.sin(angle) * VIEW_RADIUS
 	local from = Vector3.new(homeX + x, math.max(middle, ground(homeX + x, homeZ + z)) + VIEW_HEIGHT + math.sin(t * 0.21) * 1.5, homeZ + z)
-	-- Dívá se přes náves na domky na druhé straně.
-	return from, Vector3.new(homeX - x * 0.55, middle + 8, homeZ - z * 0.55)
+	return from, Vector3.new(homeX - x * 0.55, middle + 8, homeZ - z * 0.55), 0
 end
 
 local function controls()
@@ -124,7 +138,7 @@ local function buildAsk(gui, answer)
 	New("UIScale", { Name = "Scale", Parent = window })
 	Icons.Model("QuestMaster", { Name = "Barkley", Position = UDim2.fromOffset(14, 14), Size = UDim2.fromOffset(190, 190), Parent = window })
 	Theme.Label({ Name = "Title", Text = "New here?", TextSize = 40, Outline = 3.5, Position = UDim2.fromOffset(214, 34), Size = UDim2.new(1, -230, 0, 46), Parent = window })
-	Theme.Text({ Text = "Do you want a short tutorial? I will show you how to pick mushrooms, sell them, find the shop and get your first quest.", TextSize = 18, TextColor3 = Theme.White, Position = UDim2.fromOffset(214, 90), Size = UDim2.new(1, -240, 0, 100), Parent = window })
+	Theme.Text({ Text = "Do you want a short tutorial? You get a class, a weapon that suits it and a backpack. Then I will show you around.", TextSize = 18, TextColor3 = Theme.White, Position = UDim2.fromOffset(214, 90), Size = UDim2.new(1, -240, 0, 100), Parent = window })
 	Theme.Button({ Name = "Yes", Position = UDim2.fromOffset(24, 214), Size = UDim2.fromOffset(330, 76), Parent = window }, Theme.Sets.Green, { Text = "Yes, show me!", TextSize = 28, Radius = 24, Lip = 8 }, function()
 		answer(true)
 	end)
@@ -146,22 +160,20 @@ function Menu.Create(hudGui, onToggle, onPlay)
 
 	local self = { Gui = gui, Shown = true }
 	-- Celoplošné tlačítko: klikání v menu nesmí sbírat houby za ním. Modal uvolní myš.
-	local shade = New("TextButton", { Name = "Shade", Text = "", AutoButtonColor = false, Modal = true, BackgroundColor3 = Color3.fromRGB(12, 28, 26), BackgroundTransparency = 0.72, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Parent = gui })
-	local title = New("Frame", { Name = "Title", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(760, 420), BackgroundTransparency = 1, ZIndex = 2, Parent = gui }, { New("UIScale", { Name = "Scale" }) })
+	local shade = New("TextButton", { Name = "Shade", Text = "", AutoButtonColor = false, Modal = true, BackgroundColor3 = Color3.fromRGB(12, 28, 26), BackgroundTransparency = 0.9, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), Parent = gui })
+	-- Setmění vlevo, aby byl nápis čitelný nad jakýmkoli záběrem.
+	New("Frame", { Name = "Veil", BackgroundColor3 = Color3.fromRGB(8, 20, 19), BorderSizePixel = 0, Size = UDim2.fromScale(0.72, 1), Parent = shade }, {
+		New("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.12), NumberSequenceKeypoint.new(0.45, 0.45), NumberSequenceKeypoint.new(1, 1) }) }),
+	})
+	local title = New("Frame", { Name = "Title", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.07, 0, 0.5, 0), Size = UDim2.fromOffset(620, 430), BackgroundTransparency = 1, ZIndex = 2, Parent = gui }, { New("UIScale", { Name = "Scale" }) })
 
-	-- Logo: nápis se stínem a houby po stranách.
-	local logo = New("Frame", { Name = "Logo", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 0), Size = UDim2.fromOffset(700, 220), BackgroundTransparency = 1, Parent = title })
-	local function word(text, y, size, color)
-		for layer, shift in ipairs({ 8, 0 }) do
-			Theme.Label({ Name = text .. layer, Text = text, TextSize = size, TextColor3 = layer == 1 and Theme.Ink or color, Outline = 7, Center = true, ZIndex = layer + 1, Position = UDim2.fromOffset(0, y + shift), Size = UDim2.new(1, 0, 0, size), Parent = logo })
-		end
-	end
-	word("Shroom", 0, 118, Color3.fromRGB(255, 112, 92))
-	word("Collector", 108, 92, CREAM)
-	for _, side in ipairs({ { "Red", 0, -12 }, { "Rainbow", 1, 12 } }) do
-		local shroom = Icons.Mushroom(side[1], { Name = "Shroom" .. side[1], AnchorPoint = Vector2.new(side[2], 0), Position = UDim2.new(side[2], 0, 0, 26), Size = UDim2.fromOffset(170, 170), Rotation = side[3], ZIndex = 5, Parent = logo })
-		Icons.SpinAlways(shroom)
-	end
+	-- Jméno hry: patkové písmo, pod ním mosazná linka s kosočtvercem. Stejné je na načítací obrazovce.
+	local logo = New("Frame", { Name = "Logo", Size = UDim2.fromOffset(620, 220), BackgroundTransparency = 1, Parent = title })
+	Theme.Heading({ Name = "First", Text = "Forest", TextSize = 104, TextColor3 = CREAM, Position = UDim2.fromOffset(0, 0), Size = UDim2.new(1, 0, 0, 112), Parent = logo })
+	Theme.Heading({ Name = "Second", Text = "Exploration", TextSize = 68, TextColor3 = Theme.Coin, Position = UDim2.fromOffset(3, 104), Size = UDim2.new(1, 0, 0, 80), Parent = logo })
+	New("Frame", { Name = "Line", BackgroundColor3 = Theme.Brass, BorderSizePixel = 0, Position = UDim2.fromOffset(4, 202), Size = UDim2.fromOffset(400, 2), Parent = logo })
+	New("Frame", { Name = "Gem", AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Theme.Brass, BorderSizePixel = 0, Position = UDim2.fromOffset(204, 203), Size = UDim2.fromOffset(12, 12), Rotation = 45, Parent = logo })
+	local who = Theme.Label({ Name = "Who", Text = "", TextSize = 19, TextColor3 = Color3.fromRGB(206, 220, 212), Position = UDim2.fromOffset(4, 222), Size = UDim2.new(1, 0, 0, 26), Parent = title })
 
 	local windows, closers, opened = {}, {}, nil
 	local function toggled(name)
@@ -196,9 +208,10 @@ function Menu.Create(hudGui, onToggle, onPlay)
 	end
 	self.CloseSettings = closers.Settings
 
-	local play, playFace = Theme.Button({ Name = "Play", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 280), Size = UDim2.fromOffset(420, 132), Parent = title }, Theme.Sets.Green, { Text = "Play", TextSize = 68, Icon = "IconPack", IconSize = 92, Radius = 34, Lip = 12 }, function()
+	local play = Theme.Button({ Name = "Play", Position = UDim2.fromOffset(4, 276), Size = UDim2.fromOffset(330, 92), Parent = title }, Theme.Sets.Gold, { Text = "Play", TextSize = 46, Radius = 18, Lip = 8 }, function()
 		self.Play()
 	end)
+	New("UIScale", { Name = "Pulse", Parent = play })
 	-- Přechod do hry přes krátké zatmění.
 	local curtain = New("Frame", { Name = "Curtain", BackgroundColor3 = Theme.Ink, BackgroundTransparency = 1, BorderSizePixel = 0, Size = UDim2.fromScale(1, 1), ZIndex = 60, Visible = false, Parent = gui })
 
@@ -206,6 +219,9 @@ function Menu.Create(hudGui, onToggle, onPlay)
 	local ask = nil
 	function self.Update(state)
 		new = state.NewPlayer == true
+		-- Kdo už hrál, vidí, za koho pokračuje.
+		local class = Classes.Get(state.Class)
+		who.Text = not new and state.Level and "Level " .. state.Level .. (class and " " .. class.Name:lower() or "") .. ", welcome back" or "Welcome to Mosswood Forest"
 	end
 
 	function self.Rescale(titleScale, windowScale)
@@ -252,6 +268,7 @@ function Menu.Create(hudGui, onToggle, onPlay)
 			return
 		end
 		leaving = true
+		curtain.ZIndex, curtain.BackgroundTransparency = 60, 1
 		Sounds.Play("GuideDone")
 		curtain.Visible = true
 		TweenService:Create(curtain, TweenInfo.new(FADE_SECONDS), { BackgroundTransparency = 0 }):Play()
@@ -297,12 +314,14 @@ function Menu.Create(hudGui, onToggle, onPlay)
 		local start = os.clock()
 		RunService:BindToRenderStep(BIND, Enum.RenderPriority.Camera.Value + 1, function()
 			local t = os.clock() - start
-			local from, to = Menu.CameraAt(t, WorldMap.Height)
+			local from, to, dark = Menu.CameraAt(t, WorldMap.Height)
 			local camera = workspace.CurrentCamera
 			camera.CameraType = Enum.CameraType.Scriptable
 			camera.CFrame = CFrame.lookAt(from, to)
-			logo.Position = UDim2.new(0.5, 0, 0, math.sin(t * 1.4) * 6)
-			playFace.Rotation = math.sin(t * 2.2) * 0.8
+			if not leaving then
+				curtain.Visible, curtain.BackgroundTransparency, curtain.ZIndex = dark > 0, 1 - dark, 1
+			end
+			play.Pulse.Scale = 1 + math.sin(t * 2.4) * 0.012
 		end)
 		-- Ovládání postavy se načítá zvlášť, proto se vypnutí pro jistotu zopakuje.
 		task.delay(2, function()

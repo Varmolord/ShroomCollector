@@ -13,6 +13,7 @@ local Hotbar = require(Modules:WaitForChild("Hotbar"))
 local Homes = require(Modules:WaitForChild("Homes"))
 local Items = require(Modules:WaitForChild("Items"))
 local Pets = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Pets"))
+local Backpacks = require(Modules:WaitForChild("Backpacks"))
 local Progression = require(Modules:WaitForChild("Progression"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Quests = require(Modules:WaitForChild("Quests"))
@@ -59,6 +60,16 @@ local function warnPopup(player, text)
 	if now - (lastPopup[player] or 0) >= POPUP_COOLDOWN then
 		lastPopup[player] = now
 		Economy.Popup(player, text, "warn")
+	end
+end
+
+-- Hráč nemá místo. Kdo ještě nemá batoh, dozví se, kdo mu ho dá.
+function Economy.Full(player, advice)
+	local data = PlayerData.Get(player)
+	if data and Backpacks.For(data) == nil then
+		warnPopup(player, "Your pockets are full. Nettie in the town can help you with that")
+	else
+		warnPopup(player, "Your backpack is full. " .. (advice or "Make some room first"))
 	end
 end
 
@@ -283,7 +294,7 @@ function Economy.Collect(player, mushroomId, value, ignoreCapacity, extra)
 		return false
 	end
 	if not ignoreCapacity and Economy.BackpackCount(data) >= Progression.BackpackSize(data.Upgrades, data) then
-		warnPopup(player, "Your backpack is full. Sell your harvest at the stand")
+		Economy.Full(player, "Sell your harvest at the stand")
 		return false
 	end
 

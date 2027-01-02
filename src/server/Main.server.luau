@@ -73,9 +73,12 @@ local function onPlayerAdded(player)
 	leaderstats.Parent = player
 
 	if data.GearSerial == 0 then
-		-- S něčím se začínat musí.
-		for _, base in ipairs({ "WoodSword", "WoodPickaxe", "WoodAxe" }) do
-			EquipmentService.Give(player, Equipment.Roll({ Base = base, Rarity = 1, Level = 1 }), true)
+		data.Starter.New = true -- začíná po novém: zbraň od Brama, batoh od Nettie
+	elseif not data.Starter.New and not data.Starter.Pack then
+		-- Kdo hrál dřív, než se batohy staly výbavou, nesmí přijít o místo.
+		data.Starter.Weapon, data.Starter.Pack = true, true
+		if not data.Worn.Pack then
+			EquipmentService.Give(player, Equipment.Roll({ Base = "Satchel", Rarity = 1, Level = 1 }), true)
 		end
 	end
 	EquipmentService.Open(player)
@@ -228,6 +231,8 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return EquipmentService.Write(player, argument)
 	elseif action == "magic" then
 		return EquipmentService.Magic(player, argument)
+	elseif action == "buyPack" then
+		return GearService.BuyPack(player, argument)
 	elseif action == "enchant" then
 		return EquipmentService.Enchant(player, argument)
 	elseif action == "useMap" then

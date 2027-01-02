@@ -94,7 +94,7 @@ local function hand(player, offer, back)
 		return EquipmentService.Give(player, offer.Gear, true) ~= nil
 	end
 	if not Economy.Put(player, offer.Id, offer.Count, offer.Value, false, back and offer.Hot or nil) then
-		Economy.Popup(player, "Your backpack is full. Make some room first", "warn")
+		Economy.Full(player)
 		return false
 	end
 	return true

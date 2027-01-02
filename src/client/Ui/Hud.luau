@@ -453,7 +453,7 @@ function Hud.Create(gui, onButton, action)
 		TweenService:Create(xpFill, TweenInfo.new(0.3), { Size = UDim2.fromScale(math.clamp(state.XP / state.XPNeeded, 0, 1), 1) }):Play()
 
 		-- Ikona batohu je ten, který má hráč na zádech.
-		local wearing = Backpacks.For(state.Upgrades or {}).Model
+		local wearing = (Backpacks.For(state) or {}).Model or "IconPack"
 		if wearing ~= pack then
 			pack = wearing
 			showPack(pack)

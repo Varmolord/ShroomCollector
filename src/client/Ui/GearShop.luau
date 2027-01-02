@@ -3,6 +3,8 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Backpacks = require(Modules:WaitForChild("Backpacks"))
+local Equipment = require(Modules:WaitForChild("Equipment"))
 local Gear = require(Modules:WaitForChild("Gear"))
 local Stock = require(Modules:WaitForChild("Stock"))
 local Supplies = require(Modules:WaitForChild("Supplies"))
@@ -43,6 +45,28 @@ function GearShop.Create(gui, action, onToggle)
 		local grid = New("ScrollingFrame", { Name = "Goods", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, ScrollBarImageColor3 = Theme.Muted, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Parent = body }, {
 			New("UIGridLayout", { CellSize = UDim2.new(0.25, -15, 0, 204), CellPadding = UDim2.fromOffset(16, 16), SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
+		-- Batohy. Na ty lepší musí mít hráč level, staty se ukážou až v tašce.
+		for index, pack in ipairs(Backpacks.List) do
+			local cost, open = Equipment.PackCost(pack.Base), (state.Level or 1) >= pack.Level
+			local left, back = Stock.Left(state, pack.Base, os.time())
+			local cell = New("Frame", { Name = pack.Base, LayoutOrder = index - 20, BackgroundTransparency = 1, Parent = grid })
+			local card = Theme.Block({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Parent = cell }, Theme.Sets.Card, 22, 0)
+			local slot = New("Frame", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(84, 84), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Parent = card }, { Theme.Corner(16) })
+			Icons.SpinOnHover(card, Icons.Model(pack.Model, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(80, 80), Parent = slot }))
+			Theme.Label({ Text = pack.Name:sub(1, 1):upper() .. pack.Name:sub(2), TextSize = 18, TextWrapped = true, Position = UDim2.fromOffset(102, 12), Size = UDim2.new(1, -110, 0, 44), Parent = card })
+			Theme.Text({ Text = Equipment.Bases[pack.Base].Text .. ".", TextSize = 14, Position = UDim2.fromOffset(14, 100), Size = UDim2.new(1, -28, 0, 40), Parent = card })
+			local can = open and left > 0
+			local buy = Theme.Button({ Name = "Buy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -24, 0, 50), Parent = card }, can and state.Coins >= cost and Theme.Sets.Green or Theme.Sets.Grey, {
+				Text = not open and "Level " .. pack.Level or left > 0 and Theme.Number(cost) or restock.Text(back),
+				Icon = can and "Coin" or nil,
+				TextSize = 21,
+			}, can and function()
+				action("buyPack", pack.Base)
+			end or nil)
+			if open and left <= 0 then
+				restock.Watch(buy, back)
+			end
+		end
 		for index, item in ipairs(Gear.List) do
 			local owned = state.Owned and state.Owned[Gear.Key(item.Id)] == true
 			local cell = New("Frame", { Name = item.Id, LayoutOrder = index, BackgroundTransparency = 1, Parent = grid })

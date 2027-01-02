@@ -8,6 +8,7 @@ local Auras = require(Modules:WaitForChild("Auras"))
 local Camps = require(Modules:WaitForChild("Camps"))
 local Climate = require(Modules:WaitForChild("Climate"))
 local DayCycle = require(Modules:WaitForChild("DayCycle"))
+local Equipment = require(Modules:WaitForChild("Equipment"))
 local Gear = require(Modules:WaitForChild("Gear"))
 local Pets = require(Modules:WaitForChild("Pets"))
 local Stock = require(Modules:WaitForChild("Stock"))
@@ -17,6 +18,7 @@ local Wonders = require(Modules:WaitForChild("Wonders"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
+local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
 local GearService = {}
@@ -209,9 +211,34 @@ function GearService.Buy(player, id)
 	return Economy.BuyGear(player, id)
 end
 
+-- Batoh od Nettie: obyčejný kus, s každým dalším levelem umí ušít lepší.
+function GearService.BuyPack(player, base)
+	local data, info = PlayerData.Get(player), type(base) == "string" and Equipment.Bases[base]
+	if not data or not info or info.Kind ~= "Pack" or not isAtNettie(player) or Economy.Refused(player, "Nettie") then
+		return false
+	end
+	local cost = Equipment.PackCost(base)
+	if data.Level < info.Level or Stock.Left(data, base, os.time()) <= 0 then
+		return false
+	elseif data.Coins < cost then
+		Economy.Popup(player, "You need " .. (cost - data.Coins) .. " more coins", "warn")
+		return false
+	end
+	if not EquipmentService.Give(player, Equipment.Roll({ Base = base, Level = math.max(info.Level, data.Level), Luck = 0 })) then
+		return false
+	end
+	data.Coins -= cost
+	Stock.Take(data, base, os.time())
+	Economy.MarkDirty(player)
+	return true
+end
+
 function GearService.Run()
 	for _, prompt in ipairs(CollectionService:GetTagged("GearPrompt")) do
 		prompt.Triggered:Connect(function(player)
+			if EquipmentService.Starter(player, "Pack") then
+				return -- první batoh je zadarmo
+			end
 			if not Economy.Refused(player, "Nettie") then
 				Remotes.Effect:FireClient(player, "OpenGear")
 			end

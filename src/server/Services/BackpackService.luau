@@ -1,9 +1,8 @@
--- Připne hráčům na záda batoh podle jejich vylepšení. Dělá to server, aby ho viděli i ostatní.
+-- Připne hráčům na záda batoh, který mají nasazený. Dělá to server, aby ho viděli i ostatní.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
-local Equipment = require(Modules:WaitForChild("Equipment"))
 local Backpacks = require(Modules:WaitForChild("Backpacks"))
 local Progression = require(Modules:WaitForChild("Progression"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -14,11 +13,10 @@ local BackpackService = {}
 
 local worn = setmetatable({}, { __mode = "k" }) -- [player] = { Key, Character }
 
--- Co má mít hráč na zádech: modely a o kolik je batoh nafouklý.
+-- Co má mít hráč na zádech (nil = nic) a o kolik je batoh nafouklý.
 function BackpackService.Describe(data)
-	local item = Backpacks.For(data.Upgrades)
 	local full = Backpacks.Fullness(Economy.BackpackCount(data), Progression.BackpackSize(data.Upgrades, data))
-	return item, Equipment.Worn(data, "Pack") ~= nil, full
+	return Backpacks.For(data), full
 end
 
 local function attach(torso, model, template, scale)
@@ -47,10 +45,17 @@ function BackpackService.Update(player)
 	if not data or not folder or not torso or not character.Parent then
 		return
 	end
-	local item, trail, full = BackpackService.Describe(data)
-	local key = item.Model .. (trail and "+" or "") .. full
-	local before = worn[player]
+	local item, full = BackpackService.Describe(data)
 	local old = character:FindFirstChild("ShroomPack")
+	local before = worn[player]
+	if not item then
+		if old then
+			old:Destroy()
+		end
+		worn[player] = { Character = character }
+		return
+	end
+	local key = item.Model .. full
 	if old and before and before.Character == character and before.Key == key then
 		return
 	end
@@ -62,10 +67,6 @@ function BackpackService.Update(player)
 	model.Name = "ShroomPack"
 	local size = math.clamp(torso.Size.X / 2, 0.7, 1.4)
 	attach(torso, model, template, size * (1 + 0.04 * full))
-	local roll = trail and folder:FindFirstChild(Backpacks.Trail)
-	if roll then
-		attach(torso, model, roll, size * (1 + 0.04 * full))
-	end
 	if old then
 		old:Destroy()
 	end
@@ -73,7 +74,6 @@ function BackpackService.Update(player)
 	worn[player] = { Key = key, Character = character, Model = item.Model }
 	if before and before.Model ~= item.Model then
 		Remotes.Effect:FireClient(player, "NewPack")
-		Economy.Popup(player, "New backpack: " .. item.Name .. "!", "good")
 	end
 end
 

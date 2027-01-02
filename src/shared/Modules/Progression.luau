@@ -6,7 +6,8 @@ local Weapons = require(script.Parent:WaitForChild("Weapons"))
 
 local Progression = {}
 
-Progression.BaseBackpack = 20
+Progression.Pockets = 8 -- kolik věcí hráč unese bez batohu
+Progression.BaseBackpack = 20 -- a kolik nejmíň s batohem
 Progression.CritChance = 0.05
 
 -- Rychlost celé hry: jak strmě roste XP na další level a jaký díl ceny obchodníci platí.
@@ -22,7 +23,8 @@ end
 
 -- gear = data hráče nebo jejich přehled (Gears a Worn), kvůli statům nasazené výbavy. Může chybět.
 function Progression.BackpackSize(upgrades, gear)
-	return Progression.BaseBackpack + 10 * (upgrades.Backpack or 0) + math.floor(Equipment.Stat(gear, "Space") + 0.5)
+	local base = Equipment.Worn(gear, "Pack") and Progression.BaseBackpack or Progression.Pockets
+	return base + 10 * (upgrades.Backpack or 0) + math.floor(Equipment.Stat(gear, "Space") + 0.5)
 end
 
 -- Síla jedné rány bez násobků zbraně a šance na kritický zásah.

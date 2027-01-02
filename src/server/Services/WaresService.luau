@@ -64,7 +64,7 @@ function WaresService.Buy(player, id, slot)
 			return false
 		end
 	elseif not Economy.Put(player, good.Id, 1, math.floor(good.Cost / 1.5)) then
-		Economy.Popup(player, "Your backpack is full. Make some room first", "warn")
+		Economy.Full(player)
 		return false
 	else
 		Economy.Popup(player, "You bought the " .. Wares.Name(good.Id), "good")

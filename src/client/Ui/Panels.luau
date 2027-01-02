@@ -8,7 +8,6 @@ local Items = require(Modules:WaitForChild("Items"))
 local Landmarks = require(Modules:WaitForChild("Landmarks"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
 local Upgrades = require(Modules:WaitForChild("Upgrades"))
-local Backpacks = require(Modules:WaitForChild("Backpacks"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Variants = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Variants"))
@@ -137,12 +136,6 @@ function render.Shop(body, side, state, action, view)
 		local level = state.Upgrades[id] or 0
 		local cost = Upgrades.Cost(id, level)
 		local icon, text = UPGRADE_ICONS[id], upgrade.Description
-		if id == "Backpack" then
-			-- Ukáže další model, který hráč dostane na záda.
-			local coming = Backpacks.Next(state.Upgrades)
-			icon = (coming or Backpacks.For(state.Upgrades)).Model
-			text = coming and ("+10 space. Level " .. coming.Level .. ": " .. coming.Name) or text
-		end
 		local block, picture = card(index, Theme.Sets.Card, icon, upgrade.Name, text)
 		local _, fill, label = Theme.Bar({ Position = UDim2.fromOffset(14, 108), Size = UDim2.new(1, -28, 0, 26), Parent = block }, Theme.Gold, Color3.fromRGB(255, 228, 138), 17)
 		fill.Size = UDim2.fromScale(level > 0 and math.max(level / upgrade.MaxLevel, 0.08) or 0, 1)

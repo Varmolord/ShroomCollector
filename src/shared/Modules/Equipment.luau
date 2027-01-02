@@ -52,8 +52,11 @@ Equipment.Stats = {
 local STAT_ORDER = { "Dig", "Chop", "Bounty", "Power", "Haste", "Leech", "Block", "Energy", "Control", "Bite", "FishLuck", "FishValue", "Space", "Damage", "Crit", "Speed", "Jump", "Health", "Luck", "XP", "Value" }
 
 Equipment.Bases = {
-	TrailPack = { Kind = "Pack", Level = 1, Icon = "IconBigPack" },
+	Satchel = { Kind = "Pack", Level = 1, Icon = "PackSatchel" },
+	TrailPack = { Kind = "Pack", Level = 4, Icon = "PackBasket" },
+	LeafPack = { Kind = "Pack", Level = 7, Icon = "PackLeaf" },
 	CanvasPack = { Kind = "Pack", Level = 10, Icon = "PackExplorer" },
+	CapPack = { Kind = "Pack", Level = 16, Icon = "PackCap" },
 	GrandPack = { Kind = "Pack", Level = 24, Icon = "PackRoyal" },
 	GardenGloves = { Kind = "Gloves", Level = 1, Icon = "IconGlove", Tint = Color3.fromRGB(120, 176, 96) },
 	BarkGloves = { Kind = "Gloves", Level = 10, Icon = "IconGlove", Tint = Color3.fromRGB(150, 100, 62) },
@@ -271,6 +274,11 @@ end
 function Equipment.Worn(data, kind)
 	local uid = data and data.Worn and data.Worn[kind]
 	return uid and data.Gears and data.Gears[uid] or nil, uid
+end
+
+-- Kolik stojí batoh u Nettie.
+function Equipment.PackCost(base)
+	return Equipment.Bases[base].Price * 3
 end
 
 -- Kolik místa přidá jeden batoh.

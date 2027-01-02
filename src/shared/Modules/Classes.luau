@@ -203,6 +203,19 @@ end
 
 Classes.Keys = { "Q", "E", "R" }
 
+-- První zbraň od Brama: nejslabší kus druhu, který class umí nejlíp. Bez classy a pro classy na všechno meč.
+function Classes.FirstWeapon(id)
+	local class = Classes.Get(id)
+	local kind = class and class.Weapons and class.Weapons[1] or "Sword"
+	local best = nil
+	for base, info in pairs(Equipment.Bases) do
+		if info.Type == kind and (not best or info.Level < Equipment.Bases[best].Level) then
+			best = base
+		end
+	end
+	return best or "WoodSword"
+end
+
 function Classes.Get(id)
 	return byId[id]
 end

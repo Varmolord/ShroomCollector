@@ -1,40 +1,27 @@
--- Batohy na zádech hráče. Jaký nosí, určuje úroveň vylepšení Backpack, Shelbyho Trail pack k němu přidá srolovanou deku.
-local Book = require(script.Parent:WaitForChild("Book"))
+-- Batoh na zádech hráče je kus výbavy od brašnářky Nettie. Kdo žádný nemá, nosí jen pár věcí v kapsách.
+local Equipment = require(script.Parent:WaitForChild("Equipment"))
 
 local Backpacks = {}
 
-Backpacks.List = {
-	{ Level = 0, Model = "PackSatchel" },
-	{ Level = 2, Model = "PackLeaf" },
-	{ Level = 5, Model = "PackCap" },
-	{ Level = 9, Model = "PackBasket" },
-	{ Level = 14, Model = "PackExplorer" },
-	{ Level = 20, Model = "PackRoyal" },
-}
-for _, item in ipairs(Backpacks.List) do
-	Book.Fill(item, item.Model)
-end
-Backpacks.Trail = "PackRoll"
+Backpacks.First = "Satchel" -- první batoh, ten dá Nettie nováčkovi zadarmo
+Backpacks.Fallback = "PackSatchel"
 
-function Backpacks.For(upgrades)
-	local level, best = upgrades.Backpack or 0, Backpacks.List[1]
-	for _, item in ipairs(Backpacks.List) do
-		if level >= item.Level then
-			best = item
-		end
+-- Všechny batohy od nejlevnějšího: { Base, Level, Model, Name }.
+Backpacks.List = {}
+for id, base in pairs(Equipment.Bases) do
+	if base.Kind == "Pack" then
+		table.insert(Backpacks.List, { Base = id, Level = base.Level, Model = base.Icon, Name = base.Name })
 	end
-	return best
 end
+table.sort(Backpacks.List, function(a, b)
+	return a.Level < b.Level
+end)
 
--- Který batoh přijde po tomhle a od jaké úrovně.
-function Backpacks.Next(upgrades)
-	local level = upgrades.Backpack or 0
-	for _, item in ipairs(Backpacks.List) do
-		if item.Level > level then
-			return item
-		end
-	end
-	return nil
+-- Co má hráč na zádech, nebo nil. data = data hráče nebo jejich přehled.
+function Backpacks.For(data)
+	local item = Equipment.Worn(data, "Pack")
+	local base = item and Equipment.Bases[item.Base]
+	return base and { Base = item.Base, Level = base.Level, Model = base.Icon, Name = base.Name } or nil
 end
 
 -- Plný batoh je vidět: 0 = prázdný, 3 = nacpaný.

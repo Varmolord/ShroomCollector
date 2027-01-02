@@ -5,8 +5,8 @@ Upgrades.Order = { "Backpack", "Merchant", "Speed", "Luck" }
 
 Upgrades.List = {
 	Backpack = {
-		Name = "Bigger Backpack",
-		Description = "+10 backpack space",
+		Name = "Extra pockets",
+		Description = "Mabel sews 10 more places into your clothes and bag",
 		BaseCost = 80,
 		Growth = 1.4,
 		MaxLevel = 20,

@@ -11,6 +11,9 @@ Stock.Goods = {
 	Pot = { Max = 3, Refill = 180 },
 	Mat = { Max = 1, Refill = 900 },
 }
+for _, pack in ipairs({ "Satchel", "TrailPack", "LeafPack", "CanvasPack", "CapPack", "GrandPack" }) do
+	Stock.Goods[pack] = { Max = 1, Refill = 600 } -- batohy od Nettie
+end
 for index, rod in ipairs(Fishing.Rods) do
 	Stock.Goods[rod.Id] = { Max = index <= 2 and 2 or 1, Refill = 300 + index * 300 }
 end

@@ -32,6 +32,7 @@ local TEMPLATE = {
 	Gears = {}, -- [uid] = kus výbavy (viz Equipment)
 	Worn = {}, -- [druh] = uid nasazeného kusu
 	GearSerial = 0,
+	Starter = {}, -- [Weapon nebo Pack] = true, co už hráč dostal na začátek od Brama a od Nettie
 	Supplies = {}, -- [id] = počet (viz Supplies)
 	Chests = {}, -- [truhla nebo kokon] = kdy ji hráč naposledy otevřel
 	Hand = "Weapon", -- co drží: "Weapon" (nasazená zbraň), "Fist", "Rod" nebo druh kamínku

@@ -326,9 +326,12 @@
 	{"Id": "GardenGloves", "Kind": "Gloves", "Name": "Garden gloves", "Text": "Green gloves with soil under every finger", "Image": "IconGlove", "Price": 241},
 	{"Id": "BarkGloves", "Kind": "Gloves", "Name": "Bark gloves", "Text": "Rough gloves sewn from soft bark", "Image": "IconGlove", "Price": 884},
 	{"Id": "KnightGloves", "Kind": "Gloves", "Name": "Knight gauntlets", "Text": "Steel fingers and a loud handshake", "Image": "IconGlove", "Price": 1884},
-	{"Id": "TrailPack", "Kind": "Pack", "Name": "Trail pack", "Text": "A simple pack with good straps", "Image": "IconBigPack", "Price": 241},
-	{"Id": "CanvasPack", "Kind": "Pack", "Name": "Canvas pack", "Text": "Strong canvas with many pockets", "Image": "PackExplorer", "Price": 884},
-	{"Id": "GrandPack", "Kind": "Pack", "Name": "Royal pack", "Text": "Blue velvet, golden buckles and a very straight back", "Image": "PackRoyal", "Price": 1884},
+	{"Id": "Satchel", "Kind": "Pack", "Name": "Leather satchel", "Text": "A small bag with one big buckle", "Image": "PackSatchel", "Price": 120},
+	{"Id": "LeafPack", "Kind": "Pack", "Name": "Druid's pack", "Text": "Brown leather under a coat of living leaves", "Image": "PackLeaf", "Price": 520},
+	{"Id": "CapPack", "Kind": "Pack", "Name": "Toadstool pack", "Text": "Its lid is a real red mushroom cap with white dots", "Image": "PackCap", "Price": 1300},
+	{"Id": "TrailPack", "Kind": "Pack", "Name": "Wicker pack", "Text": "A woven basket on leather straps", "Image": "PackBasket", "Price": 241},
+	{"Id": "CanvasPack", "Kind": "Pack", "Name": "Explorer's pack", "Text": "A wooden frame with a blanket and a lantern", "Image": "PackExplorer", "Price": 884},
+	{"Id": "GrandPack", "Kind": "Pack", "Name": "King's pack", "Text": "Blue velvet, white fur and golden buckles", "Image": "PackRoyal", "Price": 1884},
 	{"Id": "WoodPickaxe", "Kind": "Pickaxe", "Name": "Stone pickaxe", "Text": "A pointed stone tied to a stick", "Image": "WoodPickaxe", "Price": 241},
 	{"Id": "StonePickaxe", "Kind": "Pickaxe", "Name": "Copper pickaxe", "Text": "Heavy copper with two sharp ends", "Image": "StonePickaxe", "Price": 741},
 	{"Id": "MoonPickaxe", "Kind": "Pickaxe", "Name": "Moonsteel pickaxe", "Text": "Blue moonsteel on a midnight handle", "Image": "MoonPickaxe", "Price": 1741},
@@ -358,11 +361,5 @@
 	{"Id": "MoonDaggers", "Kind": "Weapon", "Name": "Moon daggers", "Text": "Two slices of the moon", "Image": "MoonDaggers", "Price": 1884},
 	{"Id": "MoonSword", "Kind": "Weapon", "Name": "Moonsteel sword", "Text": "The blade glows pale blue in the dark", "Image": "MoonSword", "Price": 1884},
 	{"Id": "RoyalSpear", "Kind": "Weapon", "Name": "Royal lance", "Text": "A golden lance from the royal hall", "Image": "RoyalSpear", "Price": 1884},
-	{"Id": "StarHammer", "Kind": "Weapon", "Name": "Star breaker", "Text": "It fell from the sky and it still wants to fall", "Image": "StarHammer", "Price": 1884},
-	{"Id": "PackSatchel", "Kind": "Backpack", "Name": "Forager's satchel", "Text": "A small bag over one shoulder", "Image": "PackSatchel", "Price": 0},
-	{"Id": "PackLeaf", "Kind": "Backpack", "Name": "Leaf pack", "Text": "Sewn from big green leaves", "Image": "PackLeaf", "Price": 0},
-	{"Id": "PackCap", "Kind": "Backpack", "Name": "Mushroom cap pack", "Text": "A round red pack with white dots", "Image": "PackCap", "Price": 0},
-	{"Id": "PackBasket", "Kind": "Backpack", "Name": "Wicker basket", "Text": "A woven basket with a lid", "Image": "PackBasket", "Price": 0},
-	{"Id": "PackExplorer", "Kind": "Backpack", "Name": "Explorer's pack", "Text": "Leather, straps and a rolled blanket", "Image": "PackExplorer", "Price": 0},
-	{"Id": "PackRoyal", "Kind": "Backpack", "Name": "King's pack", "Text": "Velvet and gold on your back", "Image": "PackRoyal", "Price": 0}
+	{"Id": "StarHammer", "Kind": "Weapon", "Name": "Star breaker", "Text": "It fell from the sky and it still wants to fall", "Image": "StarHammer", "Price": 1884}
 ]

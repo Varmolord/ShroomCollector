@@ -20,7 +20,7 @@ function FarmService.Buy(player, id)
 		return false
 	end
 	if not Economy.Put(player, id, 1, math.floor(cost / 2)) then
-		Economy.Popup(player, "Your backpack is full. Make some room first", "warn")
+		Economy.Full(player)
 		return false
 	end
 	data.Coins -= cost

@@ -9,6 +9,8 @@ local Hotbar = require(Modules:WaitForChild("Hotbar"))
 local Items = require(Modules:WaitForChild("Items"))
 local Professions = require(Modules:WaitForChild("Professions"))
 local Recipes = require(Modules:WaitForChild("Recipes"))
+local Backpacks = require(Modules:WaitForChild("Backpacks"))
+local Classes = require(Modules:WaitForChild("Classes"))
 local Scrolls = require(Modules:WaitForChild("Scrolls"))
 local Supplies = require(Modules:WaitForChild("Supplies"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
@@ -160,6 +162,30 @@ local function pay(player, data, coins)
 		Economy.Popup(player, "You need " .. (coins - data.Coins) .. " more coins", "warn")
 		return false
 	end
+	return true
+end
+
+---------------------------------------------------------------- první výbava
+-- Hráč začíná s holýma rukama. Bram mu dá zbraň podle classy a nářadí, Nettie první batoh, každý jednou a zadarmo.
+-- what = "Weapon" nebo "Pack". Vrací true, když zrovna teď něco dostal.
+function EquipmentService.Starter(player, what)
+	local data = PlayerData.Get(player)
+	if not data or data.Starter[what] then
+		return false
+	end
+	local bases = what == "Weapon" and { Classes.FirstWeapon(data.Class), "WoodPickaxe", "WoodAxe" } or { Backpacks.First }
+	for index, base in ipairs(bases) do
+		local item = Equipment.Roll({ Base = base, Rarity = 1, Level = 1 })
+		if not EquipmentService.Give(player, item, true) then
+			return false
+		end
+		if index == 1 then
+			Remotes.Effect:FireClient(player, "NewGear", { Item = item })
+		end
+	end
+	data.Starter[what] = true
+	Economy.Popup(player, what == "Weapon" and "Bram: Nobody goes into that forest with empty hands. This is on me" or "Nettie: Carrying it all in your pockets? Take this one, dear", "good")
+	Economy.MarkDirty(player)
 	return true
 end
 
@@ -408,6 +434,9 @@ function EquipmentService.Start()
 	for tag, effect in pairs({ ForgePrompt = "OpenForge", EnchantPrompt = "OpenEnchant" }) do
 		for _, prompt in ipairs(CollectionService:GetTagged(tag)) do
 			prompt.Triggered:Connect(function(player)
+				if tag == "ForgePrompt" and EquipmentService.Starter(player, "Weapon") then
+					return -- poprvé dá Bram nováčkovi zbraň, kovat se bude příště
+				end
 				if not Economy.Refused(player, owners[tag]) then
 					Remotes.Effect:FireClient(player, effect)
 				end

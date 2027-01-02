@@ -1,4 +1,5 @@
--- Tutorial pro nové hráče: krok za krokem ukáže chůzi, sbírání, batoh, prodej, obchod, první úkol a mapu.
+-- Tutorial pro nové hráče. Začíná se s holýma rukama: hráč si vylosuje classu, Bram mu dá zbraň, která k ní patří, a naučí ho s ní bojovat.
+-- Od Nettie dostane první batoh a pak teprve jde sbírat, prodávat a pro první úkol. Texty k souboji se řídí zbraní, kterou drží.
 -- Krok se odškrtne sám, jakmile ho hráč udělá. Cíl ve světě označuje značka a šipka na kartě ukazuje směr.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -8,7 +9,9 @@ local UserInputService = game:GetService("UserInputService")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local BossAttacks = require(Modules:WaitForChild("BossAttacks"))
+local Equipment = require(Modules:WaitForChild("Equipment"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
+local Progression = require(Modules:WaitForChild("Progression"))
 local Sale = require(Modules:WaitForChild("Sale"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Fight = require(script.Parent:WaitForChild("Fight"))
@@ -22,6 +25,16 @@ local Tutorial = {}
 
 local New = Theme.New
 local v = Vector3.new
+-- Jak se bojuje s čím: { text na počítači, text na dotyku }. Podle druhu zbraně v ruce.
+local LESSONS = {
+	Sword = { "Click to swing and wait for the little bar to fill. Full swings hurt, fast clicking only scratches.", "Tap Hit and wait for the little bar to fill. Full swings hurt, fast tapping only scratches." },
+	Spear = { "Click to thrust and wait for the little bar to fill. You reach farther than anybody else.", "Tap Hit and wait for the little bar to fill. You reach farther than anybody else." },
+	Daggers = { "Hold the left button and cut as fast as you can. Get close, daggers are short.", "Hold Hit and cut as fast as you can. Get close, daggers are short." },
+	Hammer = { "Click for one huge blow. It costs a lot of energy, so pick the right moment.", "Tap Hit for one huge blow. It costs a lot of energy, so pick the right moment." },
+	Bow = { "Hold the left button to draw your bow and let go. The longer you pull, the farther it flies.", "Hold Hit to draw your bow and let go. The longer you pull, the farther it flies." },
+	Staff = { "Click to cast. Every shot takes mana, the blue arc next to you. It comes back by itself.", "Tap Hit to cast. Every shot takes mana, the blue arc next to you. It comes back by itself." },
+	Fist = { "Click to punch. Dodge when something swings at you.", "Tap Hit to punch. Dodge when something swings at you." },
+}
 local WALK = 40 -- kolik studs má hráč ujít v prvním kroku
 local PICKS = 3
 local SEARCH = 170 -- jak daleko se hledá houba, na kterou ukázat
@@ -76,24 +89,39 @@ Tutorial.Steps = {
 		Progress = function(context) return math.floor(context.Walked), WALK end,
 	},
 	{
+		Id = "Class", Icon = "MoonSword", Title = "Find out who you are",
+		Text = "Press B, open Class and roll it. Your class decides which weapon suits you best. Three rolls are free.",
+		Touch = "Tap the bag button, open Class and roll it. Your class decides which weapon suits you best. Three rolls are free.",
+		Button = "Bag",
+		Progress = function(context) return (context.State.Class or "") ~= "" and 1 or 0, 1 end,
+	},
+	{
+		Id = "Weapon", Icon = "FolkBram", Title = "Get your first weapon",
+		Text = "Bram the blacksmith has something for you. Follow the marker to his forge and talk to him.",
+		Target = function() return flat(WorldMap.Keepers.Bram.X, WorldMap.Keepers.Bram.Z, 11) end, Label = "Bram",
+		Progress = function(context) return Equipment.Worn(context.State, "Weapon") and 1 or 0, 1 end,
+	},
+	{
+		Id = "Fight", Icon = "WoodSword", Title = "Learn to fight",
+		Lesson = true, -- text i obrázek podle zbraně
+		Progress = function(context)
+			local kind = Equipment.Fighting(context.State)
+			local goal = (kind == "Hammer" or kind == "Bow") and 2 or kind == "Daggers" and 6 or 3
+			return math.min(goal, Fight.Counts.Swings) + math.min(1, Fight.Counts.Dodges), goal + 1
+		end,
+	},
+	{
+		Id = "Pack", Icon = "FolkNettie", Title = "Get a backpack",
+		Text = "Your pockets hold only " .. Progression.Pockets .. " things. Nettie sews bags from leather. Go and see her.",
+		Target = function() return flat(WorldMap.Nettie.X, WorldMap.Nettie.Z, 11) end, Label = "Nettie",
+		Progress = function(context) return Equipment.Worn(context.State, "Pack") and 1 or 0, 1 end,
+	},
+	{
 		Id = "Pick", Icon = "ShroomA", Title = "Pick " .. PICKS .. " mushrooms",
 		Text = "Follow the marker and click a mushroom. Every kind has its own trick, so read the hint above it.",
 		Touch = "Follow the marker and tap a mushroom. Every kind has its own trick, so read the hint above it.",
 		Target = nearestShroom, Label = "Mushroom",
 		Progress = function(context) return sellable(context.State), PICKS end,
-	},
-	{
-		Id = "Fight", Icon = "WoodSword", Title = "Learn to fight",
-		Text = "Swing your sword with the left mouse button and dodge with left Ctrl. Dodging costs energy, the golden bar.",
-		Touch = "Tap Hit to swing your sword and Dash to dodge. Dodging costs energy, the golden bar.",
-		Progress = function() return math.min(3, Fight.Counts.Swings) + math.min(1, Fight.Counts.Dodges), 4 end,
-	},
-	{
-		Id = "Class", Icon = "MoonSword", Title = "Find out who you are",
-		Text = "Press B, open Class and roll it. Your weapon gives you a spell on Q, two more come with levels. Three rolls are free.",
-		Touch = "Tap the sword button and roll your class. It gives you a special ability. Three rolls are free.",
-		Button = "Character",
-		Progress = function(context) return (context.State.Class or "") ~= "" and 1 or 0, 1 end,
 	},
 	{
 		Id = "Bag", Icon = "IconPack", Title = "Open your backpack",
@@ -109,8 +137,8 @@ Tutorial.Steps = {
 	},
 	{
 		Id = "Shop", Icon = "IconGlove", Title = "Visit the shop",
-		Text = "Coins buy upgrades: a bigger bag, faster boots, more luck. Go through the door with F and talk to Mabel.",
-		Touch = "Coins buy upgrades: a bigger bag, faster boots, more luck. Go through the door and talk to Mabel.",
+		Text = "Coins buy upgrades: extra pockets, faster boots, more luck. Go through the door with F and talk to Mabel.",
+		Touch = "Coins buy upgrades: extra pockets, faster boots, more luck. Go through the door and talk to Mabel.",
 		Target = function() local x, z = doorOf("Store") return flat(x, z, 9) end, Label = "Mabel's shop",
 		Progress = function(context) return context.Open == "PanelShop" and 1 or 0, 1 end,
 	},
@@ -190,8 +218,15 @@ function Tutorial.Create(gui, finish)
 		for _, child in ipairs(picture:GetChildren()) do
 			child:Destroy()
 		end
-		Icons.SpinAlways(Icons.Model(step.Icon, { Size = UDim2.fromScale(1, 1), Parent = picture }))
-		title.Text, text.Text = step.Title, touch and step.Touch or step.Text
+		local place, words = { Size = UDim2.fromScale(1, 1), Parent = picture }, touch and step.Touch or step.Text
+		local weapon = step.Lesson and context.State and Equipment.Worn(context.State, "Weapon")
+		if step.Lesson then
+			local kind = context.State and Equipment.Fighting(context.State) or "Fist"
+			words = LESSONS[kind][touch and 2 or 1] .. (touch and " Then dodge with Dash." or " Then dodge with left Ctrl.")
+			Fight.Counts.Swings, Fight.Counts.Dodges = 0, 0
+		end
+		Icons.SpinAlways(weapon and Icons.Gear(weapon, place) or Icons.Model(step.Icon, place))
+		title.Text, text.Text = step.Title, words
 		number.Text = index .. " / " .. #Tutorial.Steps
 		Theme.Paint(card, Theme.Sets.Panel)
 		bar.Visible = true

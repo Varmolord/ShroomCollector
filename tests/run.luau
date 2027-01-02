@@ -82,6 +82,11 @@ local function iconFolder()
 	return icons
 end
 
+-- Nasadí hráči v testu obyčejný batoh. Bez něj unese jen to, co se mu vejde do kapes.
+function giveBag(data)
+	data.Gears.bag, data.Worn.Pack = { Base = "Satchel", Rarity = 1, Level = 1, Stats = {} }, "bag"
+end
+
 local function newWorld()
 	local world = { sent = {}, storage = {}, clock = 1000, kicked = {}, failStore = false, studio = false, teleports = {} }
 	local loaded = {}
@@ -434,6 +439,7 @@ do
 	local PD, E = w.load(S .. "PlayerData.luau"), w.load(S .. "Economy.luau")
 	local p = w.join(1)
 	local data = PD.Open(p)
+	giveBag(data)
 	check("sběr červené houby", E.Collect(p, "Red", 10) and data.Inventory.Red.Count == 1)
 	check("odměna za objev jen jednou", data.Coins == 20 and E.Collect(p, "Red", 10) and data.Coins == 20)
 	check("houba nad úroveň se nedá sebrat", not E.Collect(p, "Rainbow", 500))
@@ -1426,7 +1432,6 @@ do
 	for _, rod in Fishing.Rods do same(rod.Id, rod, rod.Cost) end
 	for _, item in Gear.List do same("Gear" .. item.Id, item, item.Cost) end
 	for _, item in Camps.List do same(item.Id, item) end
-	for _, item in Packs.List do same(item.Model, item) end
 	used.Dust, used.HouseKey = true, true
 	for id in ids do check("v seznamu není nic, co ve hře neexistuje: " .. id, used[id] == true) end
 	-- Obrázek v seznamu je ten, který se opravdu kreslí.
@@ -1584,24 +1589,34 @@ do
 	check("teleport není chůze", card.Title.Text == "Take a walk")
 	for _ = 1, 5 do at += V(9, 0, 0) tick() end
 	settle()
-	check("po chůzi houby", card.Title.Text == "Pick 3 mushrooms")
-	tick()
-	check("značka ukazuje cíl", w.env.workspace:FindFirstChild("TutorialMarker") ~= nil and card.Compass.Visible)
-	state.Inventory, state.Count = { Red = { Count = 3, Value = 30 } }, 3
+	check("po chůzi volba classy", card.Title.Text == "Find out who you are")
+	state = table.clone(state)
+	state.Class = "Hunter"
 	tutorial.Update(state)
-	finished("houby")
+	finished("class")
+	tick()
+	check("pak pro zbraň k Bramovi", card.Title.Text == "Get your first weapon" and w.env.workspace:FindFirstChild("TutorialMarker") ~= nil and card.Compass.Visible)
+	state = table.clone(state)
+	state.Gears, state.Worn, state.Hand = { g1 = { Base = "TwigBow", Rarity = 1, Level = 1, Stats = {} } }, { Weapon = "g1" }, "Weapon"
+	tutorial.Update(state)
+	finished("zbraň")
+	check("souboj vysvětlí zbraň, kterou hráč má", card.Title.Text == "Learn to fight" and card.Text.Text:find("draw your bow") ~= nil)
 	local Fight = w.load("src/client/Ui/Fight.luau")
 	Fight.Counts.Swings = 5
 	tick()
 	check("bez úskoku krok souboje nekončí", card.Title.Text == "Learn to fight")
 	Fight.Counts.Dodges = 1
 	finished("souboj")
-	tick()
-	check("dál je volba classy", card.Title.Text == "Find out who you are")
 	state = table.clone(state)
-	state.Class = "Tank"
+	state.Gears.g2, state.Worn.Pack = { Base = "Satchel", Rarity = 1, Level = 1, Stats = {} }, "g2"
+	check("pak batoh od Nettie", card.Title.Text == "Get a backpack")
 	tutorial.Update(state)
-	finished("class")
+	finished("batoh od Nettie")
+	check("a teprve potom houby", card.Title.Text == "Pick 3 mushrooms")
+	state = table.clone(state)
+	state.Inventory, state.Count = { Red = { Count = 3, Value = 30 } }, 3
+	tutorial.Update(state)
+	finished("houby")
 	open = "PanelBag"
 	finished("batoh")
 	open = nil
@@ -1663,6 +1678,7 @@ do
 	PD.Open(p)
 	PD.Open(other)
 	local data = PD.Get(p)
+	giveBag(data) giveBag(PD.Get(other))
 	local function lastPopup(who)
 		for index = #w.sent, 1, -1 do
 			if w.sent[index][1] == "Popup" and w.sent[index][2] == who then return w.sent[index][3] end
@@ -2486,7 +2502,7 @@ do
 		PD.Get(p).Worn.Pack, PD.Get(p).Gears[small], PD.Get(p).Gears[big] = pack, nil, nil
 	end
 	ES.Give(p, { Base = "BarkGloves", Rarity = 6, Level = 35, Stats = { { "Damage", 1, 0 }, { "Crit", 1, 0 } } })
-	check("nasazený batoh přidá místo", Progression.BackpackSize(data.Upgrades, data) == size + 90)
+	check("nasazený batoh přidá místo", Progression.BackpackSize(data.Upgrades, data) == size + 90 + Progression.BaseBackpack - Progression.Pockets)
 	check("rukavice přidají sílu", math.abs(Progression.Attack(data.Level, data) - damage - 16) < 0.01 and Progression.Crit(data) > Progression.CritChance)
 	check("sundat a nasadit", ES.Wear(p, pack) and Progression.BackpackSize(data.Upgrades, data) == size and ES.Wear(p, pack) and data.Worn.Pack == pack and not ES.Wear(p, "g99") and not ES.Wear(p, {}))
 
@@ -2526,6 +2542,16 @@ do
 	check("tři slepí ve vzácnější", ES.Fuse(p, three) and data.Slime == 0 and (function() local uid, item = next(data.Gears); return item.Rarity == 3 and next(data.Gears, uid) == nil and data.Worn.Boots == uid end)())
 	local uid = next(data.Gears)
 	check("rozebrání dá prach", ES.BreakDown(p, uid) and data.Dust == 5 and next(data.Gears) == nil and data.Worn.Boots == nil and not ES.BreakDown(p, uid))
+
+	do -- začátek s holýma rukama: Bram a Nettie dají první výbavu, každý jednou
+		local q = w.join(77)
+		PD.Open(q)
+		local mine = PD.Get(q)
+		mine.Class = "Hunter"
+		check("nováček nic nemá", next(mine.Gears) == nil and Progression.BackpackSize(mine.Upgrades, mine) == Progression.Pockets)
+		check("Bram dá zbraň podle classy a nářadí", ES.Starter(q, "Weapon") and Gear.Worn(mine, "Weapon").Base == "TwigBow" and Gear.Worn(mine, "Pickaxe") ~= nil and Gear.Worn(mine, "Axe") ~= nil and not ES.Starter(q, "Weapon"))
+		check("Nettie dá batoh", ES.Starter(q, "Pack") and Gear.Worn(mine, "Pack").Base == "Satchel" and Progression.BackpackSize(mine.Upgrades, mine) >= Progression.BaseBackpack and not ES.Starter(q, "Pack"))
+	end
 
 	-- Velvet.
 	local charm = ES.Give(p, { Base = "CloverCharm", Rarity = 2, Level = 5, Stats = { { "Luck", 0.3, 0 } } })
@@ -3137,6 +3163,7 @@ do
 	hits = work(stone)
 	check("každý kámen jde vytěžit " .. hits, hits >= 3 and data.Inventory.Stone.Count >= 2 and stone:GetAttribute("Felled"))
 	data.Inventory = {}
+	giveBag(data)
 	data.Inventory = {}
 	local tower = scene("Rock", "Stone", V(4, 0, 0), { Thick = 1, Girth = 6, Endless = true })
 	work(tower)
@@ -3748,6 +3775,7 @@ do
 	PD.Open(p); PD.Open(finder)
 	w.env.workspace = { GetAttribute = function() end }
 	local data = PD.Get(p)
+	giveBag(data) giveBag(PD.Get(finder))
 	data.Level, data.Inventory = 33, { Red = { Count = 40, Value = 400 }, Apple = { Count = 60, Value = 600 } }
 	w.env.task.delay = function() end
 	local model, left, count = Death.Lose(p, roblox.Vector3.new(5, 0, 5))
@@ -3854,6 +3882,7 @@ do
 	Q.Start()
 	local p = w.join(1)
 	local data = PD.Open(p)
+	giveBag(data)
 	local camp = w.load("src/shared/Modules/WorldMap.luau").QuestCamp
 	local root = { Position = roblox.Vector3.new(camp.X, 5, camp.Z) }
 	p.Character = { FindFirstChild = function() return root end }
@@ -4129,11 +4158,13 @@ do
 		check("neznámé místo cestu nemá", Route2.Create(0, 0, "Hack") == nil)
 		local _, away, left = Route2.Locate(home, 0, -500)
 		check("zbývající vzdálenost", away < 1 and left > 400 and left < 1100)
-		local Packs, Manifest = w.load("src/shared/Modules/Backpacks.luau"), w.load("src/tools/ModelManifest.luau")
-		for level = 0, 20 do
-			check("batoh má model", Manifest[Packs.For({ Backpack = level }).Model] ~= nil)
+		local Packs, Manifest, Gear = w.load("src/shared/Modules/Backpacks.luau"), w.load("src/tools/ModelManifest.luau"), w.load("src/shared/Modules/Equipment.luau")
+		local seen = {}
+		for _, pack in Packs.List do
+			check("batoh má vlastní model: " .. pack.Base, Manifest[pack.Model] ~= nil and not seen[pack.Model] and Packs.For({ Gears = { a = { Base = pack.Base } }, Worn = { Pack = "a" } }).Model == pack.Model and Gear.PackCost(pack.Base) > 0)
+			seen[pack.Model] = true
 		end
-		check("batohy rostou", Packs.For({}).Model == "PackSatchel" and Packs.For({ Backpack = 20 }).Model == "PackRoyal" and Packs.Next({ Backpack = 20 }) == nil)
+		check("bez batohu není na zádech nic", Packs.For({ Gears = {}, Worn = {} }) == nil and Packs.List[1].Base == Packs.First)
 	end
 
 	-- Výplata: čím víc hráč vydělá, tím víc toho na pultu přistane, a nic nepřečnívá.
