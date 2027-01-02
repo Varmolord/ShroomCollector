@@ -60,6 +60,13 @@ function PremiumShop.Offer(item, state, paidRolls, studio)
 	return price and Theme.Number(price) .. " Robux" or "Get it", "Green", "buy"
 end
 
+-- "2 days 5 h" do výměny nabídky.
+function PremiumShop.Left(seconds)
+	local hours = math.max(1, math.ceil(seconds / 3600))
+	local days = hours // 24
+	return days > 0 and days .. (days == 1 and " day " or " days ") .. hours % 24 .. " h" or hours .. " h"
+end
+
 function PremiumShop.Create(gui, action, onToggle)
 	local player = Players.LocalPlayer
 	local state, view = nil, { Tab = "Perks", Pick = "RARITY_BOOST" }
@@ -110,7 +117,7 @@ function PremiumShop.Create(gui, action, onToggle)
 		local block = Theme.Block({ Name = "Stage", LayoutOrder = 1, Size = UDim2.new(1, 0, 0, 248), Parent = parent }, Theme.Sets.Panel, 22, 7)
 		local screen = New("ViewportFrame", { Name = "Screen", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -6), Ambient = Color3.fromRGB(180, 176, 196), LightColor = Color3.fromRGB(255, 240, 214), LightDirection = Vector3.new(0.5, -1, -0.7), Parent = block })
 		local world = New("WorldModel", { Parent = screen })
-		local camera = New("Camera", { FieldOfView = 40, CFrame = CFrame.lookAt(Vector3.new(0, 1.2, -11), Vector3.new(0, 0, 0)), Parent = screen })
+		local camera = New("Camera", { FieldOfView = 40, CFrame = item.Rotates and CFrame.lookAt(Vector3.new(0, 1.6, -15.5), Vector3.new(0, 0.7, 0)) or CFrame.lookAt(Vector3.new(0, 1.2, -11), Vector3.new(0, 0, 0)), Parent = screen })
 		screen.CurrentCamera = camera
 		local character = player.Character
 		local copy = character and character:FindFirstChild("HumanoidRootPart") and HeroView.Copy(character)
@@ -139,7 +146,7 @@ function PremiumShop.Create(gui, action, onToggle)
 			stage.Copy:PivotTo(CFrame.Angles(0, t * 0.6, 0))
 		end
 		if stage.Item.Tab == "Aura" then
-			Looks.Move(stage.Item.Id, stage.Parts, CFrame.new(), t)
+			Looks.Move(stage.Item.Id, stage.Parts, Looks.Auras[stage.Item.Id].Turns and CFrame.Angles(0, t * 0.6, 0) or CFrame.new(), t)
 		else
 			for index, item in ipairs(stage.Parts) do
 				local place, seen = Looks.Arc(index, t)
@@ -208,8 +215,8 @@ function PremiumShop.Create(gui, action, onToggle)
 		end
 		local list = New("Frame", { Name = "List", Position = UDim2.fromOffset(0, 58), Size = UDim2.new(1, -454, 1, -58), BackgroundTransparency = 1, Parent = body }, { Theme.List("Vertical", 9) })
 		-- Delší nabídka má nižší řádky, aby se vešla celá.
-		local items = Premium.In(view.Tab)
-		local tall = #items > 5 and 58 or 68
+		local items, left = Premium.Offered(view.Tab, os.time(), state.Passes)
+		local tall = #items > 7 and 44 or #items > 5 and 52 or left and 62 or 68
 		for index, item in ipairs(items) do
 			local chosen = item.Id == view.Pick
 			local button, face = Theme.Button({ Name = item.Id, LayoutOrder = index, Size = UDim2.new(1, -4, 0, tall), Parent = list }, chosen and Theme.Sets.Chosen or Theme.Sets.Card, { Radius = 18, Lip = 5 }, function()
@@ -221,6 +228,9 @@ function PremiumShop.Create(gui, action, onToggle)
 			Theme.Label({ Text = item.Name, TextSize = 20, TextColor3 = chosen and Theme.Ink or Theme.White, Position = UDim2.fromOffset(78, 0), Size = UDim2.new(1, -220, 1, -4), Parent = face })
 			local owned, price = (state.Passes or {})[item.Id], PremiumShop.Price(item.Id)
 			Theme.Label({ Name = "Price", Text = owned and "Owned" or not Premium.Number(item.Id) and "Soon" or price and Theme.Number(price) .. " Robux" or "", TextSize = 17, TextColor3 = chosen and Theme.Sets.Gold.Dark or owned and Theme.Teal or Theme.Coin, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -16, 0, 0), Size = UDim2.new(0, 120, 1, -4), Parent = face })
+		end
+		if left then
+			Theme.Label({ Name = "Rotation", LayoutOrder = 99, Text = "New auras in " .. PremiumShop.Left(left), TextSize = 15, TextColor3 = Theme.Coin, Center = true, Size = UDim2.new(1, -4, 0, 22), Parent = list })
 		end
 		drawDetail(Premium.Get(view.Pick))
 	end

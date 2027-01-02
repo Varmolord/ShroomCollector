@@ -1455,7 +1455,7 @@ local function buildIcons(models)
 	folder.Name = "Icons"
 	local names = table.clone(ICONS)
 	for name in pairs(Manifest) do
-		if name:sub(1, 4) == "Icon" or name:sub(1, 4) == "Mini" or name:sub(1, 4) == "Pack" or name:sub(1, 4) == "Gear" or name:sub(1, 4) == "Folk" or name:sub(1, 4) == "Swim" or name:sub(1, 5) == "Craft" or name:sub(1, 4) == "Crop" or name:sub(1, 3) == "Rod" then
+		if name:sub(1, 4) == "Icon" or name:sub(1, 4) == "Mini" or name:sub(1, 4) == "Pack" or name:sub(1, 4) == "Gear" or name:sub(1, 4) == "Folk" or name:sub(1, 4) == "Swim" or name:sub(1, 5) == "Craft" or name:sub(1, 4) == "Crop" or name:sub(1, 4) == "Look" or name:sub(1, 3) == "Rod" then
 			table.insert(names, name)
 		end
 	end
@@ -1733,15 +1733,16 @@ function WorldBuilder.PlanHouses()
 end
 
 -- Dům z balíčku. Zastavují o něj jednoduché kvádry, ne jeho tvar, a pod ním je kamenný základ, aby na svahu nevisel.
-local function buildHouse(models, parent, name, at)
-	local model = create(models, name, at, { Parent = parent })
+local function buildHouse(models, parent, name, at, scale)
+	scale = scale or 1
+	local model = create(models, name, at, { Parent = parent, Scale = scale })
 	for _, item in ipairs(model:GetChildren()) do
 		item.CanCollide, item.CanQuery = false, false
 	end
 	local data = HouseData[name]
 	for index, solid in ipairs(data.Solid) do
-		part(model, { Name = "Solid", Size = solid[1], CFrame = at * CFrame.new(solid[2]), Transparency = 1, CastShadow = false })
-		if solid[2].Y - solid[1].Y / 2 < 0.2 and solid[1].X > 9 and solid[1].Z > 9 then
+		part(model, { Name = "Solid", Size = solid[1] * scale, CFrame = at * CFrame.new(solid[2] * scale), Transparency = 1, CastShadow = false })
+		if not name:find("^TreeHut") and solid[2].Y - solid[1].Y / 2 < 0.2 and solid[1].X > 9 and solid[1].Z > 9 then
 			part(model, { Name = "Base", Size = Vector3.new(solid[1].X + 0.6, 7, solid[1].Z + 0.6), CFrame = at * CFrame.new(solid[2].X, -3.2, solid[2].Z), Color = rgb(112, 108, 102), Material = M.Cobblestone })
 		end
 	end
@@ -1749,17 +1750,19 @@ local function buildHouse(models, parent, name, at)
 end
 
 -- Dveře domu: E přenese hráče dovnitř. Outside = kam se vrátí.
-local function buildDoor(model, name, at)
+-- reach = jak daleko přede dveřmi se hráč objeví, když vyjde (na plošině ve stromech jen kousek).
+local function buildDoor(model, name, at, scale, reach)
+	scale = scale or 1
 	local room = Interiors.Rooms[name]
 	if not room then
 		return
 	end
-	local across = room.DoorX or 0
-	local anchor = prompt(model, at * CFrame.new(across, 4, room.Door + 0.8), Vector3.new(3.4, 6, 1), "DoorPrompt", "Enter", room.Name)
+	local across, sill = (room.DoorX or 0) * scale, room.Door * scale
+	local anchor = prompt(model, at * CFrame.new(across, 4, sill + 0.8), Vector3.new(3.4, 6, 1), "DoorPrompt", "Enter", room.Name)
 	local item = anchor:FindFirstChildOfClass("ProximityPrompt")
 	item.MaxActivationDistance = 9
 	item:SetAttribute("Room", name)
-	item:SetAttribute("Outside", at * CFrame.new(across, 3.5, room.Door + 5) * CFrame.Angles(0, math.pi, 0))
+	item:SetAttribute("Outside", at * CFrame.new(across, 3.5, sill + (reach or 5)) * CFrame.Angles(0, math.pi, 0))
 end
 
 -- Postava, u které se nakupuje.
@@ -2935,77 +2938,188 @@ local function hangLantern(parent, position)
 	light.Color, light.Range, light.Brightness, light.Parent = glass.Color, 26, 1.3, glass
 end
 
+-- Strom s plošinou a domky podle assets/source/treetop.js. gaps = { { úhel, půl šířky mezery v zábradlí } }.
+local function buildNestTree(models, parent, tree, index, gaps)
+	local foot = surface(tree.X, tree.Z, 5) - 1.6
+	local function loose(model)
+		for _, item in ipairs(model:GetChildren()) do
+			if item:IsA("BasePart") then
+				item.CanCollide, item.CanQuery = false, false
+			end
+		end
+		return model
+	end
+	loose(create(models, "CanopyTree", CFrame.new(tree.X, foot, tree.Z) * CFrame.Angles(0, index * 1.7, 0), { Parent = parent, Scale = tree.Scale }))
+	local trunk = Canopy.Trunk * tree.Scale
+	local function disc(name, radius, low, high)
+		return part(parent, { Name = name, Shape = Enum.PartType.Cylinder, Size = Vector3.new(high - low, radius * 2, radius * 2), CFrame = CFrame.new(tree.X, (low + high) / 2, tree.Z) * CFrame.Angles(0, 0, math.pi / 2), Transparency = 1, CastShadow = false })
+	end
+	disc("Trunk", trunk * 1.35, foot, foot + 9)
+	disc("Trunk", trunk * 1.02, foot, foot + 58 * tree.Scale)
+	loose(create(models, "CanopyDeck", CFrame.new(tree.X, tree.Height, tree.Z) * CFrame.Angles(0, index * 0.7, 0), { Parent = parent, Scale = tree.Scale }))
+	disc("Floor", tree.Deck, tree.Height - 0.8, tree.Height)
+	for _, hut in ipairs(tree.Huts) do
+		local size = tree.Deck > 16 and 1 or 0.86
+		local out = trunk - 0.2 + (hut[2] == "TreeHutA" and 4 or 3.5) * size
+		local at = CFrame.new(tree.X + math.cos(hut[1]) * out, tree.Height - 0.05, tree.Z + math.sin(hut[1]) * out) * CFrame.Angles(0, math.pi / 2 - hut[1], 0)
+		buildDoor(buildHouse(models, parent, hut[2], at, size), hut[2], at, size, 1.2)
+	end
+	-- Zábradlí: sloupky a dva provazy, mezery u mostů, schodů a lián.
+	local posts = math.floor(tree.Deck * 1.6)
+	local last = nil
+	for step = 0, posts do
+		local angle = step / posts * math.pi * 2
+		local free = true
+		for _, gap in ipairs(gaps) do
+			free = free and math.abs((angle - gap[1] + math.pi) % (math.pi * 2) - math.pi) * tree.Deck > gap[2]
+		end
+		local at = edgeOf(tree, angle, tree.Deck - 0.4)
+		if free then
+			if step < posts then
+				part(parent, { Name = "Post", Size = Vector3.new(0.34, 3.2, 0.34), CFrame = CFrame.new(at + Vector3.new(0, 1.5, 0)) * CFrame.Angles(0, -angle, 0), Color = PLANK2 })
+			end
+			if last then
+				rope(parent, last + Vector3.new(0, 2.9, 0), at + Vector3.new(0, 2.9, 0), 0.22)
+				rope(parent, last + Vector3.new(0, 1.5, 0), at + Vector3.new(0, 1.5, 0), 0.18)
+				local middle = (last + at) / 2 + Vector3.new(0, 1.6, 0)
+				part(parent, { Name = "Solid", Size = Vector3.new(0.3, 3.4, (at - last).Magnitude + 0.2), CFrame = CFrame.lookAt(middle, at + Vector3.new(0, 1.6, 0)), Transparency = 1, CastShadow = false })
+			end
+		end
+		last = free and at or nil
+	end
+end
+
+-- Provaz s lucernami mezi dvěma místy, uprostřed prověšený.
+local function buildGarland(parent, a, b, count, sag)
+	local function at(t)
+		return a:Lerp(b, t) - Vector3.new(0, math.sin(t * math.pi) * sag, 0)
+	end
+	for index = 1, 10 do
+		rope(parent, at((index - 1) / 10), at(index / 10), 0.14)
+	end
+	for index = 1, count do
+		local spot = at((index - 0.5) / count) - Vector3.new(0, 1, 0)
+		local glass = part(parent, { Name = "Lantern", Size = Vector3.new(0.7, 1, 0.7), CFrame = CFrame.new(spot) * CFrame.Angles(0, index, 0), Color = rgb(255, 200, 104), Material = M.Neon, CanCollide = false, CanQuery = false, CastShadow = false })
+		part(parent, { Name = "Lid", Size = Vector3.new(1, 0.24, 1), CFrame = glass.CFrame * CFrame.new(0, 0.6, 0), Color = PLANK2, CanCollide = false, CanQuery = false, CastShadow = false })
+		if index % 2 == 1 then
+			local light = Instance.new("PointLight")
+			light.Color, light.Range, light.Brightness, light.Parent = glass.Color, 22, 1, glass
+		end
+	end
+end
+
 local function buildCanopy(models, parent)
 	local folder = Instance.new("Folder")
 	folder.Name = "Canopy"
 	folder.Parent = parent
-	local function trunkOf(tree, index)
-		create(models, index % 2 == 0 and "GiantKapokA" or "GiantKapokB", CFrame.new(tree.X, surface(tree.X, tree.Z, 6) - 1, tree.Z) * CFrame.Angles(0, index * 1.7, 0), { Parent = folder, Scale = Canopy.TreeScale })
-	end
 	local open = {}
 	for index in ipairs(Canopy.Trees) do
 		open[index] = {}
 	end
-	local function link(a, b)
-		local from, to = Canopy.Trees[a], Canopy.Trees[b]
-		local angle = math.atan2(to.Z - from.Z, to.X - from.X)
-		table.insert(open[a], { angle, 3.4 })
-		table.insert(open[b], { angle + math.pi, 3.4 })
-		buildRopeBridge(folder, edgeOf(from, angle, from.Deck - 0.8), edgeOf(to, angle + math.pi, to.Deck - 0.8))
-	end
 	for _, pair in ipairs(Canopy.Bridges) do
-		link(pair[1], pair[2])
+		local from, to = Canopy.Trees[pair[1]], Canopy.Trees[pair[2]]
+		local angle = math.atan2(to.Z - from.Z, to.X - from.X)
+		table.insert(open[pair[1]], { angle, 3.2 })
+		table.insert(open[pair[2]], { angle + math.pi, 3.2 })
+		buildRopeBridge(folder, edgeOf(from, angle, from.Deck - 0.5), edgeOf(to, angle + math.pi, to.Deck - 0.5))
 	end
 	local function sign(x, y, z, angle, lines)
-		local at = CFrame.new(x + math.cos(angle) * 5, y, z + math.sin(angle) * 5) * CFrame.Angles(0, -angle + math.pi / 2, 0)
-		buildBoard(models, folder, at, lines)
+		buildBoard(models, folder, CFrame.new(x + math.cos(angle) * 6, y, z + math.sin(angle) * 6) * CFrame.Angles(0, -angle + math.pi / 2, 0), lines)
 	end
-	for index, tree in ipairs(Canopy.Trees) do
-		trunkOf(tree, index)
-		if tree.Vine then
-			local x, y, z, angle = buildVine(folder, tree)
-			table.insert(open[index], { angle, 3 })
-			sign(x, y, z, angle, { "Canopy village", "climb the vine" })
+
+	-- Schodiště kolem prostřední plošiny, zvenku, aby pod ním zbylo místo na hlavu.
+	local stairs = Canopy.Stairs
+	table.insert(open[stairs.Tree], { stairs.From + 0.1, 3.4 })
+	local lastRail, index = nil, 0
+	while index < 110 do
+		local at, angle = Canopy.Step(index)
+		local ground = surface(at.X, at.Z)
+		if at.Y < ground + 0.3 then
+			sign(at.X, ground, at.Z, angle + 0.25, { "Canopy village", "mind the last step" })
+			break
 		end
-		if tree.Hut then
-			table.insert(open[index], { tree.Yaw, 6.8 })
-			buildTreeHut(models, folder, tree)
-			hangLantern(folder, edgeOf(tree, tree.Yaw - 0.85, tree.Deck - 1.4))
+		local turn = CFrame.Angles(0, -angle, 0)
+		part(folder, { Name = "Step", Size = Vector3.new(stairs.Wide, 0.4, 1.35), CFrame = CFrame.new(at - Vector3.new(0, 0.2, 0)) * turn, Color = index % 2 == 0 and PLANK or PLANK2, Material = M.WoodPlanks })
+		local outer = at + turn * Vector3.new(stairs.Wide / 2 - 0.2, 0, 0)
+		if index % 3 == 0 then
+			part(folder, { Name = "Post", Size = Vector3.new(0.3, 3.2, 0.3), CFrame = CFrame.new(outer + Vector3.new(0, 1.5, 0)) * turn, Color = PLANK2 })
+			if lastRail then
+				rope(folder, lastRail + Vector3.new(0, 2.9, 0), outer + Vector3.new(0, 2.9, 0), 0.22)
+			end
+			lastRail = outer
 		end
-		buildDeck(folder, tree, open[index])
+		if index % 9 == 4 then
+			-- Kůly až na zem.
+			for _, side in ipairs({ -1, 1 }) do
+				local top = at + turn * Vector3.new(side * (stairs.Wide / 2 - 0.5), -0.4, 0)
+				local low = surface(top.X, top.Z) - 2
+				part(folder, { Name = "Pole", Shape = Enum.PartType.Cylinder, Size = Vector3.new(top.Y - low, 0.8, 0.8), CFrame = CFrame.new(top.X, (top.Y + low) / 2, top.Z) * CFrame.Angles(0, 0, math.pi / 2), Color = PLANK2, Material = M.Wood })
+			end
+		end
+		index += 1
 	end
-	-- Uprostřed vesničky ohniště v kamenné míse a lavičky.
+
+	-- Kladkový výtah: dole i nahoře se nastupuje přes nabídku.
+	local lift = Canopy.Lift
+	local tree = Canopy.Trees[lift.Tree]
+	table.insert(open[lift.Tree], { lift.Angle, 2.6 })
+	local beam, hang = edgeOf(tree, lift.Angle, tree.Deck - 1.6), edgeOf(tree, lift.Angle, tree.Deck + 3.2)
+	local ground = surface(hang.X, hang.Z, 2)
+	local side = Vector3.new(-math.sin(lift.Angle), 0, math.cos(lift.Angle)) * 2.9
+	part(folder, { Name = "Post", Size = Vector3.new(0.8, 9, 0.8), CFrame = CFrame.new(beam + side + Vector3.new(0, 4.5, 0)), Color = PLANK2 })
+	local arm = hang + side * 0.2 + Vector3.new(0, 8.6, 0)
+	local joint = beam + side + Vector3.new(0, 8, 0)
+	part(folder, { Name = "Strut", Size = Vector3.new(0.6, 0.6, (arm - joint).Magnitude), CFrame = CFrame.lookAt((arm + joint) / 2, arm), Color = PLANK2, CanCollide = false })
+	local board = Vector3.new(hang.X, ground + 0.5, hang.Z)
+	rope(folder, Vector3.new(hang.X, arm.Y, hang.Z), board + Vector3.new(0, 5, 0), 0.2)
+	part(folder, { Name = "Lift", Size = Vector3.new(4.4, 0.4, 4.4), CFrame = CFrame.new(board) * CFrame.Angles(0, -lift.Angle, 0), Color = PLANK, Material = M.WoodPlanks })
+	for _, x in ipairs({ -2, 2 }) do
+		for _, z in ipairs({ -2, 2 }) do
+			rope(folder, board + CFrame.Angles(0, -lift.Angle, 0) * Vector3.new(x, 0.1, z), board + Vector3.new(0, 5, 0), 0.14)
+		end
+	end
+	create(models, "FurnBarrel", CFrame.new(board) * CFrame.Angles(0, -lift.Angle, 0) * CFrame.new(1.2, 0.2, 1.2), { Parent = folder, Scale = 0.6 })
+	local upstairs = CFrame.lookAt(edgeOf(tree, lift.Angle, tree.Deck - 2.2) + Vector3.new(0, 3.2, 0), Vector3.new(tree.X, tree.Height + 3.2, tree.Z))
+	for name, info in pairs({ Up = { CFrame.new(board + Vector3.new(0, 2.4, 0)), upstairs, "Ride up" }, Down = { CFrame.new(edgeOf(tree, lift.Angle, tree.Deck - 0.6) + Vector3.new(0, 2, 0)), CFrame.new(board + Vector3.new(math.cos(lift.Angle), 0, math.sin(lift.Angle)) * 3.6 + Vector3.new(0, 3.4, 0)), "Ride down" } }) do
+		local item = prompt(folder, info[1], Vector3.new(2, 2, 2), "LiftPrompt", info[3], "Rope lift"):FindFirstChildOfClass("ProximityPrompt")
+		item:SetAttribute("Target", info[2])
+		item.Name = "Lift" .. name
+		item.MaxActivationDistance = 8
+	end
+
+	for number, info in ipairs(Canopy.Trees) do
+		buildNestTree(models, folder, info, number, open[number])
+	end
+	-- Světýlka mezi stromy a ohniště v kamenné míse uprostřed.
 	local hub = Canopy.Trees[1]
-	for index = 0, 1 do
-		local angle = 0.35 + math.pi / 6 + index * math.pi
-		local at = edgeOf(hub, angle, 10)
-		part(folder, { Name = "Bowl", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.4, 4, 4), CFrame = CFrame.new(at + Vector3.new(0, 0.7, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = rgb(116, 118, 122), Material = M.Slate })
-		local flame = part(folder, { Name = "Flame", Shape = Enum.PartType.Ball, Size = Vector3.new(2.2, 2.2, 2.2), CFrame = CFrame.new(at + Vector3.new(0, 1.8, 0)), Color = rgb(255, 150, 54), Material = M.Neon, CanCollide = false, CastShadow = false })
+	for number = 2, #Canopy.Trees do
+		local other = Canopy.Trees[number]
+		local angle = math.atan2(other.Z - hub.Z, other.X - hub.X)
+		buildGarland(folder, edgeOf(hub, angle + 0.3, Canopy.Trunk * hub.Scale) + Vector3.new(0, 15, 0), edgeOf(other, angle + math.pi - 0.3, Canopy.Trunk * other.Scale) + Vector3.new(0, 12, 0), 6, 4)
+	end
+	for _, angle in ipairs({ -0.05, -2.65 + math.pi * 2 / 3 * 2.4 }) do
+		local at = edgeOf(hub, angle, 11)
+		part(folder, { Name = "Bowl", Shape = Enum.PartType.Cylinder, Size = Vector3.new(1.4, 3.4, 3.4), CFrame = CFrame.new(at + Vector3.new(0, 0.7, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = rgb(116, 118, 122), Material = M.Slate })
+		local flame = part(folder, { Name = "Flame", Shape = Enum.PartType.Ball, Size = Vector3.new(1.9, 1.9, 1.9), CFrame = CFrame.new(at + Vector3.new(0, 1.7, 0)), Color = rgb(255, 150, 54), Material = M.Neon, CanCollide = false, CastShadow = false })
 		local light = Instance.new("PointLight")
 		light.Color, light.Range, light.Brightness, light.Parent = flame.Color, 34, 1.7, flame
-		for _, side in ipairs({ -0.42, 0.42 }) do
-			part(folder, { Name = "Bench", Size = Vector3.new(1.6, 1.1, 4), CFrame = CFrame.lookAt(edgeOf(hub, angle + side, 11.4) + Vector3.new(0, 0.55, 0), at + Vector3.new(0, 0.55, 0)) * CFrame.Angles(0, math.pi / 2, 0), Color = PLANK2 })
-		end
 	end
-	-- Osamělé vyhlídky s hnízdem.
-	for index, tree in ipairs(Canopy.Lookouts) do
-		trunkOf(tree, index)
-		local x, y, z, angle = buildVine(folder, tree)
+	-- Osamělé vyhlídky s hnízdem. Nahoru vede liána.
+	for number, spot in ipairs(Canopy.Lookouts) do
+		local x, y, z, angle = buildVine(folder, spot)
 		sign(x, y, z, angle, { "Lookout", "climb the vine" })
-		buildTreeHut(models, folder, tree)
-		buildDeck(folder, tree, { { angle, 3 }, { tree.Yaw, 6.8 } })
-		hangLantern(folder, edgeOf(tree, tree.Yaw - 0.85, tree.Deck - 1.4))
-		local nest = edgeOf(tree, tree.Yaw + math.pi, tree.Deck - 3.4)
+		buildNestTree(models, folder, spot, number, { { angle, 3 } })
+		hangLantern(folder, edgeOf(spot, spot.Yaw - 0.95, spot.Deck - 1.4))
+		local nest = edgeOf(spot, spot.Yaw + math.pi, spot.Deck - 3.4)
 		for ring = 1, 12 do
 			local turn = ring / 12 * math.pi * 2
 			part(folder, { Name = "Nest", Size = Vector3.new(1.7, 1, 0.6), CFrame = CFrame.new(nest + Vector3.new(math.cos(turn) * 1.8, 0.5, math.sin(turn) * 1.8)) * CFrame.Angles(0.2, -turn + math.pi / 2, ring % 2 * 0.4 - 0.2), Color = ring % 2 == 0 and rgb(140, 104, 68) or rgb(112, 82, 54) })
 		end
 		part(folder, { Name = "Egg", Shape = Enum.PartType.Ball, Size = Vector3.new(1.5, 1.5, 1.5), CFrame = CFrame.new(nest + Vector3.new(0, 1, 0)), Color = rgb(150, 200, 116), Material = M.SmoothPlastic, CanCollide = false })
 		local anchor = prompt(folder, CFrame.new(nest + Vector3.new(0, 1.6, 0)), Vector3.new(2, 2, 2), "NestPrompt", "Look inside", "Bird nest")
-		anchor:FindFirstChildOfClass("ProximityPrompt"):SetAttribute("Nest", tree.Id)
+		anchor:FindFirstChildOfClass("ProximityPrompt"):SetAttribute("Nest", spot.Id)
 	end
 end
-
 
 -- Všechno, co se dá pokácet, vytěžit a utrhnout (GatherService). Girth = jak daleko od středu je kraj.
 local function tagNature(model, asset, zone, cframe, scale)

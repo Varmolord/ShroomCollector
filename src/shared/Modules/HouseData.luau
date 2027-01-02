@@ -184,4 +184,20 @@ return {
 			{ Vector3.new(6.6, 3, 0.5), Vector3.new(7.2, 2.6, 11.2) },
 		},
 	},
+	TreeHutA = {
+		Door = Vector3.new(-1.76, 0.1, 4.25),
+		Wide = 2.8,
+		Solid = {
+			{ Vector3.new(11.5, 8, 8.5), Vector3.new(0, 4, 0) },
+			{ Vector3.new(11, 2.4, 5.6), Vector3.new(0, 9.2, 0) },
+		},
+	},
+	TreeHutB = {
+		Door = Vector3.new(-1.504, 0.1, 3.75),
+		Wide = 2.8,
+		Solid = {
+			{ Vector3.new(9.9, 7.6, 7.5), Vector3.new(0, 3.8, 0) },
+			{ Vector3.new(9.4, 2.1, 4.9), Vector3.new(0, 8.65, 0) },
+		},
+	},
 }

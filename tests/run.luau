@@ -1124,7 +1124,7 @@ do
 			end
 		end
 	end
-	check("vykrást jde většina domů", robbable == 16)
+	check("vykrást jde většina domů", robbable == 18)
 
 	local p, q = w.join(1), w.join(2)
 	PD.Open(p)
@@ -3526,7 +3526,19 @@ do
 		check("zboží má číslo v seznamu: " .. item.Id, Ids[item.Id] ~= nil and (item.Price or item.Id == "RARITY_BOOST") and not item.Coins)
 		check("zboží má vzhled: " .. item.Id, (item.Tab ~= "Trail" or Looks.Trails[item.Id]) and (item.Tab ~= "Aura" or Looks.Auras[item.Id]) and (item.Tab ~= "Pet" or #PetLooks.Build(item.Pet, item.Skin):GetChildren() > 9))
 	end
-	for _, tab in Premium.Tabs do check("záložka se vejde: " .. tab.Id, #Premium.In(tab.Id) >= 2 and #Premium.In(tab.Id) <= 6) end
+	for _, tab in Premium.Tabs do check("záložka se vejde: " .. tab.Id, #Premium.Offered(tab.Id, 0) >= 2 and #Premium.Offered(tab.Id, 0) <= 6) end
+	do
+		local seen = {}
+		for turn = 0, 2 do
+			local list, left = Premium.Rotation("Aura", turn * Premium.RotateSeconds + 10)
+			check("v obchodě jsou dvě velké aury", #list == 2 and list[1] ~= list[2] and left == Premium.RotateSeconds - 10)
+			for _, item in list do seen[item.Id] = true end
+		end
+		local count = 0
+		for _ in seen do count += 1 end
+		check("za tři střídání se ukážou všechny", count == 6)
+		check("koupená aura v nabídce zůstane", #Premium.Offered("Aura", 10, { AuraPhoenix = true, AuraStorm = true }) >= 6)
+	end
 	for _, zone in Map.Zones do
 		local kinds, sizes = Premium.HunterOdds(zone.Mushrooms, 3)
 		for _, rows in { kinds, sizes } do
@@ -3537,7 +3549,7 @@ do
 	end
 	for id, aura in Looks.Auras do
 		local fine = true
-		for t = 0, 60 do for index = 1, aura.Count do fine = fine and aura.Path(index, aura.Count, t * 0.31).Position.Magnitude < 5.5 end end
+		for t = 0, 60 do for index = 1, aura.Count do fine = fine and aura.Path(index, aura.Count, t * 0.31).Position.Magnitude < 7.4 end end
 		check("aura zůstane u hráče: " .. id, fine)
 	end
 

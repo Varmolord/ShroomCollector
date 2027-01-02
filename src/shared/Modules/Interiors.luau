@@ -59,6 +59,12 @@ Interiors.Rooms = {
 	Fishery = { Name = "Finn's fishery", Width = 30, Depth = 26, Height = 15, Wall = rgb(207, 220, 214), Floor = rgb(140, 108, 78), Items = {
 		{ "Counter", 0, -5 }, { "Barrel", -12.6, -10 }, { "Barrel", -9.8, -10.6, 0, 0.8 }, { "Barrel", 12.6, -10 }, { "Shelf", 6, -11.6 }, { "Fireplace", -13, 0, 90, 0.85 }, { "Rug", 0, 3 }, { "Table", 9, 3 }, { "Stool", 5.6, 3.6 }, { "Stool", 12.4, 2.4 }, { "Bed", -4, -8.4, 90, 0.8 },
 	} },
+	TreeHutA = { Name = "Treetop house", Width = 26, Depth = 24, Height = 15, Wall = rgb(178, 136, 94), Floor = rgb(126, 88, 56), Items = {
+		{ "Bed", -9, -6.6 }, { "Shelf", 0, -10.6 }, { "Wardrobe", 8, -10 }, { "Table", 7, 2 }, { "Stool", 3.4, 2.6 }, { "Rug", -2, 2 }, { "Trunk", -11, 4, 90, 0.8 }, { "Plant", 10.6, 9 }, { "Dresser", 11.3, -4, -90, 0.9 },
+	} },
+	TreeHutB = { Name = "Bird watcher's hut", Width = 24, Depth = 22, Height = 15, Wall = rgb(164, 126, 88), Floor = rgb(118, 82, 54), Items = {
+		{ "Bed", 8, -5.6 }, { "Shelf", -5, -9.6 }, { "Barrel", -10, -8.4, 0, 0.8 }, { "Table", -6, 2 }, { "Stool", -2.6, 2.6 }, { "Rug", 2, 3 }, { "Trunk", 1.6, -9, 0, 0.8 }, { "Plant", -9.6, 8 },
+	} },
 	-- Shelbyho domeček v lese. Odemyká ho Starý klíč, Loot = co se tam dá vzít: { věc, x, z }.
 	Cottage = { Name = "A very small, very slow house", Key = "LostKey", Door = 6.7, Width = 28, Depth = 26, Height = 13, Wall = rgb(244, 226, 190), Floor = rgb(122, 84, 58), Items = {
 		{ "Bed", 0, -8 }, { "Rug", 0, 0 }, { "Fireplace", -9, -3.4, 68, 0.8 }, { "Shelf", 8.6, -5.4, -56, 0.8 }, { "Table", -5.6, 4.4, 0, 0.8 }, { "Stool", -8.4, 5.4 }, { "Plant", 6.6, 8 }, { "Barrel", 9.8, 3.4, 0, 0.8 },
@@ -74,7 +80,7 @@ for id, room in pairs(Interiors.Rooms) do
 	end
 end
 
-Interiors.Order = { "HomeCottage", "Townhouse", "Farmhouse", "Stonehouse", "Watchtower", "Tavern", "Bakery", "Manor", "Chapel", "Herbalist", "PorciniHouse", "Tannery", "Smithy", "Store", "EnchanterHouse", "Fishery", "Cottage" }
+Interiors.Order = { "HomeCottage", "Townhouse", "Farmhouse", "Stonehouse", "Watchtower", "Tavern", "Bakery", "Manor", "Chapel", "Herbalist", "PorciniHouse", "Tannery", "Smithy", "Store", "EnchanterHouse", "Fishery", "Cottage", "TreeHutA", "TreeHutB" }
 Interiors.Flat = { Rug = true, Lamp = true, Window = true, Door = true, Stool = true } -- přes tohle se dá projít
 
 -- Střed podlahy místnosti ve světě.

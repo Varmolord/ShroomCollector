@@ -89,6 +89,12 @@ function HouseService.Start()
 			end
 		end)
 	end
+	-- Kladkový výtah ve vesničce v korunách.
+	for _, prompt in ipairs(CollectionService:GetTagged("LiftPrompt")) do
+		prompt.Triggered:Connect(function(player)
+			HouseService.Move(player, prompt:GetAttribute("Target"), "Rope lift")
+		end)
+	end
 	for _, prompt in ipairs(CollectionService:GetTagged("ShopPrompt")) do
 		prompt.Triggered:Connect(function(player)
 			if not Economy.Refused(player, "Mabel") then

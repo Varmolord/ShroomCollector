@@ -42,6 +42,14 @@ Premium.List = {
 	{ Id = "AuraPetals", Tab = "Aura", Name = "Falling petals", Price = 129, Icon = "SilkPeony", Text = "Pink petals fall around you" },
 	{ Id = "AuraStardust", Tab = "Aura", Name = "Stardust", Price = 199, Icon = "Gem", Text = "Rings of stars circle around you" },
 
+	-- Velké aury: v obchodě jsou vždycky dvě a každé tři dny se vystřídají (Premium.Offered).
+	{ Id = "AuraPhoenix", Tab = "Aura", Rotates = true, Name = "Phoenix wings", Price = 449, Icon = "FireLily", Text = "Two slowly beating wings of fire grow from your back" },
+	{ Id = "AuraFrost", Tab = "Aura", Rotates = true, Name = "Frost crown", Price = 399, Icon = "FrostMint", Text = "A crown of icicles hangs behind you and snow falls where you walk" },
+	{ Id = "AuraGalaxy", Tab = "Aura", Rotates = true, Name = "Little galaxy", Price = 449, Icon = "Stardrop", Text = "Stars and four small planets circle around you" },
+	{ Id = "AuraSakura", Tab = "Aura", Rotates = true, Name = "Cherry blossom", Price = 399, Icon = "SilkPeony", Text = "Two branches in full bloom wrap around you and drop their petals" },
+	{ Id = "AuraTide", Tab = "Aura", Rotates = true, Name = "Moon tide", Price = 399, Icon = "Gem", Text = "Ribbons of water dance around you under a silver moon" },
+	{ Id = "AuraStorm", Tab = "Aura", Rotates = true, Name = "Rune storm", Price = 449, Icon = "IconStar", Text = "Six old rune stones, one angry cloud and a lot of lightning" },
+
 	{ Id = "PetGolden", Tab = "Pet", Name = "Golden squirrel", Price = 199, Pet = "Squirrel", Skin = "Golden", Stats = { { "Luck", 0.6 }, { "Value", 0.6 } }, Text = "A squirrel made of gold. It picks things up like any other squirrel" },
 	{ Id = "PetCandy", Tab = "Pet", Name = "Candy cub", Price = 299, Pet = "FrostCub", Skin = "Candy", Stats = { { "Health", 0.6 }, { "Energy", 0.6 } }, Text = "A sweet pink cub. It keeps you warm like a frost cub" },
 	{ Id = "PetGhost", Tab = "Pet", Name = "Ghost dragonling", Price = 399, Pet = "Dragonling", Skin = "Ghost", Stats = { { "Damage", 0.6 }, { "Energy", 0.6 } }, Text = "A friendly little ghost. It spits fire like a shroom dragonling" },
@@ -63,6 +71,44 @@ function Premium.In(tab)
 		end
 	end
 	return list
+end
+
+-- Střídání nabídky: stejné na všech serverech, počítá se jen z času. Vrací zboží, které je teď vystavené, a kdy se vymění.
+Premium.RotateSeconds = 3 * 24 * 60 * 60
+Premium.RotateCount = 2
+function Premium.Rotation(tab, now)
+	local all = {}
+	for _, item in ipairs(Premium.In(tab)) do
+		if item.Rotates then
+			table.insert(all, item)
+		end
+	end
+	local turn = math.floor(now / Premium.RotateSeconds)
+	local list = {}
+	for index = 1, math.min(Premium.RotateCount, #all) do
+		table.insert(list, all[((turn * Premium.RotateCount + index - 1) % #all) + 1])
+	end
+	return list, (turn + 1) * Premium.RotateSeconds - now
+end
+-- Co záložka právě ukazuje: stálé zboží, co je zrovna na řadě, a co už hráč má.
+function Premium.Offered(tab, now, passes)
+	local list, left = {}, nil
+	local now_, ends = Premium.Rotation(tab, now)
+	for _, item in ipairs(Premium.In(tab)) do
+		if not item.Rotates then
+			table.insert(list, item)
+		end
+	end
+	for _, item in ipairs(now_) do
+		table.insert(list, item)
+		left = ends
+	end
+	for _, item in ipairs(Premium.In(tab)) do
+		if item.Rotates and passes and passes[item.Id] and not table.find(list, item) then
+			table.insert(list, item)
+		end
+	end
+	return list, left
 end
 
 -- Číslo passu nebo produktu, nil když ještě není založený.

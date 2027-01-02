@@ -201,8 +201,8 @@ local function trailOf(hand, color, look)
 		trail.Enabled = false
 		trail.Parent = hand
 	end
-	trail.Attachment0, trail.Attachment1, trail.Color = top, low, look and ColorSequence.new(look[1], look[2]) or ColorSequence.new(color)
-	trail.Lifetime = look and 0.34 or 0.16
+	trail.Attachment0, trail.Attachment1, trail.Color = top, low, look and ColorSequence.new({ ColorSequenceKeypoint.new(0, look[1]), ColorSequenceKeypoint.new(0.35, look[2]), ColorSequenceKeypoint.new(1, look[3]) }) or ColorSequence.new(color)
+	trail.Lifetime, trail.LightEmission = look and 0.42 or 0.16, look and 1 or 0.7
 	return trail
 end
 
@@ -558,6 +558,7 @@ function Fight.Hide(character, hidden, tool)
 	end
 end
 
+Fight.Slash = function() end -- jiskry od koupené stopy kreslí Ui/LookFx
 Fight.Custom = nil -- funkce, která vrací vlastní postoj hráče (házení kamínku)
 Fight.Poses = {} -- [hráč] = totéž pro kohokoli, koho vidíme (přiťuknutí v hospodě)
 Fight.Extra = nil -- koho má míření brát jako nepřítele navíc (soupeř v duelu)
@@ -589,6 +590,10 @@ function Fight.Start(self)
 				local trail = hand and weapon and not Weapons.Kinds[swing.Kind].Speed and trailOf(hand, TRAILS[weapon:GetAttribute("Rarity") or 1], Looks.Trails[player:GetAttribute("LookTrail") or ""])
 				if trail then
 					trail.Enabled = u > 0.14 and u < 0.62
+					local look = Looks.Trails[player:GetAttribute("LookTrail") or ""]
+					if look and trail.Enabled then
+						Fight.Slash(player, look, trail.Attachment0.WorldPosition)
+					end
 				end
 			end
 			if player:GetAttribute("Blocking") then
