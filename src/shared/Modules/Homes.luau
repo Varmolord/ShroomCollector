@@ -60,10 +60,11 @@ Homes.Merchants = {
 	Bram = { Name = "Bram", Goods = { "Copper", "Coal", "Iron", "Silver" }, Line = "My hammer never forgets a piece of metal. Give it back" },
 	Mabel = { Name = "Mabel", Goods = { "BerryTea", "CandyPotion", "MusicBox" }, Line = "Stolen things bring bad luck. I am doing you a favour" },
 	Velvet = { Name = "Velvet", Goods = { "CrystalShard", "IceShard", "StarShard", "Hourglass" }, Line = "It whispered to me that it wants to go home" },
+	Barnaby = { Name = "Barnaby", Goods = { "Goblet", "LostMug", "CheeseWheel", "BreadLoaf", "Candlestick" }, Line = "You woke a bear. You really woke a bear", Closed = "You are not welcome in the tavern for" },
 	Shelby = { Name = "Shelby", Goods = {}, Line = "That. Is. Mine. I would have caught you sooner, but I am a snail" },
 }
 -- Komu patří který dům. Ostatní patří vesničanům, ti nikoho nechytají.
-Homes.Owners = { PorciniHouse = "Porcini", Tannery = "Nettie", Fishery = "Finn", Smithy = "Bram", Store = "Mabel", EnchanterHouse = "Velvet", Cottage = "Shelby" }
+Homes.Owners = { PorciniHouse = "Porcini", Tannery = "Nettie", Fishery = "Finn", Smithy = "Bram", Store = "Mabel", EnchanterHouse = "Velvet", Tavern = "Barnaby", Cottage = "Shelby" }
 
 -- Obyčejné věci z domácnosti a jak často se najdou.
 local COMMON = { { "Plate", 22 }, { "BreadLoaf", 20 }, { "OldBook", 17 }, { "CheeseWheel", 14 }, { "Candlestick", 12 }, { "HandMirror", 7 }, { "Goblet", 5 }, { "Hourglass", 3.5 }, { "MusicBox", 1.6 }, { "JewelBox", 0.6 } }

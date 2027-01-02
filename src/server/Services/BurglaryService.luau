@@ -9,6 +9,7 @@ local Interiors = require(Modules:WaitForChild("Interiors"))
 local Items = require(Modules:WaitForChild("Items"))
 local Progression = require(Modules:WaitForChild("Progression"))
 local Supplies = require(Modules:WaitForChild("Supplies"))
+local Tavern = require(Modules:WaitForChild("Tavern"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
@@ -26,6 +27,8 @@ local picking = setmetatable({}, { __mode = "k" }) -- [hráč] = { Id, At }
 local inside = setmetatable({}, { __mode = "k" }) -- [hráč] = id domu
 
 BurglaryService.Homes = homes
+-- Hospodu hlídá TavernService: Host rozhoduje o dveřích, Creaked(hráč) se volá, když zloděj něco prohledá.
+BurglaryService.Host, BurglaryService.Creaked = nil, nil
 
 ---------------------------------------------------------------- čísla domů
 -- Tabulka s číslem vedle dveří.
@@ -133,6 +136,13 @@ function BurglaryService.Enter(player, id)
 	end
 	local now = os.time()
 	local record = recordOf(data, id)
+	local host = home.Room == Tavern.Room and BurglaryService.Host
+	local door = host and host.Door(player)
+	if door == "Open" then
+		return HouseService.Go(player, home.Room, home.Outside)
+	elseif door then
+		return false
+	end
 	local shut = Homes.ShutUntil(record)
 	if shut and shut > now then
 		Economy.Popup(player, "House " .. home.Number .. " is empty and bolted from inside. Try again in " .. Homes.Clock(shut - now), "warn")
@@ -201,6 +211,12 @@ function BurglaryService.Steal(player, index)
 	if not root or (root.Position - spot).Magnitude > 14 then
 		return false
 	end
+	if home.Room == Tavern.Room and BurglaryService.Host then
+		if BurglaryService.Host.IsOpen() then
+			return false
+		end
+		BurglaryService.Creaked(player)
+	end
 	local id = entry.Id
 	if not Economy.Collect(player, id, entry.Value) then
 		return false
@@ -237,6 +253,7 @@ local function spotsOfMerchants()
 	for id, spot in pairs(WorldMap.Keepers or {}) do
 		put(id, spot)
 	end
+	list[Tavern.Host] = BurglaryService.Host and BurglaryService.Host.Spot()
 	local shelby = CollectionService:GetTagged("Trader")[1]
 	if shelby then
 		list.Shelby = shelby.Position
@@ -245,9 +262,10 @@ local function spotsOfMerchants()
 end
 
 -- Obchodník si vezme svoje věci zpátky a na čas hráče odmítá. Po každém chycení déle.
-function BurglaryService.Catch(player, merchant)
+-- always = potrestá ho, i když u sebe nic nemá (chycený v cizím domě).
+function BurglaryService.Catch(player, merchant, always)
 	local data = PlayerData.Get(player)
-	local stolen = data and data.Hot[merchant]
+	local stolen = data and data.Hot[merchant] or always and data and {}
 	if not stolen then
 		return false
 	end
@@ -264,7 +282,7 @@ function BurglaryService.Catch(player, merchant)
 		end
 	end
 	data.Hot[merchant] = nil
-	if count == 0 then
+	if count == 0 and not always then
 		return false
 	end
 	table.sort(list, function(a, b)

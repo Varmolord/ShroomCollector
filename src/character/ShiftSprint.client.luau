@@ -7,6 +7,7 @@ local TweenService = game:GetService("TweenService")
 local Configuration = require(ReplicatedStorage:WaitForChild("ShiftSprintConfiguration"))
 local Auras = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Auras"))
 local Stamina = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Stamina"))
+local Tavern = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Tavern"))
 local Fight = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("Fight")
 local ACTION = "Sprint"
 
@@ -28,8 +29,9 @@ local function update()
 	local free = player:GetAttribute("Bubble") == nil and 1 or 0
 	local able = empty and 0 or free
 	humanoid.JumpPower, humanoid.JumpHeight = humanoid.JumpPower * able, humanoid.JumpHeight * able
-	local shouldRun = held and not tired and humanoid.MoveDirection.Magnitude > 0
-	humanoid.WalkSpeed = ((shouldRun and Configuration.RunSpeed or Configuration.WalkSpeed) + bonus) * (1 + (status and status.Speed or 0)) * (1 - (player:GetAttribute("ClimateSlow") or 0)) * (1 - (player:GetAttribute("WeatherSlow") or 0)) * (1 - (player:GetAttribute("WebSlow") or 0)) * (1 - (player:GetAttribute("BlockSlow") or 0)) * free
+	local sneak = player:GetAttribute("Sneak") == true
+	local shouldRun = held and not tired and not sneak and humanoid.MoveDirection.Magnitude > 0
+	humanoid.WalkSpeed = ((shouldRun and Configuration.RunSpeed or Configuration.WalkSpeed) + bonus) * (1 + (status and status.Speed or 0)) * (1 - (player:GetAttribute("ClimateSlow") or 0)) * (1 - (player:GetAttribute("WeatherSlow") or 0)) * (1 - (player:GetAttribute("WebSlow") or 0)) * (1 - (player:GetAttribute("BlockSlow") or 0)) * (sneak and 1 - Tavern.Sneak or 1) * free
 	if shouldRun ~= running then
 		running = shouldRun
 		Fight:FireServer("Run", shouldRun)
@@ -68,6 +70,7 @@ player:GetAttributeChangedSignal("Effects"):Connect(update)
 player:GetAttributeChangedSignal("ClimateSlow"):Connect(update)
 player:GetAttributeChangedSignal("WeatherSlow"):Connect(update)
 player:GetAttributeChangedSignal("Bubble"):Connect(update)
+player:GetAttributeChangedSignal("Sneak"):Connect(update)
 player:GetAttributeChangedSignal("Aura"):Connect(update)
 update()
 

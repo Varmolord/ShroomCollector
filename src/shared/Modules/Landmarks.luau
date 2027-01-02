@@ -56,6 +56,13 @@ for _, zone in ipairs(WorldMap.Zones) do
 	end
 end
 
+for _, house in ipairs(WorldMap.Houses) do
+	if house.Model == "Tavern" then
+		add({ Id = "Tavern", Name = "The Sleepy Snail", Role = "Tavern", Text = "Barnaby the bear serves drinks here from late morning until night. Then he goes to sleep upstairs, so walk softly.", Icon = "FolkBarnaby", Set = "Teal", Zone = "Forest", X = house.X, Z = house.Z })
+	end
+end
+add({ Id = "Farm", Name = "Digby's farm", Role = "Fresh vegetables", Text = "Digby the mole plants corn, carrots and pumpkins all day long.", Icon = "FolkDigby", Set = "Gold", Zone = "Forest", X = WorldMap.Farm.X, Z = WorldMap.Farm.Z, See = 70 })
+
 add({ Id = "Cottage", Name = "Lonely cottage", Role = "Locked door", Text = "A pretty little house with a golden snail on the roof. Nobody answers and the keyhole is tiny.", Icon = "Trader", Set = "Teal", Zone = "Forest", X = WorldMap.Cottage.X, Z = WorldMap.Cottage.Z, See = 48 })
 
 add({ Id = "Canopy", Name = "Canopy village", Role = "Houses in the trees", Text = "Climb a vine and walk between the treetops on rope bridges. Birds are your neighbours here.", Icon = "FernBig", Set = "Green", Zone = "Forest", X = Canopy.Village.X, Z = Canopy.Village.Z, See = 80 })

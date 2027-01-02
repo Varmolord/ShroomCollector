@@ -18,7 +18,6 @@ local PremiumService = {}
 
 local DAY = 24 * 60 * 60
 local RECEIPTS = 80 -- kolik posledních nákupů si hra pamatuje, aby žádný nevydala dvakrát
-local VILLAGE = WorldMap.HubRadius + 30
 
 ---------------------------------------------------------------- co hráč vlastní
 -- Vydá pety z passů, na které hráč ještě nárok nevyužil.
@@ -155,7 +154,7 @@ function PremiumService.SwapClass(player)
 		return false
 	end
 	local position = root.Position
-	if position.Y > 1000 or position.X ^ 2 + position.Z ^ 2 > VILLAGE ^ 2 then
+	if position.Y > 1000 or not WorldMap.InTown(position.X, position.Z, 10) then
 		Economy.Popup(player, "You can switch your class only in the village", "warn")
 		return false
 	end

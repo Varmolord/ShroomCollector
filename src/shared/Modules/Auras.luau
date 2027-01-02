@@ -30,6 +30,10 @@ Auras.Status = {
 	Cool = { Name = "Cool breeze", Text = "The heat can't touch you", Resist = "Heat" },
 	Guided = { Name = "Guided", Text = "You see through the fog", Resist = "Fog" },
 	Rich = { Name = "Treasure hunter", Text = "Mushrooms worth +50%", Value = 1.5 },
+	DrinkRoot = { Name = "Foamy moustache", Text = "Energy returns 30% faster", Energy = 1.3 },
+	DrinkBerry = { Name = "Berry merry", Text = "+8% speed", Speed = 0.08 },
+	DrinkMilk = { Name = "Sweet dreams", Text = "Healing", Heal = 1.5 },
+	Cheers = { Name = "Good company", Text = "+20% XP from picking", XP = 1.2 },
 	Chilly = { Name = "Chilly", Text = "15% slower", Speed = -0.15 },
 	Muddy = { Name = "Stuck in mud", Text = "25% slower", Speed = -0.25 },
 	Pulled = { Name = "Pulled by the void", Text = "20% slower", Speed = -0.2 },
@@ -168,6 +172,11 @@ for percent = 1, Fountain.MostLuck do
 	local id = "Wish" .. percent
 	Auras.Status[id] = { Name = "Fountain's luck", Text = "+" .. percent .. "% luck", Luck = percent / 100, Group = "Wish" }
 	Auras.List[id] = { Item = "Ball", Count = 6, Motion = "Orbit", Size = 0.17, Colors = { rgb(255, 215, 94), rgb(190, 236, 255) }, Glow = true, Status = id }
+end
+
+-- Pití z hospody a přiťuknutí (délku říká server).
+for _, id in ipairs({ "DrinkRoot", "DrinkBerry", "DrinkMilk", "Cheers" }) do
+	Auras.List[id] = { Item = "Ball", Count = 5, Motion = "Rise", Size = 0.15, Colors = { rgb(255, 246, 223), rgb(229, 160, 44) }, Glow = false, Status = id }
 end
 
 function Auras.StatusOf(mushroomId)

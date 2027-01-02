@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Landmarks = require(Modules:WaitForChild("Landmarks"))
+local Farm = require(Modules:WaitForChild("Farm"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Guide = require(script.Parent:WaitForChild("Guide"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -165,9 +166,15 @@ function MapView.Lines(piece, atX, atZ, far, thick, route)
 	for index = 1, route and #route - 1 or 0 do
 		line(route[index], route[index + 1], 4.5 * thick, Theme.Gold, nil, 5)
 	end
-	if near(0, 0, 130) then
-		piece(0, 0, 100, 100, verge, 3)
-		piece(0, 0, 95, 95, path, 4)
+	if near(40, 60, 250) then
+		-- Dlážděné náměstí a uličky.
+		for _, street in ipairs(WorldMap.Streets) do
+			for index = 1, #street - 1 do
+				line({ X = street[index][1], Z = street[index][2] }, { X = street[index + 1][1], Z = street[index + 1][2] }, 8, path, nil, 3)
+			end
+		end
+		piece(0, 0, 72, 72, verge, 3)
+		piece(0, 0, 67, 67, rgb(168, 160, 148), 4)
 		-- Domy obchodníků a Finnovo molo jako natočené střechy.
 		for _, building in ipairs(WorldMap.Buildings) do
 			local roof, side = ROOFS[building.Model] or verge, building.Radius * 1.15
@@ -186,6 +193,13 @@ function MapView.Lines(piece, atX, atZ, far, thick, route)
 			piece(house.X, house.Z, side + 3, side * 0.8 + 3, rgb(66, 44, 34), 7, -house.Yaw, 0.1)
 			piece(house.X, house.Z, side, side * 0.8, rgb(150, 92, 62), 8, -house.Yaw, 0.08)
 			piece(house.X, house.Z, side, side * 0.1, rgb(206, 148, 110), 9, -house.Yaw, 0)
+		end
+		-- Pole na farmě.
+		for index, field in ipairs(Farm.Fields) do
+			piece(field.X, field.Z, 30, 12, rgb(112, 78, 52), 5, 0, 0.04)
+			for row = 1, Farm.Rows do
+				piece(field.X, Farm.Row(field, row).Z, 28, 2, ({ rgb(226, 190, 70), rgb(232, 130, 52), rgb(104, 150, 66) })[index], 6, 0, 0)
+			end
 		end
 		piece(14, -103, 6, 24, rgb(150, 108, 70), 6, 0, 0)
 		piece(14, -110, 13, 6, rgb(150, 108, 70), 6, 0, 0)
@@ -209,7 +223,7 @@ function MapView.Woods(piece, left, top, right, bottom, inside, coarse)
 				local id = WorldMap.ZoneAt(x, z).Id
 				local crown = (20 + third * 20) * (coarse or 1) ^ 0.7
 				local river, width = WorldMap.RiverDistance(x, z)
-				if dice < (id == "Forest" and 0.72 or 0.34) and x * x + z * z > 140 ^ 2 and WorldMap.Path(x, z) > 9 + crown * 0.55 and river > width + 6 + crown * 0.5 and WorldMap.Height(x, z) > WorldMap.WaterLevel + 4 then
+				if dice < (id == "Forest" and 0.72 or 0.34) and not WorldMap.InTown(x, z, 6) and WorldMap.Path(x, z) > 9 + crown * 0.55 and river > width + 6 + crown * 0.5 and WorldMap.Height(x, z) > WorldMap.WaterLevel + 4 then
 					local color = TREES[id]:Lerp(second > 0.5 and WHITE or Theme.Ink, 0.04 + second * 0.14)
 					piece(x + crown * 0.07, z + crown * 0.13, crown, crown, Theme.Ink, 6, 0, 0.5, 0.65)
 					piece(x, z, crown, crown, color, 7)

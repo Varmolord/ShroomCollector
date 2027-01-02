@@ -27,7 +27,7 @@ Interiors.Rooms = {
 		{ "Bed", -9.4, -5.6, 40 }, { "Table", 6.6, -1 }, { "Stool", 3.4, 0 }, { "Shelf", 0, -12.9 }, { "Trunk", 9.4, -8, -45 }, { "Rack", -11.4, 4, 110, 0.8 }, { "Barrel", 11, 5.6 }, { "Rug", 0, 2 },
 	} },
 	Tavern = { Name = "The Sleepy Snail", Width = 46, Depth = 36, Height = 21, Wall = rgb(236, 210, 164), Floor = rgb(124, 80, 50), Loft = { Y = 10, Edge = -6 }, Items = {
-		{ "Counter", 8, -8 }, { "Potions", 8, -16.8 }, { "Barrel", 0, -15.6 }, { "Barrel", -3, -15.2 }, { "Barrel", 15, -15.4 }, { "LongTable", 12, 3 }, { "LongTable", 12, 11.6 }, { "Fireplace", -9, -15.6, 0, 0.6 }, { "Table", -5, 9 }, { "Stool", -8.4, 9.6 }, { "Stool", -1.6, 8.4 }, { "Rug", 0, 1 }, { "Bed", 19, -12, 0, 1, 10 }, { "Bed", 11, -12, 0, 1, 10 }, { "Trunk", 15, -15.8, 0, 0.8, 10 }, { "Wardrobe", 3, -16, 0, 1, 10 }, { "Bed", -4, -12, 0, 1, 10 },
+		{ "Counter", 8, -8 }, { "Potions", 8, -16.8 }, { "Barrel", 0, -15.6 }, { "Barrel", -3, -15.2 }, { "Barrel", 15, -15.4 }, { "LongTable", 12, 3 }, { "LongTable", 12, 11.6 }, { "Fireplace", -9, -15.6, 0, 0.6 }, { "Table", -5, 9 }, { "Stool", -8.4, 9.6 }, { "Stool", -1.6, 8.4 }, { "Rug", 0, 1 }, { "Bed", 19, -13.4, 0, 1, 10 }, { "Bed", 11, -13.4, 0, 1, 10 }, { "Trunk", 15, -15.8, 0, 0.8, 10 }, { "Wardrobe", 3, -16, 0, 1, 10 }, { "Bed", -4, -13.4, 0, 1, 10 },
 	} },
 	Bakery = { Name = "Bakery", Width = 32, Depth = 28, Height = 16, Wall = rgb(246, 232, 204), Floor = rgb(156, 112, 74), Items = {
 		{ "Hearth", 7, -9.4 }, { "Workbench", -6, -10.6 }, { "Counter", -3, -1 }, { "Shelf", -13.4, -12.6 }, { "Shelf", 14.6, 2, -90 }, { "Barrel", -14, -3 }, { "Barrel", -14, 0.4 }, { "Table", -9, 8 }, { "Stool", -5.6, 8.6 }, { "Plant", 13.6, 11.4 },

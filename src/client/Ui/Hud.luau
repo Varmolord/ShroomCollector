@@ -641,6 +641,8 @@ function Hud.Create(gui, onButton, action)
 			Icons.Camp(effect.Id, place) -- bonus od ohně vypadá jako to, co ho dalo
 		elseif effect.Id:sub(1, 4) == "Wish" then
 			Icons.Model("Coin", place)
+		elseif effect.Id:sub(1, 5) == "Drink" or effect.Id == "Cheers" then
+			Icons.Model(effect.Id == "DrinkBerry" and "WineCup" or "BeerMug", place)
 		elseif Items.IsMushroom(effect.Id) then
 			Icons.Mushroom(effect.Id, place)
 		else

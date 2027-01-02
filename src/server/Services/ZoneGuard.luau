@@ -12,7 +12,7 @@ local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 local ZoneGuard = {}
 
 local TOLERANCE = 5 -- o kolik studů smí být hráč za hranicí kvůli zpoždění sítě
-local VILLAGE = CFrame.new(0, 5, 12)
+local VILLAGE = CFrame.new(6, 5, 27)
 
 local lastSafe = setmetatable({}, { __mode = "k" })
 

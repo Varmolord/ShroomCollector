@@ -10,7 +10,7 @@ local Hotbar = {}
 Hotbar.Size = 9
 Hotbar.EatSeconds = 2 -- pauza mezi sousty
 -- Kolik životů ovoce vrátí.
-Hotbar.Heal = { Blueberry = 8, Acorn = 6, Plum = 12, Apple = 18, Pear = 20, Walnut = 22, Cherry = 45 }
+Hotbar.Heal = { Blueberry = 8, Acorn = 6, Plum = 12, Apple = 18, Pear = 20, Carrot = 14, Corn = 18, Pumpkin = 30, Walnut = 22, Cherry = 45 }
 
 -- Co se stane po snědení: { Heal } u ovoce, { Status } u hub s dobrým efektem. Nil = jíst se to nedá.
 function Hotbar.Food(id)

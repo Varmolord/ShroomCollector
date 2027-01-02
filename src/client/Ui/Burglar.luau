@@ -4,10 +4,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local FruitModels = require(Modules:WaitForChild("FruitModels"))
+local DayCycle = require(Modules:WaitForChild("DayCycle"))
 local Homes = require(Modules:WaitForChild("Homes"))
 local Interiors = require(Modules:WaitForChild("Interiors"))
 local Items = require(Modules:WaitForChild("Items"))
 local Supplies = require(Modules:WaitForChild("Supplies"))
+local Tavern = require(Modules:WaitForChild("Tavern"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
@@ -44,6 +46,9 @@ function Burglar.Create(gui, action)
 		for _, prompt in ipairs(CollectionService:GetTagged("DoorPrompt")) do
 			local id = prompt:GetAttribute("Home")
 			local text = id and Burglar.Label(state, id, os.time())
+			if prompt:GetAttribute("Room") == Tavern.Room and Tavern.IsOpen(DayCycle.Clock(workspace:GetServerTimeNow())) then
+				text = "Enter"
+			end
 			if text and prompt.ActionText ~= text then
 				prompt.ActionText = text
 			end
@@ -102,7 +107,7 @@ function Burglar.Create(gui, action)
 			Icons.Item(item.Id, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(62, 62), Parent = box })
 			Theme.Label({ Text = "x" .. item.Count, TextSize = 17, Outline = 2, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -5, 1, -3), Size = UDim2.fromOffset(50, 19), ZIndex = 3, Parent = box })
 		end
-		Theme.Label({ Name = "Ban", Text = "Shop closed for you for " .. info.Minutes .. " minutes", TextSize = 19, TextColor3 = Theme.Coin, Center = true, Position = UDim2.fromOffset(0, 206), Size = UDim2.new(1, 0, 0, 26), Parent = card })
+		Theme.Label({ Name = "Ban", Text = (merchant.Closed or "Shop closed for you for") .. " " .. info.Minutes .. " minutes", TextSize = 19, TextColor3 = Theme.Coin, Center = true, Position = UDim2.fromOffset(0, 206), Size = UDim2.new(1, 0, 0, 26), Parent = card })
 		Theme.Label({ Name = "Next", Text = "Next time it will be longer", TextSize = 15, TextColor3 = Theme.Muted, Center = true, Position = UDim2.fromOffset(0, 232), Size = UDim2.new(1, 0, 0, 20), Parent = card })
 		Motion.PopIn(card)
 		Sounds.Play("UiClose", 0.7)

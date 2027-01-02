@@ -721,14 +721,6 @@ function WorldMap.Entrance(zone, offset)
 	return WorldMap.PathPoint(zone.Path, zone.Distance + offset)
 end
 
--- Kde houby rostou: všude kromě vesnice a vody (vodu pozná spawner podle povrchu).
-function WorldMap.GrowingAreaAt(x, z)
-	if length(x, z) < WorldMap.HubRadius + 5 then
-		return nil
-	end
-	return WorldMap.ZoneAt(x, z)
-end
-
 -- Voda v zimním kraji je zamrzlá.
 function WorldMap.IsFrozen(x, z)
 	return WorldMap.ZoneAt(x, z).Id == "Frost"
@@ -738,23 +730,32 @@ end
 -- Kde stojí zadavatelé úkolů: Barkley v prvním lese a po jednom v každém biomu. Space = srovnaný plácek kolem.
 local camp = WorldMap.QuestCamp
 WorldMap.Givers = { Forest = { Id = "Forest", X = camp.X, Z = camp.Z, Height = camp.Height, Space = 20, Yaw = math.deg(math.atan2(-camp.X, -camp.Z)) } }
--- Domy ve vesnici, na jejichž místě nic neroste.
+-- Domy ve městě, na jejichž místě nic neroste. Uprostřed náměstí stojí přesně kašna, kolem ní mají domy mezi sebou ulice.
 WorldMap.Buildings = {
-	{ Model = "Tannery", X = -60, Z = 10, Yaw = 90, Radius = 20 },
-	{ Model = "Smithy", X = 58, Z = 20, Yaw = -98, Radius = 22 },
-	{ Model = "Store", X = 20, Z = -58, Yaw = -19, Radius = 17 },
-	{ Model = "PorciniHouse", X = 37.6, Z = -10.6, Yaw = -90, Radius = 16 },
-	{ Model = "EnchanterHouse", X = -66, Z = -41, Yaw = 58, Radius = 17 },
+	{ Model = "Tannery", X = -66, Z = 16, Yaw = 90, Radius = 20 },
+	{ Model = "Smithy", X = 68, Z = 40, Yaw = -106, Radius = 22 },
+	{ Model = "Store", X = 58, Z = -64, Yaw = -24, Radius = 17 },
+	{ Model = "PorciniHouse", X = 60, Z = -12, Yaw = -90, Radius = 16 },
+	{ Model = "EnchanterHouse", X = -71, Z = -60, Yaw = 50, Radius = 17 },
 	{ Model = "Fishery", X = 14, Z = -84, Yaw = 180, Radius = 17 },
-	{ Model = "Shrine", X = -44, Z = -27, Yaw = 58, Radius = 11 },
-	{ Model = "Kitchen", X = 50, Z = -42, Yaw = -50, Radius = 9 },
-	{ Model = "Market", X = -32, Z = 34, Yaw = 137, Radius = 13 },
-	{ Model = "Fountain", X = -18, Z = -12, Yaw = 0, Radius = 10 },
+	{ Model = "Shrine", X = -54, Z = -28, Yaw = 62, Radius = 11 },
+	{ Model = "Kitchen", X = 19, Z = -47, Yaw = -22, Radius = 9 },
+	{ Model = "Market", X = 11, Z = 90, Yaw = 187, Radius = 17 },
+	{ Model = "Fountain", X = 0, Z = 0, Yaw = 0, Radius = 10 },
 }
+local function spotOf(model)
+	for _, building in ipairs(WorldMap.Buildings) do
+		if building.Model == model then
+			return { X = building.X, Z = building.Z, Yaw = building.Yaw }
+		end
+	end
+end
 -- Kotlík na vaření pod přístřeškem.
-WorldMap.Kitchen = { X = 50, Z = -42, Yaw = -50 }
+WorldMap.Kitchen = spotOf("Kitchen")
 -- Velvet vylepšuje výbavu v kruhu z kamenů.
-WorldMap.Velvet = { X = -44, Z = -27, Yaw = 58 }
+WorldMap.Velvet = spotOf("Shrine")
+-- Kde hráči začínají a kam se vracejí: na náměstí, čelem ke kašně.
+WorldMap.Spawn = { X = 6, Z = 27 }
 -- Kdo kde stojí u svého domu. Dovnitř se k nim nechodí, domy jsou zamčené.
 local function beside(model, x, z, turn)
 	for _, building in ipairs(WorldMap.Buildings) do
@@ -766,27 +767,79 @@ local function beside(model, x, z, turn)
 end
 WorldMap.Nettie = beside("Tannery", -7, 15)
 WorldMap.Keepers = { Bram = beside("Smithy", 17.6, 1.4), Mabel = beside("Store", -1, 15.4) }
--- Domy vesničanů. Radius = kolik místa dům zabere.
+-- Domy vesničanů. Radius = kolik místa dům zabere. Poslední dva stojí na farmě za městem.
+WorldMap.Farm = { X = 86, Z = 222, Radius = 54 }
 WorldMap.Houses = {
-	{ Model = "Tavern", X = 96, Z = -6, Radius = 18 },
-	{ Model = "Bakery", X = 58, Z = -70, Radius = 13 },
-	{ Model = "Townhouse", X = 84, Z = -42, Radius = 12 },
-	{ Model = "HomeCottage", X = 92, Z = -72, Radius = 14 },
-	{ Model = "Manor", X = 130, Z = -34, Radius = 20 },
-	{ Model = "Herbalist", X = -56, Z = 66, Radius = 15 },
-	{ Model = "Watchtower", X = -62, Z = 98, Radius = 11 },
-	{ Model = "Chapel", X = 40, Z = 112, Radius = 20 },
-	{ Model = "Farmhouse", X = 136, Z = 68, Radius = 22 },
-	{ Model = "Stable", X = 10, Z = 86, Radius = 17 },
-	{ Model = "Stonehouse", X = 78, Z = 118, Radius = 14 },
-	{ Model = "Townhouse", X = 126, Z = -72, Radius = 12 },
+	{ Model = "Tavern", X = 106, Z = -14, Yaw = 180, Radius = 18 },
+	{ Model = "Bakery", X = 106, Z = -64, Yaw = 0, Radius = 13 },
+	{ Model = "Townhouse", X = 148, Z = -56, Yaw = 0, Radius = 12 },
+	{ Model = "HomeCottage", X = 142, Z = -94, Yaw = -70, Radius = 14 },
+	{ Model = "Manor", X = 152, Z = 34, Yaw = -90, Radius = 20 },
+	{ Model = "Herbalist", X = -58, Z = 72, Yaw = 110, Radius = 15 },
+	{ Model = "Watchtower", X = -60, Z = 114, Yaw = 120, Radius = 11 },
+	{ Model = "Chapel", X = 46, Z = 126, Yaw = 176, Radius = 20 },
+	{ Model = "Farmhouse", X = 118, Z = 204, Yaw = -90, Radius = 22 },
+	{ Model = "Stable", X = 56, Z = 200, Yaw = 90, Radius = 17 },
+	{ Model = "Stonehouse", X = 110, Z = 70, Yaw = -140, Radius = 14 },
+	{ Model = "Townhouse", X = 84, Z = -98, Yaw = 0, Radius = 12 },
 }
-for _, house in ipairs(WorldMap.Houses) do
-	house.Yaw = house.Yaw or math.deg(math.atan2(-house.X, -house.Z))
+-- Uličky od náměstí a od cest k domům. Nic v nich neroste a jsou ušlapané.
+WorldMap.Streets = {
+	{ { 14, -6 }, { 34, -28 }, { 62, -38 }, { 106, -39 }, { 156, -34 } }, -- hlavní ulice kolem hospody
+	{ { 82, -38 }, { 84, -82 } },
+	{ { 125, -38 }, { 124, -74 }, { 130, -90 } },
+	{ { 4, -8 }, { -1, -46 }, { -2, -72 }, { 6, -98 } }, -- k rybárně
+	{ { -8, 2 }, { -42, 16 } },
+	{ { -8, -6 }, { -40, -22 } },
+	{ { -12, 52 }, { -42, 68 } },
+	{ { -26, 92 }, { -48, 108 } },
+	{ { 20, 8 }, { 46, 32 } }, -- ke kovárně
+	{ { 110, 28 }, { 134, 34 } },
+	{ { 50, 77 }, { 47, 106 } },
+	{ { 103, 95 }, { 98, 130 }, { 90, 168 }, { 87, 204 } }, -- na farmu
+}
+-- Vzdálenost k nejbližší uličce.
+function WorldMap.Street(x, z)
+	local best = math.huge
+	for _, line in ipairs(WorldMap.Streets) do
+		for index = 1, #line - 1 do
+			local a, b = line[index], line[index + 1]
+			local dx, dz = b[1] - a[1], b[2] - a[2]
+			local t = math.clamp(((x - a[1]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz), 0, 1)
+			best = math.min(best, length(x - a[1] - dx * t, z - a[2] - dz * t))
+		end
+	end
+	return best
 end
+-- Je místo ve městě nebo na farmě? margin = o kolik studů dál se ještě počítá. Nerostou tu houby, keře ani ovocné stromy.
+WorldMap.Town = { X = 40, Z = 20, Radius = 110 }
+function WorldMap.InTown(x, z, margin)
+	margin = margin or 0
+	local town, farm = WorldMap.Town, WorldMap.Farm
+	if length(x - town.X, z - town.Z) < town.Radius + margin or length(x, z) < WorldMap.HubRadius + margin or length(x - farm.X, z - farm.Z) < farm.Radius + margin then
+		return true
+	end
+	for _, list in ipairs({ WorldMap.Houses, WorldMap.Buildings }) do
+		for _, house in ipairs(list) do
+			if length(x - house.X, z - house.Z) < house.Radius + 14 + margin then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Kde houby rostou: všude kromě města, farmy a vody (vodu pozná spawner podle povrchu).
+function WorldMap.GrowingAreaAt(x, z)
+	if WorldMap.InTown(x, z, 8) then
+		return nil
+	end
+	return WorldMap.ZoneAt(x, z)
+end
+
 -- Rybář Finn stojí na konci mola. Local = kde přesně vzhledem k rybárně.
 WorldMap.Finn = { X = 17.8, Z = -110, Local = Vector3.new(-3.8, 1.18, 26) }
-WorldMap.Stands = { { Zone = "Forest", X = 26, Z = -6, Height = 0, Yaw = 90 } }
+WorldMap.Stands = { { Zone = "Forest", X = 48.4, Z = -7.4, Height = 0, Yaw = 90 } }
 
 -- Shelbyho domeček schovaný v lese. Yaw = dveřmi k nejbližší cestě, dopočítá se níž.
 WorldMap.Cottage = { X = -284, Z = 308, Height = 10.5, Space = 21, Yaw = 0 }
@@ -806,6 +859,7 @@ local function flatten(spot, inner, outer)
 end
 flatten(WorldMap.Stands[1], 17, 31)
 flatten(WorldMap.Givers.Forest, 20, 38)
+flatten({ X = WorldMap.Farm.X, Z = WorldMap.Farm.Z, Height = 7 }, 52, 80)
 flatten(WorldMap.Cottage, WorldMap.Cottage.Space, WorldMap.Cottage.Space + 20)
 for _, cave in pairs(WorldMap.Caves) do
 	flatten(cave, cave.Space, cave.Space + 16)
@@ -836,7 +890,8 @@ function WorldMap.Height(x, z)
 			height = lerp(height, flat[3], smooth(1 - (math.sqrt(far) - flat[4]) / (flat[5] - flat[4])))
 		end
 	end
-	height = lerp(height, 0, smooth(1 - (radius - WorldMap.HubRadius) / 40))
+	-- Město stojí na rovině, kolem dokola přechází do krajiny.
+	height = lerp(height, 0, smooth(1 - (length(x - WorldMap.Town.X, z - WorldMap.Town.Z) - WorldMap.Town.Radius) / 40))
 	return lerp(height, WorldMap.WaterLevel - 8, WorldMap.RiverInfluence(x, z))
 end
 
@@ -897,6 +952,10 @@ end
 WorldMap.PathClearance = 7
 function WorldMap.IsClear(x, z, space)
 	if length(x, z) < WorldMap.HubRadius + space + 2 or WorldMap.Path(x, z) < WorldMap.PathClearance + space then
+		return false
+	end
+	local farm = WorldMap.Farm
+	if length(x - farm.X, z - farm.Z) < farm.Radius + space or WorldMap.InTown(x, z) and WorldMap.Street(x, z) < 6 + space then
 		return false
 	end
 	for _, stand in ipairs(WorldMap.Stands) do

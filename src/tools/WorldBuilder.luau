@@ -13,6 +13,7 @@ local ServerStorage = game:GetService("ServerStorage")
 -- Kopie celé složky, aby Studio nepoužilo starší verzi, kterou má v paměti.
 local Modules = ReplicatedStorage.Modules:Clone()
 local WorldMap = require(Modules.WorldMap)
+local Farm = require(Modules.Farm)
 local FruitModels = require(Modules.FruitModels)
 local Items = require(Modules.Items)
 local Traders = require(Modules.Traders)
@@ -428,13 +429,23 @@ function WorldBuilder.SurfaceMaterial(x, z, height, slope)
 		return (zone.Id == "Swamp" and M.Mud) or (zone.Id == "Volcano" and M.Basalt) or M.Sand
 	end
 	local radius = math.sqrt(x * x + z * z)
-	if WorldMap.Path(x, z) + math.noise(x / 7, z / 7, 4.5) * 3 < 5 or radius < 27 + math.noise(x / 10, z / 10, 6.5) * 8 then
+	if WorldMap.Path(x, z) + math.noise(x / 7, z / 7, 4.5) * 3 < 5 then
+		return radius < 34 and M.Cobblestone or M.Ground
+	elseif radius < 33 + math.noise(x / 10, z / 10, 6.5) * 5 then
+		return M.Cobblestone -- dlážděné náměstí
+	elseif WorldMap.InTown(x, z, 20) and WorldMap.Street(x, z) + math.noise(x / 7, z / 7, 4.5) * 2 < 4 then
 		return M.Ground
 	end
 	-- Ušlapaná hlína u Nettiina stolku, tráva by ho schovala.
 	local shop = WorldMap.Nettie
 	if (x - shop.X - 2) ^ 2 + (z - shop.Z) ^ 2 < 72 then
 		return M.Ground
+	end
+	-- Zoraná pole, tráva by plodiny schovala.
+	for _, field in ipairs(Farm.Fields) do
+		if math.abs(x - field.X) < 16 and math.abs(z - field.Z) < 7 then
+			return M.Ground
+		end
 	end
 	if zone.Id == "Volcano" then
 		if isLava(x, z) then
@@ -877,6 +888,9 @@ local OLD_WOOD = {
 	Starfall = { { "Meteor", 12 }, { "RockArch", 4 }, { "BalancedRock", 5 }, { "RockTower", 4 } },
 }
 
+-- Co smí růst ve městě a na farmě.
+local TOWN_PLANTS = { Daisies = true, Tulips = true, Bells = true, Tuft = true, SmallStones = true, Broadleaf = true }
+
 -- Drobnosti, které by ve vysoké trávě nebyly vidět. Na trávě místo nich vyroste něco vyššího.
 local TINY = { Twigs = true, Pinecones = true }
 local TALL_FLOWERS = { "Daisies", "Tulips", "Bells", "Broadleaf", "FernSmall", "Bromeliad", "Heliconia" }
@@ -1100,7 +1114,13 @@ function WorldBuilder.PlanProps(random, region)
 		return WorldMap.IsClear(x, z, space)
 	end
 	-- Pod vesničkou v korunách a vyhlídkami roste jen podrost, obři a skály by překáželi.
-	local function isAllowed(info, x, z)
+	-- Ve městě rostou jen květiny, tráva a tu a tam strom. Žádné keře, houby ani ovoce.
+	local function isAllowed(info, x, z, asset)
+		if WorldMap.InTown(x, z, 4) and not TOWN_PLANTS[asset] then
+			if not info.Tree or not asset:find("^Giant") or math.noise(x / 9, z / 9, 21.5) < 0.1 or not WorldMap.IsClear(x, z, info.Radius * info.Scale[2] + 5) then
+				return false
+			end
+		end
 		if info.Tree then
 			for _, spot in ipairs(Wonders.In(WorldMap.ZoneAt(x, z).Id)) do
 				local space = spot.Radius + (Wonders.Kinds[spot.Kind].Clear or 0) + 8
@@ -1181,7 +1201,7 @@ function WorldBuilder.PlanProps(random, region)
 				local x, z = zone.CX + random:NextNumber(-half, half), zone.CZ + random:NextNumber(-half, half)
 				local height = WorldMap.Height(x, z)
 				local slope = math.max(math.abs(WorldMap.Height(x + 4, z) - height), math.abs(WorldMap.Height(x, z + 4) - height))
-				if height > WorldMap.WaterLevel + 2.5 and slope < 1.8 and not isLava(x, z) and isAllowed(info, x, z) and isClear(x, z, info.Radius * info.Scale[2]) and isFarFromSame(asset, x, z, apart) then
+				if height > WorldMap.WaterLevel + 2.5 and slope < 1.8 and not isLava(x, z) and isAllowed(info, x, z, asset) and isClear(x, z, info.Radius * info.Scale[2]) and isFarFromSame(asset, x, z, apart) then
 					local before = #props
 					place(asset, zone.Id, x, height, z)
 					if #props > before then
@@ -1203,7 +1223,7 @@ function WorldBuilder.PlanProps(random, region)
 
 	local function plant(asset, biome, x, z, pick)
 		local info = WorldBuilder.Assets[asset]
-		if not isClear(x, z, info.Radius * info.Scale[2]) or not isAllowed(info, x, z) then
+		if not isClear(x, z, info.Radius * info.Scale[2]) or not isAllowed(info, x, z, asset) then
 			return
 		end
 		local height = WorldMap.Height(x, z)
@@ -1425,7 +1445,7 @@ local function buildMushrooms(models)
 end
 
 -- Modely, které UI ukazuje jako 3D ikony (Ui/Icons).
-local ICONS = { "ShroomA", "ShroomB", "Coin", "CoinPouch", "CoinSack", "Acorn", "Squirrel", "Merchant", "QuestMaster", "Trader", "Stall", "ArrowSign", "TraderFrost", "TraderCanyon", "TraderGrove", "TraderSwamp", "TraderBlossom", "TraderVolcano", "TraderStarfall", "TraderBeach", "TraderKingdom", "CaveSpider", "IceTroll", "MushCauldron", "Windmill", "BounceBloom", "FloatIsle", "CastleTowerA", "BlossomGate", "SnowBush", "PalmLow", "Chest", "LavaVent", "FernBig", "FlameTree" }
+local ICONS = { "ShroomA", "ShroomB", "Coin", "CoinPouch", "CoinSack", "Acorn", "Squirrel", "Merchant", "QuestMaster", "Trader", "Stall", "ArrowSign", "TraderFrost", "TraderCanyon", "TraderGrove", "TraderSwamp", "TraderBlossom", "TraderVolcano", "TraderStarfall", "TraderBeach", "TraderKingdom", "CaveSpider", "IceTroll", "MushCauldron", "Windmill", "BounceBloom", "FloatIsle", "CastleTowerA", "BlossomGate", "SnowBush", "PalmLow", "Chest", "LavaVent", "FernBig", "FlameTree", "BeerMug", "WineCup", "ServeTray", "WateringCan", "Hoe" }
 local function buildIcons(models)
 	local old = ReplicatedStorage:FindFirstChild("Icons")
 	if old then
@@ -1435,7 +1455,7 @@ local function buildIcons(models)
 	folder.Name = "Icons"
 	local names = table.clone(ICONS)
 	for name in pairs(Manifest) do
-		if name:sub(1, 4) == "Icon" or name:sub(1, 4) == "Mini" or name:sub(1, 4) == "Pack" or name:sub(1, 4) == "Gear" or name:sub(1, 4) == "Folk" or name:sub(1, 4) == "Swim" or name:sub(1, 5) == "Craft" or name:sub(1, 3) == "Rod" then
+		if name:sub(1, 4) == "Icon" or name:sub(1, 4) == "Mini" or name:sub(1, 4) == "Pack" or name:sub(1, 4) == "Gear" or name:sub(1, 4) == "Folk" or name:sub(1, 4) == "Swim" or name:sub(1, 5) == "Craft" or name:sub(1, 4) == "Crop" or name:sub(1, 3) == "Rod" then
 			table.insert(names, name)
 		end
 	end
@@ -1615,9 +1635,9 @@ local function paintText(parent, cframe, size, lines)
 	end
 end
 
--- Rozcestník u výjezdu z vesnice: jeden vysoký sloup a na něm cedule za každé místo, kam cesta vede.
--- Skládá se z dílů obyčejné šipky (ArrowSign), takže nepotřebuje vlastní model.
-local SIGN_GAP = 2.15 -- výška jedné cedule i s mezerou
+-- Rozcestník u výjezdu z města: kamenná pata, sloup se stříškou a lucernou a na něm šipka za každé místo, kam cesta vede.
+-- Nápis je na každé šipce z obou stran.
+local SIGN_GAP = 2.3 -- výška jedné šipky i s mezerou
 local function buildSignpost(models, parent, exit)
 	local along, side = WorldMap.HubRadius - 6, 9.5
 	local ax, az = WorldMap.PathPoint(exit.Path, along - 3)
@@ -1625,62 +1645,43 @@ local function buildSignpost(models, parent, exit)
 	local ahead = Vector3.new(bx - ax, 0, bz - az).Unit
 	local x, z = ax - ahead.Z * side, az + ahead.X * side
 	local position = Vector3.new(x, surface(x, z, 1.5) - 0.1, z)
-	-- Osa X (hrot cedule) míří ven z vesnice a trochu k cestě, aby šel nápis přečíst už při příchodu.
+	-- Osa X (hrot šipky) míří ven z města a trochu k cestě, aby šel nápis přečíst už při příchodu.
 	local base = CFrame.lookAt(position, position + ahead) * CFrame.Angles(0, math.rad(90), 0)
 	local model = Instance.new("Model")
 	model.Name = "Signpost"
-	local pieces = {}
-	for _, template in ipairs(models.ArrowSign:GetChildren()) do
-		pieces[template:GetAttribute("Hex")] = template
-	end
-	local function piece(hex, cframe, scale)
-		local template = pieces[hex]
-		local offset = template:GetAttribute("Offset")
-		local item = template:Clone()
-		for _, attribute in ipairs({ "Hex", "Leaf", "Bark", "Offset", "Glow" }) do
-			item:SetAttribute(attribute, nil)
-		end
-		-- Měřítko je po osách modelu, díl může být natočený jinak.
-		local turned = offset.Rotation:VectorToObjectSpace(scale)
-		item.Size = template.Size * Vector3.new(math.abs(turned.X), math.abs(turned.Y), math.abs(turned.Z))
-		item.CFrame = cframe * CFrame.new(offset.Position * scale) * offset.Rotation
-		item.CanTouch = false
-		item.Parent = model
-		return item
-	end
-	local count = #exit.Names
-	local top = 4.6 + count * SIGN_GAP
-	piece("#6e4c3b", base, Vector3.new(1.5, top / 7.46, 1.5))
-	local cap = Vector3.new(1.45, 1.3, 1.45)
-	piece("#8a5f3f", base * CFrame.new(0, top - 7.4 * cap.Y, 0), cap)
-	for _, hex in ipairs({ "#8b8f92", "#efe3cb", "#d8583a", "#fff4e0" }) do
-		piece(hex, base, Vector3.new(1.5, 1.5, 1.5))
-	end
+	local top = 5 + #exit.Names * SIGN_GAP
+	part(model, { Name = "Post", Size = Vector3.new(0.95, top + 1, 0.95), CFrame = base * CFrame.new(0, top / 2 - 0.5, 0), Color = rgb(74, 53, 39), Material = M.Wood })
+	create(models, "SignFoot", base, { Parent = model })
+	create(models, "SignTop", base * CFrame.new(0, top, 0), { Parent = model })
 	for index, name in ipairs(exit.Names) do
-		-- První místo v seznamu je nejblíž, proto patří dolů. Cedule se střídavě natáčejí, ať to vypadá ručně přibité.
-		local height = 4.1 + (index - 1) * SIGN_GAP
-		local lean = math.rad(index % 2 == 0 and 3 or -2.5)
+		-- První místo v seznamu je nejblíž, proto patří dolů. Šipky se střídavě natáčejí, ať to vypadá ručně přibité.
+		local lean = math.rad(index % 2 == 0 and 2.5 or -2)
 		local turn = math.rad(30 + (index % 2 == 0 and 7 or -7))
-		local at = base * CFrame.new(0, height, 0) * CFrame.Angles(0, turn, lean)
-		local down = at * CFrame.new(index % 2 == 0 and 0.35 or -0.1, -6.1 * 1.1, 0.25)
-		local scale = Vector3.new(1.12, 1.1, 1.1)
-		piece("#c99a66", down, scale).CanCollide = false
-		piece("#4b4446", down, scale).CanCollide = false
-		if index == count then
-			piece("#6f8f3c", down, scale).CanCollide = false
+		local at = base * CFrame.new(0, 3.9 + (index - 1) * SIGN_GAP, 0) * CFrame.Angles(0, turn, lean)
+		local arrow = create(models, "SignArrow", at, { Parent = model })
+		for _, item in ipairs(arrow:GetChildren()) do
+			item.CanCollide = false
 		end
-		-- Proužek v barvě biomu a jméno, z obou stran.
+		-- Proužek v barvě kraje a jméno, z obou stran.
 		for _, zone in ipairs(WorldMap.Zones) do
 			if zone.Name == name then
-				part(model, { Name = "Stripe", Size = Vector3.new(0.42, 1.92, 1.3), CFrame = down * CFrame.new(-1.72, 6.71, 0), Color = zone.Color, CanCollide = false, Material = M.SmoothPlastic })
+				part(model, { Name = "Stripe", Size = Vector3.new(0.34, 1.28, 0.84), CFrame = at * CFrame.new(-0.98, 0, 0), Color = zone.Color, CanCollide = false, Material = M.SmoothPlastic })
 			end
 		end
-		paintText(model, down * CFrame.new(1.18, 6.71, 0), Vector3.new(4.9, 1.3, 1.27), { name })
-		model.Text.Size = Vector3.new(4.9, 1.3, 1.27)
+		paintText(model, at * CFrame.new(2.75, 0, 0), Vector3.new(3.9, 1.15, 0), { name })
+		model.Text.Size = Vector3.new(3.9, 1.15, 0.82)
 		model.Text.Name = "Name" .. index
 	end
 	model.PrimaryPart = model:FindFirstChildWhichIsA("BasePart")
 	model.Parent = parent
+end
+
+-- Nástěnka se dvěma sloupky, nápis z obou stran. at = zem uprostřed.
+local function buildBoard(models, parent, at, lines)
+	local model = create(models, "SignBoard", at, { Parent = parent })
+	paintText(model, at * CFrame.new(0, 5, 0), Vector3.new(7, 2.3, 0), lines)
+	model.Text.Size = Vector3.new(7, 2.3, 0.66)
+	return model
 end
 
 -- Tunel do sousedního kraje: otvor ve skále, před ním brána se jménem a levelem.
@@ -1705,7 +1706,7 @@ local function buildTunnel(models, parent, portal)
 	local front = CFrame.lookAt(position, position - Vector3.new(portal.Nx, 0, portal.Nz))
 	local gate = create(models, "ZoneGate", front, { Parent = parent, Colors = { ["#3fa0a0"] = target.Color } })
 	paintText(gate, front * CFrame.new(0, 11.4, 0), Vector3.new(11.6, 2.8, 0), { target.Name, "Level " .. target.Level })
-	gate.Text.Size = Vector3.new(11.6, 2.8, 0.6)
+	gate.Text.Size = Vector3.new(11.6, 2.8, 0.88)
 end
 
 -- Zadavatel úkolů v biomu, s lucernou a nástěnkou.
@@ -2029,74 +2030,73 @@ local PIER = {
 	{ Vector3.new(6.4, 0.4, 3.4), Vector3.new(-5.35, -0.08, 8.7), 20 },
 }
 
--- Tržiště: tři stánky s pruhovanou stříškou, bedny se zbožím a cedule. Všechno z obyčejných dílů.
-local function buildMarket(parent, at)
-	local model = Instance.new("Model")
-	model.Name = "Market"
-	local v, turn = Vector3.new, CFrame.Angles
-	local wood, dark, cream = rgb(168, 118, 78), rgb(104, 70, 48), rgb(250, 240, 220)
-	local function add(base, size, x, y, z, color, rotation, shape, solid)
-		local item = part(model, { Name = "Piece", Size = size, CFrame = base * CFrame.new(x, y, z) * (rotation or CFrame.new()), Color = color, Material = M.SmoothPlastic, CanCollide = solid == true, CanTouch = false })
-		item.Shape = shape or Enum.PartType.Block
+-- Tržnice: otevřená hala na kamenné podestě ve stylu okolních domů. Nápis je vpředu i vzadu, obchoduje se ze všech čtyř pultů.
+local function buildMarket(models, parent, at)
+	local model = create(models, "MarketHall", at, { Parent = parent })
+	for _, item in ipairs(model:GetChildren()) do
+		item.CanCollide, item.CanQuery = false, false
 	end
-	local ball, disc = Enum.PartType.Ball, Enum.PartType.Cylinder
-	local stalls = {
-		{ -8.6, 1.6, 0.36, rgb(214, 74, 62), { rgb(208, 48, 44), rgb(255, 160, 60), rgb(98, 58, 142) } },
-		{ 0, 0, 0, rgb(47, 156, 146), { rgb(255, 198, 46), rgb(127, 216, 255), rgb(236, 50, 130) } },
-		{ 8.6, 1.6, -0.36, rgb(236, 170, 40), { rgb(122, 66, 36), rgb(168, 190, 70), rgb(224, 64, 110) } },
-	}
-	for index, info in ipairs(stalls) do
-		local base = at * CFrame.new(info[1], 0, info[2]) * turn(0, info[3], 0)
-		for _, x in ipairs({ -3.4, 3.4 }) do
-			add(base, v(0.42, 9.2, 0.42), x, 4.6, -1.9, dark, nil, nil, true)
-			add(base, v(0.42, 7.6, 0.42), x, 3.8, 1.9, dark, nil, nil, true)
+	local v = Vector3.new
+	local function solid(size, x, y, z)
+		part(model, { Name = "Solid", Size = size, CFrame = at * CFrame.new(x, y, z), Transparency = 1, CastShadow = false })
+	end
+	part(model, { Name = "Base", Size = v(29, 7, 19), CFrame = at * CFrame.new(0, -2.65, 0), Color = rgb(112, 108, 102), Material = M.Cobblestone })
+	for _, side in ipairs({ -1, 1 }) do
+		solid(v(9, 0.5, 1.8), 0, 0.2, side * 10.4)
+		solid(v(27, 9, 4.2), 0, 17.4, side * 5.2) -- střecha, ať přes ni kamera nevjede
+		for _, x in ipairs({ -12, -4.2, 4.2, 12 }) do
+			solid(v(1.5, 10, 1.5), x, 5.9, side * 7)
 		end
-		add(base, v(7.4, 2.6, 2.4), 0, 1.3, 1, wood, nil, nil, true)
-		add(base, v(7.8, 0.34, 3), 0, 2.76, 1, dark)
-		for plank = -2, 2 do
-			add(base, v(0.1, 2.5, 0.1), plank * 1.45, 1.3, 2.22, dark)
+		for _, x in ipairs({ -8.1, 8.1 }) do
+			solid(v(7, 3.4, 3.2), x, 2.6, side * 5.6)
+			local anchor = prompt(model, at * CFrame.new(x, 4, side * 7.6), v(5, 3, 2), "MarketPrompt", "Trade", "Market")
+			anchor:FindFirstChildOfClass("ProximityPrompt").MaxActivationDistance = 11
 		end
-		-- Stříška z pruhů, každý má dole zakulacený cíp.
-		for stripe = -3, 3 do
-			local color = stripe % 2 == 0 and info[4] or cream
-			add(base, v(1.18, 0.24, 5.4), stripe * 1.16, 8.5, 0.35, color, turn(0.34, 0, 0))
-			add(base, v(0.26, 1.18, 1.18), stripe * 1.16, 7.5, 2.95, color, turn(0, math.pi / 2, 0), disc)
-		end
-		-- Bedýnky na pultu a zboží v nich.
-		for crate = -1, 1 do
-			local x, color = crate * 2.3, info[5][crate + 2]
-			add(base, v(1.9, 0.8, 1.6), x, 3.3, 1.1, wood:Lerp(cream, 0.25), turn(0.18, 0, 0))
-			for item = 0, 5 do
-				add(base, v(0.72, 0.72, 0.72), x - 0.55 + item % 3 * 0.55, 3.82 + (item > 2 and 0.12 or 0), 0.8 + math.floor(item / 3) * 0.62, color:Lerp(Color3.new(1, 1, 1), item % 2 * 0.14), nil, ball)
+	end
+	solid(v(2.6, 3, 7), 13, 2.4, 0)
+	solid(v(2.6, 3, 8), -13, 2.4, 0)
+	paintText(model, at * CFrame.new(0, 14, 0), v(7.7, 1.8, 0), { "Market" })
+	model.Text.Size = v(7.7, 1.8, 18.24)
+	return model
+end
+
+-- Farma za městem: pole, vozík se zeleninou, strašák a plot. Plodiny i farmáře kreslí klient (Ui/FarmFx).
+local function buildFarm(models, parent)
+	local folder = Instance.new("Folder")
+	folder.Name = "Farm"
+	local function ground(x, z)
+		return CFrame.new(x, surface(x, z, 1), z)
+	end
+	for _, field in ipairs(Farm.Fields) do
+		for row = 1, Farm.Rows do
+			for _, side in ipairs({ -1, 1 }) do
+				local spot = Farm.Row(field, row)
+				local soil = create(models, "SoilRow", ground(spot.X + side * 6.75, spot.Z), { Parent = folder })
+				for _, item in ipairs(soil:GetChildren()) do
+					item.CanCollide = false
+				end
 			end
 		end
-		-- Sudy a pytle kolem.
-		if index ~= 2 then
-			local side = index == 1 and -4.8 or 4.8
-			add(base, v(2.6, 2, 2), side, 1.3, 0.4, rgb(150, 100, 62), turn(0, 0, math.pi / 2), disc, true)
-			add(base, v(0.24, 2.1, 2.1), side, 0.7, 0.4, dark, turn(0, 0, math.pi / 2), disc)
-			add(base, v(0.24, 2.1, 2.1), side, 1.9, 0.4, dark, turn(0, 0, math.pi / 2), disc)
-			add(base, v(1.7, 2, 1.7), side * 1.1, 0.9, 2.4, rgb(214, 186, 140), nil, ball)
-		end
 	end
-	-- Velká cedule nad prostředním stánkem a lampičky mezi stánky.
-	local sign = at * CFrame.new(0, 11.4, -0.4)
-	add(sign, v(9, 2.5, 0.5), 0, 0, 0, rgb(201, 154, 102))
-	add(sign, v(9.6, 0.4, 0.8), 0, 1.35, 0, dark)
-	for _, x in ipairs({ -3.6, 3.6 }) do
-		add(sign, v(0.4, 3.6, 0.4), x, -2.4, -0.4, dark)
+	create(models, "FarmScarecrow", ground(Farm.Scarecrow.X, Farm.Scarecrow.Z) * CFrame.Angles(0, math.rad(200), 0), { Parent = folder })
+	for _, fence in ipairs(Farm.Fences) do
+		create(models, "FarmFence", ground(fence[1], fence[2]) * CFrame.Angles(0, math.rad(fence[3]), 0), { Parent = folder })
 	end
-	paintText(model, sign, v(8.4, 2.1, 0), { "Market" })
-	model.Text.Size = v(8.4, 2.1, 0.56)
-	for _, x in ipairs({ -4.4, 4.4 }) do
-		local lamp = part(model, { Name = "Lamp", Size = v(0.8, 0.8, 0.8), CFrame = at * CFrame.new(x, 7.2, 3), Color = rgb(255, 214, 130), Material = M.Neon, CanCollide = false })
-		lamp.Shape = ball
-		local light = Instance.new("PointLight")
-		light.Color, light.Range, light.Brightness, light.Parent = rgb(255, 206, 130), 22, 1.2, lamp
+	local cart = ground(Farm.Cart.X, Farm.Cart.Z) * CFrame.Angles(0, math.rad(Farm.Cart.Yaw), 0)
+	local model = create(models, "FarmCart", cart, { Parent = folder })
+	for _, item in ipairs(model:GetChildren()) do
+		item.CanCollide = false
 	end
-	local anchor = prompt(model, at * CFrame.new(0, 3.4, 3.4), v(6, 4, 2), "MarketPrompt", "Trade", "Market")
-	anchor:FindFirstChildOfClass("ProximityPrompt").MaxActivationDistance = 18
-	model.Parent = parent
+	part(model, { Name = "Solid", Size = Vector3.new(8.8, 3.6, 4.6), CFrame = cart * CFrame.new(0, 1.8, 0), Transparency = 1 })
+	for index, id in ipairs(Farm.Goods) do
+		local anchor = prompt(model, cart * CFrame.new((index - 2) * 2.8, 3.8, 1.8), Vector3.new(2, 1.6, 1.4), "FarmPrompt", "Buy " .. id:lower() .. " for", "")
+		local item = anchor:FindFirstChildOfClass("ProximityPrompt")
+		item:SetAttribute("Cost", Farm.Costs[id])
+		item:SetAttribute("Good", id)
+		item.MaxActivationDistance = 7
+	end
+	buildBoard(models, folder, ground(Farm.Sign.X, Farm.Sign.Z) * CFrame.Angles(0, math.rad(Farm.Sign.Yaw), 0), { "Digby's farm", "please do not step on the carrots" })
+	folder.Parent = parent
 end
 
 -- Shelbyho domeček: hrázděná chaloupka s prohnutou šindelovou střechou, verandou a záhonkem salátu.
@@ -2581,7 +2581,7 @@ local function buildSpawn(parent, region)
 	elseif old then
 		old.Parent = ServerStorage:FindFirstChild("OldMap") or ServerStorage -- ležel ve vesnici, ta tu není
 	end
-	local x, z = 2, 12
+	local x, z = WorldMap.Spawn.X, WorldMap.Spawn.Z
 	if region and region ~= Places.Start then
 		local out = Places.Entry(region).Out
 		x, z = out.X, out.Z
@@ -2623,28 +2623,91 @@ local function markWares(parent, id, house, home)
 	model.Parent = parent
 end
 
-local function buildVillage(models, parent, random)
+-- Lampy: kolem náměstí a podél cest a uliček, vždycky na kraji a nikdy u zdi domu. Rameno míří nad cestu.
+function WorldBuilder.PlanLamps()
+	local result = {}
+	local function add(x, z, turn)
+		for _, list in ipairs({ WorldMap.Buildings, WorldMap.Houses }) do
+			for _, house in ipairs(list) do
+				if (house.X - x) ^ 2 + (house.Z - z) ^ 2 < (house.Radius - 1) ^ 2 then
+					return
+				end
+			end
+		end
+		for _, other in ipairs(result) do
+			if (other.X - x) ^ 2 + (other.Z - z) ^ 2 < 24 ^ 2 then
+				return
+			end
+		end
+		for _, spot in ipairs({ WorldMap.Stands[1], WorldMap.Nettie, WorldMap.Keepers.Bram, WorldMap.Keepers.Mabel, WorldMap.Spawn }) do
+			if (spot.X - x) ^ 2 + (spot.Z - z) ^ 2 < 9 ^ 2 then
+				return
+			end
+		end
+		if math.min(WorldMap.Path(x, z), WorldMap.Street(x, z)) > 4.6 and WorldMap.Height(x, z) > WorldMap.WaterLevel + 2.5 then
+			table.insert(result, { X = x, Z = z, Turn = turn })
+		end
+	end
 	for index = 0, 5 do
 		local angle = math.rad(index * 60 + 12)
-		local x, z = math.cos(angle) * 37, math.sin(angle) * 37
-		local blocked = false -- lampa nesmí stát přímo před tržištěm
-		for _, building in ipairs(WorldMap.Buildings) do
-			blocked = blocked or building.Model == "Market" and (building.X - x) ^ 2 + (building.Z - z) ^ 2 < 18 ^ 2
+		add(math.cos(angle) * 31, math.sin(angle) * 31, -angle + math.pi)
+	end
+	local function line(ax, az, bx, bz, side)
+		local dx, dz = bx - ax, bz - az
+		local size = math.max(1, math.sqrt(dx * dx + dz * dz))
+		dx, dz = dx / size, dz / size
+		for along = 10, size - 4, 34 do
+			side = -side
+			add(ax + dx * along - dz * side * 6.5, az + dz * along + dx * side * 6.5, math.atan2(dx * side, -dz * side) + math.pi)
 		end
-		if not blocked then
-			create(models, "VillageLamp", CFrame.new(x, surface(x, z), z) * CFrame.Angles(0, -angle + math.pi, 0), { Parent = parent })
+		return side
+	end
+	local side = 1
+	for _, street in ipairs(WorldMap.Streets) do
+		for index = 1, #street - 1 do
+			side = line(street[index][1], street[index][2], street[index + 1][1], street[index + 1][2], side)
 		end
+	end
+	for _, path in ipairs(WorldMap.Paths) do
+		for along = 40, 150, 10 do
+			local ax, az = WorldMap.PathPoint(path, along)
+			local bx, bz = WorldMap.PathPoint(path, along + 10)
+			if WorldMap.InTown(bx, bz) then
+				side = line(ax, az, bx, bz, side)
+			end
+		end
+	end
+	return result
+end
+
+local function buildVillage(models, parent, random)
+	for _, spot in ipairs(WorldBuilder.PlanLamps()) do
+		create(models, "VillageLamp", CFrame.new(spot.X, surface(spot.X, spot.Z), spot.Z) * CFrame.Angles(0, spot.Turn, 0), { Parent = parent })
 	end
 	for _, house in ipairs(WorldBuilder.PlanHouses()) do
 		local at = CFrame.new(house.X, surface(house.X, house.Z, 5) - 0.3, house.Z) * CFrame.Angles(0, math.rad(house.Yaw), 0)
-		buildDoor(buildHouse(models, parent, house.Model, at), house.Model, at)
+		local model = buildHouse(models, parent, house.Model, at)
+		buildDoor(model, house.Model, at)
+		if house.Model == "Tavern" then
+			-- Tabulka na dveřích: která je právě vidět, řídí podle hodin Ui/TavernFx.
+			local door = HouseData.Tavern.Door
+			for name, text in pairs({ HoursOpen = "Open", HoursClosed = "Closed" }) do
+				local sign = create(models, name, at * CFrame.new(door.X, 5.6, door.Z + 0.5), { Parent = model })
+				paintText(sign, at * CFrame.new(door.X, 5.6, door.Z + 0.5), Vector3.new(2.2, 0.85, 0), { text })
+				sign.Text.Size = Vector3.new(2.2, 0.85, 0.34)
+				for _, item in ipairs(sign:GetChildren()) do
+					item.CanCollide = false
+				end
+				CollectionService:AddTag(sign, "TavernHours")
+			end
+		end
 	end
 	local houses = {}
 	for _, building in ipairs(WorldMap.Buildings) do
 		local at = CFrame.new(building.X, surface(building.X, building.Z, 5) - 0.2, building.Z) * CFrame.Angles(0, math.rad(building.Yaw), 0)
 		houses[building.Model] = at
 		if building.Model == "Market" then
-			buildMarket(parent, at)
+			buildMarket(models, parent, at)
 			continue
 		elseif building.Model == "Shrine" then
 			buildShrine(models, parent, at)
@@ -2669,6 +2732,7 @@ local function buildVillage(models, parent, random)
 			markWares(parent, "Finn", at, home)
 		end
 	end
+	buildFarm(models, parent)
 	-- Brašnářka Nettie před svou dílnou.
 	local spot = WorldMap.Nettie
 	local sewing = CFrame.new(spot.X, surface(spot.X, spot.Z, 0.8), spot.Z) * CFrame.Angles(0, math.rad(spot.Yaw), 0)
@@ -2680,10 +2744,6 @@ local function buildVillage(models, parent, random)
 		local home = CFrame.new(place.X, y, place.Z) * CFrame.Angles(0, math.rad(place.Yaw), 0)
 		markWares(parent, id, houses[id == "Bram" and "Smithy" or "Store"], home)
 		buildKeeper(models, parent, id, home, id == "Bram" and "ForgePrompt" or "ShopPrompt", id == "Bram" and "Craft" or nil)
-	end
-	-- Dva keře s ovocem hned u vesnice, ať si jich nový hráč všimne.
-	for _, tree in ipairs({ { "AppleBush", -14, 34 }, { "PearBush", 38, -38 } }) do
-		createFruitBush(models, tree[1], CFrame.new(tree[2], surface(tree[2], tree[3]) - 0.1, tree[3]), { Parent = parent, Scale = 1.4 }, random)
 	end
 end
 
@@ -2898,9 +2958,7 @@ local function buildCanopy(models, parent)
 	end
 	local function sign(x, y, z, angle, lines)
 		local at = CFrame.new(x + math.cos(angle) * 5, y, z + math.sin(angle) * 5) * CFrame.Angles(0, -angle + math.pi / 2, 0)
-		part(folder, { Name = "Post", Size = Vector3.new(0.7, 6, 0.7), CFrame = at * CFrame.new(0, 2.4, 0), Color = PLANK2 })
-		part(folder, { Name = "Board", Size = Vector3.new(7.4, 2.6, 0.5), CFrame = at * CFrame.new(0, 5, 0), Color = PLANK, Material = M.WoodPlanks })
-		paintText(folder, at * CFrame.new(0, 5, 0), Vector3.new(6.8, 2.3, 0.7), lines)
+		buildBoard(models, folder, at, lines)
 	end
 	for index, tree in ipairs(Canopy.Trees) do
 		trunkOf(tree, index)
@@ -2977,7 +3035,7 @@ local function buildWonders(models, parent, region)
 	folder.Name = "Wonders"
 	folder.Parent = parent
 	require(ServerStorage.WonderBuilder:Clone())({
-		models = models, Wonders = Wonders, create = create, part = part, surface = surface, prompt = prompt, rope = rope, paintText = paintText, door = buildDoor, house = buildHouse, fountain = buildFountain,
+		models = models, Wonders = Wonders, create = create, part = part, surface = surface, prompt = prompt, rope = rope, paintText = paintText, board = buildBoard, door = buildDoor, house = buildHouse, fountain = buildFountain,
 		nature = tagNature, edgeOf = edgeOf, deck = buildDeck, ropeBridge = buildRopeBridge, vine = buildVine, treeHut = buildTreeHut, lantern = hangLantern, RoadGates = WorldBuilder.RoadGates, PathDistance = WorldMap.Path,
 		tag = function(item, name)
 			CollectionService:AddTag(item, name)

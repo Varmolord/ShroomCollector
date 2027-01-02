@@ -81,21 +81,27 @@ local sceneryParams = OverlapParams.new()
 sceneryParams.FilterType = Enum.RaycastFilterType.Include
 
 -- Houby rostou jen v lese: ne ve vesnici ani kousek za ní a ne na cestách.
-MushroomSpawner.VillageEdge, MushroomSpawner.PathEdge = 135, 12
+MushroomSpawner.VillageEdge, MushroomSpawner.PathEdge = 12, 12
 function MushroomSpawner.MayGrow(x, z, spacing)
-	return x * x + z * z >= MushroomSpawner.VillageEdge ^ 2 and WorldMap.Path(x, z) >= MushroomSpawner.PathEdge + math.min(spacing, 6) and WorldMap.IsClear(x, z, math.min(spacing, 6))
+	return not WorldMap.InTown(x, z, MushroomSpawner.VillageEdge) and WorldMap.Path(x, z) >= MushroomSpawner.PathEdge + math.min(spacing, 6) and WorldMap.IsClear(x, z, math.min(spacing, 6))
 end
 
 -- Odkud se hledá místo. Hráči ve vesnici rostou houby na kraji lesa tím směrem, kde zrovna je, ať je najde hned za domy.
 function MushroomSpawner.Origin(position)
-	local away = math.sqrt(position.X ^ 2 + position.Z ^ 2)
-	local wanted = MushroomSpawner.VillageEdge + 30
-	if away >= wanted then
+	local edge = MushroomSpawner.VillageEdge + 26
+	if not WorldMap.InTown(position.X, position.Z, edge) then
 		return position
-	elseif away < 1 then
-		return Vector3.new(wanted, position.Y, 0)
 	end
-	return Vector3.new(position.X / away * wanted, position.Y, position.Z / away * wanted)
+	local dx, dz = position.X - WorldMap.Town.X, position.Z - WorldMap.Town.Z
+	local away = math.sqrt(dx * dx + dz * dz)
+	if away < 1 then
+		dx, dz, away = 0, 1, 1
+	end
+	local wanted = math.max(away, WorldMap.Town.Radius)
+	while WorldMap.InTown(WorldMap.Town.X + dx / away * wanted, WorldMap.Town.Z + dz / away * wanted, edge) do
+		wanted += 6
+	end
+	return Vector3.new(WorldMap.Town.X + dx / away * wanted, position.Y, WorldMap.Town.Z + dz / away * wanted)
 end
 
 local function findSpot(origin, zone, container, spacing)

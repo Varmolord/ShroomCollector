@@ -25,7 +25,7 @@ Canopy.Bridges = { { 1, 2 }, { 1, 3 }, { 1, 4 }, { 1, 5 }, { 1, 6 }, { 1, 7 }, {
 
 -- Vyhlídky: jeden strom s domkem a hnízdem, ve kterém občas leží vejce.
 Canopy.Lookouts = {}
-for index, spot in ipairs({ { 130, 180 }, { -120, -480 }, { -470, 310 }, { 370, -140 }, { 140, 460 }, { -30, -190 } }) do
+for index, spot in ipairs({ { 196, 250 }, { -120, -480 }, { -470, 310 }, { 370, -140 }, { 140, 460 }, { -30, -190 } }) do
 	table.insert(Canopy.Lookouts, { Id = "Nest" .. index, X = spot[1], Z = spot[2], Height = WorldMap.Height(spot[1], spot[2]) + 34, Deck = Canopy.Deck, Yaw = index * 1.3, Vine = true, Hut = index })
 end
 Canopy.NestSeconds = 20 * 60 * 60 -- jak často v hnízdě přibude vejce

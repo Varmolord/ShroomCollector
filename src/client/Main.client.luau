@@ -52,6 +52,8 @@ local Effects = require(Ui:WaitForChild("Effects"))
 local Hand = require(Ui:WaitForChild("Hand"))
 local Guide = require(Ui:WaitForChild("Guide"))
 local Burglar = require(Ui:WaitForChild("Burglar"))
+local FarmFx = require(Ui:WaitForChild("FarmFx"))
+local TavernFx = require(Ui:WaitForChild("TavernFx"))
 local FountainFx = require(Ui:WaitForChild("FountainFx"))
 local LockPick = require(Ui:WaitForChild("LockPick"))
 local Hud = require(Ui:WaitForChild("Hud"))
@@ -328,6 +330,7 @@ fountain = FountainFx.Create(gui, action, onToggle("Fountain"), function(show)
 end)
 closers.Fountain = fountain.Close
 local burglar = Burglar.Create(gui, action)
+local tavern = TavernFx.Create(gui, action)
 local fight = Fight.Create(gui, function()
 	-- Při otevřeném okně, s prutem v ruce ani u ohně se nebojuje.
 	return open ~= nil or campBar.Peace() or Focus.Covered() or fishing.Busy() or camp.Busy() or stones.Busy() or toss.Busy() or lockpick.Busy() or fountain.Busy()
@@ -515,6 +518,12 @@ Remotes.Effect.OnClientEvent:Connect(function(kind, info)
 		boardFx.Won(info)
 	elseif kind == "BoardClimb" then
 		boardFx.Climb(info)
+	elseif kind == "TavernServe" then
+		tavern.Serve(info)
+	elseif kind == "TavernSip" then
+		tavern.Sip(info)
+	elseif kind == "TavernClink" then
+		tavern.Clink(info)
 	elseif kind == "Confetti" then
 		BoardFx.Confetti(info)
 	elseif kind == "OpenSell" then
@@ -591,6 +600,10 @@ Focus.Watch(gui, {
 lockpick.Start()
 fountain.Start()
 burglar.Start()
+tavern.Start()
+if Places.Has("Forest") then
+	FarmFx.Start()
+end
 miniMap.Start()
 tools.Start()
 AuraFx.Start()

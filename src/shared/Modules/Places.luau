@@ -67,7 +67,7 @@ end
 function Places.Home()
 	local here = Places.Here()
 	if here == nil or here == Places.Start then
-		return 0, 12, 0, 1
+		return WorldMap.Spawn.X, WorldMap.Spawn.Z, 0, -1
 	end
 	local portal = Places.Entry(here)
 	return portal.Out.X, portal.Out.Z, portal.Nx, portal.Nz

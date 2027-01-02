@@ -539,15 +539,15 @@ do
 			for z = -400, 400, 10 do
 				if Rule.MayGrow(x, z, 3) then
 					open += 1
-					if x * x + z * z < 135 ^ 2 or WorldMap.Path(x, z) < 12 then check("houba roste ve vesnici nebo na cestě", false) end
+					if WorldMap.InTown(x, z, 12) or WorldMap.Path(x, z) < 12 then check("houba roste ve vesnici nebo na cestě", false) end
 				end
 			end
 		end
 		check("v lese zbývá dost místa pro houby", open > 2000)
 		local edge = Rule.Origin(roblox.Vector3.new(30, 4, -40))
-		check("z vesnice se hledá na kraji lesa", math.abs(edge.Magnitude - 165) < 1 and edge.X > 0 and edge.Z < 0 and Rule.Origin(roblox.Vector3.new(500, 4, 0)).X == 500 and Rule.Origin(roblox.Vector3.new(0, 4, 0)).X == 165)
+		check("z vesnice se hledá na kraji lesa", not WorldMap.InTown(edge.X, edge.Z, 37) and edge.Magnitude < 260 and edge.Z < 0 and Rule.Origin(roblox.Vector3.new(500, 4, 0)).X == 500)
 	end
-	check("hned za vesnicí rostou lesní houby", WorldMap.GrowingAreaAt(80, 60).Id == "Forest")
+	check("hned za vesnicí rostou lesní houby", WorldMap.GrowingAreaAt(-200, 60).Id == "Forest")
 	-- Kraje jsou oddělené světy, chodí se mezi nimi tunely.
 	local TunnelS, PDt = w.load(S .. "TunnelService.luau"), w.load(S .. "PlayerData.luau")
 	check("tunely vedou tam i zpátky", #WorldMap.Portals == 26)
@@ -1678,7 +1678,7 @@ do
 
 	-- Domeček na klíč a kradení.
 	check("domeček stojí v lese a volno kolem něj je", WorldMap.ZoneAt(WorldMap.Cottage.X, WorldMap.Cottage.Z).Id == "Forest" and not WorldMap.IsClear(WorldMap.Cottage.X, WorldMap.Cottage.Z, 0) and math.abs(WorldMap.Height(WorldMap.Cottage.X, WorldMap.Cottage.Z) - WorldMap.Cottage.Height) < 0.5)
-	p.Character = { PivotTo = function() end, FindFirstChild = function() return { Position = V0(-32, 5, 34) } end }
+	p.Character = { PivotTo = function() end, FindFirstChild = function() return { Position = V0(11, 5, 90) } end }
 	other.Character = p.Character
 	check("bez klíče zamčeno", not Houses.Enter(p, "Cottage", nil) and lastPopup(p):find("Locked") ~= nil)
 	data.Inventory.LostKey = { Count = 1, Value = 70 }
@@ -4413,7 +4413,7 @@ do
 	-- Kam se smí stavět. Volné místo v lese najde sám test.
 	local x, z
 	for step = 0, 4000 do
-		local tx, tz = 180 + step % 60 * 9, 200 + step // 60 * 9
+		local tx, tz = 300 + step % 60 * 9, 300 + step // 60 * 9
 		if WorldMap.IsClear(tx, tz, 16) and WorldMap.Height(tx, tz) > WorldMap.WaterLevel + 4 then x, z = tx, tz break end
 	end
 	check("v lese je volné místo", x ~= nil)
@@ -5004,6 +5004,143 @@ do
 	check("v boji a po použití je zpátky", see({ Foe = 20 }) and see({ Hurt = true }) and see({ Awake = 2 }) and see({ Pointer = true }) and see({ Window = true }) and see({ Smart = false }))
 end
 
+---------------------------------------------------------------- hospoda a farma
+do
+	local w = newWorld()
+	local M, S = "src/shared/Modules/", "src/server/Services/"
+	local Tavern, Farm, Day, Interiors, Map = w.load(M .. "Tavern.luau"), w.load(M .. "Farm.luau"), w.load(M .. "DayCycle.luau"), w.load(M .. "Interiors.luau"), w.load(M .. "WorldMap.luau")
+	local V = roblox.Vector3.new
+	check("otevřeno je přes den", Tavern.IsOpen(12) and Tavern.IsOpen(22.9) and not Tavern.IsOpen(23) and not Tavern.IsOpen(5))
+	local left, open = Tavern.Change(0)
+	check("odpočet do otevření sedí", open == false and Tavern.IsOpen(Day.Clock(left + 1)) and not Tavern.IsOpen(Day.Clock(left - 3)))
+	check("čtrnáct míst k sezení", #Tavern.Seats == 14)
+	-- Barnaby dojde všude a neprochází nábytkem.
+	local room = Interiors.Rooms.Tavern
+	local function walk(from, to)
+		local path = Tavern.Path(from, to)
+		local far = Tavern.Length(path)
+		for along = 0, far, 0.4 do
+			local at = Tavern.Along(path, along)
+			local onStairs = at.X < -17
+			check("cesta je v místnosti", math.abs(at.X) < room.Width / 2 and math.abs(at.Z) < room.Depth / 2)
+			check("cesta nevede nábytkem " .. tostring(at), onStairs or not Tavern.Blocked(Tavern.Floor(at.Y), at.X, at.Z) or not Tavern.Blocked(Tavern.Floor(at.Y), at.X + 0.05, at.Z + 0.05))
+		end
+		local last, _, there = Tavern.Along(path, far + 1)
+		check("dojde až tam", there and (last - to).Magnitude < 4)
+		return path
+	end
+	for _, info in Tavern.Tables do
+		walk(Tavern.Home, Tavern.Keg)
+		walk(Tavern.Keg, info.Serve)
+		walk(info.Serve, Tavern.Home)
+	end
+	check("do postele se jde po schodech", #walk(Tavern.Home, Tavern.BedSide) > 3)
+	walk(Tavern.BedSide, V(18, 0, 15))
+	walk(Tavern.BedSide, V(8, 10, -8))
+	local path = Tavern.Path(Tavern.Home, Tavern.BedSide)
+	local read = Tavern.Read(Tavern.Write(path))
+	check("cesta přežije zápis do atributu", #read == #path and (read[3] - path[3]).Magnitude < 0.2)
+	-- Hluk: plížení ho neprobudí, chůze po chvíli ano, sprint hned.
+	local function until_(speed, up)
+		local noise, t = 0, 0
+		while noise < Tavern.Wakes and t < 60 do
+			noise = Tavern.Noise(noise, speed, up, 0.2)
+			t += 0.2
+		end
+		return t
+	end
+	check("plížení je bezpečné", until_(7.2, false) >= 60 and until_(0, true) >= 60)
+	check("chůze a sprint ho vzbudí", until_(16, false) < 9 and until_(16, true) < 5 and until_(24, false) < 3.5)
+
+	-- Farma: Digby má pořád co dělat, neskáče a plodiny rostou jen mezi setím a sklizní.
+	local lx, lz = Farm.Stand(0)
+	for t = 0.1, Farm.Cycle, 0.1 do
+		local x, z, _, work = Farm.Stand(t)
+		check("Digby nepřeskakuje " .. t, math.sqrt((x - lx) ^ 2 + (z - lz) ^ 2) < 2.6 and work ~= nil)
+		lx, lz = x, z
+	end
+	check("po zasetí roste", Farm.Grown(1, 0) == 0 and Farm.Grown(1, 30) > 0.16 and select(2, Farm.Grown(1, 30)) == false)
+	check("před sklizní je zralo", Farm.Grown(24, 320) == 1 and select(2, Farm.Grown(24, 320)) == true and Farm.Grown(1, 359) == 0)
+
+	-- Město: domy mají kolem sebe místo, kašna je uprostřed a nic tam neroste.
+	local all = {}
+	for _, list in { Map.Buildings, Map.Houses } do
+		for _, house in list do table.insert(all, house) end
+	end
+	for i, a in all do
+		for j = i + 1, #all do
+			local b = all[j]
+			local pair = a.Model .. " a " .. b.Model
+			local gap = math.sqrt((a.X - b.X) ^ 2 + (a.Z - b.Z) ^ 2) - a.Radius - b.Radius
+			check("mezera mezi domy: " .. pair, gap > (pair:find("Shrine") and 4 or 10))
+		end
+		check("v domě neroste houba", Map.GrowingAreaAt(a.X, a.Z) == nil)
+	end
+	check("kašna přesně uprostřed", Map.Buildings[#Map.Buildings].Model == "Fountain" and Map.Buildings[#Map.Buildings].X == 0 and Map.Buildings[#Map.Buildings].Z == 0)
+	for angle = 0, 350, 10 do
+		for far = 0, 105, 15 do
+			local x, z = Map.Town.X + math.cos(math.rad(angle)) * far, Map.Town.Z + math.sin(math.rad(angle)) * far
+			check("ve městě nic neroste", Map.GrowingAreaAt(x, z) == nil)
+		end
+	end
+
+	-- Služba: objednávka, obsluha, přiťuknutí a noční lupič.
+	local PD, E = w.load(S .. "PlayerData.luau"), w.load(S .. "Economy.luau")
+	local T = w.load(S .. "TavernService.luau")
+	local one, two = w.join(81), w.join(82)
+	PD.Open(one) PD.Open(two)
+	local data = PD.Get(one)
+	w.clock = 0
+	repeat w.clock += 5 until Tavern.IsOpen(Day.Clock(w.clock + 60)) and Tavern.IsOpen(Day.Clock(w.clock))
+	local base = Interiors.Origin("Tavern")
+	local function stand(player, x, y, z)
+		local root = { Position = base + V(x, y + 3, z) }
+		player.Character = { FindFirstChild = function(_, name) return name == "HumanoidRootPart" and root or nil end, FindFirstChildOfClass = function() return { Health = 100 } end, PivotTo = function(_, at) root.Position = at.Position end }
+		return root
+	end
+	stand(one, 12, 0, 7)
+	T.Step(0.2)
+	check("přes den stojí za pultem", T.Host.Mood == "Idle" and (T.Where(w.clock) - Tavern.Home).Magnitude < 0.1)
+	check("dveře jsou otevřené", T.Door(one) == "Open")
+	for index in Tavern.Seats do T.Seats[index] = { Seat = {} } end
+	T.Seats[4].Player, T.Seats[5].Player = one, two
+	data.Coins = 5
+	check("bez peněz se nenalévá", not T.Order(one, "DrinkRoot"))
+	data.Coins = 100
+	check("objednávka zaplatí", T.Order(one, "DrinkRoot") and data.Coins == 88 and not T.Order(one, "DrinkMilk"))
+	PD.Get(two).Coins = 100
+	T.Order(two, "DrinkBerry")
+	for _ = 1, 260 do w.clock += 0.2 T.Step(0.2) end
+	check("Barnaby donesl oběma", T.Seats[4].Drink == "DrinkRoot" and T.Seats[5].Drink == "DrinkBerry")
+	check("přiťuknou si", T.Clink(one) and not T.Clink(one) and (one:GetAttribute("Effects") or ""):find("Cheers") ~= nil and (two:GetAttribute("Effects") or ""):find("Cheers") ~= nil)
+	for _ = 1, Tavern.Sips do w.clock += 2 T.Sip(one) end
+	check("dopito", T.Seats[4].Drink == nil and not T.Sip(one))
+	T.Seats[4].Player, T.Seats[5].Player = nil, nil
+	repeat w.clock += 1 until not Tavern.IsOpen(Day.Clock(w.clock))
+	one.Character, two.Character = nil, nil
+	T.Step(0.2)
+	for _ = 1, 200 do w.clock += 0.2 T.Step(0.2) end
+	check("po zavření jde spát", T.Host.Mood == "Sleep" and T.Spot() == nil and T.Door(one) == nil)
+	local root = stand(one, 0, 0, 14)
+	data.Hot.Barnaby = { Goblet = 1 }
+	data.Inventory.Goblet = { Count = 1, Value = 10 }
+	local way = 1
+	local caught = false
+	for _ = 1, 250 do
+		w.clock += 0.2
+		if not caught then
+			root.Position += V(way * 3.2, 0, 0)
+			if math.abs(root.Position.X) > 15 then way = -way end
+		end
+		T.Step(0.2)
+		caught = caught or data.Bans.Barnaby ~= nil
+	end
+	check("dupání ho probudí, chytí a vezme si věci", caught and data.Inventory.Goblet == nil and data.Hot.Barnaby == nil)
+	check("a zase usne", T.Host.Mood ~= "Idle")
+	repeat w.clock += 1 until Tavern.IsOpen(Day.Clock(w.clock))
+	check("příští den ho nepustí", data.Bans.Barnaby.Until <= w.env.os.time() or T.Door(one) == "No")
+end
+
 ---------------------------------------------------------------- stavitel světa
 do
 	local w = newWorld()
@@ -5034,7 +5171,7 @@ do
 			if key == "GetChildren" then return function() return storage:GetChildren() end end
 		end,
 	})
-	w.modulePaths = { Fountain = "src/shared/Modules/Fountain.luau", HouseData = "src/shared/Modules/HouseData.luau", TraderRoute = "src/shared/Modules/TraderRoute.luau", WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau", Items = "src/shared/Modules/Items.luau", QuestGivers = "src/shared/Modules/QuestGivers.luau", Spawning = "src/shared/Modules/Spawning.luau", Caves = "src/shared/Modules/Caves.luau", CraftProps = "src/shared/Modules/CraftProps.luau", Cooking = "src/shared/Modules/Cooking.luau", Materials = "src/shared/Modules/Materials.luau", Interiors = "src/shared/Modules/Interiors.luau", Canopy = "src/shared/Modules/Canopy.luau", Places = "src/shared/Modules/Places.luau", Wonders = "src/shared/Modules/Wonders.luau", Pets = "src/shared/Modules/Pets.luau" }
+	w.modulePaths = { Farm = "src/shared/Modules/Farm.luau", Fountain = "src/shared/Modules/Fountain.luau", HouseData = "src/shared/Modules/HouseData.luau", TraderRoute = "src/shared/Modules/TraderRoute.luau", WorldMap = "src/shared/Modules/WorldMap.luau", FruitModels = "src/shared/Modules/FruitModels.luau", Traders = "src/shared/Modules/Traders.luau", Items = "src/shared/Modules/Items.luau", QuestGivers = "src/shared/Modules/QuestGivers.luau", Spawning = "src/shared/Modules/Spawning.luau", Caves = "src/shared/Modules/Caves.luau", CraftProps = "src/shared/Modules/CraftProps.luau", Cooking = "src/shared/Modules/Cooking.luau", Materials = "src/shared/Modules/Materials.luau", Interiors = "src/shared/Modules/Interiors.luau", Canopy = "src/shared/Modules/Canopy.luau", Places = "src/shared/Modules/Places.luau", Wonders = "src/shared/Modules/Wonders.luau", Pets = "src/shared/Modules/Pets.luau" }
 	local replicated, modulesFolder, mapModule = Instance.new("Folder"), Instance.new("Folder"), Instance.new("ModuleScript")
 	modulesFolder.Name, mapModule.Name = "Modules", "WorldMap"
 	mapModule.Parent, modulesFolder.Parent = modulesFolder, replicated
@@ -5047,7 +5184,7 @@ do
 	local routeModule = Instance.new("ModuleScript")
 	routeModule.Name = "TraderRoute"
 	routeModule.Parent = modulesFolder
-	for _, name in { "Items", "QuestGivers", "Spawning", "Interiors", "HouseData", "Caves", "CraftProps", "Cooking", "Materials", "Canopy", "Places", "Wonders", "Pets" } do
+	for _, name in { "Farm", "Items", "QuestGivers", "Spawning", "Interiors", "HouseData", "Caves", "CraftProps", "Cooking", "Materials", "Canopy", "Places", "Wonders", "Pets" } do
 		local extra = Instance.new("ModuleScript")
 		extra.Name = name
 		extra.Parent = modulesFolder

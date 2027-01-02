@@ -559,6 +559,7 @@ function Fight.Hide(character, hidden, tool)
 end
 
 Fight.Custom = nil -- funkce, která vrací vlastní postoj hráče (házení kamínku)
+Fight.Poses = {} -- [hráč] = totéž pro kohokoli, koho vidíme (přiťuknutí v hospodě)
 Fight.Extra = nil -- koho má míření brát jako nepřítele navíc (soupeř v duelu)
 function Fight.Start(self)
 	folder = Instance.new("Folder")
@@ -597,6 +598,9 @@ function Fight.Start(self)
 			end
 			if player == Players.LocalPlayer and Fight.Custom then
 				pose = Fight.Custom()
+			end
+			if Fight.Poses[player] and not pose then
+				pose = Fight.Poses[player]()
 			end
 			if pose then
 				apply(character, pose)

@@ -32,6 +32,8 @@ local HouseService = require(Services:WaitForChild("HouseService"))
 local LeaderService = require(Services:WaitForChild("LeaderService"))
 local BurglaryService = require(Services:WaitForChild("BurglaryService"))
 local WaresService = require(Services:WaitForChild("WaresService"))
+local FarmService = require(Services:WaitForChild("FarmService"))
+local TavernService = require(Services:WaitForChild("TavernService"))
 local FountainService = require(Services:WaitForChild("FountainService"))
 local LootService = require(Services:WaitForChild("LootService"))
 local StoneService = require(Services:WaitForChild("StoneService"))
@@ -152,6 +154,12 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return StoneService.Throw(player, argument)
 	elseif action == "board" then
 		return LeaderService.Show(player, argument)
+	elseif action == "tavernOrder" then
+		return TavernService.Order(player, argument)
+	elseif action == "tavernSip" then
+		return TavernService.Sip(player)
+	elseif action == "tavernClink" then
+		return TavernService.Clink(player)
 	elseif action == "boardCheer" then
 		return LeaderService.Cheer(player)
 	elseif action == "drop" then
@@ -269,6 +277,8 @@ HouseService.Start()
 LootService.Start()
 FountainService.Start()
 WaresService.Start()
+FarmService.Start()
+task.spawn(TavernService.Start)
 ChestService.FindKey = BurglaryService.FindKey
 task.spawn(BurglaryService.Start)
 EquipmentService.Start()

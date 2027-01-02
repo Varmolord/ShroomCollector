@@ -70,7 +70,7 @@ function EnemyService.IsSafe(x, z)
 		return true
 	end
 	local camp = WorldMap.QuestCamp
-	return math.sqrt(x * x + z * z) < WorldMap.HubRadius + VILLAGE_SAFE
+	return WorldMap.InTown(x, z, VILLAGE_SAFE)
 		or math.sqrt((x - camp.X) ^ 2 + (z - camp.Z) ^ 2) < CAMP_SAFE
 end
 

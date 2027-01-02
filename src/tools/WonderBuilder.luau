@@ -94,10 +94,8 @@ return function(kit)
 		anchor:FindFirstChildOfClass("ProximityPrompt"):SetAttribute("Wonder", spot.Id)
 	end
 
-	local function sign(parent, where, lines, wide)
-		part(parent, { Name = "Post", Size = v(0.7, 6, 0.7), CFrame = where * CFrame.new(0, 2.4, 0), Color = WOOD2 })
-		part(parent, { Name = "Board", Size = v(wide or 8, 2.8, 0.5), CFrame = where * CFrame.new(0, 5.2, 0), Color = WOOD, Material = M.WoodPlanks })
-		kit.paintText(parent, where * CFrame.new(0, 5.2, 0), v((wide or 8) - 0.6, 2.4, 0.7), lines)
+	local function sign(parent, where, lines)
+		kit.board(kit.models, parent, where, lines)
 	end
 
 	local Kinds = {}
@@ -177,7 +175,7 @@ return function(kit)
 		for index = -1, 1 do
 			part(parent, { Name = "Log", Shape = CYLINDER, Size = v(7, 1.5, 1.5), CFrame = sled * CFrame.new(index * 1.4, 3, -0.5) * CFrame.Angles(0, math.pi / 2, 0), Color = rgb(150, 106, 70) })
 		end
-		sign(parent, at(site, -4, 0, 24, 0.2), { "Snowfoot camp", "come in and warm up" }, 9)
+		sign(parent, at(site, -4, 0, 24, 0.2), { "Snowfoot camp", "come in and warm up" })
 	end
 
 	---------------------------------------------------------------- Sun Canyon
@@ -242,7 +240,7 @@ return function(kit)
 		end
 		cart(4, 9)
 		loot(parent, spot, at(site, -8, 0, 8, 0.8), "Miner's chest")
-		sign(parent, at(site, 9, 0, 17, -0.4), { "Old gold mine", "closed" }, 8)
+		sign(parent, at(site, 9, 0, 17, -0.4), { "Old gold mine", "closed" })
 		put(parent, spot, "Skull", 12, 7, 1, 1)
 		put(parent, spot, "DryBush", -14, 14, 1.2, 1)
 	end
@@ -303,7 +301,7 @@ return function(kit)
 		ladder.Parent = parent
 		part(parent, { Name = "Door", Size = v(4, 7, 0.6), CFrame = site * CFrame.new(0, 5, 8.2), Color = WOOD2, Material = M.WoodPlanks })
 		loot(parent, spot, site * CFrame.new(-6.4, top + 0.5, 0) * CFrame.Angles(0, math.pi / 2, 0), "Keeper's chest")
-		sign(parent, at(site, 15, 0, 5, 0.9), { "Lighthouse", "climb the ladder" }, 8)
+		sign(parent, at(site, 15, 0, 5, 0.9), { "Lighthouse", "climb the ladder" })
 	end
 
 	---------------------------------------------------------------- Rainbow Grove
@@ -341,7 +339,7 @@ return function(kit)
 				loot(parent, spot, top, "Sky nest")
 			end
 		end
-		sign(parent, at(site, 0, 0, 24, 0), { "Bouncy garden", "jump on a flower" }, 8.6)
+		sign(parent, at(site, 0, 0, 24, 0), { "Bouncy garden", "jump on a flower" })
 	end
 
 	---------------------------------------------------------------- Murky Swamp
@@ -366,7 +364,7 @@ return function(kit)
 			if tree.Vine then
 				local x, y, z, angle = kit.vine(parent, tree)
 				table.insert(open[index], { angle, 3 })
-				sign(parent, CFrame.new(x + math.cos(angle) * 5, y, z + math.sin(angle) * 5) * CFrame.Angles(0, -angle + math.pi / 2, 0), { "Stilt village", "climb the vine" }, 7.4)
+				sign(parent, CFrame.new(x + math.cos(angle) * 5, y, z + math.sin(angle) * 5) * CFrame.Angles(0, -angle + math.pi / 2, 0), { "Stilt village", "climb the vine" })
 			end
 			if tree.Hut then
 				table.insert(open[index], { tree.Yaw, 6.8 })
@@ -581,7 +579,7 @@ return function(kit)
 			local glow = part(parent, { Name = "Ring", Shape = CYLINDER, Size = v(0.4, 2, 2), CFrame = site * CFrame.new(math.cos(angle) * 29, 0.3, math.sin(angle) * 29) * UP, Color = rgb(138, 255, 224), Material = M.Neon, CanCollide = false, CastShadow = false })
 			glow.Transparency = 0.2
 		end
-		sign(parent, at(site, 0, 0, 31, 0), { "Sky stairs", "jump! you weigh nothing" }, 9)
+		sign(parent, at(site, 0, 0, 31, 0), { "Sky stairs", "jump! you weigh nothing" })
 	end
 
 	-- Postaví všechna místa kraje.
