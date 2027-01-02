@@ -63,4 +63,17 @@ function TraderGoods.Roll(level, random)
 	return offers
 end
 
+-- Co o nabídce ví klient. Staty kusu se neposílají, hráč je uvidí až po koupi.
+function TraderGoods.Show(shelby)
+	local offers = {}
+	for index, offer in ipairs(shelby.Offers) do
+		local copy = table.clone(offer)
+		if offer.Item then
+			copy.Item = { Base = offer.Item.Base, Rarity = offer.Item.Rarity, Level = offer.Item.Level }
+		end
+		offers[index] = copy
+	end
+	return { Window = shelby.Window, Offers = offers }
+end
+
 return TraderGoods

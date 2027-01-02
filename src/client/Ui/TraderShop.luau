@@ -4,6 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Book = require(Modules:WaitForChild("Book"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Items = require(Modules:WaitForChild("Items"))
 local Progression = require(Modules:WaitForChild("Progression"))
@@ -105,7 +106,7 @@ function TraderShop.Create(gui, action, onToggle)
 		})
 		local left = {}
 		for index, offer in ipairs(offers) do
-			local item, supply = offer.Item, Supplies.List[offer.Id]
+			local item = offer.Item
 			local set, rarity = Theme.Sets.Card, nil
 			if item then
 				set, rarity = GearView.Rarity(item)
@@ -121,12 +122,9 @@ function TraderShop.Create(gui, action, onToggle)
 			else
 				Theme.Pill({ Name = "Have", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 6), ZIndex = 3, Parent = slot }, { Text = "You have " .. Supplies.Count(state, offer.Id), TextSize = 12, Height = 20 })
 			end
-			Theme.Label({ Name = "Title", Text = item and Equipment.Name(item) or supply.Name, TextSize = item and 15 or 17, TextWrapped = true, Center = true, Position = UDim2.fromOffset(8, 100), Size = UDim2.new(1, -16, 0, 34), Parent = card })
-			if item then
-				GearView.Stats(card, item, UDim2.fromOffset(12, 136), UDim2.new(1, -24, 0, 0), { Size = 13, Gap = 16, Compare = Equipment.Worn(state, Equipment.Bases[item.Base].Kind) })
-			else
-				Theme.Text({ Text = supply.Text, TextSize = 13, Center = true, Position = UDim2.fromOffset(12, 138), Size = UDim2.new(1, -24, 0, 50), Parent = card })
-			end
+			Theme.Label({ Name = "Title", Text = Book.Name(item and item.Base or offer.Id), TextSize = item and 15 or 17, TextWrapped = true, Center = true, Position = UDim2.fromOffset(8, 100), Size = UDim2.new(1, -16, 0, 34), Parent = card })
+			-- Každý kus je jiný, jeho vlastnosti se hráč dozví, až bude jeho. Ceny konkrétních kusů se staty jsou jen na marketu.
+			Theme.Text({ Name = "About", Text = Book.Text(item and item.Base or offer.Id) .. ".", TextSize = 13, Center = true, Position = UDim2.fromOffset(12, 138), Size = UDim2.new(1, -24, 0, 50), Parent = card })
 			left[index] = offer.Left
 			if opening then
 				Motion.PopIn(card, 0.08 + index * 0.05)

@@ -2,6 +2,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Book = require(Modules:WaitForChild("Book"))
 local Fishing = require(Modules:WaitForChild("Fishing"))
 local Hotbar = require(Modules:WaitForChild("Hotbar"))
 local Items = require(Modules:WaitForChild("Items"))
@@ -99,19 +100,9 @@ function BagView.Stepper(parent, properties, text, count, least, most, onChange)
 	return row
 end
 
--- Kolik z Food.Heal a podobně jednou větou.
+-- Obecný popis věci ze seznamu (Catalog.json). K čemu je, na to hráč přijde sám.
 function BagView.About(id)
-	local food, tool = Hotbar.Food(id), Hotbar.Tools[id]
-	local item = Items.Get(id)
-	if food then
-		return food.Heal and "Gives back " .. food.Heal .. " health" or food.Status.Text
-	elseif tool then
-		return tool.Text
-	elseif item.Stolen then
-		return "Stolen. Only other players will buy it, on the market"
-	end
-	local bait = Fishing.BaitFor(id)
-	return bait and "Fishing bait: " .. bait.Text:sub(1, 1):lower() .. bait.Text:sub(2) or nil
+	return Book.Text(id)
 end
 
 return BagView

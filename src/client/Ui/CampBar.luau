@@ -105,7 +105,7 @@ function CampBar.Create(gui, isBusy, hide, act)
 			local left = Theme.Label({ Name = "Left", Text = "", TextSize = 14, Outline = 2, TextColor3 = Theme.Good, Center = true, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 0, 1, -2), Size = UDim2.new(1, 0, 0, 16), ZIndex = 5, Parent = face })
 			button.MouseEnter:Connect(function()
 				if not touch then
-					about.Caption.Text = item.Name .. ": " .. item.Text:sub(1, 1):lower() .. item.Text:sub(2) .. (info.Ready and "" or info.Id == "FireStar" and ". Click to buy it" or ". You don't have it")
+					about.Caption.Text = item.Name .. (info.Ready and "" or info.Id == "FireStar" and ". Click to buy it" or ". You don't have it")
 					about.Visible = true
 				end
 			end)

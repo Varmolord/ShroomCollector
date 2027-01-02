@@ -279,7 +279,7 @@ function Place.Campfire(player, at)
 	fire.Core:SetAttribute("Camp", fire.Id)
 	fire.Core:SetAttribute("Owner", player.DisplayName or player.Name)
 	light(fire.Core, fire)
-	fire.Prompt = prompt(fire.Core, "Sit down", "Log bench", 0.2, 11)
+	fire.Prompt = prompt(fire.Core, "Sit down", Camps.Get("Bench").Name, 0.2, 11)
 	fire.Prompt.Enabled = false -- bez lavičky se u ohně jen stojí
 	fire.Prompt.Triggered:Connect(function(who)
 		CampService.Sit(who, fire)
@@ -334,7 +334,7 @@ local function offer(player, at, fire, boost)
 		local body = bodyOf(other)
 		if body and (body.Position - fire.Position).Magnitude < Camps.BoostReach then
 			givenAt[other] = nil
-			Economy.Popup(other, (other == player and "You" or player.DisplayName or player.Name) .. " put by the fire: " .. boost.Name:lower() .. ". " .. boost.Text, "good")
+			Economy.Popup(other, (other == player and "You" or player.DisplayName or player.Name) .. " put by the fire: " .. boost.Name:lower(), "good")
 		end
 	end
 end

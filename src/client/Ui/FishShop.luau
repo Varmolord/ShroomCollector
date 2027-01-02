@@ -17,12 +17,6 @@ local FishShop = {}
 
 local New = Theme.New
 local CLOSE_DISTANCE = 30
-local TOP = Fishing.Rods[#Fishing.Rods]
-local STATS = {
-	{ "Control", "Green", function(rod) return (rod.Control - 0.16) / (TOP.Control - 0.16) end },
-	{ "Speed", "Blue", function(rod) return rod.Speed / TOP.Speed end },
-	{ "Luck", "Gold", function(rod) return (rod.Luck + 0.12) / (TOP.Luck + 0.12) end },
-}
 
 function FishShop.Create(gui, action, onToggle)
 	local state = nil
@@ -77,17 +71,11 @@ function FishShop.Create(gui, action, onToggle)
 			local index, unlocked = place, state.Level >= rod.Level
 			local cell = New("Frame", { Name = rod.Id, LayoutOrder = index, BackgroundTransparency = 1, Parent = shelf })
 			local card = Theme.Block({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Parent = cell }, Theme.Sets.Card, 22, 0)
-			local slot = New("Frame", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(92, 92), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Parent = card }, { Theme.Corner(16) })
-			local picture = Icons.Model(rod.Model, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(90, 90), Parent = slot })
+			local slot = New("Frame", { Position = UDim2.fromOffset(10, 10), Size = UDim2.new(1, -20, 0, 104), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Parent = card }, { Theme.Corner(16) })
+			local picture = Icons.Model(rod.Model, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(102, 102), Parent = slot })
 			Icons.SpinOnHover(card, picture)
-			Theme.Label({ Text = rod.Name, TextSize = 18, Position = UDim2.fromOffset(110, 10), Size = UDim2.new(1, -114, 0, 22), Parent = card })
-			for line, stat in ipairs(STATS) do
-				local y = 36 + (line - 1) * 22
-				Theme.Label({ Text = stat[1], TextSize = 13, TextColor3 = Theme.Muted, Position = UDim2.fromOffset(110, y), Size = UDim2.fromOffset(52, 16), Parent = card })
-				local _, fill = Theme.Bar({ Position = UDim2.fromOffset(162, y + 2), Size = UDim2.new(1, -174, 0, 13), Parent = card }, Theme.Sets[stat[2]].Main, Theme.Sets[stat[2]].Light, 1)
-				Theme.Fill(fill, stat[3](rod))
-			end
-			Theme.Text({ Text = rod.Description, TextSize = 14, Center = true, Position = UDim2.fromOffset(12, 108), Size = UDim2.new(1, -24, 0, 36), Parent = card })
+			Theme.Label({ Text = rod.Name, TextSize = 18, Center = true, Position = UDim2.fromOffset(10, 118), Size = UDim2.new(1, -20, 0, 22), Parent = card })
+			Theme.Text({ Name = "About", Text = rod.Text .. ".", TextSize = 14, Center = true, Position = UDim2.fromOffset(12, 140), Size = UDim2.new(1, -24, 0, 36), Parent = card })
 			Theme.Button({ Name = "Buy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -24, 0, 48), Parent = card }, unlocked and state.Coins >= rod.Cost and Theme.Sets.Green or Theme.Sets.Grey, {
 				Text = unlocked and Theme.Number(rod.Cost) or "Level " .. rod.Level,
 				Icon = unlocked and "Coin" or nil,
@@ -106,7 +94,7 @@ function FishShop.Create(gui, action, onToggle)
 		local item = Equipment.Worn(state, "Rod")
 		local card = New("Frame", { Name = "Hand", LayoutOrder = 100, BackgroundColor3 = Theme.PanelDark, BorderSizePixel = 0, Parent = body.Rods }, { Theme.Corner(22) })
 		if not item then
-			Theme.Text({ Text = "Every rod I make is a bit different. Its rarity and stats are a surprise. Simple first rods? Ask Shelby.", TextSize = 16, Center = true, Position = UDim2.fromOffset(18, 50), Size = UDim2.new(1, -36, 0, 120), Parent = card })
+			Theme.Text({ Text = "Every rod I make is a bit different. Its rarity and stats are a surprise.", TextSize = 16, Center = true, Position = UDim2.fromOffset(18, 50), Size = UDim2.new(1, -36, 0, 120), Parent = card })
 			return
 		end
 		local set = GearView.Rarity(item)

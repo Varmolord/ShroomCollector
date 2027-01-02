@@ -296,7 +296,7 @@ function FishingGame.Create(gui)
 					spot = state and look() or nil
 					if spot and not rod and not hinted then
 						hinted = true
-						say("Want to fish? Shelby sells simple rods, Finn the better ones", HINT_SECONDS)
+						say("You need a fishing rod", HINT_SECONDS)
 					elseif spot and rod and Hand.Now ~= "Rod" and not hinted and not note.Visible then
 						hinted = true
 						say("Take your fishing rod from the quick bar to fish here", HINT_SECONDS)

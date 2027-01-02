@@ -1,5 +1,6 @@
 -- Výbava s náhodnými vlastnostmi: každý kus má raritu a staty, žádné dva nejsou stejné.
 -- Uložený kus je { Base, Rarity, Level, Stats = { { id, kvalita 0 až 1, kolikrát vylepšeno } } }.
+local Book = require(script.Parent:WaitForChild("Book"))
 local Fishing = require(script.Parent:WaitForChild("Fishing"))
 local Weapons = require(script.Parent:WaitForChild("Weapons"))
 
@@ -50,33 +51,36 @@ Equipment.Stats = {
 local STAT_ORDER = { "Dig", "Chop", "Bounty", "Power", "Haste", "Leech", "Block", "Energy", "Control", "Bite", "FishLuck", "FishValue", "Space", "Damage", "Crit", "Speed", "Jump", "Health", "Luck", "XP", "Value" }
 
 Equipment.Bases = {
-	TrailPack = { Kind = "Pack", Name = "trail pack", Level = 1, Icon = "IconBigPack" },
-	CanvasPack = { Kind = "Pack", Name = "canvas pack", Level = 10, Icon = "PackExplorer" },
-	GrandPack = { Kind = "Pack", Name = "royal pack", Level = 24, Icon = "PackRoyal" },
-	GardenGloves = { Kind = "Gloves", Name = "garden gloves", Level = 1, Icon = "IconGlove", Tint = Color3.fromRGB(120, 176, 96) },
-	BarkGloves = { Kind = "Gloves", Name = "bark gloves", Level = 10, Icon = "IconGlove", Tint = Color3.fromRGB(150, 100, 62) },
-	KnightGloves = { Kind = "Gloves", Name = "knight gauntlets", Level = 24, Icon = "IconGlove", Tint = Color3.fromRGB(176, 190, 208) },
-	MudBoots = { Kind = "Boots", Name = "mud boots", Level = 1, Icon = "IconBoot", Tint = Color3.fromRGB(134, 98, 66) },
-	TrailBoots = { Kind = "Boots", Name = "trail boots", Level = 10, Icon = "IconBoot", Tint = Color3.fromRGB(64, 130, 122) },
-	CloudBoots = { Kind = "Boots", Name = "cloud boots", Level = 24, Icon = "IconBoot", Tint = Color3.fromRGB(206, 222, 250) },
-	CloverCharm = { Kind = "Charm", Name = "clover charm", Level = 1, Icon = "IconClover" },
-	AmberCharm = { Kind = "Charm", Name = "amber charm", Level = 10, Icon = "IconClover", Tint = Color3.fromRGB(240, 160, 50) },
-	WoodPickaxe = { Kind = "Pickaxe", Name = "stone pickaxe", Level = 1, Icon = "WoodPickaxe" },
-	StonePickaxe = { Kind = "Pickaxe", Name = "copper pickaxe", Level = 8, Icon = "StonePickaxe" },
-	MoonPickaxe = { Kind = "Pickaxe", Name = "moonsteel pickaxe", Level = 22, Icon = "MoonPickaxe" },
-	WoodAxe = { Kind = "Axe", Name = "stone axe", Level = 1, Icon = "WoodAxe" },
-	StoneAxe = { Kind = "Axe", Name = "copper axe", Level = 8, Icon = "StoneAxe" },
-	MoonAxe = { Kind = "Axe", Name = "moonsteel axe", Level = 22, Icon = "MoonAxe" },
-	StarCharm = { Kind = "Charm", Name = "star charm", Level = 24, Icon = "IconStar" },
+	TrailPack = { Kind = "Pack", Level = 1, Icon = "IconBigPack" },
+	CanvasPack = { Kind = "Pack", Level = 10, Icon = "PackExplorer" },
+	GrandPack = { Kind = "Pack", Level = 24, Icon = "PackRoyal" },
+	GardenGloves = { Kind = "Gloves", Level = 1, Icon = "IconGlove", Tint = Color3.fromRGB(120, 176, 96) },
+	BarkGloves = { Kind = "Gloves", Level = 10, Icon = "IconGlove", Tint = Color3.fromRGB(150, 100, 62) },
+	KnightGloves = { Kind = "Gloves", Level = 24, Icon = "IconGlove", Tint = Color3.fromRGB(176, 190, 208) },
+	MudBoots = { Kind = "Boots", Level = 1, Icon = "IconBoot", Tint = Color3.fromRGB(134, 98, 66) },
+	TrailBoots = { Kind = "Boots", Level = 10, Icon = "IconBoot", Tint = Color3.fromRGB(64, 130, 122) },
+	CloudBoots = { Kind = "Boots", Level = 24, Icon = "IconBoot", Tint = Color3.fromRGB(206, 222, 250) },
+	CloverCharm = { Kind = "Charm", Level = 1, Icon = "IconClover" },
+	AmberCharm = { Kind = "Charm", Level = 10, Icon = "IconClover", Tint = Color3.fromRGB(240, 160, 50) },
+	WoodPickaxe = { Kind = "Pickaxe", Level = 1, Icon = "WoodPickaxe" },
+	StonePickaxe = { Kind = "Pickaxe", Level = 8, Icon = "StonePickaxe" },
+	MoonPickaxe = { Kind = "Pickaxe", Level = 22, Icon = "MoonPickaxe" },
+	WoodAxe = { Kind = "Axe", Level = 1, Icon = "WoodAxe" },
+	StoneAxe = { Kind = "Axe", Level = 8, Icon = "StoneAxe" },
+	MoonAxe = { Kind = "Axe", Level = 22, Icon = "MoonAxe" },
+	StarCharm = { Kind = "Charm", Level = 24, Icon = "IconStar" },
 }
 for _, rod in ipairs(Fishing.Rods) do
-	Equipment.Bases[rod.Id] = { Kind = "Rod", Name = rod.Name:lower(), Level = rod.Level, Icon = rod.Model }
+	Equipment.Bases[rod.Id] = { Kind = "Rod", Level = rod.Level, Icon = rod.Model }
 end
 for _, info in ipairs(Weapons.Bases) do
-	Equipment.Bases[info[1]] = { Kind = info[2] == "Shield" and "Shield" or "Weapon", Type = info[2], Name = info[3], Level = info[4], Icon = info[1] }
+	Equipment.Bases[info[1]] = { Kind = info[2] == "Shield" and "Shield" or "Weapon", Type = info[2], Level = info[3], Icon = info[1] }
 end
+-- Jména uprostřed věty, třeba "Lucky bamboo rod".
 local order = {}
-for id in pairs(Equipment.Bases) do
+for id, base in pairs(Equipment.Bases) do
+	local item = Book.Get(id) or error("Catalog.json has no item " .. id)
+	base.Name, base.Text, base.Price = Book.Lower(id), item.Text, item.Price
 	table.insert(order, id)
 end
 table.sort(order, function(a, b)
@@ -218,8 +222,11 @@ function Equipment.Worth(item)
 	for _, stat in ipairs(item.Stats) do
 		sum += stat[2] + stat[3] * Equipment.PlusStep
 	end
-	local base = 170 * (1 + item.Level * 0.42) * Equipment.Rarities[item.Rarity].Price * (0.75 + 0.5 * sum / math.max(1, #item.Stats))
-	return math.max(10, math.floor(base / 10 + 0.5) * 10)
+	-- Cena základu platí pro jeho nejnižší level, s levelem roste.
+	local base = Equipment.Bases[item.Base]
+	local plain = base.Kind == "Rod" and 170 * (1 + item.Level * 0.42) or base.Price * (1 + item.Level * 0.42) / (1 + base.Level * 0.42)
+	local price = plain * Equipment.Rarities[item.Rarity].Price * (0.75 + 0.5 * sum / math.max(1, #item.Stats))
+	return math.max(10, math.floor(price / 10 + 0.5) * 10)
 end
 
 function Equipment.Dust(item)

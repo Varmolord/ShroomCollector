@@ -135,7 +135,7 @@ function Economy.Snapshot(player)
 		PetsOut = data.PetsOut,
 		Eggs = data.Eggs,
 		Recipes = data.Recipes,
-		Shelby = data.Shelby,
+		Shelby = TraderGoods.Show(data.Shelby),
 		Slots = data.Slots,
 		Keep = data.Keep,
 		Loot = data.Loot,

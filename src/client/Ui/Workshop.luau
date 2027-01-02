@@ -3,13 +3,13 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Book = require(Modules:WaitForChild("Book"))
 local Cooking = require(Modules:WaitForChild("Cooking"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Interiors = require(Modules:WaitForChild("Interiors"))
 local Items = require(Modules:WaitForChild("Items"))
 local Recipes = require(Modules:WaitForChild("Recipes"))
 local Supplies = require(Modules:WaitForChild("Supplies"))
-local Traders = require(Modules:WaitForChild("Traders"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local GearView = require(script.Parent:WaitForChild("GearView"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -95,7 +95,7 @@ function render.Craft(body, state, view, action, refresh)
 	local base = Equipment.Bases[recipe.Base]
 	local detail = panel(body)
 	Theme.Label({ Name = "Name", Text = base.Name:sub(1, 1):upper() .. base.Name:sub(2), TextSize = 24, Center = true, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 30), Parent = detail })
-	Theme.Text({ Text = Equipment.KindNames[base.Kind] .. ". You make it with your own hands. The better you do it, the rarer it gets.", TextSize = 14, Center = true, Position = UDim2.fromOffset(16, 48), Size = UDim2.new(1, -32, 0, 38), Parent = detail })
+	Theme.Text({ Text = base.Text .. ".", TextSize = 14, Center = true, Position = UDim2.fromOffset(16, 48), Size = UDim2.new(1, -32, 0, 38), Parent = detail })
 	local need, ready = needs(detail, 96)
 	itemNeeds(need, state, recipe.Items)
 	for _, info in ipairs(recipe.Supplies) do
@@ -128,10 +128,10 @@ function render.Cook(body, state, view, action, refresh)
 	local meal = Cooking.Get(view.Meal)
 	local detail = panel(body)
 	Theme.Label({ Name = "Dish", Text = meal.Name, TextSize = 25, Center = true, Position = UDim2.fromOffset(0, 16), Size = UDim2.new(1, 0, 0, 30), Parent = detail })
-	Theme.Text({ Name = "Effect", Text = meal.Status.Text .. ". Lasts " .. meal.Seconds .. " seconds, longer when you cook it really well.", TextSize = 15, Center = true, Position = UDim2.fromOffset(16, 48), Size = UDim2.new(1, -32, 0, 58), Parent = detail })
+	Theme.Text({ Name = "Effect", Text = meal.Text .. ".", TextSize = 15, Center = true, Position = UDim2.fromOffset(16, 48), Size = UDim2.new(1, -32, 0, 58), Parent = detail })
 	if not (meal.Known or (state.Recipes or {})[meal.Id]) then
 		detail.Dish.Text = "Unknown recipe"
-		detail.Effect.Text = "Somebody lost this page in " .. Traders.ZoneName(meal.Zone) .. ". Look around for a glowing sheet of paper, or try your luck with treasure chests."
+		detail.Effect.Text = "This page of the cookbook is missing."
 		detail.Effect.Size = UDim2.new(1, -32, 0, 110)
 		return
 	end

@@ -1,4 +1,6 @@
 -- Rybaření: pruty, ryby podle biomů a pravidla chytání. Sdílí je server i klient.
+local Book = require(script.Parent:WaitForChild("Book"))
+
 local Fishing = {}
 
 local rgb = Color3.fromRGB
@@ -12,12 +14,12 @@ Fishing.ReelLimit = 45
 
 -- Control = šířka zeleného pole při zdolávání, Speed = kolikrát rychleji ryby berou, Luck = o kolik častější jsou vzácné.
 Fishing.Rods = {
-	{ Id = "WillowRod", Model = "RodWillow", Name = "Willow rod", Level = 1, Cost = 300, Control = 0.26, Speed = 1, Luck = 0, Description = "Every angler starts with a stick" },
-	{ Id = "BambooRod", Model = "RodBamboo", Name = "Bamboo rod", Level = 3, Cost = 2200, Control = 0.29, Speed = 1.2, Luck = 0.25, Description = "Light, bendy and hard to snap" },
-	{ Id = "ReefRod", Model = "RodReef", Name = "Reef rod", Level = 8, Cost = 9500, Control = 0.32, Speed = 1.4, Luck = 0.5, Description = "Living coral. Fish think it's home" },
-	{ Id = "ClockworkRod", Model = "RodClockwork", Name = "Clockwork rod", Level = 15, Cost = 32000, Control = 0.36, Speed = 1.75, Luck = 0.8, Description = "The gears do half of the work" },
-	{ Id = "RoyalRod", Model = "RodRoyal", Name = "Royal rod", Level = 24, Cost = 95000, Control = 0.4, Speed = 2, Luck = 1.2, Description = "Fish bow before they bite" },
-	{ Id = "StarfallRod", Model = "RodStarfall", Name = "Starfall rod", Level = 33, Cost = 260000, Control = 0.45, Speed = 2.5, Luck = 1.8, Description = "Forged from a fallen star" },
+	{ Id = "WillowRod", Model = "RodWillow", Level = 1, Control = 0.26, Speed = 1, Luck = 0 },
+	{ Id = "BambooRod", Model = "RodBamboo", Level = 3, Control = 0.29, Speed = 1.2, Luck = 0.25 },
+	{ Id = "ReefRod", Model = "RodReef", Level = 8, Control = 0.32, Speed = 1.4, Luck = 0.5 },
+	{ Id = "ClockworkRod", Model = "RodClockwork", Level = 15, Control = 0.36, Speed = 1.75, Luck = 0.8 },
+	{ Id = "RoyalRod", Model = "RodRoyal", Level = 24, Control = 0.4, Speed = 2, Luck = 1.2 },
+	{ Id = "StarfallRod", Model = "RodStarfall", Level = 33, Control = 0.45, Speed = 2.5, Luck = 1.8 },
 }
 
 function Fishing.GetRod(id)
@@ -41,63 +43,62 @@ local RARITY = {
 -- Základní cena úlovku v biomu, zkušenosti a level.
 local ZONES = { Forest = { 24, 7, 1 }, Frost = { 50, 13, 3 }, Canyon = { 88, 24, 6 }, Beach = { 135, 34, 8 }, Grove = { 180, 44, 10 }, Swamp = { 250, 66, 15 }, Blossom = { 410, 112, 20 }, Kingdom = { 530, 145, 24 }, Volcano = { 690, 185, 28 }, Starfall = { 1080, 290, 33 } }
 
--- { model, jméno, biom (false = kdekoli), rarita, nejmenší a největší délka v cm, barva }
+-- { model, biom (false = kdekoli), rarita, nejmenší a největší délka v cm, barva }
 local LIST = {
-	{ "Minnow", "Moss minnow", "Forest", "Common", 6, 14, rgb(111, 154, 78) },
-	{ "Trout", "Brook trout", "Forest", "Uncommon", 25, 55, rgb(138, 106, 69) },
-	{ "Capcarp", "Toadstool carp", "Forest", "Rare", 40, 95, rgb(217, 161, 90) },
-	{ "Perch", "Ice perch", "Frost", "Common", 15, 35, rgb(156, 203, 228) },
-	{ "Char", "Snow char", "Frost", "Uncommon", 30, 70, rgb(74, 120, 168) },
-	{ "Icepike", "Icicle pike", "Frost", "Rare", 60, 130, rgb(127, 208, 238) },
-	{ "Loach", "Sand loach", "Canyon", "Common", 12, 30, rgb(216, 168, 96) },
-	{ "Cactuspuffer", "Cactus puffer", "Canyon", "Uncommon", 20, 45, rgb(111, 174, 90) },
-	{ "Sungar", "Sun gar", "Canyon", "Rare", 80, 170, rgb(255, 181, 46) },
-	{ "Coralclown", "Coral clown", "Beach", "Common", 8, 18, rgb(255, 122, 58) },
-	{ "Parasolray", "Parasol ray", "Beach", "Uncommon", 60, 140, rgb(63, 166, 200) },
-	{ "Hammershark", "Hammer shark", "Beach", "Epic", 180, 420, rgb(111, 138, 166) },
-	{ "Guppy", "Candy guppy", "Grove", "Common", 4, 9, rgb(255, 143, 196) },
-	{ "Prismbetta", "Prism betta", "Grove", "Uncommon", 6, 14, rgb(90, 95, 224) },
-	{ "Rainbowkoi", "Rainbow koi", "Grove", "Rare", 40, 85, rgb(255, 159, 58) },
-	{ "Mudcat", "Mud catfish", "Swamp", "Common", 40, 110, rgb(106, 90, 64) },
-	{ "Bogeel", "Bog eel", "Swamp", "Uncommon", 50, 120, rgb(90, 122, 58) },
-	{ "Angler", "Lantern angler", "Swamp", "Epic", 35, 90, rgb(63, 74, 94) },
-	{ "Petalgold", "Petal goldfish", "Blossom", "Common", 8, 20, rgb(255, 154, 122) },
-	{ "Flutterfish", "Flutterfish", "Blossom", "Uncommon", 12, 28, rgb(122, 95, 208) },
-	{ "Lotuskoi", "Lotus koi", "Blossom", "Rare", 45, 95, rgb(255, 106, 154) },
-	{ "Knightbass", "Knight bass", "Kingdom", "Common", 30, 65, rgb(150, 160, 178) },
-	{ "Jesterfish", "Jester fish", "Kingdom", "Uncommon", 18, 40, rgb(63, 111, 216) },
-	{ "Crownsturgeon", "Crown sturgeon", "Kingdom", "Epic", 150, 380, rgb(106, 74, 154) },
-	{ "Embertetra", "Ember tetra", "Volcano", "Common", 5, 12, rgb(255, 122, 42) },
-	{ "Lavaeel", "Lava eel", "Volcano", "Uncommon", 60, 150, rgb(200, 84, 40) },
-	{ "Magmasnapper", "Magma snapper", "Volcano", "Rare", 45, 100, rgb(150, 70, 50) },
-	{ "Comettetra", "Comet tetra", "Starfall", "Common", 6, 15, rgb(90, 106, 216) },
-	{ "Moonray", "Moon ray", "Starfall", "Uncommon", 90, 200, rgb(90, 80, 170) },
-	{ "Voidwhale", "Void whaleling", "Starfall", "Epic", 200, 500, rgb(74, 60, 134) },
-	{ "Golden", "Golden carp", false, "Legendary", 50, 110, rgb(255, 194, 31) },
-	{ "Boot", "Soggy boot", false, "Common", 26, 46, rgb(122, 83, 56) },
+	{ "Minnow", "Forest", "Common", 6, 14, rgb(111, 154, 78) },
+	{ "Trout", "Forest", "Uncommon", 25, 55, rgb(138, 106, 69) },
+	{ "Capcarp", "Forest", "Rare", 40, 95, rgb(217, 161, 90) },
+	{ "Perch", "Frost", "Common", 15, 35, rgb(156, 203, 228) },
+	{ "Char", "Frost", "Uncommon", 30, 70, rgb(74, 120, 168) },
+	{ "Icepike", "Frost", "Rare", 60, 130, rgb(127, 208, 238) },
+	{ "Loach", "Canyon", "Common", 12, 30, rgb(216, 168, 96) },
+	{ "Cactuspuffer", "Canyon", "Uncommon", 20, 45, rgb(111, 174, 90) },
+	{ "Sungar", "Canyon", "Rare", 80, 170, rgb(255, 181, 46) },
+	{ "Coralclown", "Beach", "Common", 8, 18, rgb(255, 122, 58) },
+	{ "Parasolray", "Beach", "Uncommon", 60, 140, rgb(63, 166, 200) },
+	{ "Hammershark", "Beach", "Epic", 180, 420, rgb(111, 138, 166) },
+	{ "Guppy", "Grove", "Common", 4, 9, rgb(255, 143, 196) },
+	{ "Prismbetta", "Grove", "Uncommon", 6, 14, rgb(90, 95, 224) },
+	{ "Rainbowkoi", "Grove", "Rare", 40, 85, rgb(255, 159, 58) },
+	{ "Mudcat", "Swamp", "Common", 40, 110, rgb(106, 90, 64) },
+	{ "Bogeel", "Swamp", "Uncommon", 50, 120, rgb(90, 122, 58) },
+	{ "Angler", "Swamp", "Epic", 35, 90, rgb(63, 74, 94) },
+	{ "Petalgold", "Blossom", "Common", 8, 20, rgb(255, 154, 122) },
+	{ "Flutterfish", "Blossom", "Uncommon", 12, 28, rgb(122, 95, 208) },
+	{ "Lotuskoi", "Blossom", "Rare", 45, 95, rgb(255, 106, 154) },
+	{ "Knightbass", "Kingdom", "Common", 30, 65, rgb(150, 160, 178) },
+	{ "Jesterfish", "Kingdom", "Uncommon", 18, 40, rgb(63, 111, 216) },
+	{ "Crownsturgeon", "Kingdom", "Epic", 150, 380, rgb(106, 74, 154) },
+	{ "Embertetra", "Volcano", "Common", 5, 12, rgb(255, 122, 42) },
+	{ "Lavaeel", "Volcano", "Uncommon", 60, 150, rgb(200, 84, 40) },
+	{ "Magmasnapper", "Volcano", "Rare", 45, 100, rgb(150, 70, 50) },
+	{ "Comettetra", "Starfall", "Common", 6, 15, rgb(90, 106, 216) },
+	{ "Moonray", "Starfall", "Uncommon", 90, 200, rgb(90, 80, 170) },
+	{ "Voidwhale", "Starfall", "Epic", 200, 500, rgb(74, 60, 134) },
+	{ "Golden", false, "Legendary", 50, 110, rgb(255, 194, 31) },
+	{ "Boot", false, "Common", 26, 46, rgb(122, 83, 56) },
 }
 local JUNK_WEIGHT = 7
 
 Fishing.Fish, Fishing.Order = {}, {}
 for _, info in ipairs(LIST) do
-	local id, rarity = "Fish" .. info[1], RARITY[info[4]]
-	local base = ZONES[info[3] or "Forest"]
+	local id, rarity = "Fish" .. info[1], RARITY[info[3]]
+	local base = ZONES[info[2] or "Forest"]
 	local junk = info[1] == "Boot"
 	Fishing.Fish[id] = {
 		Id = id,
 		Model = "Swim" .. info[1],
-		Name = info[2],
-		Zone = info[3] or nil,
-		Rarity = info[4],
+		Zone = info[2] or nil,
+		Rarity = info[3],
 		RarityLevel = rarity.Level,
 		Level = base[3],
 		Junk = junk,
 		Fight = junk and 1 or rarity.Fight,
 		Value = junk and 5 or base[1] * rarity.Value,
 		XP = junk and 2 or math.floor(base[2] * (1 + rarity.Level * 0.35)),
-		MinSize = info[5],
-		MaxSize = info[6],
-		Color = info[7],
+		MinSize = info[4],
+		MaxSize = info[5],
+		Color = info[6],
 	}
 	table.insert(Fishing.Order, id)
 end
@@ -106,15 +107,14 @@ end
 Fishing.Bait = { Slime = { Fish = "FishGulper", Chance = 0.6 } }
 -- Návnady: Speed = kolikrát rychleji ryba zabere, Luck = o kolik častější jsou vzácné, Big = posune délku k větším kusům, Plain = jak často berou ty obyčejné.
 Fishing.Baits = {
-	Worm = { Name = "Worm", Text = "Used to catch fish faster", Speed = 1.5, Luck = 0.3 },
-	Small = { Name = "Small fish", Text = "Used to catch bigger and rarer fish", Speed = 0.5, Luck = 1.4, Big = true, Plain = 0.3 },
-	Slime = { Name = "Snail slime", Text = "Used to catch something strange" },
+	Worm = { Speed = 1.5, Luck = 0.3 },
+	Small = { Name = "Small fish", Text = "Small, silver and a bit nervous", Speed = 0.5, Luck = 1.4, Big = true, Plain = 0.3 },
+	Slime = {},
 }
 Fishing.Fish.FishGulper = {
 	Id = "FishGulper",
 	Model = "SwimMudcat",
 	Tint = rgb(126, 217, 87),
-	Name = "Slime gulper",
 	Zone = nil,
 	Bait = "Slime",
 	Rarity = "Epic",
@@ -128,6 +128,14 @@ Fishing.Fish.FishGulper = {
 	Color = rgb(126, 217, 87),
 }
 table.insert(Fishing.Order, "FishGulper")
+Book.Fill(Fishing.Baits.Worm, "Worm")
+Book.Fill(Fishing.Baits.Slime, "Slime")
+for _, rod in ipairs(Fishing.Rods) do
+	Book.Fill(rod, rod.Id, "Cost")
+end
+for id, fish in pairs(Fishing.Fish) do
+	Book.Fill(fish, id, "Value")
+end
 
 -- Je věc z batohu návnada? Vrací pravidla návnady. Malá rybka je každá obyčejná ryba kromě boty.
 function Fishing.BaitFor(id)

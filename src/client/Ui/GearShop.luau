@@ -14,18 +14,8 @@ local GearShop = {}
 
 local New = Theme.New
 local CLOSE_DISTANCE = 30
--- Zásoba, počet (stejně jako GearService.Packs), název a k čemu je.
-local GOODS = {
-	{ "Jar", 3, "3 honey jars", "For honey from hives that fall down with a tree" },
-	{ "Pot", 1, "Cooking pot", "Hang it over a campfire. Good for one meal" },
-	{ "Mat", 1, "Sleeping bag", "Sleep anywhere and heal fast. You keep it" },
-}
-local KINDS = {
-	Cold = { "Cold", "Blue" },
-	Heat = { "Heat", "Crimson" },
-	Fog = { "Fog", "Green" },
-	Bees = { "Bees", "Gold" },
-}
+-- Zásoba a kolik se jich kupuje najednou (stejně jako GearService.Packs).
+local GOODS = { { "Jar", 3 }, { "Pot", 1 }, { "Mat", 1 } }
 
 function GearShop.Create(gui, action, onToggle)
 	local state = nil
@@ -53,13 +43,11 @@ function GearShop.Create(gui, action, onToggle)
 			local owned = state.Owned and state.Owned[Gear.Key(item.Id)] == true
 			local cell = New("Frame", { Name = item.Id, LayoutOrder = index, BackgroundTransparency = 1, Parent = grid })
 			local card = Theme.Block({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Parent = cell }, Theme.Sets.Card, 22, 0)
-			local kind = KINDS[item.Kind]
 			local slot = New("Frame", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(84, 84), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Parent = card }, { Theme.Corner(16) })
 			local picture = Icons.Model("Gear" .. item.Id, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(78, 78), Parent = slot })
 			Icons.SpinOnHover(card, picture)
 			Theme.Label({ Text = item.Name, TextSize = 18, TextWrapped = true, Position = UDim2.fromOffset(102, 12), Size = UDim2.new(1, -110, 0, 44), Parent = card })
-			Theme.Pill({ Position = UDim2.fromOffset(102, 62), Parent = card }, { Text = kind[1], TextSize = 15, Height = 26, Back = Theme.Sets[kind[2]].Main, Outline = 2 })
-			Theme.Text({ Text = item.Description, TextSize = 14, Position = UDim2.fromOffset(14, 100), Size = UDim2.new(1, -28, 0, 40), Parent = card })
+			Theme.Text({ Text = item.Text .. ".", TextSize = 14, Position = UDim2.fromOffset(14, 100), Size = UDim2.new(1, -28, 0, 40), Parent = card })
 			Theme.Button({ Name = "Buy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -24, 0, 50), Parent = card }, not owned and state.Coins >= item.Cost and Theme.Sets.Green or Theme.Sets.Grey, {
 				Text = owned and "Owned" or Theme.Number(item.Cost),
 				Icon = not owned and "Coin" or nil,
@@ -79,9 +67,9 @@ function GearShop.Create(gui, action, onToggle)
 			local card = Theme.Block({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Parent = cell }, Theme.Sets.Card, 22, 0)
 			local slot = New("Frame", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(84, 84), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Parent = card }, { Theme.Corner(16) })
 			Icons.SpinOnHover(card, Icons.Supply(id, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(78, 78), Parent = slot }))
-			Theme.Label({ Text = info[3], TextSize = 18, TextWrapped = true, Position = UDim2.fromOffset(102, 12), Size = UDim2.new(1, -110, 0, 44), Parent = card })
+			Theme.Label({ Text = Supplies.List[id].Name .. (pack > 1 and " x" .. pack or ""), TextSize = 18, TextWrapped = true, Position = UDim2.fromOffset(102, 12), Size = UDim2.new(1, -110, 0, 44), Parent = card })
 			Theme.Pill({ Name = "Have", Position = UDim2.fromOffset(102, 62), Parent = card }, { Text = "You have " .. Supplies.Count(state, id), TextSize = 15, Height = 26 })
-			Theme.Text({ Text = info[4], TextSize = 14, Position = UDim2.fromOffset(14, 100), Size = UDim2.new(1, -28, 0, 40), Parent = card })
+			Theme.Text({ Text = Supplies.List[id].Text .. ".", TextSize = 14, Position = UDim2.fromOffset(14, 100), Size = UDim2.new(1, -28, 0, 40), Parent = card })
 			Theme.Button({ Name = "Buy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -24, 0, 50), Parent = card }, state.Coins >= cost and Theme.Sets.Green or Theme.Sets.Grey, { Text = Theme.Number(cost), Icon = "Coin", TextSize = 21 }, function()
 				action("buySupply", id)
 			end)

@@ -2,6 +2,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Book = require(Modules:WaitForChild("Book"))
 local CampModels = require(Modules:WaitForChild("CampModels"))
 local Crafts = require(Modules:WaitForChild("Crafts"))
 local Camps = require(Modules:WaitForChild("Camps"))
@@ -142,10 +143,8 @@ function CraftTab.Draw(parent, state, view, act)
 	---------------------------------------------------------------- kde to sehnat a tlačítka
 	New("Frame", { Name = "Line", BackgroundColor3 = Theme.Track, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 26, 1, -92), Size = UDim2.new(1, -52, 0, 2), Parent = panel })
 	local hint = {}
-	for _, need in ipairs(picked.Needs) do
-		if need.Have < need.Need and #hint < 2 and picked.Group ~= "Bought" then
-			table.insert(hint, Crafts.Where(need) .. ".")
-		end
+	if picked.Group ~= "Bought" and Crafts.Missing(picked) ~= "" then
+		hint[1] = "You need " .. Crafts.Missing(picked) .. "."
 	end
 	local fire = picked.Fire and picked.Id ~= "Mat" and CampPanel.Near() == nil
 	local camp = picked.Hand or Camps.Get(picked.Id) ~= nil
@@ -154,7 +153,7 @@ function CraftTab.Draw(parent, state, view, act)
 		if camp and picked.Make > 0 then
 			hint[1] = fire and "Build a campfire first and stand next to it." or picked.Hand and "You can make it right here." or "You choose the spot, then it is built."
 		elseif picked.Group == "Bought" then
-			hint[1] = "Shelby and Nettie sell it."
+			hint[1] = "You don't have it."
 		else
 			hint[1] = picked.Level and state.Level < picked.Level and "You need level " .. picked.Level .. "." or picked.Make > 0 and "You have everything. It is made " .. (group.Id == "Bram" and "at Bram's anvil." or "at a cooking pot.") or "Earn some coins first."
 		end

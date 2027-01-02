@@ -35,7 +35,7 @@ function HiveService.Scoop(player, body)
 		return false
 	end
 	if Economy.AddSupply(player, "Jar", -1) == 0 then
-		Economy.Popup(player, "You need a honey jar. Nettie in the village sells them", "warn")
+		Economy.Popup(player, "You need a glass jar", "warn")
 		return false
 	end
 	local item = Items.Get("BeeHoney")

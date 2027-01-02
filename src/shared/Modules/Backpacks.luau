@@ -1,14 +1,19 @@
 -- Batohy na zádech hráče. Jaký nosí, určuje úroveň vylepšení Backpack, Shelbyho Trail pack k němu přidá srolovanou deku.
+local Book = require(script.Parent:WaitForChild("Book"))
+
 local Backpacks = {}
 
 Backpacks.List = {
-	{ Level = 0, Model = "PackSatchel", Name = "Forager's satchel" },
-	{ Level = 2, Model = "PackLeaf", Name = "Leaf pack" },
-	{ Level = 5, Model = "PackCap", Name = "Mushroom cap pack" },
-	{ Level = 9, Model = "PackBasket", Name = "Wicker basket" },
-	{ Level = 14, Model = "PackExplorer", Name = "Explorer's pack" },
-	{ Level = 20, Model = "PackRoyal", Name = "Royal pack" },
+	{ Level = 0, Model = "PackSatchel" },
+	{ Level = 2, Model = "PackLeaf" },
+	{ Level = 5, Model = "PackCap" },
+	{ Level = 9, Model = "PackBasket" },
+	{ Level = 14, Model = "PackExplorer" },
+	{ Level = 20, Model = "PackRoyal" },
 }
+for _, item in ipairs(Backpacks.List) do
+	Book.Fill(item, item.Model)
+end
 Backpacks.Trail = "PackRoll"
 
 function Backpacks.For(upgrades)

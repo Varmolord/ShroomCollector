@@ -22,15 +22,15 @@ Weapons.Dodge = { Every = 0.8, Safe = 0.38, Seconds = 0.24, Speed = 74 }
 Weapons.Block = { Base = 0.5, Most = 0.92, Slow = 0.5, Energy = 6 } -- Energy = kolik stojí každá vykrytá rána
 Weapons.CritMultiplier = 2
 
--- Základy zbraní a štítů: { id, druh, jméno, level }.
+-- Základy zbraní a štítů: { id, druh, level }.
 Weapons.Bases = {
-	{ "WoodSword", "Sword", "wooden sword", 1 }, { "ThornSword", "Sword", "thorn blade", 10 }, { "MoonSword", "Sword", "moonsteel sword", 24 },
-	{ "RustyDaggers", "Daggers", "rusty daggers", 1 }, { "FangDaggers", "Daggers", "fang daggers", 10 }, { "MoonDaggers", "Daggers", "moon daggers", 24 },
-	{ "WoodHammer", "Hammer", "wooden mallet", 1 }, { "StoneHammer", "Hammer", "stone maul", 10 }, { "StarHammer", "Hammer", "star breaker", 24 },
-	{ "WoodSpear", "Spear", "pointy stick", 1 }, { "FangSpear", "Spear", "fang spear", 10 }, { "RoyalSpear", "Spear", "royal lance", 24 },
-	{ "TwigBow", "Bow", "twig bow", 1 }, { "HunterBow", "Bow", "hunter bow", 10 }, { "MoonBow", "Bow", "moon bow", 24 },
-	{ "SporeStaff", "Staff", "spore staff", 1 }, { "CrystalStaff", "Staff", "crystal staff", 10 }, { "CometStaff", "Staff", "comet staff", 24 },
-	{ "LidShield", "Shield", "barrel lid", 1 }, { "OakShield", "Shield", "oak shield", 10 }, { "KnightShield", "Shield", "knight shield", 24 },
+	{ "WoodSword", "Sword", 1 }, { "ThornSword", "Sword", 10 }, { "MoonSword", "Sword", 24 },
+	{ "RustyDaggers", "Daggers", 1 }, { "FangDaggers", "Daggers", 10 }, { "MoonDaggers", "Daggers", 24 },
+	{ "WoodHammer", "Hammer", 1 }, { "StoneHammer", "Hammer", 10 }, { "StarHammer", "Hammer", 24 },
+	{ "WoodSpear", "Spear", 1 }, { "FangSpear", "Spear", 10 }, { "RoyalSpear", "Spear", 24 },
+	{ "TwigBow", "Bow", 1 }, { "HunterBow", "Bow", 10 }, { "MoonBow", "Bow", 24 },
+	{ "SporeStaff", "Staff", 1 }, { "CrystalStaff", "Staff", 10 }, { "CometStaff", "Staff", 24 },
+	{ "LidShield", "Shield", 1 }, { "OakShield", "Shield", 10 }, { "KnightShield", "Shield", 24 },
 }
 
 -- Jak moc se v souboji projeví rozdíl levelů: kdo je níž, dává menší rány.

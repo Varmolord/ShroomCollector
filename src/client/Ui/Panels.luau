@@ -3,12 +3,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Book = require(Modules:WaitForChild("Book"))
 local Items = require(Modules:WaitForChild("Items"))
 local Landmarks = require(Modules:WaitForChild("Landmarks"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
 local Upgrades = require(Modules:WaitForChild("Upgrades"))
 local Backpacks = require(Modules:WaitForChild("Backpacks"))
-local Traders = require(Modules:WaitForChild("Traders"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Variants = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Variants"))
@@ -70,12 +70,6 @@ for _, id in ipairs(bagOrder) do
 	end
 end
 
-local homes = {}
-for _, zone in ipairs(WorldMap.Zones) do
-	for _, entry in ipairs(zone.Mushrooms) do
-		homes[entry.id] = homes[entry.id] or zone.Name
-	end
-end
 
 local function grid(body, width, columns, height)
 	local scroll = New("ScrollingFrame", {
@@ -238,19 +232,14 @@ function render.Dex(body, side, state, _, view)
 			Icons.Mushroom(id, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 2), Size = UDim2.fromOffset(52, 52), Parent = slot }, not seen, index)
 			Theme.Label({ Text = math.floor(tier.Luck * 100 + 0.5) .. "%", TextSize = 15, TextColor3 = Theme.Coin, Center = true, Position = UDim2.new(0, 0, 1, -22), Size = UDim2.new(1, 0, 0, 18), Parent = slot })
 		end
-		line(frame, 5, "ArrowSign", homes[id] or "Somewhere")
 		line(frame, 6, "IconStar", "From level " .. data.Level)
-		local buyer = Traders.Best(id)[1] or Traders.Village
-		line(frame, 7, buyer == Traders.Village and "Merchant" or "Trader" .. buyer, "Sell to " .. Traders.List[buyer].Name)
-	else
-		line(frame, 4, "ArrowSign", data.Zone and Traders.ZoneName(data.Zone) or data.Source)
-		if data.Fish then
-			local best = state.Fish and state.Fish[id]
-			line(frame, 5, "IconStar", best and "Your best: " .. best .. " cm" or "Catch it with a rod")
-			line(frame, 6, "FolkFinn", "Sell to Finn")
-			return
-		end
-		line(frame, 5, data.Stolen and "Stall" or "Trader", data.Lost and "Shelby wants it back" or data.Stolen and "Only for the market" or "Sell to Shelby")
+	elseif data.Fish and known then
+		local best = state.Fish and state.Fish[id]
+		line(frame, 5, "IconStar", best and "Your best: " .. best .. " cm" or "No record yet")
+	end
+	if known then
+		Theme.Text({ Name = "About", LayoutOrder = 5, Text = Book.Text(id) .. ".", TextSize = 17, Center = true, Size = UDim2.new(1, 0, 0, 52), Parent = frame })
+		line(frame, 7, "Coin", "Worth from " .. Theme.Number(math.floor(data.MinValue + 0.5)))
 	end
 end
 

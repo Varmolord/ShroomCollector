@@ -274,8 +274,10 @@ local SUPPLIES = {
 		{ BALL, v(0.3, 0.3, 0.3), v(-1, -0.7, 0.5), v(0, 0, 0), rgb(255, 255, 255), Enum.Material.Neon },
 	},
 	Jar = {
+		-- Prázdná sklenice: světlé sklo, silnější dno a odlesk.
 		{ ROUND, v(2, 1.9, 1.9), v(0, -0.2, 0), v(0, 0, 90), rgb(206, 236, 244), Enum.Material.SmoothPlastic },
-		{ ROUND, v(1.1, 1.94, 1.94), v(0, -0.6, 0), v(0, 0, 90), rgb(255, 181, 46), Enum.Material.SmoothPlastic },
+		{ ROUND, v(0.24, 1.96, 1.96), v(0, -1.12, 0), v(0, 0, 90), rgb(166, 206, 220), Enum.Material.SmoothPlastic },
+		{ BLOCK, v(0.16, 1.3, 0.1), v(-0.62, -0.1, 0.74), v(0, -40, 0), rgb(250, 255, 255), Enum.Material.SmoothPlastic },
 		{ ROUND, v(0.5, 2.1, 2.1), v(0, 1, 0), v(0, 0, 90), rgb(214, 104, 72), Enum.Material.SmoothPlastic },
 		{ BLOCK, v(0.9, 0.8, 0.1), v(0, -0.2, 0.96), v(0, 0, 0), rgb(255, 246, 226), Enum.Material.SmoothPlastic },
 	},

@@ -1,5 +1,6 @@
 -- Testy logiky mimo Studio: lune run tests/run
 local fs = require("@lune/fs")
+local serde = require("@lune/serde")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox")
 local realTask = require("@lune/task")
@@ -246,6 +247,11 @@ local function newWorld()
 			moduleEnv.script = { Parent = node(folder) }
 			moduleEnv.require = function(target)
 				return load(type(target) == "table" and target.module or world.modulePaths[target.Name])
+			end
+			local data = path:gsub("%.luau$", ".json")
+			if fs.isFile(data) then
+				loaded[path] = serde.decode("json", fs.readFile(data))
+				return loaded[path]
 			end
 			loaded[path] = luau.load(fs.readFile(path), { debugName = path, environment = moduleEnv })()
 		end
@@ -1067,6 +1073,56 @@ do
 	check("veverka v klidu jí a při útoku ne", Creatures.SquirrelAction(nil, 0, 3) == "Eat" and Creatures.SquirrelAction(nil, 0, 1) == nil and Creatures.SquirrelAction("Throw", 0.2, 9) == "Throw")
 	local Enemies = w.load("src/shared/Modules/EnemyData.luau")
 	check("kanec je větší a silnější než veverka", Enemies.Boar.Scale > 1.4 and Enemies.Boar.HP > Enemies.Squirrel.HP * 2 and Enemies.Boar.BiteDamage > Enemies.Squirrel.BiteDamage and Enemies.Boar.ChaseSpeed < 25)
+end
+
+---------------------------------------------------------------- seznam itemů
+do
+	local w = newWorld()
+	local M = "src/shared/Modules/"
+	local Book = w.load(M .. "Book.luau")
+	local names, ids = {}, {}
+	-- Slova, která by prozradila, k čemu věc je, kde se bere nebo kdo ji kupuje.
+	local tells = { "sell", "buy", "bought", "market", "craft", "recipe for", "bait", "used ", "use it", "use this", "health", "energy", "heals", "damage", "speed", " xp", "nettie", "shelby", "bram", "velvet improves", "finn", "trader", "merchant", "found in", "grows in", "level", "%d" }
+	for _, item in Book.List do
+		check("item je úplný: " .. tostring(item.Id), type(item.Id) == "string" and #item.Name > 1 and #item.Text > 8 and #item.Text <= 90 and type(item.Image) == "string" and #item.Image > 0 and type(item.Price) == "number" and item.Price >= 0 and type(item.Kind) == "string")
+		check("item je v seznamu jednou: " .. item.Id, not ids[item.Id] and not names[item.Name:lower()])
+		check("popis končí bez tečky a jméno začíná velkým: " .. item.Id, not item.Text:find("[%.!]$") and item.Name:sub(1, 1) == item.Name:sub(1, 1):upper())
+		ids[item.Id], names[item.Name:lower()] = item, item.Id
+		for _, word in tells do
+			check("popis nic neprozrazuje: " .. item.Id .. " (" .. word .. ")", not item.Text:lower():find(word))
+		end
+	end
+	-- Každá věc ve hře je v seznamu, pod stejným jménem a cenou, a v seznamu není nic navíc.
+	local used = {}
+	local function same(id, entry, price, lower)
+		local item = ids[id]
+		used[id] = true
+		check("všude stejné jméno a popis: " .. id, item ~= nil and entry.Text == item.Text and entry.Name == (lower and Book.Lower(id) or item.Name) and (not price or price == item.Price))
+	end
+	local Items, Supplies, Equipment, Gear, Camps, Packs, Fishing = w.load(M .. "Items.luau"), w.load(M .. "Supplies.luau"), w.load(M .. "Equipment.luau"), w.load(M .. "Gear.luau"), w.load(M .. "Camps.luau"), w.load(M .. "Backpacks.luau"), w.load(M .. "Fishing.luau")
+	for id, item in Items.Goods do same(id, item, item.MinValue) check("cena má rozpětí: " .. id, item.MaxValue >= item.MinValue) end
+	for id, mushroom in w.load(M .. "MushroomData.luau") do same(id, mushroom, mushroom.MinValue) end
+	for id, info in Supplies.List do same(id, info, info.Cost) end
+	for id, base in Equipment.Bases do same(id, base, nil, true) end
+	for _, rod in Fishing.Rods do same(rod.Id, rod, rod.Cost) end
+	for _, item in Gear.List do same("Gear" .. item.Id, item, item.Cost) end
+	for _, item in Camps.List do same(item.Id, item) end
+	for _, item in Packs.List do same(item.Model, item) end
+	used.Dust = true
+	for id in ids do check("v seznamu není nic, co ve hře neexistuje: " .. id, used[id] == true) end
+	-- Obrázek v seznamu je ten, který se opravdu kreslí.
+	for id, base in Equipment.Bases do check("obrázek výbavy: " .. id, base.Icon == ids[id].Image) end
+	for id, fish in Fishing.Fish do check("obrázek ryby: " .. id, fish.Model == ids[id].Image) end
+	-- Jména se nikde nepíšou podruhé rukou.
+	for _, root in { "src/client", "src/client/Ui", "src/server/Services", "src/shared/Modules" } do
+		for _, file in fs.readDir(root) do
+			if file:sub(-5) == ".luau" and file ~= "Premium.luau" and file ~= "Variants.luau" then
+				for text in fs.readFile(root .. "/" .. file):gmatch('Name = "([^"]+)"') do
+					check("jméno itemu je jen v Catalog.json: " .. file .. " " .. text, not (text:find(" ") and names[text:lower()]))
+				end
+			end
+		end
+	end
 end
 
 ---------------------------------------------------------------- rychlá lišta, jídlo a tutorial
@@ -2411,7 +2467,7 @@ do
 	activated[box.Detail.Drop].Fire()
 	check("zahodit jde víc věcí najednou", sent.drop.Red == 29 and sent.drop.Branch == nil and sent.drop.Apple == nil)
 	activated[tiles().Branch].Fire()
-	check("větve patří k ohni, jinde položit nejdou", box.Detail:FindFirstChild("Place") and activated[box.Detail.Place] == nil)
+	check("větve patří k ohni, jinde položit nejdou", box.Detail:FindFirstChild("Place") == nil)
 	local Camp = w2.load("src/client/Ui/CampPanel.luau")
 	local near = Camp.Near
 	Camp.Near = function() return {} end
@@ -2433,7 +2489,6 @@ do
 	local Crafts = w2.load("src/shared/Modules/Crafts.luau")
 	for _, info in Crafts.All(state) do
 		check("u výroby je vidět, co chybí: " .. info.Id, #info.Needs > 0 and info.Name ~= "" and (info.Make > 0 or Crafts.Missing(info) ~= "" or info.Coins ~= nil or info.Level ~= nil))
-		for _, need in info.Needs do check("a kde to sehnat: " .. need.Id, #Crafts.Where(need) > 8) end
 	end
 	Camp.Near = near
 end
@@ -2759,7 +2814,7 @@ do
 	do
 		local Sl, TO, Co = w5.load(S .. "SlimeService.luau"), w5.load(M .. "Tosses.luau"), w5.load(S .. "CombatService.luau")
 		pcall(Sl.Run)
-		space.GetServerTimeNow = nil
+		pcall(roblox.implementMethod, "Folder", "GetServerTimeNow", function() return 0 end)
 		local state = { X = 100, Z = 0, FaceX = 1, FaceZ = 0, Moving = true }
 		local made = {}
 		for _ = 1, 30 do state.X += 1 local body = Sl.Follow(state) if body then table.insert(made, body) end end

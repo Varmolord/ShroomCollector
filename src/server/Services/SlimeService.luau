@@ -37,7 +37,7 @@ function SlimeService.Scoop(player, body)
 		return false
 	end
 	if Economy.AddSupply(player, "Jar", -1) == 0 then
-		Economy.Popup(player, "You need a glass jar. Nettie in the village sells them", "warn")
+		Economy.Popup(player, "You need a glass jar", "warn")
 		return false
 	end
 	local item = Items.Get("RawSlime")
@@ -117,7 +117,7 @@ function SlimeService.Learn(player)
 	end
 	Economy.TakeOne(player, "StolenRecipe")
 	data.Recipes.Slime = true
-	Economy.Popup(player, "You can make snail slime now. Look into Crafting", "good")
+	Economy.Popup(player, "You can make snail slime now", "good")
 	Economy.MarkDirty(player)
 	return true
 end

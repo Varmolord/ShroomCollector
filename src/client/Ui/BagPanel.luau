@@ -2,6 +2,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Book = require(Modules:WaitForChild("Book"))
 local Camps = require(Modules:WaitForChild("Camps"))
 local Classes = require(Modules:WaitForChild("Classes"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
@@ -11,7 +12,6 @@ local Items = require(Modules:WaitForChild("Items"))
 local QuestGivers = require(Modules:WaitForChild("QuestGivers"))
 local Stones = require(Modules:WaitForChild("Stones"))
 local Supplies = require(Modules:WaitForChild("Supplies"))
-local Traders = require(Modules:WaitForChild("Traders"))
 local Weapons = require(Modules:WaitForChild("Weapons"))
 local BagTabs = require(script.Parent:WaitForChild("BagTabs"))
 local BagView = require(script.Parent:WaitForChild("BagView"))
@@ -228,7 +228,7 @@ function BagPanel.Create(gui, action, onToggle, go)
 			end)
 		end
 		if #entries == 0 and (view.Slot or view.Filter ~= "All" or state.Count >= state.Capacity) then
-			Theme.Text({ Name = "Nothing", Text = view.Slot and "Nothing for this slot yet. Bram can make it, Shelby sells some, and chests and elites drop it now and then." or "Nothing like that in your bag.", TextSize = 17, Center = true, Position = UDim2.fromOffset(40, 130), Size = UDim2.new(1, -80, 0, 90), Parent = middle })
+			Theme.Text({ Name = "Nothing", Text = view.Slot and "Nothing for this slot yet." or "Nothing like that in your bag.", TextSize = 17, Center = true, Position = UDim2.fromOffset(40, 130), Size = UDim2.new(1, -80, 0, 90), Parent = middle })
 		end
 
 		local full = state.Count >= state.Capacity
@@ -290,8 +290,11 @@ function BagPanel.Create(gui, action, onToggle, go)
 	-- Věc, která se pokládá ke kotlíku, podložce nebo do kruhu kolem ohně. Vzít do ruky jde jen u ohně a když je jí dost.
 	local function fireButton(frame, y, item, have, need, held)
 		local near = item.Anywhere or CampPanel.Near() ~= nil
-		local ready = near and have >= need
-		wide(frame, "Place", y, ready and Theme.Sets.Gold or Theme.Sets.Grey, have < need and "Needs " .. need .. " by a fire" or not near and "Only by a campfire" or need > 1 and "Put " .. need .. " by the fire" or item.Anywhere and "Sleep here" or "Put it by the fire", ready and function()
+		if not near then
+			return -- co s věcí jde dělat u ohně, zjistí hráč až tam
+		end
+		local ready = have >= need
+		wide(frame, "Place", y, ready and Theme.Sets.Gold or Theme.Sets.Grey, have < need and "Needs " .. need .. " by a fire" or need > 1 and "Put " .. need .. " by the fire" or item.Anywhere and "Sleep here" or "Put it by the fire", ready and function()
 			close()
 			go.Build(item.Id, held)
 		end or nil)
@@ -314,21 +317,12 @@ function BagPanel.Create(gui, action, onToggle, go)
 		else
 			Icons.SpinAlways(Icons.Item(id, inside(108, box)))
 		end
-		local text = BagView.About(id)
-		if state.Quest and state.Quest.Target == id and state.Quest.Kind == "Collect" then
-			text = QuestGivers.Get(state.Quest.Giver or "Forest").Name .. " is waiting for it"
-		elseif not text and item.Lost then
-			text = "Shelby dropped this. Give it back for a reward, or keep it"
-		elseif not text then
-			local worth = Theme.Number(math.floor(entry.Value / entry.Count * state.SellMultiplier + 0.5))
-			local buyer = Items.IsMushroom(id) and Traders.List[Traders.Best(id)[1] or Traders.Village].Name or item.Fish and "Finn" or Items.Category(id) == "Fruit" and "Shelby" or nil
-			text = buyer and buyer .. " pays " .. worth .. " coins for one" or item.Material and "For crafting, cooking and the market" or "Worth " .. worth .. " coins on the market"
-		end
 		local boost, need = Camps.BoostOf(id, CampPanel.IsHerb)
-		if boost then
-			text = "By a campfire: " .. boost.Text:sub(1, 1):lower() .. boost.Text:sub(2)
-		end
-		Theme.Text({ Name = "About", Text = text .. ".", TextSize = 15, TextColor3 = Theme.White, Center = true, Position = UDim2.fromOffset(14, y), Size = UDim2.new(1, -28, 0, 42), Parent = frame })
+		local wanted = state.Quest and state.Quest.Target == id and state.Quest.Kind == "Collect"
+		Theme.Text({ Name = "About", Text = BagView.About(id) .. ".", TextSize = 15, TextColor3 = Theme.White, Center = true, Position = UDim2.fromOffset(14, y), Size = UDim2.new(1, -28, 0, 40), Parent = frame })
+		local worth = Theme.Number(math.floor(entry.Value / entry.Count * state.SellMultiplier + 0.5))
+		Theme.Label({ Name = "Worth", Text = wanted and QuestGivers.Get(state.Quest.Giver or "Forest").Name .. " is waiting for it" or "Worth " .. worth .. " coins", TextSize = 15, TextColor3 = Theme.Coin, Center = true, Position = UDim2.fromOffset(14, y + 40), Size = UDim2.new(1, -28, 0, 18), Parent = frame })
+		y += 16
 		y += 48
 		if food or tool then
 			if Stones.Kinds[id] then
@@ -410,12 +404,12 @@ function BagPanel.Create(gui, action, onToggle, go)
 	end
 
 	local function drawHat(frame, id)
-		local hat = Gear.Get(id) or id == "None" and { Name = "No hat", Description = "Your hair, your rules. Hats you own still protect you" } or { Name = "Auto", Description = passed("AutoEquip") and "Puts on whatever helps against the weather" or "With Helping hands the right hat and better gear go on by themselves. Without it you dress for the trip yourself" }
+		local hat = Gear.Get(id) or id == "None" and { Name = "No hat", Text = "Your hair, your rules" } or { Name = "Auto", Text = passed("AutoEquip") and "Puts on whatever helps against the weather" or "With Helping hands the right hat and better gear go on by themselves. Without it you dress for the trip yourself" }
 		local box, y = top(frame, Theme.Rarity.Common, hat.Name, "Hat")
 		if Gear.Get(id) then
 			Icons.SpinAlways(Icons.Model("Gear" .. id, inside(104, box)))
 		end
-		Theme.Text({ Name = "About", Text = hat.Description .. ".", TextSize = 16, Center = true, Position = UDim2.fromOffset(14, y), Size = UDim2.new(1, -28, 0, 130), Parent = frame })
+		Theme.Text({ Name = "About", Text = hat.Text .. ".", TextSize = 16, Center = true, Position = UDim2.fromOffset(14, y), Size = UDim2.new(1, -28, 0, 130), Parent = frame })
 		if id == "" and not passed("AutoEquip") then
 			Theme.Button({ Name = "Wear", AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -16), Size = UDim2.new(1, -32, 0, 48), Parent = frame }, Theme.Sets.Purple, { Text = "Helping hands", TextSize = 19, Radius = 11, Lip = 3 }, function()
 				action("openPremium", "Perks")
@@ -429,10 +423,10 @@ function BagPanel.Create(gui, action, onToggle, go)
 	end
 
 	local function drawSupply(frame, id)
-		local info = Supplies.List[id] or { Name = "Magic dust", Text = "Velvet improves your gear with it" }
+		local info = Book.Get(id)
 		local box, y = top(frame, Theme.Rarity.Common, info.Name, "You have " .. (id == "Dust" and state.Dust or Supplies.Count(state, id)))
 		Icons.SpinAlways(Icons.Supply(id, inside(104, box)))
-		Theme.Text({ Name = "About", Text = info.Text .. ". Takes no space in the bag.", TextSize = 16, Center = true, Position = UDim2.fromOffset(14, y), Size = UDim2.new(1, -28, 0, 80), Parent = frame })
+		Theme.Text({ Name = "About", Text = info.Text .. ".", TextSize = 16, Center = true, Position = UDim2.fromOffset(14, y), Size = UDim2.new(1, -28, 0, 80), Parent = frame })
 		if id == "Map" then
 			wide(frame, "UseMap", y + 90, Theme.Sets.Gold, "Read the map", function()
 				action("useMap")

@@ -4,12 +4,12 @@ local Stones = {}
 -- Druhy kamínků. Speed = jak rychle letí, Keep = kolik rychlosti navíc mu zbude po odrazu, Angle = o kolik strměji se ještě odrazí,
 -- Fail = jak často se po nepřesném hodu potopí, Power = jak silně trefí nepřítele, Chance = jak často leží mezi ostatními.
 Stones.Kinds = {
-	Pebble = { Text = "An ordinary pebble. Skips when you throw it flat", Speed = 1, Keep = 0, Angle = 1, Fail = 1, Power = 1, Chance = 30 },
-	LightPebble = { Text = "Light as a feather: flies far, but hits softly", Speed = 1.14, Keep = 0.01, Angle = 1.05, Fail = 0.9, Power = 0.6, Chance = 14 },
-	FlatPebble = { Text = "Flat and smooth: skips even after a worse throw", Speed = 1, Keep = 0.03, Angle = 1.2, Fail = 0.55, Power = 0.9, Chance = 14 },
-	HeavyPebble = { Text = "Heavy: sinks quickly, but it really hurts", Speed = 0.9, Keep = -0.08, Angle = 0.9, Fail = 1.2, Power = 2.2, Chance = 12 },
-	GlassPebble = { Text = "Polished by the waves: it slides over the water", Speed = 1.06, Keep = 0.045, Angle = 1.15, Fail = 0.5, Power = 0.8, Chance = 2 },
-	MoonPebble = { Text = "It fell from the sky and would love to fly again", Speed = 1.16, Keep = 0.055, Angle = 1.25, Fail = 0.35, Power = 1.4, Chance = 0.6 },
+	Pebble = { Speed = 1, Keep = 0, Angle = 1, Fail = 1, Power = 1, Chance = 30 },
+	LightPebble = { Speed = 1.14, Keep = 0.01, Angle = 1.05, Fail = 0.9, Power = 0.6, Chance = 14 },
+	FlatPebble = { Speed = 1, Keep = 0.03, Angle = 1.2, Fail = 0.55, Power = 0.9, Chance = 14 },
+	HeavyPebble = { Speed = 0.9, Keep = -0.08, Angle = 0.9, Fail = 1.2, Power = 2.2, Chance = 12 },
+	GlassPebble = { Speed = 1.06, Keep = 0.045, Angle = 1.15, Fail = 0.5, Power = 0.8, Chance = 2 },
+	MoonPebble = { Speed = 1.16, Keep = 0.055, Angle = 1.25, Fail = 0.35, Power = 1.4, Chance = 0.6 },
 }
 Stones.Order = { "Pebble", "LightPebble", "FlatPebble", "HeavyPebble", "GlassPebble", "MoonPebble" }
 -- Kde je kterých víc.

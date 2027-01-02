@@ -1,15 +1,20 @@
 -- Klobouky od brašnářky Nettie. Pomáhají, jen když je má hráč na hlavě: Kind = proti čemu, Factor = kolikrát déle s ní hráč vydrží.
+local Book = require(script.Parent:WaitForChild("Book"))
+
 local Gear = {}
 
 Gear.List = {
-	{ Id = "Scarf", Name = "Woolly scarf", Kind = "Cold", Factor = 2.5, Cost = 350, Description = "Stay 2.5x longer in the cold" },
-	{ Id = "FurHat", Name = "Fur hat", Kind = "Cold", Factor = 7, Cost = 4000, Description = "Stay 7x longer in the cold" },
-	{ Id = "StrawHat", Name = "Straw hat", Kind = "Heat", Factor = 2.5, Cost = 900, Description = "Stay 2.5x longer in the heat" },
-	{ Id = "IceCrown", Name = "Ice crown", Kind = "Heat", Factor = 7, Cost = 12000, Description = "Never melts. Stay 7x longer in the heat" },
-	{ Id = "Goggles", Name = "Fog goggles", Kind = "Fog", Factor = 1, Cost = 6000, Description = "See further through the swamp fog" },
-	{ Id = "Firefly", Name = "Firefly helmet", Kind = "Fog", Factor = 2, Cost = 20000, Description = "The fireflies know the way. Almost no fog" },
-	{ Id = "Veil", Name = "Beekeeper hat", Kind = "Bees", Factor = 4, Cost = 700, Description = "Bee stings hurt 4x less" },
+	{ Id = "Scarf", Kind = "Cold", Factor = 2.5 },
+	{ Id = "FurHat", Kind = "Cold", Factor = 7 },
+	{ Id = "StrawHat", Kind = "Heat", Factor = 2.5 },
+	{ Id = "IceCrown", Kind = "Heat", Factor = 7 },
+	{ Id = "Goggles", Kind = "Fog", Factor = 1 },
+	{ Id = "Firefly", Kind = "Fog", Factor = 2 },
+	{ Id = "Veil", Kind = "Bees", Factor = 4 },
 }
+for _, item in ipairs(Gear.List) do
+	Book.Fill(item, "Gear" .. item.Id, "Cost")
+end
 
 function Gear.Get(id)
 	for _, item in ipairs(Gear.List) do

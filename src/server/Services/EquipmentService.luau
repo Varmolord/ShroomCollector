@@ -237,7 +237,7 @@ function EquipmentService.Fuse(player, uids, random)
 		return false
 	end
 	if data.Slime < Recipes.FuseSlime then
-		Economy.Popup(player, "Bram: No glue, no deal. Shelby sells snail slime", "warn")
+		Economy.Popup(player, "Bram: No glue, no deal. You need snail slime", "warn")
 		return false
 	end
 	random = random or math.random
@@ -283,7 +283,7 @@ function EquipmentService.Enchant(player, info)
 		return false
 	end
 	if data.Dust < dust then
-		Economy.Popup(player, "Velvet: I need " .. (dust - data.Dust) .. " more magic dust. Bram makes it from old gear", "warn")
+		Economy.Popup(player, "Velvet: I need " .. (dust - data.Dust) .. " more magic dust", "warn")
 		return false
 	end
 	if not pay(player, data, coins) then

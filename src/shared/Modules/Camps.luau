@@ -1,5 +1,6 @@
 -- Tábořiště: co si hráč může ve světě postavit, kam to smí dát, co se dá přihodit do ohně a jak rychle se u něj odpočívá.
 -- Pravidla jsou společná: klient podle nich barví náhled, server podle nich stavbu povolí.
+local Book = require(script.Parent:WaitForChild("Book"))
 local WorldMap = require(script.Parent:WaitForChild("WorldMap"))
 
 local Camps = {}
@@ -18,14 +19,14 @@ Camps.SeatRing = 5.4
 
 -- Needs = věci z batohu, Supply = zásoba. Keep = zásoba se nespotřebuje, jen je do konce ohně obsazená. Snap = patří přímo na oheň.
 Camps.List = {
-	{ Id = "Campfire", Name = "Campfire", Text = "Burns for 30 minutes. Stand by it and health and energy come back much faster", Needs = { { "Branch", 4 }, { "Pebble", 4 } }, Space = 4 },
-	{ Id = "Pot", Name = "Cooking pot", Text = "Hangs over your fire. Good for one meal", Supply = "Pot", Snap = true, Most = 1, Space = 0 },
-	{ Id = "Mat", Name = "Sleeping bag", Text = "Sleep anywhere and get all health and energy back in a few seconds. But you can't get up right away, so watch your pockets!", Supply = "Mat", Keep = true, Anywhere = true, Space = 2.2 },
-	{ Id = "Bench", Name = "Log bench", Text = "Two can sit down by the fire. Rest is twice as fast here", Needs = { { "OakLog", 1 } }, Most = 3, Space = 2.6 },
+	{ Id = "Campfire", Needs = { { "Branch", 4 }, { "Pebble", 4 } }, Space = 4 },
+	{ Id = "Pot", Supply = "Pot", Snap = true, Most = 1, Space = 0 },
+	{ Id = "Mat", Supply = "Mat", Keep = true, Anywhere = true, Space = 2.2 },
+	{ Id = "Bench", Needs = { { "OakLog", 1 } }, Most = 3, Space = 2.6 },
 }
 local byId = {}
 for _, item in ipairs(Camps.List) do
-	byId[item.Id] = item
+	byId[Book.Fill(item, item.Id).Id] = item
 end
 function Camps.Get(id)
 	return byId[id]
@@ -35,12 +36,12 @@ end
 -- Položená věc tam leží, dokud její bonus hoří.
 -- Any = libovolná bylina, dohromady tolik kusů. Fuel = o kolik sekund déle oheň hoří. Aura = barva jisker.
 Camps.Boosts = {
-	{ Id = "FireFuel", Name = "More wood", Text = "The fire burns 10 minutes longer", Needs = { { "Branch", 5 } }, Fuel = 600, Color = rgb(150, 106, 66) },
-	{ Id = "FireHerbs", Name = "Herbal smoke", Text = "Everyone around heals slowly", Any = "Herb", Count = 3, Icon = "Chamomile", Color = rgb(150, 220, 140), Status = { Name = "Herbal smoke", Text = "Healing", Heal = 2 } },
-	{ Id = "FireResin", Name = "Crackling pine", Text = "Everyone gets energy back 40% faster", Needs = { { "PineLog", 1 } }, Color = rgb(255, 196, 96), Status = { Name = "Crackling pine", Text = "Energy returns 40% faster", Energy = 1.4 } },
-	{ Id = "FireCoal", Name = "Hot coals", Text = "Everyone hits 10% harder", Needs = { { "Coal", 2 } }, Color = rgb(255, 96, 46), Status = { Name = "Hot coals", Text = "+10% damage", Power = 1.1 } },
-	{ Id = "FireGlow", Name = "Glowing sparks", Text = "Mushrooms are worth 15% more for everyone", Needs = { { "GlowBlossom", 2 } }, Color = rgb(143, 240, 224), Status = { Name = "Glowing sparks", Text = "Mushrooms worth +15%", Value = 1.15 } },
-	{ Id = "FireStar", Name = "Star powder", Text = "Everyone around gets 50% more XP from everything", Supply = "StarPowder", Color = rgb(190, 160, 255), Status = { Name = "Star powder", Text = "+50% XP from everything", AllXP = 1.5 } },
+	{ Id = "FireFuel", Name = "More wood", Needs = { { "Branch", 5 } }, Fuel = 600, Color = rgb(150, 106, 66) },
+	{ Id = "FireHerbs", Name = "Herbal smoke", Any = "Herb", Count = 3, Icon = "Chamomile", Color = rgb(150, 220, 140), Status = { Name = "Herbal smoke", Text = "Healing", Heal = 2 } },
+	{ Id = "FireResin", Name = "Crackling pine", Needs = { { "PineLog", 1 } }, Color = rgb(255, 196, 96), Status = { Name = "Crackling pine", Text = "Energy returns 40% faster", Energy = 1.4 } },
+	{ Id = "FireCoal", Name = "Hot coals", Needs = { { "Coal", 2 } }, Color = rgb(255, 96, 46), Status = { Name = "Hot coals", Text = "+10% damage", Power = 1.1 } },
+	{ Id = "FireGlow", Name = "Glowing sparks", Needs = { { "GlowBlossom", 2 } }, Color = rgb(143, 240, 224), Status = { Name = "Glowing sparks", Text = "Mushrooms worth +15%", Value = 1.15 } },
+	{ Id = "FireStar", Name = Book.Name("StarPowder"), Supply = "StarPowder", Color = rgb(190, 160, 255), Status = { Name = Book.Name("StarPowder"), Text = "+50% XP from everything", AllXP = 1.5 } },
 }
 Camps.BoostSeconds = 15 * 60 -- jak dlouho přísada hoří
 Camps.StaySeconds = 240 -- jak dlouho bonus zůstane po odchodu od ohně

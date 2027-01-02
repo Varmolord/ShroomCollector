@@ -26,20 +26,20 @@ end
 -- Shelbyho věci, které k něčemu jsou. Button = co se s nimi dělá, Wait = kolik sekund se nedají použít znovu,
 -- Server = účinek má na starosti server (viz ToolService), ostatní si vyřeší klient (Ui/Tools).
 Hotbar.Tools = {
-	LostWatch = { Text = "Shows the real time", Button = "Look" },
-	LostKey = { Text = "It must open something...", Button = "Inspect" },
-	LostMug = { Text = "Hot tea keeps the cold away", Button = "Drink", Wait = 180, Server = true },
-	LostCompass = { Text = "Finds unknown places", Button = "Look", Wait = 3 },
-	LostLantern = { Text = "Lights up the dark", Button = "Light", Wait = 1, Server = true },
-	LostSpyglass = { Text = "Shows what is far away", Button = "Look" },
-	LostWhistle = { Text = "Shelby whistles back", Button = "Blow", Wait = 5 },
-	LostCoin = { Text = "Heads brings you luck", Button = "Flip", Wait = 150, Server = true },
-	LostLetter = { Text = "Somebody wrote to Shelby", Button = "Read", Wait = 2 },
-	StolenRecipe = { Text = "Teaches you to make snail slime", Button = "Learn", Wait = 1, Server = true },
+	LostWatch = { Button = "Look" },
+	LostKey = { Button = "Inspect" },
+	LostMug = { Button = "Drink", Wait = 180, Server = true },
+	LostCompass = { Button = "Look", Wait = 3 },
+	LostLantern = { Button = "Light", Wait = 1, Server = true },
+	LostSpyglass = { Button = "Look" },
+	LostWhistle = { Button = "Blow", Wait = 5 },
+	LostCoin = { Button = "Flip", Wait = 150, Server = true },
+	LostLetter = { Button = "Read", Wait = 2 },
+	StolenRecipe = { Button = "Learn", Wait = 1, Server = true },
 }
 
-for id, kind in pairs(Stones.Kinds) do
-	Hotbar.Tools[id] = { Text = kind.Text, Button = "Throw", Wait = Stones.Wait }
+for id in pairs(Stones.Kinds) do
+	Hotbar.Tools[id] = { Button = "Throw", Wait = Stones.Wait }
 end
 
 -- Zbraň z výbavy hráče (uid), nebo nil. Jen zbraň z lišty jde vzít do ruky.
