@@ -78,6 +78,7 @@ local Sounds = require(Ui:WaitForChild("Sounds"))
 local Smoke = require(Ui:WaitForChild("Smoke"))
 local Theme = require(Ui:WaitForChild("Theme"))
 local Trader = require(Ui:WaitForChild("Trader"))
+local TradePanel = require(Ui:WaitForChild("TradePanel"))
 local TraderShop = require(Ui:WaitForChild("TraderShop"))
 local StoneThrow = require(Ui:WaitForChild("StoneThrow"))
 local Tools = require(Ui:WaitForChild("Tools"))
@@ -291,10 +292,14 @@ closers.Party = party.Close
 local ask = Ask.Create(gui, function(kind, yes)
 	if kind == "Duel" then
 		action("duelAnswer", yes)
+	elseif kind == "Trade" then
+		action("tradeAnswer", yes)
 	else
 		action("party", { Do = kind == "Party" and "Answer" or "Follow", Yes = yes })
 	end
 end)
+local trade = TradePanel.Create(gui, action, onToggle("Trade"))
+closers.Trade = trade.Close
 local shop = TraderShop.Create(gui, action, onToggle("Trader"))
 closers.Trader = shop.Close
 local gearShop = GearShop.Create(gui, action, onToggle("Gear"))
@@ -379,6 +384,9 @@ duel = DuelFx.Create(gui, {
 		party.Invited(userId)
 		action("party", { Do = "Invite", Id = userId })
 	end,
+	Trade = function(userId)
+		action("trade", { Do = "Ask", Id = userId })
+	end,
 	-- Když je na F něco ke sbírání nebo hráč zrovna něco dělá, nabídky u lidí se neukazují.
 	Free = function()
 		return open == nil and not Focus.Covered() and not Focus.Busy() and not fishing.Busy() and not camp.Busy() and not stones.Busy() and not stones.Offering() and ActionHint.Current == nil
@@ -461,6 +469,7 @@ local function onState(state)
 	spellCards.Update(state)
 	petPanel.Update(state)
 	petMenu.Update(state)
+	trade.Update(state)
 	premium.Update(state)
 	ability.Update(state)
 	campBar.Update(state)
@@ -549,6 +558,8 @@ Remotes.Effect.OnClientEvent:Connect(function(kind, info)
 		enchant.Open()
 	elseif kind == "EggHatch" then
 		celebrate.Pet(info.Pet, info)
+	elseif kind == "Trade" then
+		trade.Show(info)
 	elseif kind == "TameTry" then
 		Creatures.Tried(info)
 	elseif kind == "PetLove" then

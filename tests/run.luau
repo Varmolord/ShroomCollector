@@ -50,7 +50,7 @@ roblox.implementProperty("NumberValue", "Changed", function()
 	return signal()
 end)
 local guiSignals = {}
-for class, names in { ProximityPrompt = { "Triggered" }, GuiObject = { "MouseEnter", "MouseLeave", "InputBegan" }, TextBox = { "FocusLost" }, GuiButton = { "MouseButton1Down", "MouseButton1Up" }, Instance = { "Destroying" } } do
+for class, names in { ProximityPrompt = { "Triggered" }, GuiObject = { "MouseEnter", "MouseLeave", "InputBegan" }, TextBox = { "FocusLost", "Focused" }, GuiButton = { "MouseButton1Down", "MouseButton1Up" }, Instance = { "Destroying" } } do
 	for _, name in names do
 		roblox.implementProperty(class, name, function(item)
 			guiSignals[item] = guiSignals[item] or {}
@@ -4823,6 +4823,131 @@ do
 	mine.Supplies.StarPowder = Supplies.Max
 	w.load(S .. "PremiumService.luau").GiveProduct(owner, w.load(M .. "Premium.luau").Get("StarPowder5"))
 	check("koupený prášek se vždycky připíše", mine.Supplies.StarPowder == Supplies.Max + 5)
+end
+
+---------------------------------------------------------------- výměny mezi hráči
+do
+	local w = newWorld()
+	local M, S, V = "src/shared/Modules/", "src/server/Services/", roblox.Vector3.new
+	w.env.task.spawn = function(fn, ...) fn(...) end
+	w.policy = { IsPaidItemTradingAllowed = true }
+	local PD, Trade, Trades, Pets, Gear = w.load(S .. "PlayerData.luau"), nil, w.load(M .. "Trades.luau"), w.load(M .. "Pets.luau"), w.load(M .. "Equipment.luau")
+	local policies = {}
+	w.services.PolicyService = { GetPolicyInfoForPlayerAsync = function(_, player) return policies[player] or w.policy end }
+	Trade = w.load(S .. "TradeService.luau")
+	local people = {}
+	w.services.Players.GetPlayerByUserId = function(_, id) return people[id] end
+	local function someone(id, x)
+		local player = w.join(id)
+		local root, human, attributes = { Position = V(x, 3, 0) }, { Health = 100 }, {}
+		player.Character = { FindFirstChild = function() return root end, FindFirstChildOfClass = function() return human end }
+		player.GetAttribute = function(_, name) return attributes[name] end
+		player.SetAttribute = function(_, name, value) attributes[name] = value end
+		player.IsDescendantOf = function() return true end
+		player.DisplayName = "P" .. id
+		people[player.UserId] = player
+		local data = PD.Open(player)
+		giveBag(data)
+		return player, data, root
+	end
+	local a, dataA, rootA = someone(801, 0)
+	local b, dataB, rootB = someone(802, 5)
+	local function open()
+		w.clock += 30
+		return Trade.Do(a, { Do = "Ask", Id = b.UserId }) and Trade.Answer(b, true)
+	end
+	local function agree() w.clock += 5 Trade.Do(a, { Do = "Accept" }) return Trade.Do(b, { Do = "Accept" }) end
+	check("bez výzvy se nemění", not Trade.Do(a, { Do = "Set", Offer = {} }) and not Trade.Do(a, { Do = "Accept" }) and not Trade.Answer(b, true) and not Trade.Do(a, { Do = "Ask", Id = a.UserId }) and not Trade.Do(a, "x"))
+	rootB.Position = V(200, 3, 0)
+	check("z dálky ne", not open())
+	rootB.Position = V(5, 3, 0)
+	check("odmítnout jde", (function() w.clock += 30 return Trade.Do(a, { Do = "Ask", Id = b.UserId }) and not Trade.Answer(b, false) and Trade.Of(a) == nil end)())
+	check("po přijetí se otevře oběma", open() and Trade.Of(a) == Trade.Of(b) and Trade.Of(a) ~= nil and a:GetAttribute("Trading"))
+
+	dataA.Coins, dataA.Inventory = 500, { Apple = { Count = 5, Value = 100 }, Plum = { Count = 2, Value = 20 } }
+	dataA.Keep = { Plum = true }
+	dataA.Pets, dataA.PetsOut = { p1 = Pets.New("Dog", math.random, 4), p2 = Pets.New("Dragon", math.random, 5) }, { "p1" }
+	dataA.Pets.p2.Paid = true
+	dataA.Gears.g7 = Gear.Roll({ Base = "WoodSword", Rarity = 3, Level = 2 })
+	dataB.Coins, dataB.Inventory, dataB.Pets, dataB.PetsOut = 90, {}, {}, {}
+	local wish = { Coins = 9999, Items = { Apple = 3, Plum = 1, Nic = 4, Stone = 2 }, Gears = { bag = true, g7 = true, x = true }, Pets = { p1 = true, p2 = true, zz = true } }
+	local clean = Trades.Clean(dataA, wish, false)
+	check("nabídnout jde jen to, co hráč má a smí dát", clean.Coins == 500 and clean.Items.Apple == 3 and clean.Items.Plum == nil and clean.Items.Nic == nil and clean.Gears.g7 and not clean.Gears.bag and clean.Pets.p1 and not clean.Pets.p2)
+	check("nesmysly nevadí", Trades.IsEmpty(Trades.Clean(dataA, "x", true)) and Trades.IsEmpty(Trades.Clean(dataA, { Coins = -5, Items = 3, Gears = "a", Pets = { 1, 2 } }, true)) and Trades.Clean(dataA, { Coins = 0 / 0 }, true).Coins == 0 and Trades.Clean(dataA, { Items = { Apple = 1e9 } }, true).Items.Apple == 5)
+	Trade.Do(a, { Do = "Set", Offer = { Coins = 200, Items = { Apple = 3 }, Gears = { g7 = true }, Pets = { p1 = true } } })
+	Trade.Do(b, { Do = "Set", Offer = { Coins = 90 } })
+	check("hned po změně potvrdit nejde", not Trade.Do(a, { Do = "Accept" }))
+	w.clock += 5
+	Trade.Do(a, { Do = "Accept" })
+	check("jedno potvrzení nestačí", Trade.Of(a).Yes[a] and dataA.Coins == 500 and dataB.Coins == 90)
+	Trade.Do(b, { Do = "Set", Offer = { Coins = 10 } })
+	check("změna nabídky zruší souhlas", not Trade.Of(a).Yes[a] and not Trade.Do(b, { Do = "Accept" }))
+	Trade.Do(b, { Do = "Set", Offer = { Coins = 90 } })
+	local dog = dataA.Pets.p1
+	check("po souhlasu obou se všechno předá najednou", agree() and dataA.Coins == 390 and dataB.Coins == 200 and dataA.Inventory.Apple.Count == 2 and dataA.Inventory.Apple.Value == 40 and dataB.Inventory.Apple.Count == 3 and dataB.Inventory.Apple.Value == 60 and dataA.Gears.g7 == nil and dataA.Pets.p1 == nil and #dataA.PetsOut == 0 and Pets.Count(dataB) == 1 and Trade.Of(a) == nil and not b:GetAttribute("Trading"))
+	local got = nil
+	for _, pet in dataB.Pets do got = pet end
+	check("pet je pořád ten samý", got == dog and got.Rarity == 4)
+	local sword = 0
+	for _, item in dataB.Gears do sword += item.Base == "WoodSword" and item.Rarity == 3 and 1 or 0 end
+	check("meč má druhý hráč jen jednou", sword == 1)
+
+	-- Kdo mezitím utratí, co slíbil, nic nedostane.
+	open()
+	Trade.Do(a, { Do = "Set", Offer = { Coins = 300 } })
+	Trade.Do(b, { Do = "Set", Offer = { Items = { Apple = 3 } } })
+	dataA.Coins = 100
+	agree()
+	check("slib, který už neplatí, výměnu zruší", Trade.Of(a) == nil and dataA.Coins == 100 and dataB.Inventory.Apple.Count == 3)
+	-- Plný batoh.
+	open()
+	dataB.Inventory.Apple = { Count = 20, Value = 200 }
+	Trade.Do(a, { Do = "Set", Offer = { Items = { Apple = 2 } } })
+	Trade.Do(b, { Do = "Set", Offer = { Coins = 1 } })
+	agree()
+	check("do plného batohu se nic nepošle", Trade.Of(a) ~= nil and dataA.Inventory.Apple.Count == 2 and not Trade.Of(a).Yes[a])
+	rootB.Position = V(300, 3, 0)
+	Trade.Check()
+	check("kdo odejde, ukončí výměnu", Trade.Of(a) == nil and Trade.Of(b) == nil)
+	rootB.Position = V(5, 3, 0)
+	open()
+	Trade.Leave(b)
+	check("odpojení výměnu zruší", Trade.Of(a) == nil)
+	-- Koupení peti jen tam, kde to Roblox dovolí oběma.
+	open()
+	Trade.Do(a, { Do = "Set", Offer = { Pets = { p2 = true } } })
+	check("koupeného peta jde dát, když smí oba", Trade.Of(a).Paid and Trade.Of(a).Offers[a].Pets.p2)
+	Trade.Do(a, { Do = "Cancel" })
+	local c, _, _ = someone(803, 3)
+	policies[c] = { IsPaidItemTradingAllowed = false }
+	w.clock += 30
+	check("když jeden nesmí, nejde to", Trade.Do(a, { Do = "Ask", Id = c.UserId }) and Trade.Answer(c, true) and not Trade.Of(a).Paid and (function() Trade.Do(a, { Do = "Set", Offer = { Pets = { p2 = true } } }) return next(Trade.Of(a).Offers[a].Pets) == nil end)())
+
+	-- Okno výměny.
+	local w2 = newWorld()
+	local later = {}
+	w2.env.task.delay = function(_, fn, ...) table.insert(later, { fn, ... }) end
+	w2.env.task.spawn = function() end
+	w2.services.Players.LocalPlayer = { UserId = 1, Character = nil }
+	local gui, sent = roblox.Instance.new("ScreenGui"), {}
+	local panel = w2.load("src/client/Ui/TradePanel.luau").Create(gui, function(name, value) table.insert(sent, { name, value }) end, function() end)
+	local state = { Coins = 1000, Inventory = { Apple = { Count = 4 }, Plum = { Count = 1 } }, Keep = { Plum = true }, Gears = {}, Worn = {}, Pets = { k = dog }, PetsOut = {} }
+	panel.Update(state)
+	panel.Show({ Open = true, UserId = 5, Name = "Pepa", Paid = true, Wait = 0, Mine = { Coins = 0, List = {}, Yes = false }, Theirs = { Coins = 70, List = { { Kind = "Pet", Key = "q", Pet = dog } }, Yes = false } })
+	local body = gui.Trade.Body
+	check("vidí, co druhý nabízí", body.Theirs.Who.Text == "Pepa gives" and body.Theirs.Slots.Slot1:IsA("TextButton") and body.Theirs.Coins.Value.Text == "70" and body.Shelf.Grid:FindFirstChild("Apple") and not body.Shelf.Grid:FindFirstChild("Plum"))
+	activated[body.Shelf.Grid.Apple].Fire()
+	activated[gui.Trade.Body.Shelf.Grid.Apple].Fire()
+	for _, job in later do job[1](table.unpack(job, 2)) end
+	local last = sent[#sent]
+	check("klikání se pošle najednou", last[1] == "trade" and last[2].Do == "Set" and last[2].Offer.Items.Apple == 2 and #sent == 1)
+	activated[gui.Trade.Body.Accept].Fire()
+	check("souhlas odejde na server", sent[#sent][2].Do == "Accept")
+	activated[gui.Trade.Body.Shelf.Amount].Fire()
+	activated[gui.Trade.Body.Shelf.Grid.Apple].Fire()
+	check("všechny kusy jedním kliknutím", gui.Trade.Body.Shelf:FindFirstChild("Grid") == nil)
+	activated[gui.Trade.Body.Cancel].Fire()
+	check("zavřením se výměna ruší", sent[#sent][2].Do == "Cancel")
 end
 
 ---------------------------------------------------------------- duely a party

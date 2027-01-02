@@ -49,6 +49,7 @@ local PlayerData = require(Services:WaitForChild("PlayerData"))
 local QuestService = require(Services:WaitForChild("QuestService"))
 local SellStand = require(Services:WaitForChild("SellStand"))
 local TraderService = require(Services:WaitForChild("TraderService"))
+local TradeService = require(Services:WaitForChild("TradeService"))
 local TravelService = require(Services:WaitForChild("TravelService"))
 local TunnelService = require(Services:WaitForChild("TunnelService"))
 local CampService = require(Services:WaitForChild("CampService"))
@@ -150,6 +151,10 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return DuelService.Ask(player, argument)
 	elseif action == "duelAnswer" then
 		return DuelService.Answer(player, argument)
+	elseif action == "trade" then
+		return TradeService.Do(player, argument)
+	elseif action == "tradeAnswer" then
+		return TradeService.Answer(player, argument)
 	elseif action == "party" then
 		return PartyService.Do(player, argument)
 	elseif action == "sell" then
@@ -286,6 +291,7 @@ end
 
 Players.PlayerRemoving:Connect(function(player)
 	lastAction[player] = nil
+	TradeService.Leave(player)
 	PlayerData.Close(player)
 	Economy.Forget(player)
 end)
@@ -329,6 +335,7 @@ task.spawn(WonderService.Run)
 task.spawn(CampService.Run)
 task.spawn(DuelService.Run)
 task.spawn(PartyService.Run)
+task.spawn(TradeService.Run)
 task.spawn(LeaderService.Run)
 
 while true do

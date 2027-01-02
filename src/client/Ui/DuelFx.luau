@@ -160,7 +160,7 @@ function DuelFx.Create(gui, act)
 	end
 
 	---------------------------------------------------------------- nabídky u ostatních hráčů
-	local offers = {} -- [hráč] = { Duel, Invite }
+	local offers = {} -- [hráč] = { Duel, Invite, Trade }
 	local function offer(root, name, height, key, text, run)
 		local spot = New("Attachment", { Name = name .. "Spot", Position = v(0, height, 0), Parent = root })
 		local item = New("ProximityPrompt", { Name = name, ActionText = text, ObjectText = "", KeyboardKeyCode = key, GamepadKeyCode = key == Enum.KeyCode.F and Enum.KeyCode.ButtonX or Enum.KeyCode.ButtonY, HoldDuration = 0.25, MaxActivationDistance = 9, RequiresLineOfSight = false, Style = Enum.ProximityPromptStyle.Custom, Enabled = false })
@@ -185,12 +185,16 @@ function DuelFx.Create(gui, act)
 				old.Invite = offer(root, "PartyPrompt", -0.2, Enum.KeyCode.G, "Invite to party", function()
 					act.Invite(player.UserId)
 				end)
+				old.Trade = offer(root, "TradePrompt", -2.5, Enum.KeyCode.J, "Trade", function()
+					act.Trade(player.UserId)
+				end)
 				offers[player] = old
 			end
 			if old then
 				local free = not now and act.Free()
 				old.Duel.Enabled = free and player:GetAttribute("Duel") == nil and player:GetAttribute("Sleeping") == nil
 				old.Invite.Enabled = free and player:GetAttribute("Party") == nil
+				old.Trade.Enabled = free and player:GetAttribute("Trading") == nil and player:GetAttribute("Duel") == nil
 			end
 		end
 		for player in pairs(offers) do
