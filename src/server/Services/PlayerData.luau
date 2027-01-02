@@ -55,6 +55,7 @@ local TEMPLATE = {
 	GiftDay = 0, -- kdy naposledy přišel dárek VIP
 	Dust = 0, -- čarovný prach z rozebrané výbavy
 	Shelby = { Window = -1, Offers = {} }, -- co Shelby hráči zrovna nabízí
+	Stock = {}, -- [id zboží] = { Left, Back }, co má hráč u obchodníků rozkoupené (viz Stock)
 	Market = {}, -- nabídky na tržišti: { Key, Id, Count, Value, Price }
 	Loot = {}, -- [věc ze Shelbyho domečku] = kdy ji hráč naposledy vzal
 	Seen = {}, -- [id biomu nebo postavy] = true, co už má hráč na mapě (viz Landmarks)

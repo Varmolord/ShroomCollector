@@ -10,6 +10,7 @@ local Places = require(Modules:WaitForChild("Places"))
 local TraderRoute = require(Modules:WaitForChild("TraderRoute"))
 local Payout = require(Modules:WaitForChild("Payout"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
+local Stock = require(Modules:WaitForChild("Stock"))
 local TraderGoods = require(Modules:WaitForChild("TraderGoods"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
 local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
@@ -117,7 +118,7 @@ function TraderService.Buy(player, index)
 		return false
 	end
 	local offer = type(index) == "number" and data.Shelby.Offers[index]
-	if not offer or offer.Left <= 0 then
+	if not offer or Stock.OfferLeft(offer, os.time()) <= 0 then
 		return false
 	end
 	if data.Coins < offer.Cost then
@@ -133,7 +134,7 @@ function TraderService.Buy(player, index)
 		return false
 	end
 	data.Coins -= offer.Cost
-	offer.Left -= 1
+	Stock.TakeOffer(offer, os.time())
 	Economy.MarkDirty(player)
 	Remotes.Effect:FireAllClients("Bought", { By = player })
 	return true

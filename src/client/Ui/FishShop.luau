@@ -7,10 +7,12 @@ local Equipment = require(Modules:WaitForChild("Equipment"))
 local Fishing = require(Modules:WaitForChild("Fishing"))
 local Items = require(Modules:WaitForChild("Items"))
 local Sale = require(Modules:WaitForChild("Sale"))
+local Stock = require(Modules:WaitForChild("Stock"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local GearView = require(script.Parent:WaitForChild("GearView"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
+local Restock = require(script.Parent:WaitForChild("Restock"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local FishShop = {}
@@ -21,6 +23,7 @@ local CLOSE_DISTANCE = 30
 function FishShop.Create(gui, action, onToggle)
 	local state = nil
 	local window, body, side
+	local restock
 	local function close()
 		if Motion.IsOpen(window) then
 			Motion.Close(window)
@@ -69,20 +72,28 @@ function FishShop.Create(gui, action, onToggle)
 			end
 			place += 1
 			local index, unlocked = place, state.Level >= rod.Level
+			local left, back = Stock.Left(state, rod.Id, os.time())
+			local open = unlocked and left > 0
 			local cell = New("Frame", { Name = rod.Id, LayoutOrder = index, BackgroundTransparency = 1, Parent = shelf })
 			local card = Theme.Block({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Parent = cell }, Theme.Sets.Card, 22, 0)
 			local slot = New("Frame", { Position = UDim2.fromOffset(10, 10), Size = UDim2.new(1, -20, 0, 104), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Parent = card }, { Theme.Corner(16) })
 			local picture = Icons.Model(rod.Model, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(102, 102), Parent = slot })
 			Icons.SpinOnHover(card, picture)
+			if unlocked then
+				restock.Count(slot, left)
+			end
 			Theme.Label({ Text = rod.Name, TextSize = 18, Center = true, Position = UDim2.fromOffset(10, 118), Size = UDim2.new(1, -20, 0, 22), Parent = card })
 			Theme.Text({ Name = "About", Text = rod.Text .. ".", TextSize = 14, Center = true, Position = UDim2.fromOffset(12, 140), Size = UDim2.new(1, -24, 0, 36), Parent = card })
-			Theme.Button({ Name = "Buy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -24, 0, 48), Parent = card }, unlocked and state.Coins >= rod.Cost and Theme.Sets.Green or Theme.Sets.Grey, {
-				Text = unlocked and Theme.Number(rod.Cost) or "Level " .. rod.Level,
-				Icon = unlocked and "Coin" or nil,
+			local buy = Theme.Button({ Name = "Buy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -24, 0, 48), Parent = card }, open and state.Coins >= rod.Cost and Theme.Sets.Green or Theme.Sets.Grey, {
+				Text = open and Theme.Number(rod.Cost) or unlocked and restock.Text(back) or "Level " .. rod.Level,
+				Icon = open and "Coin" or nil,
 				TextSize = 21,
-			}, function()
+			}, open and function()
 				action("buyRod", rod.Id)
-			end)
+			end or nil)
+			if unlocked and not open then
+				restock.Watch(buy, back)
+			end
 			if opening then
 				Motion.PopIn(card, 0.06 + index * 0.04)
 			end
@@ -111,15 +122,21 @@ function FishShop.Create(gui, action, onToggle)
 		for _, holder in ipairs({ body, side }) do
 			Theme.Clear(holder)
 		end
+		restock.Clear()
 		Theme.Pill({ Parent = side }, { Icon = "Coin", Text = Theme.Number(state.Coins), TextSize = 26, Height = 48, Color = Theme.Coin })
 		renderSell()
 		renderRods(opening == true)
 		renderHand()
 	end
 
+	restock = Restock.Create(refresh)
+
 	task.spawn(function()
 		while true do
 			task.wait(0.5)
+			if window.Visible then
+				restock.Tick()
+			end
 			local character = Players.LocalPlayer.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			local spot = WorldMap.Finn

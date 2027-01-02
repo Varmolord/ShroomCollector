@@ -10,6 +10,7 @@ local Climate = require(Modules:WaitForChild("Climate"))
 local DayCycle = require(Modules:WaitForChild("DayCycle"))
 local Gear = require(Modules:WaitForChild("Gear"))
 local Pets = require(Modules:WaitForChild("Pets"))
+local Stock = require(Modules:WaitForChild("Stock"))
 local Supplies = require(Modules:WaitForChild("Supplies"))
 local Weather = require(Modules:WaitForChild("Weather"))
 local Wonders = require(Modules:WaitForChild("Wonders"))
@@ -182,13 +183,17 @@ function GearService.BuySupply(player, id)
 		return false
 	end
 	local cost = Supplies.List[id].Cost * pack
-	if data.Coins < cost then
+	if Stock.Left(data, id, os.time()) <= 0 then
+		Economy.Popup(player, "Nettie: All gone. Come back in a while", "warn")
+		return false
+	elseif data.Coins < cost then
 		Economy.Popup(player, "Not enough coins", "warn")
 		return false
 	elseif Economy.AddSupply(player, id, pack) == 0 then
 		return false
 	end
 	data.Coins -= cost
+	Stock.Take(data, id, os.time())
 	Economy.MarkDirty(player)
 	return true
 end

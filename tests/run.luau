@@ -885,6 +885,25 @@ do
 	check("klobouk zeslabí žihadla", Enemies.Bite(Foes.Bee, { Owned = {} }) == Foes.Bee.BiteDamage and Enemies.Bite(Foes.Bee, data) == Foes.Bee.BiteDamage and Enemies.Bite(Foes.Bee, data, "Veil") == Foes.Bee.BiteDamage / 4 and Enemies.Bite(Foes.Ant, data) == Foes.Ant.BiteDamage)
 	check("včelám se dá utéct sprintem, ne chůzí", Foes.Bee.ChaseSpeed > 16 and Foes.Bee.ChaseSpeed < 25)
 	local coins = data.Coins
+	do
+		-- Sklad: po vyprodání běží časovač, pak je zase plno.
+		local St = w.load("src/shared/Modules/Stock.luau")
+		local store = { Stock = {} }
+		for index = 1, St.Goods.Jar.Max do
+			check("sklad ubývá", St.Left(store, "Jar", 100) == St.Goods.Jar.Max + 1 - index)
+			St.Take(store, "Jar", 100)
+		end
+		local left, back = St.Left(store, "Jar", 101)
+		check("vyprodáno běží odpočet", left == 0 and back == 100 + St.Goods.Jar.Refill and St.Left(store, "Jar", back - 1) == 0 and St.Left(store, "Jar", back) == St.Goods.Jar.Max)
+		check("výbava se doplňuje déle než věci na výrobu", St.Goods.BambooRod.Refill > St.Goods.Pot.Refill and St.Goods.Mat.Refill > St.Goods.Jar.Refill and St.Clock(125) == "2:05")
+		local rope, sword = { Kind = "Supply", Id = "Rope", Left = 1 }, { Kind = "Gear", Left = 1 }
+		St.TakeOffer(rope, 50)
+		St.TakeOffer(sword, 50)
+		check("Shelby doplní zásoby, výbavu ne", St.OfferLeft(rope, 60) == 0 and St.OfferLeft(rope, 50 + St.Trader.Rope) == 1 and St.OfferLeft(sword, 99999) == 0)
+		data.Stock = { Jar = { Left = 0, Back = os.time() + 60 } }
+		check("vyprodané skleničky nejdou koupit", not GS.BuyJars(p) and data.Coins == coins)
+		data.Stock = {}
+	end
 	check("skleničky se kupují po třech", GS.BuyJars(p) and data.Supplies.Jar == 3 and data.Coins == coins - 120)
 	data.Coins = 5
 	check("bez mincí nic", not GS.BuyJars(p) and data.Supplies.Jar == 3)

@@ -4,10 +4,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Gear = require(Modules:WaitForChild("Gear"))
+local Stock = require(Modules:WaitForChild("Stock"))
 local Supplies = require(Modules:WaitForChild("Supplies"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
+local Restock = require(script.Parent:WaitForChild("Restock"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local GearShop = {}
@@ -20,6 +22,7 @@ local GOODS = { { "Jar", 3 }, { "Pot", 1 }, { "Mat", 1 } }
 function GearShop.Create(gui, action, onToggle)
 	local state = nil
 	local window, body, side
+	local restock
 	local function close()
 		if Motion.IsOpen(window) then
 			Motion.Close(window)
@@ -35,6 +38,7 @@ function GearShop.Create(gui, action, onToggle)
 		for _, holder in ipairs({ body, side }) do
 			Theme.Clear(holder)
 		end
+		restock.Clear()
 		Theme.Pill({ Parent = side }, { Icon = "Coin", Text = Theme.Number(state.Coins), TextSize = 26, Height = 48, Color = Theme.Coin })
 		local grid = New("ScrollingFrame", { Name = "Goods", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 8, ScrollBarImageColor3 = Theme.Muted, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Parent = body }, {
 			New("UIGridLayout", { CellSize = UDim2.new(0.25, -15, 0, 204), CellPadding = UDim2.fromOffset(16, 16), SortOrder = Enum.SortOrder.LayoutOrder }),
@@ -63,22 +67,36 @@ function GearShop.Create(gui, action, onToggle)
 		for index, info in ipairs(GOODS) do
 			local id, pack = info[1], info[2]
 			local cost = Supplies.List[id].Cost * pack
+			local left, back = Stock.Left(state, id, os.time())
 			local cell = New("Frame", { Name = id, LayoutOrder = 90 + index, BackgroundTransparency = 1, Parent = grid })
 			local card = Theme.Block({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), Parent = cell }, Theme.Sets.Card, 22, 0)
 			local slot = New("Frame", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(84, 84), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Parent = card }, { Theme.Corner(16) })
+			restock.Count(slot, left)
 			Icons.SpinOnHover(card, Icons.Supply(id, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(78, 78), Parent = slot }))
 			Theme.Label({ Text = Supplies.List[id].Name .. (pack > 1 and " x" .. pack or ""), TextSize = 18, TextWrapped = true, Position = UDim2.fromOffset(102, 12), Size = UDim2.new(1, -110, 0, 44), Parent = card })
 			Theme.Pill({ Name = "Have", Position = UDim2.fromOffset(102, 62), Parent = card }, { Text = "You have " .. Supplies.Count(state, id), TextSize = 15, Height = 26 })
 			Theme.Text({ Text = Supplies.List[id].Text .. ".", TextSize = 14, Position = UDim2.fromOffset(14, 100), Size = UDim2.new(1, -28, 0, 40), Parent = card })
-			Theme.Button({ Name = "Buy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -24, 0, 50), Parent = card }, state.Coins >= cost and Theme.Sets.Green or Theme.Sets.Grey, { Text = Theme.Number(cost), Icon = "Coin", TextSize = 21 }, function()
+			local buy = Theme.Button({ Name = "Buy", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -10), Size = UDim2.new(1, -24, 0, 50), Parent = card }, left > 0 and state.Coins >= cost and Theme.Sets.Green or Theme.Sets.Grey, {
+				Text = left > 0 and Theme.Number(cost) or restock.Text(back),
+				Icon = left > 0 and "Coin" or nil,
+				TextSize = 21,
+			}, left > 0 and function()
 				action("buySupply", id)
-			end)
+			end or nil)
+			if left <= 0 then
+				restock.Watch(buy, back)
+			end
 		end
 	end
+
+	restock = Restock.Create(refresh)
 
 	task.spawn(function()
 		while true do
 			task.wait(0.5)
+			if window.Visible then
+				restock.Tick()
+			end
 			local character = Players.LocalPlayer.Character
 			local root = character and character:FindFirstChild("HumanoidRootPart")
 			local spot = WorldMap.Nettie

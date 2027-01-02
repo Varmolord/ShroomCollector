@@ -9,11 +9,13 @@ local Equipment = require(Modules:WaitForChild("Equipment"))
 local Items = require(Modules:WaitForChild("Items"))
 local Progression = require(Modules:WaitForChild("Progression"))
 local Sale = require(Modules:WaitForChild("Sale"))
+local Stock = require(Modules:WaitForChild("Stock"))
 local Supplies = require(Modules:WaitForChild("Supplies"))
 local TraderGoods = require(Modules:WaitForChild("TraderGoods"))
 local GearView = require(script.Parent:WaitForChild("GearView"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
+local Restock = require(script.Parent:WaitForChild("Restock"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
 
 local TraderShop = {}
@@ -25,6 +27,7 @@ function TraderShop.Create(gui, action, onToggle)
 	local state = nil
 	local window, body, side
 	local clock = nil
+	local restock
 	local function close()
 		if not Motion.IsOpen(window) then
 			return
@@ -107,6 +110,7 @@ function TraderShop.Create(gui, action, onToggle)
 		local left = {}
 		for index, offer in ipairs(offers) do
 			local item = offer.Item
+			local stock, back = Stock.OfferLeft(offer, os.time())
 			local set, rarity = Theme.Sets.Card, nil
 			if item then
 				set, rarity = GearView.Rarity(item)
@@ -120,21 +124,22 @@ function TraderShop.Create(gui, action, onToggle)
 			if item then
 				Theme.Pill({ Name = "Rarity", Position = UDim2.fromOffset(6, 6), ZIndex = 3, Parent = slot }, { Text = rarity, TextSize = 12, Height = 20, Back = Theme.Ink, Color = set.Light })
 			else
-				Theme.Pill({ Name = "Have", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 6), ZIndex = 3, Parent = slot }, { Text = "You have " .. Supplies.Count(state, offer.Id), TextSize = 12, Height = 20 })
+				restock.Count(slot, stock)
+				Theme.Pill({ Name = "Have", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -6, 0, 6), ZIndex = 3, Parent = slot }, { Text = "Have " .. Supplies.Count(state, offer.Id), TextSize = 12, Height = 20 })
 			end
 			Theme.Label({ Name = "Title", Text = Book.Name(item and item.Base or offer.Id), TextSize = item and 15 or 17, TextWrapped = true, Center = true, Position = UDim2.fromOffset(8, 100), Size = UDim2.new(1, -16, 0, 34), Parent = card })
 			-- Každý kus je jiný, jeho vlastnosti se hráč dozví, až bude jeho. Ceny konkrétních kusů se staty jsou jen na marketu.
 			Theme.Text({ Name = "About", Text = Book.Text(item and item.Base or offer.Id) .. ".", TextSize = 13, Center = true, Position = UDim2.fromOffset(12, 138), Size = UDim2.new(1, -24, 0, 50), Parent = card })
-			left[index] = offer.Left
+			left[index] = stock
 			if opening then
 				Motion.PopIn(card, 0.08 + index * 0.05)
-			elseif before and before.Window == state.Shelby.Window and offer.Left < (before[index] or 0) then
+			elseif before and before.Window == state.Shelby.Window and stock < (before[index] or 0) then
 				Motion.Bump(card, 0.06)
 				Motion.Bump(picture, 0.5)
 			end
-			local open = offer.Left > 0
-			Theme.Button({ Name = "Buy" .. index, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -9), Size = UDim2.new(1, -18, 0, 46), Parent = card }, open and state.Coins >= offer.Cost and Theme.Sets.Green or Theme.Sets.Grey, {
-				Text = open and Theme.Number(offer.Cost) or "Sold out",
+			local open = stock > 0
+			local buy = Theme.Button({ Name = "Buy" .. index, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -9), Size = UDim2.new(1, -18, 0, 46), Parent = card }, open and state.Coins >= offer.Cost and Theme.Sets.Green or Theme.Sets.Grey, {
+				Text = open and Theme.Number(offer.Cost) or back and restock.Text(back) or "Sold out",
 				Icon = open and "Coin" or nil,
 				TextSize = 19,
 				IconSize = 26,
@@ -143,6 +148,9 @@ function TraderShop.Create(gui, action, onToggle)
 			}, open and function()
 				action("buyOffer", index)
 			end or nil)
+			if back then
+				restock.Watch(buy, back)
+			end
 		end
 		left.Window = state.Shelby and state.Shelby.Window
 		before = left
@@ -155,6 +163,7 @@ function TraderShop.Create(gui, action, onToggle)
 		for _, holder in ipairs({ body, side }) do
 			Theme.Clear(holder)
 		end
+		restock.Clear()
 		clock = Theme.Pill({ Name = "Clock", LayoutOrder = 1, Parent = side }, { Text = "New goods in " .. TraderGoods.Clock(os.time()), TextSize = 16, Height = 38, Color = Theme.Teal })
 		Theme.Pill({ LayoutOrder = 2, Parent = side }, { Icon = "Coin", Text = Theme.Number(state.Coins), TextSize = 26, Height = 48, Color = Theme.Coin })
 		renderSell()
@@ -162,9 +171,14 @@ function TraderShop.Create(gui, action, onToggle)
 	end
 
 	-- Když hráč od šneka odejde, obchod se zavře.
+	restock = Restock.Create(refresh)
+
 	task.spawn(function()
 		while true do
 			task.wait(0.5)
+			if window.Visible then
+				restock.Tick()
+			end
 			if clock and clock.Parent then
 				clock.Caption.Text = "New goods in " .. TraderGoods.Clock(os.time())
 			end

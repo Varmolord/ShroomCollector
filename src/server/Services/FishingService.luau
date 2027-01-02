@@ -11,6 +11,7 @@ local Professions = require(Modules:WaitForChild("Professions"))
 local Payout = require(Modules:WaitForChild("Payout"))
 local Progression = require(Modules:WaitForChild("Progression"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
+local Stock = require(Modules:WaitForChild("Stock"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
 local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
@@ -259,6 +260,9 @@ function FishingService.BuyRod(player, id)
 	if data.Level < rod.Level then
 		Economy.Popup(player, "The " .. rod.Name:lower() .. " needs level " .. rod.Level, "warn")
 		return false
+	elseif Stock.Left(data, id, os.time()) <= 0 then
+		Economy.Popup(player, "Finn: I'm still making the next one", "warn")
+		return false
 	elseif data.Coins < rod.Cost then
 		Economy.Popup(player, "You need " .. (rod.Cost - data.Coins) .. " more coins", "warn")
 		return false
@@ -267,6 +271,7 @@ function FishingService.BuyRod(player, id)
 		return false
 	end
 	data.Coins -= rod.Cost
+	Stock.Take(data, id, os.time())
 	Economy.MarkDirty(player)
 	return true
 end
