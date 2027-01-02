@@ -2839,7 +2839,7 @@ do
 	end
 	check("neznámý recept nemá postup", Crafting.Plan("Cook", "FineMushroomSoup") == nil and Crafting.Plan("Hack", "x") == nil and Crafting.Plan("Forge", {}) == nil)
 	check("známky", Crafting.Tier(0) == 1 and Crafting.Tier(0.6) == 2 and Crafting.Tier(0.8) == 3 and Crafting.Tier(1) == 4)
-	for id in Props.List do check("vybavení se postaví: " .. id, #Props.Build(id, roblox.CFrame.new()):GetChildren() == #Props.List[id]) end
+	for id in Props.List do check("vybavení se postaví: " .. id, #Props.Build(id, roblox.CFrame.new()):GetChildren() >= 1) end
 
 	-- Celá výroba rukama falešného hráče: šikovný dostane skvělou známku, nešika špatnou.
 	w.services.GuiService = { GetGuiInset = function() return V2(0, 0) end }
@@ -2881,7 +2881,7 @@ do
 							if piece.Home and (piece.Id == step.Item) ~= wrong then
 								to("Move", piece.Prop.At.Position)
 								local low = piece.Prop.At.Position
-								scene.Pointer("Down", Scene3.Project(run.Camera, size, V(low.X, origin.Y + 0.9, low.Z)))
+								scene.Pointer("Down", Scene3.Project(run.Camera, size, V(low.X, origin.Y + run.Places.Tray.Y + 0.5, low.Z)))
 								to("Move", origin + V(target.X, 4.4, target.Z))
 								to("Up", origin + V(target.X, 4.4, target.Z))
 								break
@@ -2926,10 +2926,15 @@ do
 		local good = got.craftFinish and Crafting.Score(plan, got.craftFinish) or 0
 		check("šikovný hráč výrobu zvládne: " .. one[2] .. string.format(" %.2f za %.0f s", good, time), got.craftBegin ~= nil and got.craftFinish ~= nil and #got.craftFinish == #plan and good > 0.92 and time > Crafting.LeastSeconds(plan) and time < 110)
 		local screenGui = gui.Parent.Craft
+		local card = screenGui:FindFirstChild("Result")
+		check("hodnocení má řádek za každý krok a chválu", card ~= nil and card:FindFirstChild("Row" .. #plan) ~= nil and card.Tips:FindFirstChild("Tip1") ~= nil)
+		check("hotová věc je vidět a vznáší se", scene.Run.Trophy ~= nil and scene.Run.Glory ~= nil)
 		check("ukáže se výsledek", screenGui:FindFirstChild("Result") ~= nil and got.Toggle == "Craft")
 		activated[screenGui.Result.Ok].Fire()
 		check("scéna se po sobě uklidí", scene.Run == nil and not screenGui.Enabled and got.Toggle == "none" and got.craftCancel == nil)
-		local bad = craft(one[1], one[2], 0)
+		local bad, clumsy, _, badGui = craft(one[1], one[2], 0)
+		local advice = Crafting.Advice(plan, bad.craftFinish, clumsy.Run.Notes, 2)
+		check("nešika dostane dvě různé rady", #advice == 2 and advice[1].Text ~= advice[2].Text and badGui.Parent.Craft.Result.Tips.Tip2.Text == advice[2].Text)
 		local poor = bad.craftFinish and Crafting.Score(plan, bad.craftFinish) or 1
 		check("nešika dostane horší známku: " .. one[2] .. string.format(" %.2f", poor), poor < 0.72)
 	end

@@ -1,5 +1,7 @@
--- Vybavení kuchyně a kovárny z obyčejných dílů. Používá ho svět (WorldBuilder) i scéna ruční výroby (Ui/CraftScene).
+-- Vybavení kuchyně a kovárny. Když jsou v ReplicatedStorage.Icons modely Craft… z balíčku, použijí se ty, jinak se poskládá z obyčejných dílů. Používá ho svět (WorldBuilder) i scéna ruční výroby (Ui/CraftScene).
 -- Díl je { tvar, velikost, poloha, natočení ve stupních, barva, materiál, jméno }. Všechno stojí na y = 0.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
 local CraftProps = {}
 
 local v, rgb = Vector3.new, Color3.fromRGB
@@ -148,7 +150,28 @@ function CraftProps.Build(id, at, parent, scale)
 	scale = scale or 1
 	local model = Instance.new("Model")
 	model.Name = id
-	for _, info in ipairs(List[id]) do
+	local icons = ReplicatedStorage:FindFirstChild("Icons")
+	local source = icons and icons:FindFirstChild("Craft" .. id)
+	local pieces = List[id] or {}
+	if source then
+		for _, item in ipairs(source:GetChildren()) do
+			if item:IsA("BasePart") then
+				local copy = item:Clone()
+				copy.Name = item:GetAttribute("Joint") or "Part"
+				copy.Size = item.Size * scale
+				copy.CFrame = at * (CFrame.new(item.CFrame.Position * scale) * item.CFrame.Rotation)
+				copy.Anchored, copy.CanCollide, copy.CanTouch, copy.CanQuery = true, false, false, false
+				copy.Parent = model
+			end
+		end
+		pieces = {}
+		for _, info in ipairs(List[id] or {}) do
+			if id == "Pot" and info[7] == "Liquid" then
+				table.insert(pieces, info) -- polévku v kotli model nemá
+			end
+		end
+	end
+	for _, info in ipairs(pieces) do
 		local item = Instance.new("Part")
 		item.Name = info[7] or "Part"
 		item.Shape, item.Size, item.Color, item.Material = info[1], info[2] * scale, info[5], info[6]

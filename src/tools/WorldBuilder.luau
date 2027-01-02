@@ -1435,7 +1435,7 @@ local function buildIcons(models)
 	folder.Name = "Icons"
 	local names = table.clone(ICONS)
 	for name in pairs(Manifest) do
-		if name:sub(1, 4) == "Icon" or name:sub(1, 4) == "Mini" or name:sub(1, 4) == "Pack" or name:sub(1, 4) == "Gear" or name:sub(1, 4) == "Folk" or name:sub(1, 4) == "Swim" or name:sub(1, 3) == "Rod" then
+		if name:sub(1, 4) == "Icon" or name:sub(1, 4) == "Mini" or name:sub(1, 4) == "Pack" or name:sub(1, 4) == "Gear" or name:sub(1, 4) == "Folk" or name:sub(1, 4) == "Swim" or name:sub(1, 5) == "Craft" or name:sub(1, 3) == "Rod" then
 			table.insert(names, name)
 		end
 	end

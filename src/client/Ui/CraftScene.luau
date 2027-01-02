@@ -24,16 +24,37 @@ local New = Theme.New
 local v, rgb = Vector3.new, Color3.fromRGB
 local ORIGIN = CFrame.new(0, 4200, 0) -- vysoko nad mapou i nad jeskyněmi
 local FOV = 50
+-- Odkud se kamera dívá při kterém úkonu. End = hotová věc, ta je vlevo, aby vpravo zbylo místo na hodnocení.
 local VIEW = {
-	-- Posunuté doleva, aby stránka receptáře nezakrývala tác.
-	Cook = { From = v(-2.9, 10.6, 13.6), To = v(-2.9, 2.3, 0.6) },
-	Forge = { From = v(-2.9, 10.8, 14), To = v(-2.9, 2.2, 0.4) },
+	Cook = {
+		Start = { v(-13, 6, 16), v(1, 5, -3) },
+		Add = { v(-2.8, 9.8, 12.2), v(-2.8, 2.1, 0.5) },
+		Grind = { v(-7.2, 7.6, 12), v(-5.9, 1, 1.9) },
+		Heat = { v(7.6, 6.8, 12), v(1.8, 2.5, 0.8) },
+		Stir = { v(0.6, 10, 8.2), v(0, 3.2, 0.2) },
+		Fill = { v(4.4, 6.8, 13.6), v(3.6, 2.1, 4.3) },
+		End = { v(5.6, 5.4, 14), v(6, 3.7, 4.6) },
+	},
+	Forge = {
+		Start = { v(-12, 7.5, 16), v(1, 4, -2) },
+		Add = { v(-4.4, 9.8, 13), v(-4.6, 2, 0.4) },
+		AddBench = { v(-2.7, 10.2, 13), v(-2.6, 2.3, 1.6) },
+		Grind = { v(-0.9, 10, 15), v(-0.9, 1.7, 3) },
+		Heat = { v(-8.4, 6.2, 6.6), v(-5.2, 2.6, -2.3) },
+		Strike = { v(2.2, 7.4, 9.4), v(0, 3.7, 0.9) },
+		Stitch = { v(0, 10, 7.4), v(0, 2.9, 1) },
+		Glue = { v(1.6, 7.6, 9.6), v(0, 3.2, 1) },
+		Quench = { v(9.6, 7.8, 6.2), v(5.2, 3.6, -1.5) },
+		Fit = { v(-0.4, 11, 11), v(-0.5, 2.8, 2) },
+		End = { v(2, 7.6, 11.4), v(2.4, 6.8, 1) },
+	},
 }
+local TROPHY = { Cook = v(3.7, 3.9, 5), Forge = v(0, 7.3, 1.4) } -- kde se na konci vznáší hotová věc, vždycky vysoko nad stolem i kovadlinou
 local LIFT = 4.4 -- v jaké výšce se nese to, co hráč drží
 -- Místa ve scéně.
 local PLACES = {
 	Cook = { Pot = v(0, 3.4, 0), Mortar = v(-5.4, 1, 3.8), Bellows = v(5.8, 0.9, 0.9), Dish = v(3.7, 0.3, 5), Tray = v(-6.6, 0.4, -0.8) },
-	Forge = { Furnace = v(-6.2, 1.6, -2.6), Bench = v(0, 3, 1), Anvil = v(0, 3.25, 1), Mortar = v(3.6, 1, 5.2), Bellows = v(-2.6, 0.9, -3), Barrel = v(5.8, 3, -1.6), Tray = v(-5.4, 0.4, 4.4), Jar = v(4.6, 3, 1.4) },
+	Forge = { Furnace = v(-6.2, 1.6, -2.6), Bench = v(0, 3, 1), Anvil = v(0, 3.25, 1), Mortar = v(3.6, 2.3, 5.2), Bellows = v(-2.6, 0.9, -3), Barrel = v(5.8, 3, -1.6), Tray = v(-5.4, 2.3, 4.4), Jar = v(4.6, 3, 1.4) },
 }
 local DECOYS = { "Red", "Moss", "Morel", "Blueberry", "Acorn", "Walnut", "Apple", "Button" }
 local HEATS = { rgb(74, 74, 82), rgb(150, 34, 24), rgb(255, 96, 28), rgb(255, 190, 70), rgb(255, 246, 220) }
@@ -124,6 +145,15 @@ local function block(parent, size, at, color, material, shape)
 end
 
 local function room(stage, place)
+	if #CraftProps.Build(place == "Cook" and "Kitchen" or "Forge", ORIGIN, stage):GetChildren() > 0 then
+		for _, info in ipairs(place == "Cook" and { { v(2, 11, 9), 1.5, 36 }, { v(9, 9, -3), 1, 24 }, { v(-9, 7, 6), 0.7, 24 } } or { { v(2, 12, 9), 1.4, 36 }, { v(14, 9, -3), 0.9, 24 }, { v(-7, 9, 9), 0.7, 26 } }) do
+			local lamp = block(stage, v(0.4, 0.4, 0.4), ORIGIN * CFrame.new(info[1]), rgb(255, 255, 255))
+			lamp.Transparency = 1
+			New("PointLight", { Color = rgb(255, 232, 198), Range = info[3], Brightness = info[2], Parent = lamp })
+		end
+		return
+	end
+	-- Dokud v balíčku není nová místnost, stačí jednoduchá.
 	local wood = place == "Cook"
 	local floor, wall = wood and rgb(122, 92, 66) or rgb(96, 92, 94), wood and rgb(214, 184, 138) or rgb(128, 120, 118)
 	for index = -9, 8 do
@@ -173,6 +203,12 @@ local function grab(run, point)
 	return best
 end
 
+-- Pustil hráč surovinu nad cílem? Stačí, když na něj míří na obrazovce, kamera se dívá ze strany.
+local function over(run, high, target, reach)
+	local goal = (ORIGIN * CFrame.new(target)).Position
+	return flat(high, goal) <= reach or run.Aim ~= nil and flat(run.Aim(goal.Y), goal) <= reach * 0.85
+end
+
 local function throwIn(run, piece, target)
 	-- Odletí obloukem do cíle a tam zmizí.
 	piece.Home = nil
@@ -203,7 +239,7 @@ Acts.Add = {
 			return
 		end
 		local target = run.Places[TARGETS[step.To]]
-		if flat(high, (ORIGIN * CFrame.new(target)).Position) > 3.1 then
+		if not over(run, high, target, 3.1) then
 			return -- pustil ho vedle, vrátí se na tác
 		end
 		if piece.Id ~= step.Item or run.Ground[piece.Id] == false then
@@ -221,6 +257,7 @@ Acts.Add = {
 	Update = function(run, step)
 		if step.Thrown >= step.Count and #run.Flights == 0 then
 			run.Mixed += 1
+			step.Note = "Wrong"
 			return Crafting.AddMark(step.Mistakes)
 		end
 		return nil
@@ -246,7 +283,7 @@ Acts.Grind = {
 	Release = function(run, step, _, high)
 		local piece = run.Held
 		run.Held = nil
-		if not piece or flat(high, (ORIGIN * CFrame.new(run.Places.Mortar)).Position) > 2.4 then
+		if not piece or not over(run, high, run.Places.Mortar, 2.4) then
 			return
 		end
 		if piece.Id ~= step.Item then
@@ -274,6 +311,7 @@ Acts.Grind = {
 			-- Z hromádky je prášek zpátky na tácu, teď už se smí hodit dál.
 			run.Ground[step.Item] = true
 			run.Refill(step.Item)
+			step.Note = "Wrong"
 			return Crafting.AddMark(step.Mistakes)
 		end
 		return nil
@@ -295,6 +333,7 @@ Acts.Heat = {
 			run.Say(run.Place == "Cook" and "It boils over! Let the fire rest" or "Too hot! Let it cool down", "Bad")
 			Sounds.Play("VoiceBubble", 0.8)
 		end
+		step.Note = (step.State.Hot or 0) >= (step.State.Cold or 0) and "Hot" or "Cold"
 		return mark
 	end,
 }
@@ -331,6 +370,7 @@ Acts.Stir = {
 			step.Warned = run.Clock + 1.5
 			run.Say("Slower, it splashes out!", "Bad")
 		end
+		step.Note = (step.State.TooFast or 0) >= (step.State.TooSlow or 0) and "TooFast" or "TooSlow"
 		return mark
 	end,
 }
@@ -339,7 +379,8 @@ Acts.Stir = {
 local function rhythm(strike)
 	return {
 		Start = function(run, step)
-			step.Begin, step.Next, step.Sum = run.Clock, 1, 0
+			step.Begin, step.Next, step.Sum = run.Clock + 0.5, 1, 0 -- než přijede kamera
+			step.Faults = { Early = 0, Late = 0, Missed = 0 }
 			step.Spots = {}
 			for index = 1, step.Count do
 				step.Spots[index] = strike.Spot(run, step, index)
@@ -352,6 +393,10 @@ local function rhythm(strike)
 			end
 			local mark = Crafting.HitMark(offset)
 			step.Sum += mark
+			if mark < 1 then
+				local side = offset < 0 and "Early" or "Late"
+				step.Faults[side] += 1 - mark
+			end
 			strike.Hit(run, step, step.Next, mark)
 			run.Grade(step.Spots[step.Next], mark)
 			step.Next += 1
@@ -360,12 +405,19 @@ local function rhythm(strike)
 			local time = run.Clock - step.Begin
 			if step.Next <= step.Count and time - Crafting.HitTime(step, step.Next) > 0.24 then
 				run.Grade(step.Spots[step.Next], 0) -- kroužek propásl
+				step.Faults.Missed += 1
 				step.Next += 1
 			end
 			run.Circle(step.Next <= step.Count and step.Spots[step.Next], (Crafting.HitTime(step, step.Next) - time) / Crafting.RingSeconds)
 			strike.Update(run, step)
 			if step.Next > step.Count then
 				run.Circle(nil)
+				step.Note = "Missed"
+				for side, loss in pairs(step.Faults) do
+					if loss > step.Faults[step.Note] then
+						step.Note = side
+					end
+				end
 				return step.Sum / step.Count
 			end
 			return nil
@@ -422,6 +474,7 @@ Acts.Fill = {
 		end
 		if mark then
 			run.Fill.On = false
+			step.Note = step.State.Level >= 1 and "Spill" or step.State.Level > step.High and "Over" or "Under"
 		end
 		return mark
 	end,
@@ -474,29 +527,26 @@ local function overlay(gui)
 	local screen = New("ScreenGui", { Name = "Craft", IgnoreGuiInset = true, ResetOnSpawn = false, DisplayOrder = 6, Enabled = false, Parent = gui.Parent })
 	local ui = { Screen = screen }
 	local scale = New("UIScale", { Name = "Scale" })
-	-- Stránka z receptáře.
-	local page = New("Frame", { Name = "Page", Position = UDim2.fromOffset(18, 84), Size = UDim2.fromOffset(264, 480), BackgroundColor3 = rgb(246, 228, 188), BorderSizePixel = 0, Parent = screen }, { Theme.Corner(16), Theme.Stroke(rgb(120, 78, 46), 4, true), scale })
-	ui.Title = Theme.Label({ Name = "Title", Text = "", TextSize = 25, TextColor3 = rgb(92, 54, 32), Outline = 0, Center = true, Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 32), Parent = page })
-	New("Frame", { BackgroundColor3 = rgb(178, 132, 84), BorderSizePixel = 0, Position = UDim2.fromOffset(28, 48), Size = UDim2.new(1, -56, 0, 3), Parent = page })
-	ui.List = New("Frame", { Name = "List", BackgroundTransparency = 1, Position = UDim2.fromOffset(14, 58), Size = UDim2.new(1, -28, 1, -66), Parent = page }, { Theme.List("Vertical", 4) })
-	ui.Page = page
-
-	local head = New("Frame", { Name = "Head", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 90, 0, 64), Size = UDim2.fromOffset(640, 96), Parent = screen }, { New("UIScale", { Name = "Scale" }) })
-	ui.Task = Theme.Label({ Name = "Task", Text = "", TextSize = 32, Outline = 3.5, Center = true, Size = UDim2.new(1, 0, 0, 42), Parent = head })
-	ui.Tip = Theme.Label({ Name = "Tip", Text = "", TextSize = 19, Outline = 2.5, TextColor3 = Theme.Coin, Center = true, Position = UDim2.fromOffset(0, 42), Size = UDim2.new(1, 0, 0, 26), Parent = head })
-	ui.Shout = Theme.Label({ Name = "Shout", Text = "", TextSize = 25, Outline = 3, Center = true, Position = UDim2.fromOffset(0, 74), Size = UDim2.new(1, 0, 0, 30), Parent = head })
+	-- Nahoře co se má dělat a tečka za každý krok.
+	local head = Theme.Brassed({ Name = "Head", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 62), Size = UDim2.fromOffset(560, 86), Parent = screen }, 14)
+	New("UIScale", { Name = "Scale", Parent = head })
+	ui.Title = Theme.Label({ Name = "Title", Text = "", TextSize = 15, TextColor3 = Theme.Muted, Center = true, Position = UDim2.fromOffset(0, 5), Size = UDim2.new(1, 0, 0, 18), Parent = head })
+	ui.Task = Theme.Heading({ Name = "Task", Text = "", TextSize = 25, TextColor3 = Theme.Coin, TextTruncate = Enum.TextTruncate.AtEnd, Center = true, Position = UDim2.fromOffset(12, 22), Size = UDim2.new(1, -24, 0, 34), Parent = head })
+	ui.Tip = Theme.Label({ Name = "Tip", Text = "", TextSize = 16, Center = true, Position = UDim2.fromOffset(0, 56), Size = UDim2.new(1, 0, 0, 22), Parent = head })
+	ui.List = New("Frame", { Name = "List", BackgroundTransparency = 1, Position = UDim2.new(0, 0, 1, 10), Size = UDim2.new(1, 0, 0, 20), Parent = head }, { Theme.List("Horizontal", 9, "Center", "Center") })
+	ui.Shout = Theme.Label({ Name = "Shout", Text = "", TextSize = 32, Outline = 3.5, Center = true, Position = UDim2.new(0, -100, 1, 40), Size = UDim2.new(1, 200, 0, 40), Parent = head })
 	ui.Head = head
 
-	-- Svislý ukazatel tepla nebo hladiny.
-	local gauge = New("Frame", { Name = "Gauge", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -46, 0.5, 20), Size = UDim2.fromOffset(46, 330), BackgroundColor3 = Theme.Ink, BorderSizePixel = 0, Visible = false, Parent = screen }, { Theme.Corner(23), New("UIScale", { Name = "Scale" }) })
-	local inside = New("Frame", { Name = "Inside", BackgroundColor3 = Theme.PanelDark, BorderSizePixel = 0, ClipsDescendants = true, Position = UDim2.fromOffset(6, 6), Size = UDim2.new(1, -12, 1, -12), Parent = gauge }, { Theme.Corner(17) })
-	ui.GaugeFill = New("Frame", { Name = "Fill", AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.fromScale(1, 0), BackgroundColor3 = Theme.Gold, BorderSizePixel = 0, Parent = inside }, { Theme.Corner(17) })
-	ui.GaugeZone = New("Frame", { Name = "Zone", BackgroundColor3 = Theme.Sets.Green.Light, BackgroundTransparency = 0.45, BorderSizePixel = 0, ZIndex = 2, Size = UDim2.fromScale(1, 0.2), Parent = inside }, { Theme.Stroke(Theme.Sets.Green.Light, 3, true) })
-	ui.GaugeMark = New("Frame", { Name = "Mark", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 1), Size = UDim2.fromOffset(62, 9), BackgroundColor3 = Theme.White, BorderSizePixel = 0, ZIndex = 3, Parent = gauge }, { Theme.Corner(5), Theme.Stroke(Theme.Ink, 2.5, true) })
+	-- Dole ukazatel tepla nebo hladiny se zeleným pásmem, nad ním kolik už je hotovo.
+	local gauge = Theme.Brassed({ Name = "Gauge", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -30), Size = UDim2.fromOffset(460, 44), Visible = false, Parent = screen }, 13)
+	New("UIScale", { Name = "Scale", Parent = gauge })
+	local inside = New("Frame", { Name = "Inside", BackgroundColor3 = Theme.PanelDark, BorderSizePixel = 0, ClipsDescendants = true, Position = UDim2.fromOffset(7, 7), Size = UDim2.new(1, -14, 1, -14), Parent = gauge }, { Theme.Corner(8, true) })
+	ui.GaugeFill = New("Frame", { Name = "Fill", Size = UDim2.fromScale(0, 1), BackgroundColor3 = Theme.Gold, BorderSizePixel = 0, Parent = inside }, { Theme.Corner(8, true) })
+	ui.GaugeZone = New("Frame", { Name = "Zone", BackgroundColor3 = Theme.Sets.Green.Light, BackgroundTransparency = 0.45, BorderSizePixel = 0, ZIndex = 2, Size = UDim2.fromScale(0.2, 1), Parent = inside })
+	ui.GaugeMark = New("Frame", { Name = "Mark", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0, 0.5), Size = UDim2.new(0, 8, 1, 12), BackgroundColor3 = Theme.White, BorderSizePixel = 0, ZIndex = 3, Parent = inside }, { Theme.Corner(4, true), Theme.Stroke(Theme.Ink, 2, true) })
 	ui.Gauge = gauge
-	-- Kolik už je hotovo.
-	local done, doneFill, doneText = Theme.Bar({ Name = "Done", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 90, 1, -34), Size = UDim2.fromOffset(360, 34), Visible = false, Parent = screen }, Theme.Sets.Green.Main, Theme.Sets.Green.Light, 19)
-	Theme.Stroke(Theme.Ink, 3, true).Parent = done
+	local done, doneFill, doneText = Theme.Bar({ Name = "Done", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -84), Size = UDim2.fromOffset(300, 28), Visible = false, Parent = screen }, Theme.Gold)
+	Theme.Stroke(Theme.Brass, 2, true).Parent = done
 	New("UIScale", { Name = "Scale", Parent = done })
 	ui.Done, ui.DoneFill, ui.DoneText = done, doneFill, doneText
 
@@ -522,16 +572,24 @@ function CraftScene.Create(gui, action, onToggle)
 	local function size()
 		return workspace.CurrentCamera.ViewportSize
 	end
-	local function cameraAt(place)
-		local view = VIEW[place]
-		local frame = CFrame.lookAt((ORIGIN * CFrame.new(view.From)).Position, (ORIGIN * CFrame.new(view.To)).Position)
-		return frame
+	local function cameraAt(place, what)
+		local view = VIEW[place][what]
+		return CFrame.lookAt((ORIGIN * CFrame.new(view[1])).Position, (ORIGIN * CFrame.new(view[2])).Position)
+	end
+	-- Který záběr patří ke kroku.
+	local function viewOf(step)
+		if not step then
+			return "End"
+		elseif step.Kind == "Add" and step.To == "Bench" then
+			return "AddBench"
+		end
+		return VIEW[run.Place][step.Kind == "Fill" and step.What or step.Kind] and (step.Kind == "Fill" and step.What or step.Kind) or step.Kind
 	end
 
 	local function rescale()
 		local screen = size()
 		local scale = math.clamp(math.min(screen.X / 1280, screen.Y / 720), 0.5, 1.35)
-		for _, item in ipairs({ ui.Page, ui.Head, ui.Gauge, ui.Done, ui.Leave }) do
+		for _, item in ipairs({ ui.Head, ui.Gauge, ui.Done, ui.Leave }) do
 			item.Scale.Scale = scale
 		end
 	end
@@ -542,13 +600,11 @@ function CraftScene.Create(gui, action, onToggle)
 				item:Destroy()
 			end
 		end
-		local tall = math.min(44, 400 / #run.Plan - 4)
-		for index, step in ipairs(run.Plan) do
+		for index in ipairs(run.Plan) do
 			local mark, now = run.Marks[index], index == run.Index
-			local row = New("Frame", { Name = "Step" .. index, LayoutOrder = index, Size = UDim2.new(1, 0, 0, tall), BackgroundColor3 = rgb(255, 206, 110), BackgroundTransparency = now and 0 or 1, BorderSizePixel = 0, Parent = ui.List }, { Theme.Corner(10) })
-			local color = mark and (mark >= 0.9 and Theme.Sets.Green.Main or mark >= 0.6 and Theme.Sets.Gold.Main or Theme.Sets.Red.Main) or rgb(196, 160, 112)
-			New("Frame", { Name = "Dot", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0, 8, 0.5, 0), Size = UDim2.fromOffset(18, 18), BackgroundColor3 = color, BorderSizePixel = 0, Parent = row }, { Theme.Corner(9), Theme.Stroke(rgb(120, 78, 46), 2, true) })
-			Theme.Label({ Text = step.Text, TextSize = math.min(17, tall * 0.5), TextWrapped = true, Outline = 0, TextColor3 = mark and rgb(158, 124, 92) or rgb(84, 50, 32), Position = UDim2.fromOffset(34, 0), Size = UDim2.new(1, -40, 1, 0), Parent = row })
+			local color = mark and (mark >= 0.9 and Theme.Sets.Green.Light or mark >= 0.6 and Theme.Gold or Theme.Sets.Red.Light) or now and Theme.Coin or Theme.Base
+			local wide = now and 20 or 15
+			New("Frame", { Name = "Step" .. index, LayoutOrder = index, Size = UDim2.fromOffset(wide, wide), BackgroundColor3 = color, BorderSizePixel = 0, Parent = ui.List }, { Theme.Corner(10, true), Theme.Stroke(now and Theme.White or Theme.Brass, 2, true) })
 		end
 	end
 
@@ -566,7 +622,7 @@ function CraftScene.Create(gui, action, onToggle)
 		local stage = New("Folder", { Name = "CraftStage", Parent = workspace })
 		run = {
 			Place = place, Id = id, Plan = plan, Index = 0, Marks = {}, Places = PLACES[place], Stage = stage, Clock = 0, Pieces = {}, Flights = {}, Bits = {}, Threads = {}, Fits = {},
-			Ground = {}, Heat = 0.15, Shape = 0, Mixed = 0, Down = false, Swirl = 0, Camera = cameraAt(place),
+			Ground = {}, Heat = 0.15, Shape = 0, Mixed = 0, Down = false, Swirl = 0, Camera = cameraAt(place, "Start"), View = cameraAt(place, "Start"), Notes = {},
 		}
 		self.Run = run
 		room(stage, place)
@@ -596,6 +652,14 @@ function CraftScene.Create(gui, action, onToggle)
 			local angle = index / 9 * math.pi * 2
 			run.Flames[index] = block(stage, v(0.7, 1.2, 0.7), CFrame.new(), index % 3 == 0 and rgb(255, 226, 120) or index % 3 == 1 and rgb(255, 150, 40) or rgb(255, 92, 30), Enum.Material.Neon, Enum.PartType.Ball)
 			run.Flames[index]:SetAttribute("Angle", angle)
+			local cone = CraftProps.Build("Flame", CFrame.new(), stage):FindFirstChildWhichIsA("BasePart")
+			if cone then
+				cone.Color, cone.Material, cone.CastShadow = run.Flames[index].Color, Enum.Material.Neon, false
+				cone:SetAttribute("Angle", angle)
+				cone:SetAttribute("Cone", true)
+				run.Flames[index]:Destroy()
+				run.Flames[index] = cone
+			end
 		end
 		run.FireAt = fireAt
 		run.Light = New("PointLight", { Color = rgb(255, 150, 70), Range = 22, Brightness = 1, Parent = run.Flames[1] })
@@ -604,12 +668,28 @@ function CraftScene.Create(gui, action, onToggle)
 			CraftProps.Build("Hearth", at(v(0, 0, 0)), stage)
 			local pot = CraftProps.Build("Pot", at(v(0, 0, 0)), stage)
 			run.Liquid = pot:FindFirstChild("Liquid")
+			local waves = CraftProps.Build("Liquid", at(v(0, 3.47, 0)), stage)
+			for index = 1, 6 do
+				local wave = waves:FindFirstChild("Wave" .. index)
+				if wave then
+					run.Waves = run.Waves or {}
+					run.Waves[index] = { Item = wave, Home = wave.CFrame }
+				end
+			end
+			if run.Waves then
+				run.Liquid.Transparency = 1
+				run.Foam = {}
+				for index = 1, 16 do
+					local wide = 0.22 + index % 4 * 0.09
+					run.Foam[index] = block(stage, v(0.12, wide, wide), CFrame.new(), rgb(255, 255, 255), nil, Enum.PartType.Cylinder)
+				end
+			end
 			run.Ladle = CraftScene.Prop(CraftProps.Build("Ladle", CFrame.new(), nil), 5, stage)
 			run.Bubbles = {}
 			for index = 1, 12 do
 				run.Bubbles[index] = block(stage, v(0.4, 0.4, 0.4), CFrame.new(), rgb(255, 255, 255), nil, Enum.PartType.Ball)
 			end
-			CraftProps.Build(meal.Glass and "Bottle" or "Bowl", at(spots.Dish - v(0, 0.3, 0)), stage, meal.Glass and 1.15 or 1.35)
+			run.Dish = CraftProps.Build(meal.Glass and "Bottle" or "Bowl", at(spots.Dish - v(0, 0.3, 0)), stage, meal.Glass and 1.15 or 1.35)
 			run.Drink = block(stage, v(0.1, 1, 1), at(spots.Dish) * CFrame.Angles(0, 0, math.pi / 2), meal.Color, nil, Enum.PartType.Cylinder)
 			run.Drink.Transparency = 1
 			run.Stream = block(stage, v(1, 0.35, 0.35), at(spots.Dish), meal.Color, Enum.Material.Neon, Enum.PartType.Cylinder)
@@ -632,6 +712,14 @@ function CraftScene.Create(gui, action, onToggle)
 			run.Piece = CraftScene.Prop(Icons.TakeModel(Icons.Gear(id, {})) or Instance.new("Model"), 4, stage)
 			run.Piece.Fade(1)
 		end
+
+		-- Pára: nad kotlem pořád, nad sudem jen při kalení.
+		local steamAt = block(stage, v(2.4, 0.2, 2.4), at(place == "Cook" and v(0, 3.8, 0) or (spots.Barrel + v(0, 0.1, 0))), rgb(255, 255, 255))
+		steamAt.Transparency = 1
+		run.Steam = New("ParticleEmitter", {
+			Texture = "rbxasset://textures/particles/smoke_main.dds", Color = ColorSequence.new(rgb(246, 244, 238)), Rate = 0, Speed = NumberRange.new(2, 4), Lifetime = NumberRange.new(1.2, 2.2), SpreadAngle = Vector2.new(14, 14),
+			Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 3) }), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.75), NumberSequenceKeypoint.new(0.3, 0.62), NumberSequenceKeypoint.new(1, 1) }), Parent = steamAt,
+		})
 
 		-- Tác: suroviny z receptu a mezi nimi dvě, které tam nepatří.
 		local shown, piles = {}, {}
@@ -701,13 +789,13 @@ function CraftScene.Create(gui, action, onToggle)
 		function run.Gauge(what, low, high)
 			ui.Gauge.Visible = what ~= nil
 			if what then
-				ui.GaugeZone.Position, ui.GaugeZone.Size = UDim2.fromScale(0, 1 - high), UDim2.fromScale(1, high - low)
+				ui.GaugeZone.Position, ui.GaugeZone.Size = UDim2.fromScale(low, 0), UDim2.fromScale(high - low, 1)
 				ui.GaugeFill.BackgroundColor3 = what == "Heat" and rgb(255, 138, 46) or what == "Quench" and rgb(92, 176, 226) or what == "Glue" and rgb(126, 217, 87) or run.Color
 			end
 		end
 		function run.Level(level, share, inside)
-			ui.GaugeFill.Size = UDim2.fromScale(1, level)
-			ui.GaugeMark.Position = UDim2.fromScale(0.5, 1 - level)
+			ui.GaugeFill.Size = UDim2.fromScale(level, 1)
+			ui.GaugeMark.Position = UDim2.fromScale(level, 0.5)
 			ui.GaugeZone.BackgroundTransparency = inside and 0.2 or 0.5
 			if share then
 				run.Rounds(share, math.floor(math.clamp(share, 0, 1) * 100) .. " %")
@@ -785,6 +873,7 @@ function CraftScene.Create(gui, action, onToggle)
 		run.Fill, run.Pump = nil, false
 		local step = run.Plan[run.Index]
 		drawPage()
+		run.View = cameraAt(run.Place, viewOf(step))
 		if not step then
 			return
 		end
@@ -793,9 +882,44 @@ function CraftScene.Create(gui, action, onToggle)
 		Acts[step.Kind].Start(run, step)
 	end
 
+	-- Hotová věc vyletí nad stůl, otáčí se v paprscích a všechno rozdělané kolem zmizí, aby na ni bylo dobře vidět.
+	local function present()
+		run.Glory = run.Clock
+		for _, prop in ipairs({ run.Piece or false, run.Ghost or false, run.Whole or false, run.Hammer or false, run.Ladle or false }) do
+			if prop then
+				prop.Fade(1)
+			end
+		end
+		for _, item in ipairs({ run.Blank or false, run.Stream or false }) do
+			if item then
+				item.Transparency = 1
+			end
+		end
+		for _, thread in ipairs(run.Threads) do
+			thread:Destroy()
+		end
+		if run.Dish then
+			run.Drink.Transparency = 1
+			run.Dish:Destroy()
+		end
+		run.Steam.Rate = 0
+		local cook = run.Place == "Cook"
+		run.Trophy = CraftScene.Prop(Icons.TakeModel(cook and Icons.Item(run.Id, {}) or Icons.Gear(run.Id, {})) or Instance.new("Model"), cook and 3.2 or 4.6, run.Stage)
+		run.Rays = {}
+		for index = 1, 12 do
+			local ray = block(run.Stage, v(0.16 + index % 2 * 0.22, 4.4, 0.05), CFrame.new(), rgb(255, 222, 140), Enum.Material.Neon)
+			ray.CastShadow = false
+			run.Rays[index] = ray
+		end
+		local lamp = block(run.Stage, v(0.2, 0.2, 0.2), at(TROPHY[run.Place] + v(0.6, 1.6, 3.4)), rgb(255, 255, 255))
+		lamp.Transparency = 1
+		New("PointLight", { Color = rgb(255, 246, 226), Range = 12, Brightness = 2.2, Parent = lamp })
+	end
+
 	local function finish()
 		run.Ended = true
-		ui.Task.Text, ui.Tip.Text = "Done!", ""
+		ui.Head.Visible, ui.Leave.Visible = false, false
+		present()
 		local mine = run
 		task.spawn(function()
 			local result = action("craftFinish", run.Marks)
@@ -810,33 +934,76 @@ function CraftScene.Create(gui, action, onToggle)
 		end)
 	end
 
-	-- Karta s výsledkem: hvězdy podle toho, jak se to povedlo.
+	-- Hodnocení: stupeň a hvězdy, známka za každý krok a nejvýš dvě rady, co příště zlepšit.
 	function self.Result(result)
-		local card = Theme.Block({ Name = "Result", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(430, 330), ZIndex = 10, Parent = ui.Screen }, Theme.Sets.Panel, 30, 8, 4)
-		New("UIScale", { Name = "Scale", Scale = ui.Page.Scale.Scale, Parent = card })
+		local plan, marks = run.Plan, run.Marks
+		local rows = math.min(30, 270 / #plan)
+		local advice = Crafting.Advice(plan, marks, run.Notes, 2)
+		local tipsAt = 190 + rows * #plan
+		local tall = tipsAt + 34 + math.max(1, #advice) * 44 + 84
+		local card = Theme.Brassed({ Name = "Result", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -36, 0.5, 0), Size = UDim2.fromOffset(470, tall), ZIndex = 10, Parent = ui.Screen }, 18)
+		local screen = size()
+		New("UIScale", { Name = "Scale", Scale = math.clamp(math.min(screen.X / 1280, screen.Y / (tall + 50)), 0.4, 1.35), Parent = card })
 		run.Card = card
-		Theme.Label({ Name = "Tier", Text = Crafting.Tiers[result.Tier], TextSize = 42, Outline = 3.5, TextColor3 = result.Tier >= 3 and Theme.Gold or Theme.White, Center = true, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 50), Parent = card })
+		Theme.Heading({ Name = "Tier", Text = Crafting.Tiers[result.Tier], TextSize = 40, TextColor3 = result.Tier >= 3 and Theme.Coin or Theme.White, Center = true, Position = UDim2.fromOffset(0, 14), Size = UDim2.new(1, 0, 0, 48), Parent = card })
 		for index = 1, 4 do
-			local star = Icons.Model("IconStar", { Name = "Star" .. index, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, (index - 2.5) * 62, 0, 90), Size = UDim2.fromOffset(58, 58), Parent = card })
-			star.ImageTransparency = index <= result.Tier and 0 or 0.75
+			local star = Icons.Model("IconStar", { Name = "Star" .. index, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, (index - 2.5) * 54, 0, 88), Size = UDim2.fromOffset(50, 50), Parent = card })
+			star.ImageTransparency, star.ImageColor3 = index <= result.Tier and 0 or 0.7, index <= result.Tier and rgb(255, 255, 255) or rgb(70, 84, 80)
 			if index <= result.Tier then
 				Motion.PopIn(star, index * 0.15)
 			end
 		end
-		if result.Id then
-			Icons.SpinAlways(Icons.Item(result.Id, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 118), Size = UDim2.fromOffset(110, 110), Parent = card }))
-			Theme.Label({ Name = "What", Text = result.Count .. "x " .. Items.Get(result.Id).Name, TextSize = 24, Center = true, Position = UDim2.fromOffset(0, 226), Size = UDim2.new(1, 0, 0, 28), Parent = card })
-		else
-			Theme.Text({ Name = "What", Text = ({ "It holds together. Mostly.", "Solid work. A bit of luck went into it.", "Bram nods. It will be at least uncommon.", "Bram takes his hat off. It will be at least rare!" })[result.Tier], TextSize = 20, Center = true, Position = UDim2.fromOffset(30, 140), Size = UDim2.new(1, -60, 0, 80), Parent = card })
+		local base = Equipment.Bases[run.Id]
+		local name = result.Id and result.Count .. "x " .. Items.Get(result.Id).Name or base.Name:sub(1, 1):upper() .. base.Name:sub(2)
+		Theme.Label({ Name = "What", Text = name, TextSize = 21, Center = true, Position = UDim2.fromOffset(0, 116), Size = UDim2.new(1, 0, 0, 26), Parent = card })
+		local goal = Crafting.NextTier(result.Tier)
+		local score = math.floor(result.Score * 100)
+		Theme.Label({ Name = "Score", Text = score .. " %" .. (goal and ", " .. Crafting.Tiers[result.Tier + 1] .. " needs " .. goal .. " %" or ""), TextSize = 16, TextColor3 = Theme.Muted, Center = true, Position = UDim2.fromOffset(0, 142), Size = UDim2.new(1, 0, 0, 22), Parent = card })
+		New("Frame", { Name = "Line", BackgroundColor3 = Theme.Track, BorderSizePixel = 0, Position = UDim2.fromOffset(20, 174), Size = UDim2.new(1, -40, 0, 2), Parent = card })
+		for index, step in ipairs(plan) do
+			local mark = math.clamp(marks[index], 0, 1)
+			local color = mark >= Crafting.Flawless and Theme.Sets.Green.Light or mark >= 0.7 and Theme.Coin or mark >= 0.4 and rgb(240, 160, 80) or Theme.Sets.Red.Light
+			local row = New("Frame", { Name = "Row" .. index, BackgroundTransparency = 1, Position = UDim2.fromOffset(26, 182 + (index - 1) * rows), Size = UDim2.new(1, -52, 0, rows), Parent = card })
+			Theme.Label({ Name = "Step", Text = step.Text, TextSize = math.min(16, rows * 0.62), TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.new(1, -170, 1, 0), Parent = row })
+			local track = New("Frame", { Name = "Track", AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(1, -160, 0.5, 0), Size = UDim2.fromOffset(88, 9), BackgroundColor3 = Theme.PanelDark, BorderSizePixel = 0, Parent = row }, { Theme.Corner(5, true) })
+			New("Frame", { Name = "Fill", Size = UDim2.fromScale(math.max(0.06, mark), 1), BackgroundColor3 = color, BorderSizePixel = 0, Parent = track }, { Theme.Corner(5, true) })
+			Theme.Label({ Name = "Word", Text = Crafting.Word(mark), TextSize = math.min(16, rows * 0.62), TextColor3 = color, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0, 64, 1, 0), Parent = row })
 		end
-		Theme.Button({ Name = "Ok", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -20), Size = UDim2.fromOffset(200, 50), Parent = card }, Theme.Sets.Green, { Text = "Take it", TextSize = 24, Radius = 17, Lip = 6 }, self.Close)
+		local tips = New("Frame", { Name = "Tips", Position = UDim2.fromOffset(20, tipsAt + 4), Size = UDim2.new(1, -40, 0, 30 + math.max(1, #advice) * 44), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Parent = card }, { Theme.Corner(12, true) })
+		Theme.Label({ Name = "Head", Text = #advice > 0 and "Next time" or "Flawless work", TextSize = 18, TextColor3 = Theme.Coin, Position = UDim2.fromOffset(14, 6), Size = UDim2.new(1, -28, 0, 22), Parent = tips })
+		if #advice == 0 then
+			Theme.Text({ Name = "Tip1", Text = "Every step was perfect. There is nothing to improve.", TextSize = 16, TextColor3 = Theme.White, Position = UDim2.fromOffset(14, 30), Size = UDim2.new(1, -28, 0, 40), Parent = tips })
+		end
+		for index, tip in ipairs(advice) do
+			Theme.Text({ Name = "Tip" .. index, Text = tip.Text, TextSize = 16, TextColor3 = Theme.White, Position = UDim2.fromOffset(14, 30 + (index - 1) * 44), Size = UDim2.new(1, -28, 0, 40), Parent = tips })
+		end
+		Theme.Button({ Name = "Ok", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -16), Size = UDim2.fromOffset(200, 48), Parent = card }, Theme.Sets.Green, { Text = "Take it", TextSize = 23, Radius = 14, Lip = 5 }, self.Close)
 		Sounds.Play(result.Tier >= 3 and "NewMushroom" or "QuestDone")
-		Motion.PopIn(card)
+		Motion.PopIn(card, 0.5)
 	end
 
 	---------------------------------------------------------------- každý snímek
 	local function animate(dt)
 		local clock, spots = run.Clock, run.Places
+		-- Kamera plynule přejíždí k tomu, co se zrovna dělá.
+		run.Camera = run.Camera:Lerp(run.View, 1 - math.exp(-dt * (run.Clock < 1.2 and 3.4 or 5)))
+		if run.Glory then
+			local since = clock - run.Glory
+			local up = math.min(1, since / 0.7)
+			up = 1 - (1 - up) ^ 3
+			local goal = TROPHY[run.Place]
+			local spot = goal - v(0, 2 * (1 - up), 0) + v(0, math.sin(since * 1.8) * 0.1, 0)
+			run.Trophy.Put(at(spot) * CFrame.Angles(0, math.sin(since * 0.9) * 0.75, 0), 0.5 + up * 0.5)
+			local back = CFrame.lookAt(at(goal).Position, run.Camera.Position) * CFrame.new(0, 0, 2.2)
+			for index, ray in ipairs(run.Rays) do
+				ray.Transparency = 1 - up * (index % 2 == 0 and 0.2 or 0.12)
+				ray.CFrame = back * CFrame.Angles(0, 0, index / 12 * math.pi * 2 + since * 0.25) * CFrame.new(0, 3.4, 0)
+			end
+			if clock > (run.Glitter or 0) then
+				run.Glitter = clock + 0.16
+				bits(1, at(goal + v(math.sin(clock * 7) * 1.8, math.cos(clock * 5) * 1.5, 0.6)).Position, rgb(255, 232, 160), 1.2, 0.8, true)
+			end
+		end
 		-- Oheň podle tepla.
 		for index, flame in ipairs(run.Flames) do
 			local angle = flame:GetAttribute("Angle")
@@ -844,7 +1011,16 @@ function CraftScene.Create(gui, action, onToggle)
 			local tall = (0.5 + run.Heat * 1.9) * flicker
 			local wide = run.Place == "Cook" and 1.9 or 0.95
 			flame.Size = v(0.5 + run.Heat * 0.5, tall, 0.5 + run.Heat * 0.5)
-			flame.CFrame = at(run.FireAt + v(math.cos(angle) * wide * (index % 2 == 0 and 1 or 0.5), tall * 0.4, math.sin(angle) * wide * (index % 2 == 0 and 1 or 0.5)))
+			local reach = wide * (index % 2 == 0 and 1 or 0.5)
+			if flame:GetAttribute("Cone") then
+				-- Kužely u kotle olizují dno dokola, ve výhni stojí na uhlí.
+				reach = run.Place == "Cook" and (index % 2 == 0 and 2.55 or 2) or reach
+				tall *= 1.15
+				flame.Size = v(0.75 + run.Heat * 0.45, tall, 0.75 + run.Heat * 0.45)
+				flame.CFrame = at(run.FireAt + v(math.cos(angle) * reach, tall * 0.5 - 0.35, math.sin(angle) * reach)) * CFrame.Angles(math.sin(clock * 5 + index) * 0.14, index, math.cos(clock * 4 + index) * 0.14)
+			else
+				flame.CFrame = at(run.FireAt + v(math.cos(angle) * reach, tall * 0.4, math.sin(angle) * reach))
+			end
 		end
 		run.Light.Brightness = 0.6 + run.Heat * 2.4
 		-- Měch se stlačuje, dokud hráč drží.
@@ -890,6 +1066,27 @@ function CraftScene.Create(gui, action, onToggle)
 			local wobble = run.Ripple and math.max(0, 1 - (clock - run.Ripple) * 2) or 0
 			run.Liquid.CFrame = at(v(0, 3.42 + math.sin(clock * 20) * wobble * 0.08, 0)) * CFrame.Angles(0, 0, math.pi / 2)
 			run.Whirl = (run.Whirl or 0) + run.Swirl * dt * 14
+			run.Steam.Rate = 5 + run.Heat * 16
+			if run.Waves then
+				-- Po hozené surovině běží od středu vlna, při míchání se uprostřed udělá vír, ve varu se hladina třese.
+				local since, spin = run.Ripple and clock - run.Ripple or 9, math.min(1, math.abs(run.Swirl) * 1.6)
+				run.Spin = (run.Spin or 0) + (spin - (run.Spin or 0)) * math.min(1, dt * 4)
+				for index, wave in ipairs(run.Waves) do
+					local out = (index - 0.5) * 0.4
+					local high = math.sin(clock * 2.2 + index * 1.1) * 0.03 + math.max(0, run.Heat - 0.6) * 0.22 * math.sin(clock * (13 + index) + index * 2)
+					high += since < 1.3 and math.sin(since * 13 - out * 4.4) * 0.17 * (1 - since / 1.3) or 0
+					high += run.Spin * (-0.36 * math.exp(-out * out * 0.8) + 0.12 * out / 2.3)
+					wave.Item.CFrame = at(v(0, 3.47 + high, 0)) * CFrame.Angles(0, -run.Whirl * (1.5 - out * 0.35) * 0.5, 0) * (at(v(0, 3.47, 0)):Inverse() * wave.Home)
+					wave.Item.Color = run.Liquid.Color:Lerp(rgb(255, 255, 255), index % 2 * 0.07)
+				end
+				for index, foam in ipairs(run.Foam) do
+					local out = 0.5 + index * 7 % 10 / 10 * 1.5
+					local angle = index * 2.4 + run.Whirl * (1.5 - out * 0.35) * 0.5
+					foam.Color = run.Liquid.Color:Lerp(rgb(255, 246, 224), 0.55)
+					foam.Transparency = run.Mixed > 0 and 0 or 1
+					foam.CFrame = at(v(math.cos(angle) * out, 3.54 + run.Spin * (-0.36 * math.exp(-out * out * 0.8) + 0.05 * out), math.sin(angle) * out)) * CFrame.Angles(0, 0, math.pi / 2)
+				end
+			end
 			for index, bubble in ipairs(run.Bubbles) do
 				local life = (clock * (0.5 + run.Heat * 1.4) + index * 0.37) % 1
 				local angle, reach = index * 2.4 + run.Whirl, 0.4 + index % 4 * 0.5
@@ -910,8 +1107,15 @@ function CraftScene.Create(gui, action, onToggle)
 				local glass = Cooking.Get(run.Id).Glass
 				local tall = math.max(0.08, fill.Level * (glass and 2 or 1.35))
 				run.Drink.Transparency = fill.Level > 0.02 and 0 or 1
-				run.Drink.Size = v(tall, glass and 1.9 or 1.7 + fill.Level * 1.5, glass and 1.9 or 1.7 + fill.Level * 1.5)
-				run.Drink.CFrame = at(spots.Dish + v(0, tall / 2 - 0.05, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+				if glass then
+					run.Drink.Size = v(tall, 1.9, 1.9)
+					run.Drink.CFrame = at(spots.Dish + v(0, tall / 2 - 0.05, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+				else
+					-- V misce je vidět jen hladina, s výškou se rozšiřuje.
+					local wide = 1.7 + math.sqrt(fill.Level) * 2
+					run.Drink.Size = v(0.12, wide, wide)
+					run.Drink.CFrame = at(spots.Dish + v(0, 0.35 + fill.Level * 1.2, 0)) * CFrame.Angles(0, 0, math.pi / 2)
+				end
 			elseif not run.Ended then
 				local angle = run.Spoon or 0.6
 				run.Ladle.Put(at(v(math.cos(angle) * 1.1, 5.2, math.sin(angle) * 1.1)) * CFrame.Angles(math.sin(angle) * 0.3, 0, -math.cos(angle) * 0.3))
@@ -931,8 +1135,12 @@ function CraftScene.Create(gui, action, onToggle)
 				run.Blank.Transparency = 1
 				run.Piece.Fade(0)
 				run.Piece.Tint(glow, math.max(0, 1 - fill.Level * 1.15), fill.Level < 0.5)
+				run.Steam.Rate = fill.On and 60 or 0
 				run.Dip = (run.Dip or 0) + ((fill.On and 1 or 0) - (run.Dip or 0)) * math.min(1, dt * 8)
-				run.Piece.Put(at(spots.Barrel + v(0, 3.4 - run.Dip * 2.2, 0)))
+				local type = Equipment.Bases[run.Id].Type
+				local down = (type == "Sword" or type == "Daggers" or type == "Spear") and math.rad(-135) or 0 -- čepelí napřed
+				run.Hammer.Fade(1)
+				run.Piece.Put(at(spots.Barrel + v(0, 3.6 - run.Dip * 2.4, 0)) * CFrame.Angles(0, 0, down))
 				if fill.On then
 					bits(1, (ORIGIN * CFrame.new(spots.Barrel + v(0, 0.3, 0))).Position, rgb(236, 244, 248), 3.4, 0.9)
 				end
@@ -983,6 +1191,7 @@ function CraftScene.Create(gui, action, onToggle)
 			local mark = Acts[step.Kind].Update(run, step, dt)
 			if mark then
 				run.Marks[run.Index] = mark
+				run.Notes[run.Index] = step.Note
 				run.Held, run.Down = nil, false
 				if step.Kind ~= "Add" and step.Kind ~= "Fit" and step.Kind ~= "Grind" then
 					run.Say(mark >= 0.92 and "Perfect!" or mark >= 0.7 and "Nice" or mark >= 0.4 and "It will do" or "Oh well...", mark >= 0.7 and "Good" or "Bad")
@@ -1009,7 +1218,10 @@ function CraftScene.Create(gui, action, onToggle)
 			return
 		end
 		local act = Acts[step.Kind]
-		local low = CraftScene.Reach(run.Camera, size(), screen, ORIGIN.Position.Y + (step.Kind == "Stir" and 3.4 or step.Kind == "Fit" and 3.5 or 0.9))
+		local low = CraftScene.Reach(run.Camera, size(), screen, ORIGIN.Position.Y + (step.Kind == "Stir" and 3.4 or step.Kind == "Fit" and 3.5 or run.Places.Tray.Y + 0.5))
+		function run.Aim(height)
+			return CraftScene.Reach(run.Camera, size(), screen, height)
+		end
 		local high = CraftScene.Reach(run.Camera, size(), screen, ORIGIN.Position.Y + LIFT)
 		run.Point = low
 		if what == "Down" then
@@ -1051,6 +1263,7 @@ function CraftScene.Create(gui, action, onToggle)
 		rescale()
 		ui.Title.Text = place == "Cook" and Cooking.Get(id).Name or Equipment.Bases[id].Name:sub(1, 1):upper() .. Equipment.Bases[id].Name:sub(2)
 		ui.Shout.Visible = false
+		ui.Head.Visible, ui.Leave.Visible = true, true
 		ui.Screen.Enabled = true
 		onToggle("Craft")
 		freeze(true)

@@ -9,7 +9,7 @@ local NpcRigs = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("
 local QuestGivers = require(ReplicatedStorage.Modules:WaitForChild("QuestGivers"))
 local Puppet = require(script.Parent:WaitForChild("Puppet"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
-local Workshop = require(script.Parent:WaitForChild("Workshop"))
+local MakingFx = require(script.Parent:WaitForChild("MakingFx"))
 
 local Folk = {}
 
@@ -264,7 +264,7 @@ Acts.Nettie = { Head = 4.1, Free = { Leather = true }, Rig = {
 	return { y = show * abs(sin(t * 5)) * 0.1, rx = 0.05 * (1 - show), rz = sin(t * 1.2) * 0.015 }
 end }
 -- Bram kove krok po kroku (viz Forging): nahřeje kov ve výhni, kove ho, zakalí v sudu, prohlédne si ho,
--- pověsí na stojan a dá si pauzu. Rozdělaný kus kreslí Workshop. Zdraví kladivem nad hlavou.
+-- pověsí na stojan a dá si pauzu. Rozdělaný kus kreslí MakingFx. Zdraví kladivem nad hlavou.
 Acts.Bram = { Head = 4.6, Free = { Tongs = true, Grip = true, Spark1 = true, Spark2 = true, Spark3 = true, Spark4 = true, Spark5 = true, Spark6 = true }, Rig = {
 	R = { Shoulder = v(1.5, 3.9, 0.2), Elbow = v(2.8, 3.6, 0.9), Hand = v(2.9, 5, 1.7), Pole = v(0.8, -1, 0.1) },
 	L = { Shoulder = v(-1.5, 3.9, 0.2), Elbow = v(-2.5, 2.8, 0.8), Hand = v(-1.9, 2.7, 2.3), Pole = v(-0.8, -1, 0.1) },
@@ -510,7 +510,7 @@ local function update(model, npc, now, dt, root)
 	end
 	local act, t = Acts[npc.Id], now % 3600 + npc.Seed
 	-- Kdo něco vyrábí, jede podle serveru, ať všichni vidí totéž.
-	local work, seat = Workshop.Time(npc.Id)
+	local work, seat = MakingFx.Time(npc.Id)
 	t = work or t
 	-- Zvuky práce: { délka kola, kdy v něm zazní, zvuk, výška, hlasitost }.
 	if offset and offset.Magnitude < HEAR and npc.Time then
@@ -526,7 +526,7 @@ local function update(model, npc, now, dt, root)
 end
 
 function Folk.Start()
-	Workshop.Start()
+	MakingFx.Start()
 	CollectionService:GetInstanceAddedSignal("Folk"):Connect(add)
 	CollectionService:GetInstanceRemovedSignal("Folk"):Connect(function(model)
 		folk[model] = nil

@@ -148,6 +148,10 @@ function Crafting.HeatStep(state, step, dt, pumping)
 	if state.Seen then
 		state.Time += dt
 	end
+	if state.Seen and not inside then
+		local side = state.Heat > step.High and "Hot" or "Cold"
+		state[side] = (state[side] or 0) + dt
+	end
 	state.Inside = inside
 	if state.Good >= step.Seconds then
 		-- Chvilka mimo se odpouští.
@@ -173,6 +177,9 @@ function Crafting.StirStep(state, step, dt, turn)
 	state.Fast, state.Slow = state.Speed > Crafting.StirSpeed[2], state.Speed < Crafting.StirSpeed[1]
 	if not state.Fast and not state.Slow then
 		state.Good += dt
+	else
+		local side = state.Fast and "TooFast" or "TooSlow"
+		state[side] = (state[side] or 0) + dt
 	end
 	if state.Turned >= step.Rounds * math.pi * 2 then
 		return math.clamp(state.Good / state.Time * 1.15, 0, 1)
@@ -217,6 +224,55 @@ end
 -- Vhazování: každý omyl stojí třetinu.
 function Crafting.AddMark(mistakes)
 	return math.max(0, 1 - mistakes / 3)
+end
+
+---------------------------------------------------------------- hodnocení
+Crafting.Flawless = 0.92 -- od téhle známky není co zlepšovat
+function Crafting.Word(mark)
+	return mark >= Crafting.Flawless and "Perfect" or mark >= 0.7 and "Good" or mark >= 0.4 and "Fair" or "Poor"
+end
+
+-- Proč krok nevyšel (poznámka od scény) a co s tím příště.
+local ADVICE = {
+	Wrong = "Read the name in the task first. One wrong piece slipped in.",
+	Hot = "The fire got too hot. Let go of the bellows a little before the green ends.",
+	Cold = "The fire went too cold. Pump in short bursts to stay in the green.",
+	TooFast = "You stirred too fast. Make bigger, slower circles.",
+	TooSlow = "You stirred too slowly. Keep the spoon moving all the time.",
+	Early = "You tapped too early. Wait until the ring touches the circle.",
+	Late = "You tapped too late. Press just before the ring closes.",
+	Missed = "You missed some rings. Keep your eyes on the circle, not on the hammer.",
+	Under = "You let go too soon. Hold until the level reaches the green.",
+	Over = "You held it a bit too long. It rises faster near the top.",
+	Spill = "It ran over. Let go as soon as the level enters the green.",
+}
+Crafting.Notes = ADVICE
+local PLAIN = { Add = "Wrong", Grind = "Wrong", Heat = "Cold", Stir = "TooSlow", Strike = "Late", Stitch = "Late", Fill = "Under", Fit = "Wrong" }
+
+-- Nejvýš count rad, začíná se tím, co pokazilo výsledek nejvíc. Každá rada je tam jen jednou.
+function Crafting.Advice(plan, marks, notes, count)
+	local list, used, out = {}, {}, {}
+	for index, step in ipairs(plan) do
+		local mark = math.clamp(marks[index] or 0, 0, 1)
+		if mark < Crafting.Flawless then
+			table.insert(list, { Index = index, Loss = (1 - mark) * Crafting.Kinds[step.Kind].Weight, Note = ADVICE[notes[index]] and notes[index] or PLAIN[step.Kind] })
+		end
+	end
+	table.sort(list, function(a, b)
+		return a.Loss > b.Loss or a.Loss == b.Loss and a.Index < b.Index
+	end)
+	for _, item in ipairs(list) do
+		if not used[item.Note] and #out < (count or 2) then
+			used[item.Note] = true
+			table.insert(out, { Index = item.Index, Text = ADVICE[item.Note] })
+		end
+	end
+	return out
+end
+
+-- Kolik procent je potřeba na další stupeň, nebo nil.
+function Crafting.NextTier(tier)
+	return LIMITS[tier] and math.floor(LIMITS[tier] * 100 + 0.5) or nil
 end
 
 return Crafting
