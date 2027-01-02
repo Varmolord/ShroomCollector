@@ -114,9 +114,20 @@ end
 
 -- Kuchařka u kotlíku.
 function render.Cook(body, state, view, action, refresh)
-	view.Meal = view.Meal or Cooking.List[1].Id
+	-- U ohniště je jen malý kotlík, jde v něm uvařit pár jednoduchých jídel.
+	local camp = view.Spot ~= nil
+	local first = nil
+	for _, meal in ipairs(Cooking.List) do
+		first = first or (not camp or meal.Camp) and meal.Id
+	end
+	if not view.Meal or camp and not Cooking.Get(view.Meal).Camp then
+		view.Meal = first
+	end
 	local grid = shelf(body, 0)
 	for index, meal in ipairs(Cooking.List) do
+		if camp and not meal.Camp then
+			continue
+		end
 		local known = meal.Known or (state.Recipes or {})[meal.Id] == true
 		local open = known and state.Level >= meal.Level
 		local tile, face = Theme.Tile({ Name = meal.Id, LayoutOrder = index, Parent = grid }, open and Theme.Rarity.Meal or Theme.Sets.Card, view.Meal == meal.Id, function()
@@ -142,7 +153,7 @@ function render.Cook(body, state, view, action, refresh)
 	itemNeeds(need, state, meal.Items)
 	local open = state.Level >= meal.Level
 	bigButton(detail, "Cook", ready() and open, { Text = open and "Cook" or "Level " .. meal.Level, TextSize = 25 }, open and function()
-		action("handcraft", { Place = "Cook", Id = meal.Id })
+		action("handcraft", { Place = camp and "Camp" or "Cook", Id = meal.Id })
 	end or nil)
 end
 

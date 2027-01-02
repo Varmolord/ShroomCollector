@@ -1,5 +1,6 @@
 -- Jmenovky ve světě: houby, bossové, postavy. Kreslí je klient jen pro to, co je opravdu blízko.
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local MushroomData = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("MushroomData"))
@@ -16,15 +17,15 @@ local Plates = {}
 local New = Theme.New
 local MUSHROOM_DISTANCE = 40
 local BOSS_DISTANCE = 75
-local PERSON_DISTANCE = 90
+local PERSON_DISTANCE = 24 -- tak daleko od postavy musí hráč být, aby viděl její jméno
 local PEOPLE = {
-	Merchant = { Name = "Mr. Porcini", Role = "Mushroom merchant", Icon = "Coin", Set = "Gold", Height = 13.4 },
-	FolkNettie = { Name = "Nettie", Role = "Leatherworker", Icon = "IconTag", Set = "Red", Height = 8.4 },
-	FolkBram = { Name = "Bram", Role = "Crafting and gluing", Icon = "IconGlove", Set = "Crimson", Height = 8.6 },
-	FolkMabel = { Name = "Mabel", Role = "Upgrades and luck", Icon = "IconClover", Set = "Purple", Height = 8 },
-	FolkFinn = { Name = "Finn", Role = "Fisherman", Icon = "SwimTrout", Set = "Blue", Height = 9 },
-	FolkVelvet = { Name = "Velvet", Role = "Enchanter", Icon = "IconStar", Set = "Purple", Height = 9.6 },
-	QuestMaster = { Name = "Barkley", Role = "Quests", Icon = "IconBook", Set = "Blue", Height = 8.8 },
+	Merchant = { Name = "Mr. Porcini", Height = 13.4 },
+	FolkNettie = { Name = "Nettie", Height = 8.4 },
+	FolkBram = { Name = "Bram", Height = 8.6 },
+	FolkMabel = { Name = "Mabel", Height = 8 },
+	FolkFinn = { Name = "Finn", Height = 9 },
+	FolkVelvet = { Name = "Velvet", Height = 9.6 },
+	QuestMaster = { Name = "Barkley", Height = 8.8 },
 }
 
 -- Jmenovka nad připínáčkem. Výška v pixelech se nemění se vzdáleností, proto je dosah krátký.
@@ -46,24 +47,26 @@ function Plates.Title(column, text, size)
 	return Theme.Label({ Name = "Title", LayoutOrder = 1, Text = text, TextSize = size, Outline = 2.5, Center = true, Size = UDim2.new(1, 0, 0, size + 6), Parent = column })
 end
 
--- Jmenovka postavy: jméno a pod ním barevný štítek, čím se zabývá.
+-- Jmenovka postavy: jen jméno, a jen když hráč stojí u ní. Kamera je dál než hráč, proto se měří od postavy hráče.
+local persons = {} -- [gui] = místo, ke kterému patří
 function Plates.Person(adornee, info)
-	local gui, column = Plates.Create(adornee, 360, info.Clock and 106 or 74, PERSON_DISTANCE)
+	local gui, column = Plates.Create(adornee, 360, 40, 150)
 	Plates.Title(column, info.Name, 27)
-	local set = Theme.Sets[info.Set]
-	Theme.Pill({ LayoutOrder = 2, Parent = column }, { Icon = info.Icon, Text = info.Role, TextSize = 17, Height = 32, Back = set.Main, Outline = 2, Border = true })
-	-- Odpočet pod jmenovkou, třeba do nového zboží.
+	gui.Enabled = false
 	gui.Parent = adornee
-	if info.Clock then
-		local clock = Theme.Pill({ Name = "Clock", LayoutOrder = 3, Parent = column }, { Text = info.Clock(), TextSize = 15, Height = 26, Color = Theme.Teal })
-		task.spawn(function()
-			while gui.Parent do
-				clock.Caption.Text = info.Clock()
-				task.wait(1)
-			end
-		end)
-	end
+	persons[gui] = adornee
 	return gui
+end
+
+-- Ukáže jména lidí kolem hráče. position = kde hráč stojí, nebo nil.
+function Plates.Near(position)
+	for gui, place in pairs(persons) do
+		if not place.Parent then
+			persons[gui] = nil
+		else
+			gui.Enabled = position ~= nil and (place.WorldPosition - position).Magnitude < PERSON_DISTANCE
+		end
+	end
 end
 
 local function pin(position)
@@ -142,12 +145,12 @@ function Plates.Start()
 		local trader = zone and Traders.List[zone]
 		local info, origin = PEOPLE[model.Name], model:GetAttribute("Origin")
 		if trader then
-			info = { Name = trader.Name, Role = "Buys " .. Traders.ZoneName(zone) .. " mushrooms", Icon = "Coin", Set = trader.Set, Height = trader.Height }
+			info = { Name = trader.Name, Height = trader.Height }
 		end
 		local giver = model:GetAttribute("Giver")
 		if giver and not info then
 			local who = QuestGivers.Get(giver)
-			info = { Name = who.Name, Role = "Quests", Icon = "IconBook", Set = who.Set, Height = who.Height }
+			info = { Name = who.Name, Height = who.Height }
 		end
 		if not info or not origin or people[model] then
 			return
@@ -186,6 +189,9 @@ function Plates.Start()
 	task.spawn(function()
 		while true do
 			local camera = workspace.CurrentCamera.CFrame.Position
+			local character = Players.LocalPlayer.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			Plates.Near(root and root.Position)
 			local near = {}
 			for _, model in ipairs(CollectionService:GetTagged("Mushroom")) do
 				local area = model:FindFirstChild("Area")

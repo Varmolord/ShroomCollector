@@ -10,7 +10,7 @@
 	{"Id": "Moss", "Kind": "Mushroom", "Name": "Moss shroom", "Text": "Soft green moss covers all of it", "Image": "Moss", "Price": 15},
 	{"Id": "Trumpet", "Kind": "Mushroom", "Name": "Trumpet shroom", "Text": "A yellow trumpet without any sound", "Image": "Trumpet", "Price": 15},
 	{"Id": "Acorncap", "Kind": "Mushroom", "Name": "Acorncap shroom", "Text": "It wears an acorn hat and is proud of it", "Image": "Acorncap", "Price": 25},
-	{"Id": "Click", "Kind": "Mushroom", "Name": "Click shroom", "Text": "It clicks every time you touch it", "Image": "Click", "Price": 150},
+	{"Id": "Click", "Kind": "Mushroom", "Name": "Forest brute", "Text": "Big, green and always in a bad mood", "Image": "Click", "Price": 150},
 	{"Id": "Igloo", "Kind": "Mushroom", "Name": "Igloo shroom", "Text": "White bricks and a tiny door", "Image": "Igloo", "Price": 40},
 	{"Id": "Pinecap", "Kind": "Mushroom", "Name": "Pinecap shroom", "Text": "A cone with a leg", "Image": "Pinecap", "Price": 40},
 	{"Id": "Snowcap", "Kind": "Mushroom", "Name": "Snowcap shroom", "Text": "A fresh layer of snow on a blue leg", "Image": "Snowcap", "Price": 25},

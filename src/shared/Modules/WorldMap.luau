@@ -777,7 +777,7 @@ WorldMap.Houses = {
 	{ Model = "Manor", X = 152, Z = 34, Yaw = -90, Radius = 20 },
 	{ Model = "Herbalist", X = -58, Z = 72, Yaw = 110, Radius = 15 },
 	{ Model = "Watchtower", X = -60, Z = 114, Yaw = 120, Radius = 11 },
-	{ Model = "Chapel", X = 46, Z = 126, Yaw = 176, Radius = 20 },
+	{ Model = "Chapel", X = 50, Z = 128, Yaw = 176, Radius = 24 },
 	{ Model = "Farmhouse", X = 118, Z = 204, Yaw = -90, Radius = 22 },
 	{ Model = "Stable", X = 56, Z = 200, Yaw = 90, Radius = 17 },
 	{ Model = "Stonehouse", X = 110, Z = 70, Yaw = -140, Radius = 14 },
@@ -795,7 +795,7 @@ WorldMap.Streets = {
 	{ { -26, 92 }, { -48, 108 } },
 	{ { 20, 8 }, { 46, 32 } }, -- ke kovárně
 	{ { 110, 28 }, { 134, 34 } },
-	{ { 50, 77 }, { 47, 106 } },
+	{ { 50, 77 }, { 52, 100 }, { 68, 112 } },
 	{ { 103, 95 }, { 98, 130 }, { 90, 168 }, { 87, 204 } }, -- na farmu
 }
 -- Vzdálenost k nejbližší uličce.

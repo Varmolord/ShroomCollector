@@ -1387,6 +1387,9 @@ do
 	check("štěstí přidá jen vzácným", Progression.RarityWeight(1, { Boost = 0.25 }) == 1 and Progression.RarityWeight(4, { Boost = 0.25 }) == 1.25)
 	Wish.Fill(origin, 1, 500)
 	check("na dně jich není nekonečně", Wish.Count() == F.Shown)
+	w.clock += 10
+	data.Coins = 3
+	check("jedna mince jde hodit vždycky", Wish.Wish(p, 1) and data.Coins == 2 and F.Luck(1, 1, 0.01) == 3 and F.Luck(1, 1, 0.9) == 0)
 	local Fx = w.load("src/client/Ui/FountainFx.luau")
 	check("postoj při hodu začíná i končí v klidu", Fx.Pose(0).Weight == 0 and Fx.Pose(0.7).Weight == 1 and Fx.Pose(5).Weight == 0)
 end
@@ -1735,6 +1738,18 @@ do
 	swap = data.Market[#data.Market]
 	check("výbavu dostane kupec i se staty", Shops.Purchase(other, { Seller = 1, Key = swap.Key, Price = 700 }) and (function() for _, item in theirs.Gears do return item == boots end end)())
 	for _ = 1, 9 do Shops.Offer(p, { Id = "Apple", Count = 1, Price = 50000 }) end
+	do -- po týdnu nabídka zmizí a majitel si věc musí vyzvednout
+		local offer = data.Market[1]
+		local real = w.env.os.time
+		check("nová nabídka platí týden", Market.Left(offer, offer.At) == Market.Seconds and Market.Time(Market.Seconds) == "7 days")
+		offer.At -= Market.Seconds + 5
+		local listed = nil
+		for _, one in Shops.Listings() do if one.Key == offer.Key then listed = one end end
+		check("prošlá nabídka je označená", listed.Left == 0)
+		check("prošlou nikdo nekoupí", not Shops.Purchase(other, { Seller = 1, Key = offer.Key, Price = offer.Price }))
+		check("majitel dostane zprávu jednou", Shops.Expire() and not Shops.Expire())
+		offer.At += Market.Seconds + 5
+	end
 	check("pult má jen pár míst", #data.Market == Market.Slots)
 	other.Character = { FindFirstChild = function() return { Position = V0(400, 5, 400) } end }
 	check("zdálky se neobchoduje", not Shops.Offer(other, { Id = "StolenVase", Count = 1, Price = 5 }))
@@ -2135,7 +2150,7 @@ do
 	local kinds = {}
 	for id, info in Data do
 		local challenge = Challenges.List[id]
-		local boss = table.find(info.Abilities, "ClickBoss") ~= nil
+		local boss = table.find(info.Abilities, "Elite") ~= nil
 		check("houba nejde sebrat jen tak: " .. id, boss == (challenge == nil))
 		check("houba má tři varianty: " .. id, Variants.Looks[id] ~= nil and #Variants.Looks[id] == 2)
 		if challenge then
@@ -2630,12 +2645,19 @@ do
 		local kind = Weapons.Kinds[id]
 		local sum = 0
 		for _, step in kind.Steps do sum += step end
-		local dps = kind.Power * sum / #kind.Steps / (kind.Every + (kind.Charge or 0))
+		local dps = kind.Power * sum / #kind.Steps / (math.max(kind.Every, kind.Ready or 0) + (kind.Charge or 0))
 		low, high = math.min(low, dps), math.max(high, dps)
 	end
 	check("zbraně jsou vyvážené", high / low < 1.7)
 	local sword, bow, ahead = Weapons.Kinds.Sword, Weapons.Kinds.Bow, V(0, 0, -1)
 	check("meč sekne před sebe, ne za sebe", Weapons.Reaches(sword, V(0, 0, 0), ahead, V(0, 0, -5), 1) and not Weapons.Reaches(sword, V(0, 0, 0), ahead, V(0, 0, 7), 1) and not Weapons.Reaches(sword, V(0, 0, 0), ahead, V(0, 0, -40), 1))
+	for _, id in { "Sword", "Spear" } do
+		local kind = Weapons.Kinds[id]
+		local quick = Weapons.Ready(kind, kind.Every)
+		check("rychlé klikání se nevyplatí: " .. id, Weapons.Force(kind, 1) == 1 and Weapons.Force(kind, quick) / kind.Every < 0.75 / kind.Ready and Weapons.Tire(kind, quick) < kind.Tire * 0.5)
+	end
+	check("kladivo unaví nejvíc na ránu, dýky nejméně", Weapons.Tire(Weapons.Kinds.Hammer, 1) > 3 * Weapons.Tire(sword, 1) and Weapons.Tire(Weapons.Kinds.Daggers, 1) / Weapons.Kinds.Daggers.Every < Weapons.Tire(sword, 1) / sword.Ready)
+	check("natažený luk dostřelí dál a unaví víc", Weapons.Reach(bow, 1) > 5 * Weapons.Reach(bow, 0) and Weapons.Reach(bow, 0.5) < Weapons.Reach(bow, 1) and Weapons.Tire(bow, 1) > Weapons.Tire(bow, 0.1))
 	check("natažený luk bolí víc", Weapons.Draw(bow, 5) > Weapons.Draw(bow, 0) * 1.8)
 
 	-- Server: rychlost, energie, úskok, štít, zásahy.
@@ -2676,7 +2698,7 @@ do
 	local strong = far.Taken
 	w.clock += 3
 	Combat.Attack(p, ahead)
-	check("šíp doletí a natažený je silnější", far.Count == 2 and strong > (far.Taken - strong) * 1.1)
+	check("natažený šíp doletí, sotva natažený spadne dřív", strong > 0 and far.Count == 1)
 	check("silnější nepřítel ustojí víc", Weapons.Gap(5, 20) < Weapons.Gap(5, 5) and Weapons.Gap(20, 5) >= Weapons.Gap(5, 5))
 	data.Worn.Weapon = "a"
 	w.clock += 10
@@ -3349,8 +3371,9 @@ do
 		math.randomseed(5)
 		local near, far = foe(0, -6), foe(0, -200)
 		check("špatný směr ani klávesa kouzlo nespustí", not Service.Use(p, "x", spell.Key) and not Service.Use(p, V(0, 0, 0), spell.Key) and not Service.Use(p, V(0, 0, -1), "Z") and not Service.Use(p, V(0, 0, -1), nil))
-		local before = Combat.EnergyOf(p)
-		check("kouzlo funguje: " .. spell.Name, Service.Use(p, V(0, 0, -1), spell.Key) and Combat.EnergyOf(p) <= before - spell.Energy + 0.01 and p:GetAttribute("Spell" .. spell.Key) > w.clock)
+		local purse = try[2] == "Staff" and Combat.ManaOf or Combat.EnergyOf -- s holí se kouzlí z many
+		local before = purse(p)
+		check("kouzlo funguje: " .. spell.Name, Service.Use(p, V(0, 0, -1), spell.Key) and purse(p) <= before - spell.Energy + 0.01 and p:GetAttribute("Spell" .. spell.Key) > w.clock)
 		check("kouzlo má odpočet: " .. spell.Name, not Service.Use(p, V(0, 0, -1), spell.Key) and far.Count == 0)
 		check("kouzlo má podobu: " .. spell.Name, Shows[spell.Look or spell.Kind] ~= nil)
 		if spell.Kind == "Wall" then
@@ -4240,7 +4263,7 @@ do
 		-- Souboj s bossem.
 		local BA, BF = w.load("src/shared/Modules/BossAttacks.luau"), w.load(S .. "BossFight.luau")
 		for id, info in Data do
-			local isBoss = table.find(info.Abilities, "ClickBoss") ~= nil
+			local isBoss = table.find(info.Abilities, "Elite") ~= nil
 			check("každý boss umí bojovat: " .. id, isBoss == (BA.List[id] ~= nil))
 		end
 		for id, style in BA.List do
@@ -4524,11 +4547,12 @@ do
 	-- Vaření nad vlastním ohněm: kotlík vydrží jednou.
 	local Craft = w.load(S .. "CraftService.luau")
 	mine.Inventory.Button, mine.Inventory.Acorn = { Count = 8, Value = 80 }, { Count = 4, Value = 40 }
-	check("vařit jde i v lese", Craft.Begin(owner, { Place = "Cook", Id = "MushroomSoup" }))
+	check("velký recept u ohně nejde", not Craft.Begin(owner, { Place = "Cook", Id = "MushroomSoup" }) and not Craft.Begin(owner, { Place = "Camp", Id = "StarElixir" }))
+	check("vařit jde i v lese", Craft.Begin(owner, { Place = "Camp", Id = "MushroomSoup" }))
 	check("obsazený kotlík už nikdo nevezme", Camp.FindPot(owner) == nil)
 	w.clock += 60
 	local soup = Craft.Finish(owner, { 1, 1, 1, 1, 1, 1 })
-	check("polévka je hotová a kotlík pryč", soup and soup.Id:find("MushroomSoup") and built.Pot == nil and built.Pieces.Pot == nil and not Craft.Begin(owner, { Place = "Cook", Id = "MushroomSoup" }))
+	check("polévka je hotová a kotlík pryč", soup and soup.Id:find("MushroomSoup") and built.Pot == nil and built.Pieces.Pot == nil and not Craft.Begin(owner, { Place = "Camp", Id = "MushroomSoup" }))
 
 	-- Přísady: bonus má každý okolo.
 	local friend, theirs, friendRoot = someone(932, here + V(4, 3, 4))
@@ -5065,6 +5089,17 @@ do
 	end
 	check("při chůzi lišta zmizí", not see({}) and see({ Moving = 0.5 }) and see({ Moving = 0, Still = 2 }))
 	check("v boji a po použití je zpátky", see({ Foe = 20 }) and see({ Hurt = true }) and see({ Awake = 2 }) and see({ Pointer = true }) and see({ Window = true }) and see({ Smart = false }))
+	check("v hospodě se lišta ukáže jen po čísle", not see({ Calm = true, Picked = -1, Hurt = true, Still = 9 }) and see({ Calm = true, Picked = 2 }) and see({ Calm = true, Picked = -1, Window = true }))
+	local hud = roblox.Instance.new("ScreenGui")
+	local function put(name, parent) local f = roblox.Instance.new("Frame") f.Name = name f.Parent = parent return f end
+	local map, quest, column = put("MiniMap", hud), put("Quest", hud), put("Hud", hud)
+	put("Purse", column) put("Bag", column)
+	hud.Parent = roblox.Instance.new("Folder")
+	local hid = nil
+	Focus.Quiet(hud, true, function(on) hid = on end)
+	check("v hospodě zůstanou jen mince", hid == true and not hud:FindFirstChild("MiniMap") and not hud:FindFirstChild("Quest") and column:FindFirstChild("Purse") ~= nil and not column:FindFirstChild("Bag"))
+	Focus.Quiet(hud, false, function(on) hid = on end)
+	check("a venku je všechno zpátky", hid == false and map.Parent == hud and quest.Parent == hud and column:FindFirstChild("Bag") ~= nil)
 end
 
 ---------------------------------------------------------------- hospoda a farma
@@ -5315,6 +5350,18 @@ do
 	local MushroomData = w.load("src/shared/Modules/MushroomData.luau")
 	local WorldMap = w.load("src/shared/Modules/WorldMap.luau")
 
+	do -- rozcestníky: žádné dva na jednom místě a nejvýš čtyři šipky
+		local signs = Builder.PlanSigns()
+		for index, one in signs do
+			check("na sloupu je pár šipek", #one.Names >= 1 and #one.Names <= 4)
+			for other = index + 1, #signs do check("sloupy se nepřekrývají", (one.X - signs[other].X) ^ 2 + (one.Z - signs[other].Z) ^ 2 > 15 ^ 2) end
+		end
+		-- Lampa visí na rameni, které míří k cestě.
+		for _, lamp in Builder.PlanLamps() do
+			local function road(reach) local x, z = lamp.X + math.cos(lamp.Turn) * reach, lamp.Z - math.sin(lamp.Turn) * reach return math.min(WorldMap.Path(x, z), WorldMap.Street(x, z), math.max(0, math.sqrt(x * x + z * z) - 20)) end
+			check("lampa svítí na cestu", road(2) < road(-2) + 0.01)
+		end
+	end
 	Builder.Build()
 	check("bez modelů se svět nezačne přestavovat", warned ~= nil and chunks == 0)
 

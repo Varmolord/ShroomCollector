@@ -213,7 +213,7 @@ function MarketPanel.Create(gui, action, onToggle)
 	local function renderBuy(opening)
 		local offers = {}
 		for _, offer in ipairs(listings) do
-			if offer.Seller ~= Players.LocalPlayer.UserId then
+			if offer.Seller ~= Players.LocalPlayer.UserId and (offer.Left or 1) > 0 then
 				table.insert(offers, offer)
 			end
 		end
@@ -248,11 +248,15 @@ function MarketPanel.Create(gui, action, onToggle)
 		for index, offer in ipairs(mine) do
 			local row = New("Frame", { Name = offer.Key, LayoutOrder = index, BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Parent = list }, { Theme.Corner(16) })
 			picture(row, offer, UDim2.fromOffset(56, 56), UDim2.fromOffset(6, 5))
-			Theme.Label({ Text = Market.Name(offer), TextSize = 15, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(70, 8), Size = UDim2.new(1, -150, 0, 20), Parent = row })
+			Theme.Label({ Text = Market.Name(offer), TextSize = 15, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(70, 5), Size = UDim2.new(1, -150, 0, 20), Parent = row })
 			local price = cost(row, offer, 17)
-			price.Position, price.Size = UDim2.fromOffset(70, 30), UDim2.new(1, -150, 0, 30)
+			price.Position, price.Size = UDim2.fromOffset(70, 25), UDim2.new(1, -150, 0, 24)
 			price.UIListLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-			Theme.Button({ Name = "Back", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(74, 44), Parent = row }, Theme.Sets.Grey, { Text = "Take", TextSize = 16, Radius = 13, Lip = 5 }, function()
+			-- Po týdnu nabídka zmizí ostatním z očí a věc tu čeká na vyzvednutí.
+			local over = offer.Left ~= nil and offer.Left <= 0
+			price.Visible = not over
+			Theme.Label({ Name = "Left", Text = over and "Nobody bought it" or Market.Time(offer.Left or Market.Seconds) .. " left", TextSize = 13, TextColor3 = over and Theme.Sets.Red.Light or Theme.Muted, Position = UDim2.fromOffset(70, over and 30 or 46), Size = UDim2.new(1, -150, 0, 16), Parent = row })
+			Theme.Button({ Name = "Back", AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -8, 0.5, 0), Size = UDim2.fromOffset(74, 44), Parent = row }, over and Theme.Sets.Gold or Theme.Sets.Grey, { Text = over and "Pick up" or "Take", TextSize = over and 15 or 16, Radius = 13, Lip = 5 }, function()
 				action("marketBack", offer.Key)
 			end)
 		end

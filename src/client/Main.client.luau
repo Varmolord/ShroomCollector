@@ -331,15 +331,18 @@ end)
 closers.Fountain = fountain.Close
 local burglar = Burglar.Create(gui, action)
 local tavern = TavernFx.Create(gui, action)
+Fight.Quake = function(point)
+	BossFx.Quake(point, 1.1)
+end
 local fight = Fight.Create(gui, function()
 	-- Při otevřeném okně, s prutem v ruce ani u ohně se nebojuje.
-	return open ~= nil or campBar.Peace() or Focus.Covered() or fishing.Busy() or camp.Busy() or stones.Busy() or toss.Busy() or lockpick.Busy() or fountain.Busy()
+	return open ~= nil or campBar.Peace() or Focus.Calm or Focus.Covered() or fishing.Busy() or camp.Busy() or stones.Busy() or toss.Busy() or lockpick.Busy() or fountain.Busy()
 end)
 toss = Toss.Create(gui, action, function()
-	return open ~= nil or campBar.Peace() or Focus.Covered() or fishing.Busy() or camp.Busy() or duel.Busy()
+	return open ~= nil or campBar.Peace() or Focus.Calm or Focus.Covered() or fishing.Busy() or camp.Busy() or duel.Busy()
 end)
 stones = StoneThrow.Create(stage, fight, action, function()
-	return open ~= nil or Focus.Covered() or fishing.Busy() or camp.Busy() or duel.Busy()
+	return open ~= nil or Focus.Calm or Focus.Covered() or fishing.Busy() or camp.Busy() or duel.Busy()
 end, function(show)
 	Focus.Set("Stone", not show)
 end)
@@ -374,7 +377,7 @@ duel = DuelFx.Create(gui, {
 })
 Fight.Extra = duel.Rival
 local ability = ClassFx.Create(gui, fight, function()
-	return open ~= nil or lockpick.Busy() or fountain.Busy() or stones.Filming() or campBar.Peace() or Focus.Covered() or fishing.Busy() or camp.Busy()
+	return open ~= nil or lockpick.Busy() or fountain.Busy() or stones.Filming() or campBar.Peace() or Focus.Calm or Focus.Covered() or fishing.Busy() or camp.Busy()
 end, spellCards.Open)
 campBar = CampBar.Create(gui, function()
 	return open ~= nil or Focus.Covered() or fishing.Busy() or camp.Busy() or stones.Busy()
@@ -486,7 +489,7 @@ Remotes.Effect.OnClientEvent:Connect(function(kind, info)
 	elseif kind == "OpenKitchen" then
 		kitchen.Open(info and info.X and info or nil)
 	elseif kind == "OpenFountain" then
-		fountain.Open()
+		fountain.Ask()
 	elseif kind == "Wish" then
 		fountain.Wish(info)
 	elseif kind == "LockPick" then
@@ -598,6 +601,8 @@ Focus.Watch(gui, {
 	Window = function()
 		return open ~= nil or tutorial.Running == true or duel.Busy()
 	end,
+	Hide = ability.Hide,
+	Moved = tavern.Lift,
 })
 lockpick.Start()
 fountain.Start()
@@ -620,6 +625,8 @@ task.spawn(function()
 		end)
 		hud.UpdateHand(Hand.Now)
 		hud.UpdateEnergy(fight.Energy())
+		local mana, manaMost = fight.Mana()
+		hud.UpdateMana(mana, manaMost, fight.Magic() and Hand.Now == "Weapon")
 		local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 		if humanoid then
 			hud.UpdateHealth(humanoid.Health, humanoid.MaxHealth)

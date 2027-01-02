@@ -28,14 +28,17 @@ local function inVillage(player)
 	return root ~= nil and (root.Position.X - spot.X) ^ 2 + (root.Position.Z - spot.Z) ^ 2 < TALK_DISTANCE ^ 2
 end
 
--- Vařit jde u kotlíku ve vesnici, nebo u kotlíku nad vlastním ohněm.
-local function nearPot(player)
-	return inVillage(player) or CraftService.Pots ~= nil and CraftService.Pots.FindPot(player) ~= nil
+-- Vařit jde u velkého kotle ve vesnici (Cook), nebo u kotlíku nad ohněm v tábořišti (Camp).
+local function nearPot(player, place)
+	if place == "Camp" then
+		return CraftService.Pots ~= nil and CraftService.Pots.FindPot(player) ~= nil
+	end
+	return inVillage(player)
 end
 
-local function takeFood(player, id)
+local function takeFood(player, id, place)
 	local data, meal = PlayerData.Get(player), Cooking.Get(id)
-	if not data or not nearPot(player) then
+	if not data or not nearPot(player, place) then
 		return false
 	elseif not JobService.Knows(data, id) then
 		Economy.Popup(player, "You don't know this recipe yet", "warn")
@@ -63,15 +66,15 @@ function CraftService.Begin(player, info)
 		return false
 	end
 	local taken
-	if info.Place == "Cook" then
-		taken = takeFood(player, info.Id)
+	if info.Place ~= "Forge" then
+		taken = takeFood(player, info.Id, info.Place)
 	else
 		taken = EquipmentService.TakeParts(player, info.Id)
 	end
 	if not taken then
 		return false
 	end
-	local pot = info.Place == "Cook" and not inVillage(player) and CraftService.Pots and CraftService.Pots.FindPot(player) or nil
+	local pot = info.Place == "Camp" and CraftService.Pots.FindPot(player) or nil
 	if pot then
 		CraftService.Pots.TakePot(player, pot) -- vydrží jen jedno vaření
 	end
@@ -102,10 +105,10 @@ function CraftService.Finish(player, marks, random)
 	end
 	local tier = Crafting.Tier(score)
 	local result = { Tier = tier, Score = score }
-	if session.Place == "Cook" then
+	if session.Place ~= "Forge" then
 		local meal, data = Cooking.Get(session.Id), PlayerData.Get(player)
 		local job = meal.Job or "Cooking"
-		result.Id, result.Count = Cooking.Result(meal, tier)
+		result.Id, result.Count = Cooking.Result(meal, tier, session.Place == "Camp")
 		if (random or math.random)() < Professions.Bonus(data, job) then
 			result.Count += 1 -- zkušený kuchař z toho dostane porci navíc
 		end

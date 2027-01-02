@@ -23,12 +23,12 @@ local Mushrooms = {
 		Level = 1,                                           -- Minimální level hráče nebo zóny pro výskyt
 
 		-- ⚙️ SCHOPNOSTI A LOGIKA
-		Abilities = { "Touchable", "Clickable" },                         -- Typ interakce (Clickable, ClickBoss, Timed, Exploding, atd.)
+		Abilities = { "Touchable", "Clickable" },                         -- Typ interakce (Clickable, Elite, Timed, Exploding, atd.)
 		Lifetime = 120,                                       -- Jak dlouho houba vydrží na mapě (v sekundách)
 		MaxSpawn = 30,                                        -- Kolik těchto hub může být současně ve světě
 
 		-- ❤️ BOSS STATY (jen pokud je boss typ)
-		MinHP = nil,                                         -- Minimální HP pro boss houby (ClickBoss)
+		MinHP = nil,                                         -- Minimální HP pro boss houby (Elite)
 		MaxHP = nil,                                         -- Maximální HP
 
 		-- 🔁 RESPAWN / DESPAWN
@@ -111,12 +111,12 @@ local Mushrooms = {
 		Level = 2,                                           -- Minimální level hráče nebo zóny pro výskyt
 
 		-- ⚙️ SCHOPNOSTI A LOGIKA
-		Abilities = { "Touchable", "Clickable" },                         -- Typ interakce (Clickable, ClickBoss, Timed, Exploding, atd.)
+		Abilities = { "Touchable", "Clickable" },                         -- Typ interakce (Clickable, Elite, Timed, Exploding, atd.)
 		Lifetime = 60,                                       -- Jak dlouho houba vydrží na mapě (v sekundách)
 		MaxSpawn = 10,                                        -- Kolik těchto hub může být současně ve světě
 
 		-- ❤️ BOSS STATY (jen pokud je boss typ)
-		MinHP = nil,                                         -- Minimální HP pro boss houby (ClickBoss)
+		MinHP = nil,                                         -- Minimální HP pro boss houby (Elite)
 		MaxHP = nil,                                         -- Maximální HP
 
 		-- 🔁 RESPAWN / DESPAWN
@@ -199,12 +199,12 @@ local Mushrooms = {
 		Level = 3,                                           -- Minimální level hráče nebo zóny pro výskyt
 
 		-- ⚙️ SCHOPNOSTI A LOGIKA
-		Abilities = {"ClickBoss"},                         -- Typ interakce (Clickable, ClickBoss, Timed, Exploding, atd.)
+		Abilities = {"Elite"},                         -- Typ interakce (Clickable, Elite, Timed, Exploding, atd.)
 		Lifetime = 600,                                       -- Jak dlouho houba vydrží na mapě (v sekundách)
 		MaxSpawn = 2,                                        -- Kolik těchto hub může být současně ve světě
 
 		-- ❤️ BOSS STATY (jen pokud je boss typ)
-		MinHP = 25,                                         -- Minimální HP pro boss houby (ClickBoss)
+		MinHP = 25,                                         -- Minimální HP pro boss houby (Elite)
 		MaxHP = 200,                                         -- Maximální HP
 
 		-- 🔁 RESPAWN / DESPAWN
@@ -286,12 +286,12 @@ local Mushrooms = {
 		Level = 4,                                           -- Minimální level hráče nebo zóny pro výskyt
 
 		-- ⚙️ SCHOPNOSTI A LOGIKA
-		Abilities = { "Clickable" },                         -- Typ interakce (Clickable, ClickBoss, Timed, Exploding, atd.)
+		Abilities = { "Clickable" },                         -- Typ interakce (Clickable, Elite, Timed, Exploding, atd.)
 		Lifetime = 300,                                       -- Jak dlouho houba vydrží na mapě (v sekundách)
 		MaxSpawn = 4,                                        -- Kolik těchto hub může být současně ve světě
 
 		-- ❤️ BOSS STATY (jen pokud je boss typ)
-		MinHP = 100,                                         -- Minimální HP pro boss houby (ClickBoss)
+		MinHP = 100,                                         -- Minimální HP pro boss houby (Elite)
 		MaxHP = 1000,                                         -- Maximální HP
 
 		-- 🔁 RESPAWN / DESPAWN
@@ -374,7 +374,7 @@ local Mushrooms = {
 		Level = 5,                                           -- Minimální level hráče nebo zóny pro výskyt
 
 		-- ⚙️ SCHOPNOSTI A LOGIKA
-		Abilities = { "PlayerCountBoss" },                         -- Typ interakce (Clickable, ClickBoss, Timed, Exploding, atd.)
+		Abilities = { "PlayerCountBoss" },                         -- Typ interakce (Clickable, Elite, Timed, Exploding, atd.)
 		MinPlayers = 1,
 		MaxPlayers = 5,                                       -- S kolika hráči se sběr ještě zrychluje
 		GatherRadius = 18,                                    -- Poloměr kruhu, ve kterém se stojí
@@ -383,7 +383,7 @@ local Mushrooms = {
 		MaxSpawn = 3,                                        -- Kolik těchto hub může být současně ve světě
 
 		-- ❤️ BOSS STATY (jen pokud je boss typ)
-		MinHP = 100,                                         -- Minimální HP pro boss houby (ClickBoss)
+		MinHP = 100,                                         -- Minimální HP pro boss houby (Elite)
 		MaxHP = 1000,                                         -- Maximální HP
 
 		-- 🔁 RESPAWN / DESPAWN
@@ -595,7 +595,7 @@ species("Alien", "Red", 34, "Rare", 3, { 1280, 2400 }, { 351, 526 }, rgb(122, 21
 
 -- Životy patří jen bossům.
 for _, mushroom in pairs(Mushrooms) do
-	if not table.find(mushroom.Abilities, "ClickBoss") then
+	if not table.find(mushroom.Abilities, "Elite") then
 		mushroom.MinHP, mushroom.MaxHP = nil, nil
 	end
 end

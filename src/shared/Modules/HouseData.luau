@@ -83,13 +83,13 @@ return {
 		},
 	},
 	Chapel = {
-		Door = Vector3.new(-14, 0.6, 7),
+		Door = Vector3.new(-19.4, 0.6, 9),
 		Wide = 4.4,
 		Solid = {
 			{ Vector3.new(27, 12.2, 16), Vector3.new(0, 6.1, 0) },
 			{ Vector3.new(26, 5.85, 11.25), Vector3.new(0, 15.06, 0) },
 			{ Vector3.new(26, 5.85, 5.1), Vector3.new(0, 20.91, 0) },
-			{ Vector3.new(11, 27, 11), Vector3.new(-14, 13.5, 1.4) },
+			{ Vector3.new(11, 27, 11), Vector3.new(-19.4, 13.5, 3.4) },
 		},
 	},
 	Stable = {

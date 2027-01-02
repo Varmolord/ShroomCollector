@@ -13,6 +13,7 @@ Stamina.Weak = 0.5 -- síla vyčerpaného hráče
 Stamina.Again = 8 -- kolik jí musí být, aby unavený hráč mohl znovu sprintovat
 
 Stamina.Idle = { Energy = 0.9, Health = 0.0035, After = 2.5 } -- energie a podíl zdraví za sekundu, After = jak dlouho musí hráč stát
+Stamina.Mana = 4.5 -- kolik many se za sekundu vrátí, i v boji
 Stamina.Calm = 6 -- kolik sekund po ráně (své i cizí) se ještě nic nevrací
 
 -- O kolik se energie za sekundu změní.
@@ -33,6 +34,19 @@ function Stamina.Now(player)
 		return most, most
 	end
 	return Stamina.After(player:GetAttribute("Energy") or most, most, math.max(0, workspace:GetServerTimeNow() - at), Auras.Active(player), player:GetAttribute("Running") == true, player:GetAttribute("Idle") == true), most
+end
+
+-- Mana pro hole a jejich kouzla. Vrací se sama pořád, atributy Mana, ManaMost a ManaAt fungují stejně jako u energie.
+function Stamina.ManaAfter(mana, most, seconds, boost)
+	return math.clamp(mana + seconds * Stamina.Mana * (boost and boost.Energy or 1), 0, most)
+end
+function Stamina.ManaNow(player)
+	local most = player:GetAttribute("ManaMost") or Weapons.Energy.Most
+	local at = player:GetAttribute("ManaAt")
+	if not at then
+		return most, most
+	end
+	return Stamina.ManaAfter(player:GetAttribute("Mana") or most, most, math.max(0, workspace:GetServerTimeNow() - at), Auras.Active(player)), most
 end
 
 return Stamina

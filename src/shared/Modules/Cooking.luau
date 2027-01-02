@@ -1,6 +1,7 @@
 -- Jídla a lektvary z kotlíku. Steps je postup z receptu, hráč ho dělá vlastníma rukama (viz Crafting a Ui/CraftScene).
 -- Items = suroviny, Color = barva hotového vývaru, Glass = lektvar v lahvičce místo misky,
 -- Status = co jídlo dělá (viz Auras), Seconds = jak dlouho. Known = umí ho každý, jinak se recept musí najít v kraji Zone.
+-- Camp = zjednodušený postup pro malý kotlík u ohniště. Není tam hmoždíř ani měch, takže co ho nemá, uvaří se jen ve vesnici.
 -- Job = Herbalism u bylinných lektvarů a obvazů, ostatní patří k vaření.
 local Book = require(script.Parent:WaitForChild("Book"))
 
@@ -14,15 +15,18 @@ Cooking.List = {
 	{ Id = "MushroomSoup", Known = true, Level = 1, Color = rgb(214, 170, 110), Value = 60, Seconds = 25,
 		Items = { { "Button", 4 }, { "Acorn", 2 } },
 		Status = { Name = "Warm belly", Text = "Healing", Heal = 4 },
-		Steps = { { "Add", "Button" }, { "Boil", 6 }, { "Grind", "Acorn" }, { "Add", "Acorn" }, { "Stir", 4 }, { "Pour" } } },
+		Steps = { { "Add", "Button" }, { "Boil", 6 }, { "Grind", "Acorn" }, { "Add", "Acorn" }, { "Stir", 4 }, { "Pour" } },
+		Camp = { { "Add", "Button" }, { "Boil", 5 }, { "Add", "Acorn" }, { "Stir", 4 }, { "Pour" } } },
 	{ Id = "BerryTea", Zone = "Forest", Level = 2, Color = rgb(150, 70, 170), Value = 80, Seconds = 150,
 		Items = { { "Blueberry", 6 }, { "Honey", 3 } },
 		Status = { Name = "Wide awake", Text = "Energy returns 60% faster", Energy = 1.6 },
-		Steps = { { "Boil", 5 }, { "Grind", "Blueberry" }, { "Add", "Blueberry" }, { "Stir", 3 }, { "Add", "Honey" }, { "Stir", -3 }, { "Pour" } } },
+		Steps = { { "Boil", 5 }, { "Grind", "Blueberry" }, { "Add", "Blueberry" }, { "Stir", 3 }, { "Add", "Honey" }, { "Stir", -3 }, { "Pour" } },
+		Camp = { { "Boil", 4 }, { "Add", "Blueberry" }, { "Add", "Honey" }, { "Stir", 3 }, { "Pour" } } },
 	{ Id = "AppleStew", Zone = "Forest", Level = 4, Color = rgb(208, 104, 58), Value = 150, Seconds = 150,
 		Items = { { "Apple", 3 }, { "Walnut", 2 }, { "Red", 4 } },
 		Status = { Name = "Thick skin", Text = "You take 20% less damage", Guard = 0.2 },
-		Steps = { { "Add", "Red" }, { "Boil", 6 }, { "Add", "Apple" }, { "Stir", 4 }, { "Grind", "Walnut" }, { "Add", "Walnut" }, { "Boil", 5 }, { "Pour" } } },
+		Steps = { { "Add", "Red" }, { "Boil", 6 }, { "Add", "Apple" }, { "Stir", 4 }, { "Grind", "Walnut" }, { "Add", "Walnut" }, { "Boil", 5 }, { "Pour" } },
+		Camp = { { "Add", "Red" }, { "Boil", 5 }, { "Add", "Apple" }, { "Add", "Walnut" }, { "Stir", 4 }, { "Pour" } } },
 	{ Id = "CactusChili", Zone = "Canyon", Level = 6, Color = rgb(222, 64, 36), Value = 260, Seconds = 150,
 		Items = { { "Cactus", 4 }, { "PricklyPear", 3 }, { "Red", 3 } },
 		Status = { Name = "On fire", Text = "+20% damage, no cold", Power = 1.2, Resist = "Cold" },
@@ -55,7 +59,8 @@ Cooking.List = {
 	{ Id = "NettleTonic", Zone = "Forest", Job = "Herbalism", Level = 3, Color = rgb(110, 190, 80), Glass = true, Value = 120, Seconds = 150,
 		Items = { { "Nettle", 4 }, { "Blueberry", 4 } },
 		Status = { Name = "Itchy feet", Text = "+12% speed, energy returns 30% faster", Speed = 0.12, Energy = 1.3 },
-		Steps = { { "Boil", 5 }, { "Grind", "Nettle" }, { "Add", "Nettle" }, { "Stir", 4 }, { "Add", "Blueberry" }, { "Stir", -3 }, { "Pour" } } },
+		Steps = { { "Boil", 5 }, { "Grind", "Nettle" }, { "Add", "Nettle" }, { "Stir", 4 }, { "Add", "Blueberry" }, { "Stir", -3 }, { "Pour" } },
+		Camp = { { "Boil", 4 }, { "Add", "Nettle" }, { "Stir", 4 }, { "Add", "Blueberry" }, { "Pour" } } },
 	{ Id = "FrostPhial", Zone = "Frost", Job = "Herbalism", Level = 5, Color = rgb(150, 230, 236), Glass = true, Value = 200, Seconds = 180,
 		Items = { { "FrostMint", 4 }, { "Snowcap", 3 } },
 		Status = { Name = "Ice skin", Text = "You take 15% less damage, no heat", Guard = 0.15, Resist = "Heat" },
@@ -105,7 +110,11 @@ function Cooking.Of(id)
 end
 
 -- Kolik porcí a jaké jídlo vznikne podle známky (viz Crafting.Tier).
-function Cooking.Result(meal, tier)
+-- camp = z malého kotlíku u ohniště: jsou to nejvýš dvě misky a nikdy ne skvělé.
+function Cooking.Result(meal, tier, camp)
+	if camp then
+		return meal.Id, tier >= 3 and 2 or 1
+	end
 	return (tier >= 3 and "Fine" or "") .. meal.Id, ({ 1, 2, 2, 3 })[tier]
 end
 

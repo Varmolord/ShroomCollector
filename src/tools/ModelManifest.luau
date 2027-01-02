@@ -3493,105 +3493,123 @@ return {
 		},
 	},
 	PackSatchel = {
-		Hash = "c9684dae2d",
+		Hash = "ebe3585fe1",
+		New = true,
 		Origin = Vector3.new(0, 0, 3330),
 		Parts = {
-			{ Color = "#7a5236", Center = Vector3.new(0, 0.192, -0.523), Size = Vector3.new(2.165, 1.954, 1.337) },
-			{ Color = "#b98452", Center = Vector3.new(0, -0.1, 0.4), Size = Vector3.new(1.788, 1.438, 0.7) },
-			{ Color = "#a06a3c", Center = Vector3.new(0, 0.25, 0.42), Size = Vector3.new(1.816, 0.876, 0.78) },
-			{ Color = "#ffc62e", Center = Vector3.new(0, 0.02, 0.84), Size = Vector3.new(0.28, 0.34, 0.12) },
-			{ Color = "#7fae45", Center = Vector3.new(0.45, 0.62, 0.501), Size = Vector3.new(0.471, 0.151, 0.452) },
-			{ Color = "#94bd52", Center = Vector3.new(0.597, 0.58, 0.349), Size = Vector3.new(0.406, 0.101, 0.409) },
+			{ Color = "#7c4a2b", Center = Vector3.new(0, 0.192, -0.098), Size = Vector3.new(2.165, 1.954, 2.187) },
+			{ Color = "#9a623a", Center = Vector3.new(-0.001, -0.2, 0.39), Size = Vector3.new(1.652, 1.3, 0.793) },
+			{ Color = "#b67c4c", Center = Vector3.new(0, 0.127, 0.42), Size = Vector3.new(1.812, 0.957, 0.96) },
+			{ Color = "#d9a441", Center = Vector3.new(0, -0.3, 1.022), Size = Vector3.new(0.28, 0.28, 0.088) },
+			{ Color = "#e6cf9f", Center = Vector3.new(0, 0.16, 0.93), Size = Vector3.new(1.163, 0.036, 0.04) },
+			{ Color = "#d9c08a", Center = Vector3.new(-0.934, -0.278, 0.479), Size = Vector3.new(0.324, 0.977, 0.241) },
+			{ Color = "#7fae45", Center = Vector3.new(0.547, 0.678, 0.35), Size = Vector3.new(0.233, 0.487, 0.095) },
+			{ Color = "#94bd52", Center = Vector3.new(0.692, 0.712, 0.349), Size = Vector3.new(0.357, 0.439, 0.095) },
+			{ Color = "#6f9c3c", Center = Vector3.new(0.831, 0.742, 0.351), Size = Vector3.new(0.444, 0.353, 0.122) },
 		},
 	},
 	PackLeaf = {
-		Hash = "4eecd3362c",
+		Hash = "7255076f35",
+		New = true,
 		Origin = Vector3.new(70, 0, 3330),
 		Parts = {
-			{ Color = "#5c7a34", Center = Vector3.new(0, 0.192, -0.523), Size = Vector3.new(2.165, 1.954, 1.337) },
-			{ Color = "#8fb552", Center = Vector3.new(-0.014, 0.06, 0.589), Size = Vector3.new(1.792, 2.069, 1.214) },
-			{ Color = "#5f9a3c", Center = Vector3.new(-0.004, 0.445, 0.975), Size = Vector3.new(1.832, 2.086, 1.266) },
-			{ Color = "#3f6f28", Center = Vector3.new(0, 0.703, 0.901), Size = Vector3.new(1.005, 2.134, 1.081) },
-			{ Color = "#e0452f", Center = Vector3.new(0.335, -0.525, 1.145), Size = Vector3.new(0.57, 0.49, 0.39) },
-			{ Color = "#ff6b4a", Center = Vector3.new(0.5, -0.7, 1.02), Size = Vector3.new(0.3, 0.3, 0.3) },
+			{ Color = "#5f4a2c", Center = Vector3.new(0, 0.192, -0.523), Size = Vector3.new(2.165, 1.954, 1.337) },
+			{ Color = "#7c4a2b", Center = Vector3.new(-0.001, -0.05, 0.525), Size = Vector3.new(1.742, 2, 1.06) },
+			{ Color = "#5f9a3c", Center = Vector3.new(0.002, 0.237, 1.023), Size = Vector3.new(1.932, 2.086, 0.519) },
+			{ Color = "#6fae45", Center = Vector3.new(0.095, 0.228, 1.076), Size = Vector3.new(1.37, 2.103, 0.475) },
+			{ Color = "#86bd50", Center = Vector3.new(-0.283, 0.23, 1.119), Size = Vector3.new(0.991, 2.08, 0.502) },
+			{ Color = "#4f8a38", Center = Vector3.new(0.092, 0.228, 1.079), Size = Vector3.new(0.995, 2.097, 0.468) },
+			{ Color = "#8a6a3c", Center = Vector3.new(0, 1, 0.55), Size = Vector3.new(1.66, 0.191, 1.618) },
+			{ Color = "#a98752", Center = Vector3.new(0, 1.1, 0.55), Size = Vector3.new(1.6, 0.114, 1.56) },
+			{ Color = "#d8452f", Center = Vector3.new(0.52, 1.16, 0.875), Size = Vector3.new(0.58, 0.34, 0.61) },
+			{ Color = "#9a623a", Center = Vector3.new(0, -0.5, 0.55), Size = Vector3.new(2.48, 0.86, 0.6) },
+			{ Color = "#b67c4c", Center = Vector3.new(0, -0.269, 0.55), Size = Vector3.new(2.473, 0.422, 0.672) },
+			{ Color = "#d9a441", Center = Vector3.new(0, -0.623, 1.167), Size = Vector3.new(2.075, 0.534, 0.566) },
 		},
 	},
 	PackCap = {
-		Hash = "134d611b89",
+		Hash = "9702bfd72b",
+		New = true,
 		Origin = Vector3.new(140, 0, 3330),
 		Parts = {
-			{ Color = "#6b3a28", Center = Vector3.new(0, 0.192, -0.523), Size = Vector3.new(2.165, 1.954, 1.337) },
-			{ Color = "#f4e4c4", Center = Vector3.new(-0.004, -0.228, 0.878), Size = Vector3.new(1.924, 1.602, 1.855) },
-			{ Color = "#e0402f", Center = Vector3.new(-0.022, 0.801, 0.868), Size = Vector3.new(2.687, 1.239, 2.699) },
-			{ Color = "#fff4e0", Center = Vector3.new(0.193, 1.12, 0.873), Size = Vector3.new(2.15, 0.978, 2.609) },
-			{ Color = "#dcc7a0", Center = Vector3.new(0, -0.5, 1.7), Size = Vector3.new(1.142, 0.892, 0.4) },
-			{ Color = "#ffc62e", Center = Vector3.new(0, -0.3, 1.95), Size = Vector3.new(0.22, 0.22, 0.22) },
+			{ Color = "#7c4a2b", Center = Vector3.new(0, 0.11, 0.174), Size = Vector3.new(2.165, 2.119, 2.732) },
+			{ Color = "#ead9b8", Center = Vector3.new(-0.001, -0.25, 0.625), Size = Vector3.new(1.767, 1.75, 1.243) },
+			{ Color = "#c9382f", Center = Vector3.new(-0.013, 0.914, 0.652), Size = Vector3.new(2.285, 0.982, 2.27) },
+			{ Color = "#fff4e0", Center = Vector3.new(-0.015, 1.133, 0.67), Size = Vector3.new(2.197, 0.735, 2.241) },
+			{ Color = "#9a623a", Center = Vector3.new(0, -0.45, 1.3), Size = Vector3.new(1.06, 0.88, 0.36) },
+			{ Color = "#b67c4c", Center = Vector3.new(0, -0.212, 1.3), Size = Vector3.new(1.082, 0.43, 0.403) },
+			{ Color = "#d9a441", Center = Vector3.new(0, -0.132, 1.407), Size = Vector3.new(1.473, 0.697, 0.284) },
+			{ Color = "#e8c98a", Center = Vector3.new(0.974, -0.349, 0.601), Size = Vector3.new(0.2, 0.515, 0.189) },
+			{ Color = "#9a6a3f", Center = Vector3.new(0.98, -0.05, 0.6), Size = Vector3.new(0.26, 0.26, 0.26) },
 		},
 	},
 	PackBasket = {
-		Hash = "3cd72fe036",
+		Hash = "08816c49de",
+		New = true,
 		Origin = Vector3.new(210, 0, 3330),
 		Parts = {
-			{ Color = "#7a5236", Center = Vector3.new(0, 0.192, -0.523), Size = Vector3.new(2.165, 1.954, 1.337) },
-			{ Color = "#a87840", Center = Vector3.new(0, -0.343, 0.976), Size = Vector3.new(2.266, 1.674, 2.183) },
-			{ Color = "#c99a5b", Center = Vector3.new(0.002, -0.325, 0.977), Size = Vector3.new(2.186, 1.639, 2.259) },
-			{ Color = "#8a5f32", Center = Vector3.new(0, 0.391, 0.98), Size = Vector3.new(2.36, 0.569, 2.301) },
-			{ Color = "#6f8f3c", Center = Vector3.new(-0.008, 0.446, 0.978), Size = Vector3.new(1.909, 0.153, 1.934) },
-			{ Color = "#fbf4e8", Center = Vector3.new(-0.411, 0.828, 0.748), Size = Vector3.new(0.425, 0.777, 0.443) },
-			{ Color = "#fff8ea", Center = Vector3.new(-0.416, 0.997, 0.749), Size = Vector3.new(0.474, 0.112, 0.462) },
-			{ Color = "#e0342c", Center = Vector3.new(-0.419, 1.36, 0.758), Size = Vector3.new(1.053, 0.393, 1.057) },
-			{ Color = "#f7e6c8", Center = Vector3.new(-0.421, 1.188, 0.76), Size = Vector3.new(0.989, 0.09, 0.981) },
-			{ Color = "#fff4e0", Center = Vector3.new(-0.496, 1.433, 0.72), Size = Vector3.new(0.826, 0.3, 0.963) },
-			{ Color = "#7d5a43", Center = Vector3.new(0.449, 0.573, 0.711), Size = Vector3.new(0.732, 0.289, 0.737) },
-			{ Color = "#d9b27c", Center = Vector3.new(0.451, 0.711, 0.696), Size = Vector3.new(0.535, 0.03, 0.56) },
-			{ Color = "#b98a52", Center = Vector3.new(0.449, 0.717, 0.706), Size = Vector3.new(0.301, 0.033, 0.295) },
-			{ Color = "#f3dfb2", Center = Vector3.new(0.462, 0.895, 0.705), Size = Vector3.new(0.613, 0.442, 0.531) },
-			{ Color = "#e8a53a", Center = Vector3.new(0.451, 0.897, 0.698), Size = Vector3.new(0.886, 0.745, 0.706) },
-			{ Color = "#ffd27a", Center = Vector3.new(0.455, 1.14, 0.702), Size = Vector3.new(0.688, 0.376, 0.488) },
-			{ Color = "#f0e0bd", Center = Vector3.new(0.105, 0.669, 1.452), Size = Vector3.new(0.431, 0.461, 0.43) },
-			{ Color = "#6e4a2c", Center = Vector3.new(0.106, 1.173, 1.45), Size = Vector3.new(0.587, 0.731, 0.592) },
-			{ Color = "#b98452", Center = Vector3.new(0.1, 1.161, 1.45), Size = Vector3.new(0.655, 0.675, 0.655) },
-			{ Color = "#cdbf96", Center = Vector3.new(-0.371, 0.615, 1.444), Size = Vector3.new(0.575, 0.352, 0.399) },
-			{ Color = "#5c7a34", Center = Vector3.new(-0.423, 0.74, 1.407), Size = Vector3.new(0.934, 0.288, 0.791) },
-			{ Color = "#6f9e3c", Center = Vector3.new(-0.325, 0.808, 1.437), Size = Vector3.new(0.685, 0.352, 0.463) },
-			{ Color = "#86b54a", Center = Vector3.new(-0.39, 0.773, 1.437), Size = Vector3.new(0.836, 0.317, 0.65) },
-			{ Color = "#5fa04a", Center = Vector3.new(-0.598, 0.99, 1.415), Size = Vector3.new(0.259, 0.2, 0.06) },
-			{ Color = "#7fae45", Center = Vector3.new(0.748, 0.599, 1.401), Size = Vector3.new(0.898, 0.202, 0.612) },
+			{ Color = "#7c4a2b", Center = Vector3.new(0, -0.043, 0.363), Size = Vector3.new(2.32, 2.447, 3.131) },
+			{ Color = "#b58345", Center = Vector3.new(0, -0.33, 0.909), Size = Vector3.new(2.225, 1.699, 1.982) },
+			{ Color = "#c99a5b", Center = Vector3.new(0.001, -0.33, 0.894), Size = Vector3.new(2.222, 1.7, 1.979) },
+			{ Color = "#5f7f38", Center = Vector3.new(0.011, 0.504, 0.901), Size = Vector3.new(1.812, 0.146, 1.896) },
+			{ Color = "#d9a441", Center = Vector3.new(-0.335, -0.086, 1.567), Size = Vector3.new(1.744, 0.805, 0.666) },
+			{ Color = "#fbf4e8", Center = Vector3.new(-0.45, 0.865, 0.799), Size = Vector3.new(0.397, 0.746, 0.422) },
+			{ Color = "#fff8ea", Center = Vector3.new(-0.445, 1.025, 0.8), Size = Vector3.new(0.456, 0.104, 0.444) },
+			{ Color = "#e0342c", Center = Vector3.new(-0.445, 1.367, 0.805), Size = Vector3.new(1.041, 0.391, 1.034) },
+			{ Color = "#f7e6c8", Center = Vector3.new(-0.451, 1.208, 0.81), Size = Vector3.new(0.948, 0.086, 0.94) },
+			{ Color = "#fff4e0", Center = Vector3.new(-0.52, 1.443, 0.773), Size = Vector3.new(0.798, 0.284, 0.924) },
+			{ Color = "#7d5a43", Center = Vector3.new(0.424, 0.615, 0.703), Size = Vector3.new(0.684, 0.265, 0.684) },
+			{ Color = "#d9b27c", Center = Vector3.new(0.42, 0.745, 0.698), Size = Vector3.new(0.505, 0.028, 0.528) },
+			{ Color = "#b98a52", Center = Vector3.new(0.419, 0.75, 0.703), Size = Vector3.new(0.287, 0.035, 0.277) },
+			{ Color = "#f3dfb2", Center = Vector3.new(0.433, 0.924, 0.709), Size = Vector3.new(0.583, 0.411, 0.489) },
+			{ Color = "#e8a53a", Center = Vector3.new(0.427, 0.92, 0.699), Size = Vector3.new(0.852, 0.705, 0.663) },
+			{ Color = "#ffd27a", Center = Vector3.new(0.426, 1.152, 0.702), Size = Vector3.new(0.646, 0.361, 0.463) },
+			{ Color = "#f0e0bd", Center = Vector3.new(0.046, 0.711, 1.348), Size = Vector3.new(0.41, 0.436, 0.424) },
+			{ Color = "#6e4a2c", Center = Vector3.new(0.045, 1.192, 1.35), Size = Vector3.new(0.563, 0.703, 0.551) },
+			{ Color = "#b98452", Center = Vector3.new(0.05, 1.178, 1.35), Size = Vector3.new(0.624, 0.644, 0.624) },
+			{ Color = "#5f9148", Center = Vector3.new(-0.732, 0.875, 1.375), Size = Vector3.new(0.64, 0.776, 0.51) },
+			{ Color = "#9a7ad0", Center = Vector3.new(-0.896, 1.321, 1.448), Size = Vector3.new(0.207, 0.44, 0.207) },
+			{ Color = "#b08ae0", Center = Vector3.new(-0.703, 1.32, 1.601), Size = Vector3.new(0.209, 0.448, 0.206) },
+			{ Color = "#8a6ac0", Center = Vector3.new(-1.05, 1.32, 1.25), Size = Vector3.new(0.206, 0.441, 0.205) },
+			{ Color = "#9a623a", Center = Vector3.new(-1.12, -0.45, 0.9), Size = Vector3.new(0.58, 0.78, 0.6) },
+			{ Color = "#b67c4c", Center = Vector3.new(-1.12, -0.245, 0.9), Size = Vector3.new(0.573, 0.388, 0.672) },
 		},
 	},
 	PackExplorer = {
-		Hash = "2a42f2a027",
+		Hash = "f86675f689",
+		New = true,
 		Origin = Vector3.new(280, 0, 3330),
 		Parts = {
-			{ Color = "#8a5a34", Center = Vector3.new(0, 0.781, 0.175), Size = Vector3.new(2.207, 3.173, 2.78) },
-			{ Color = "#2f7f78", Center = Vector3.new(0, 0.15, 0.72), Size = Vector3.new(2.198, 2.948, 1.25) },
-			{ Color = "#3fa398", Center = Vector3.new(0, 0.8, 0.902), Size = Vector3.new(2.22, 2.151, 1.775) },
-			{ Color = "#225f5a", Center = Vector3.new(0, -0.308, 1.025), Size = Vector3.new(2.884, 1.54, 1.45) },
-			{ Color = "#ffc62e", Center = Vector3.new(0, 0.5, 1.54), Size = Vector3.new(1.16, 0.26, 0.12) },
-			{ Color = "#e8893a", Center = Vector3.new(0, 1.936, 0.712), Size = Vector3.new(2.235, 0.767, 0.804) },
-			{ Color = "#fbe6bd", Center = Vector3.new(0, 1.95, 0.7), Size = Vector3.new(2.26, 0.456, 0.48) },
-			{ Color = "#3b3230", Center = Vector3.new(1.52, 0.097, 0.913), Size = Vector3.new(0.506, 0.954, 0.494) },
-			{ Color = "#ffd37a", Center = Vector3.new(1.52, -0.1, 0.91), Size = Vector3.new(0.39, 0.4, 0.38), Glow = true },
-			{ Color = "#4b4a52", Center = Vector3.new(-1.42, 0.401, 0.9), Size = Vector3.new(0.14, 1.499, 0.84) },
-			{ Color = "#fff1d0", Center = Vector3.new(0.95, 1.297, 0.351), Size = Vector3.new(0.506, 1.531, 0.33) },
-			{ Color = "#c8442f", Center = Vector3.new(0.92, 1.35, 0.35), Size = Vector3.new(0.374, 0.182, 0.36) },
+			{ Color = "#7c4a2b", Center = Vector3.new(0.153, 0.485, 0.162), Size = Vector3.new(2.534, 3.15, 2.776) },
+			{ Color = "#9a623a", Center = Vector3.new(0.225, 0.02, 0.787), Size = Vector3.new(2.384, 2.3, 1.576) },
+			{ Color = "#b67c4c", Center = Vector3.new(0, 0.684, 0.64), Size = Vector3.new(2.142, 1.224, 1.4) },
+			{ Color = "#6f4c35", Center = Vector3.new(-0.004, 0.249, 0.122), Size = Vector3.new(2.31, 3.317, 0.186) },
+			{ Color = "#d9a441", Center = Vector3.new(0.295, -0.274, 1.297), Size = Vector3.new(1.824, 0.742, 0.655) },
+			{ Color = "#e6cf9f", Center = Vector3.new(0, 0.98, 1.36), Size = Vector3.new(1.522, 0.036, 0.04) },
+			{ Color = "#a8452f", Center = Vector3.new(0, 1.617, 0.626), Size = Vector3.new(2.4, 0.796, 0.797) },
+			{ Color = "#e8c98a", Center = Vector3.new(0, 1.62, 0.62), Size = Vector3.new(2.36, 0.576, 0.576) },
+			{ Color = "#4b4a52", Center = Vector3.new(1.344, 0.338, 0.812), Size = Vector3.new(0.619, 0.807, 0.456) },
+			{ Color = "#ffd37a", Center = Vector3.new(1.42, 0.2, 0.809), Size = Vector3.new(0.37, 0.38, 0.361), Glow = true },
+			{ Color = "#d2b87e", Center = Vector3.new(-1.19, -0.05, 0.7), Size = Vector3.new(0.273, 0.877, 0.9) },
+			{ Color = "#e3cf9c", Center = Vector3.new(-1.19, -0.05, 0.7), Size = Vector3.new(0.133, 0.838, 0.86) },
+			{ Color = "#f3e6c6", Center = Vector3.new(-0.817, 1.35, 0.196), Size = Vector3.new(0.397, 1.52, 0.253) },
+			{ Color = "#c8442f", Center = Vector3.new(-0.84, 1.45, 0.205), Size = Vector3.new(0.307, 0.149, 0.291) },
 		},
 	},
 	PackRoyal = {
-		Hash = "0f8d79e546",
+		Hash = "a8e3bf7a7b",
+		New = true,
 		Origin = Vector3.new(350, 0, 3330),
 		Parts = {
-			{ Color = "#ffc62e", Center = Vector3.new(0, 0.107, 0.353), Size = Vector3.new(3, 4.685, 3.135) },
-			{ Color = "#6b3fa0", Center = Vector3.new(0, 0.1, 0.78), Size = Vector3.new(2.362, 2.912, 1.35) },
-			{ Color = "#8a57c4", Center = Vector3.new(0, 1.05, 0.8), Size = Vector3.new(2.398, 1.448, 1.55) },
-			{ Color = "#4f2b7a", Center = Vector3.new(0, -0.325, 1.093), Size = Vector3.new(3.056, 1.656, 1.475) },
-			{ Color = "#ff5f8f", Center = Vector3.new(-0.182, 2.5, 0.859), Size = Vector3.new(0.564, 0.2, 1.322) },
-			{ Color = "#5ad1f0", Center = Vector3.new(0, 2.5, 0.992), Size = Vector3.new(1.379, 0.2, 0.2) },
-			{ Color = "#8fe07a", Center = Vector3.new(0.364, 2.5, 0.298), Size = Vector3.new(0.2, 0.2, 0.2) },
-			{ Color = "#c8442f", Center = Vector3.new(0.004, 1.95, 0.796), Size = Vector3.new(1.006, 0.701, 1.012) },
-			{ Color = "#e0402f", Center = Vector3.new(0, -0.34, 1.94), Size = Vector3.new(0.52, 0.364, 0.208) },
-			{ Color = "#fff4e0", Center = Vector3.new(0, -0.56, 1.94), Size = Vector3.new(0.14, 0.24, 0.1) },
-			{ Color = "#d2475a", Center = Vector3.new(0, -1.536, 1.104), Size = Vector3.new(1.636, 1.353, 0.282) },
+			{ Color = "#d9a441", Center = Vector3.new(0, 0.193, -0.077), Size = Vector3.new(2.495, 2.019, 2.299) },
+			{ Color = "#2f4a8c", Center = Vector3.new(-0.001, 0, 0.625), Size = Vector3.new(1.976, 2.35, 1.248) },
+			{ Color = "#22376c", Center = Vector3.new(0, 0.098, 0.695), Size = Vector3.new(2.92, 2.456, 1.51) },
+			{ Color = "#ffc62e", Center = Vector3.new(0, 0.055, 0.929), Size = Vector3.new(2.914, 2.21, 1.402) },
+			{ Color = "#f6ecd8", Center = Vector3.new(-0.013, 1.292, 0.687), Size = Vector3.new(2.489, 0.551, 1.757) },
+			{ Color = "#e9dcc3", Center = Vector3.new(0.017, 1.304, 0.709), Size = Vector3.new(2.384, 0.54, 1.771) },
+			{ Color = "#d8452f", Center = Vector3.new(0, -0.25, 1.38), Size = Vector3.new(1.548, 0.188, 0.188) },
+			{ Color = "#8a2f38", Center = Vector3.new(0, 0.32, 1.45), Size = Vector3.new(0.68, 0.68, 0.16) },
+			{ Color = "#fff4e0", Center = Vector3.new(0, 0.2, 1.56), Size = Vector3.new(0.11, 0.2, 0.08) },
 		},
 	},
 	PackRoll = {
@@ -4479,28 +4497,29 @@ return {
 		},
 	},
 	Chapel = {
-		Hash = "be87e33af4",
+		Hash = "380651be69",
+		New = true,
 		Origin = Vector3.new(210, 0, 4100),
 		Parts = {
-			{ Color = "#77736e", Center = Vector3.new(-2.743, 12.881, 0.515), Size = Vector3.new(33.364, 26.333, 17.958) },
-			{ Color = "#a39f97", Center = Vector3.new(-2.992, 13.324, 0.724), Size = Vector3.new(33.85, 26.825, 18.286) },
-			{ Color = "#85817a", Center = Vector3.new(-2.758, 13.001, 0.009), Size = Vector3.new(33.319, 26.105, 16.862) },
-			{ Color = "#8d8a84", Center = Vector3.new(-2.748, 12.997, 0.617), Size = Vector3.new(33.35, 26.102, 18.066) },
-			{ Color = "#ffcf7a", Center = Vector3.new(-0.85, 10.48, 3.36), Size = Vector3.new(28.5, 12.46, 9.72), Glow = true },
-			{ Color = "#4a3527", Center = Vector3.new(-0.169, 14.766, -0.004), Size = Vector3.new(30.772, 21.622, 19.637) },
-			{ Color = "#5d4432", Center = Vector3.new(-0.926, 13.813, 1.962), Size = Vector3.new(29.746, 19.866, 13.039) },
-			{ Color = "#34343a", Center = Vector3.new(-0.825, 25.642, 3.398), Size = Vector3.new(28.55, 42.783, 9.797) },
+			{ Color = "#77736e", Center = Vector3.new(-5.443, 12.881, 1.515), Size = Vector3.new(38.764, 26.333, 19.958) },
+			{ Color = "#a39f97", Center = Vector3.new(-5.692, 13.324, 1.4), Size = Vector3.new(39.25, 26.825, 19.637) },
+			{ Color = "#85817a", Center = Vector3.new(-5.458, 13.001, 0.201), Size = Vector3.new(38.719, 26.105, 17.247) },
+			{ Color = "#8d8a84", Center = Vector3.new(-5.448, 12.997, 0.617), Size = Vector3.new(38.75, 26.102, 18.066) },
+			{ Color = "#ffcf7a", Center = Vector3.new(-3.55, 10.48, 4.36), Size = Vector3.new(33.9, 12.46, 11.72), Glow = true },
+			{ Color = "#4a3527", Center = Vector3.new(-2.869, 14.766, -0.004), Size = Vector3.new(36.172, 21.622, 19.637) },
+			{ Color = "#5d4432", Center = Vector3.new(-3.626, 13.813, 2.671), Size = Vector3.new(35.146, 19.866, 13.806) },
+			{ Color = "#34343a", Center = Vector3.new(-3.525, 25.642, 4.398), Size = Vector3.new(33.95, 42.783, 11.797) },
 			{ Color = "#414a57", Center = Vector3.new(0.001, 17.259, -0.008), Size = Vector3.new(30.64, 17.543, 19.327) },
-			{ Color = "#5b6674", Center = Vector3.new(-2.617, 25.075, -0.009), Size = Vector3.new(35.872, 33.099, 19.299) },
-			{ Color = "#4f5a68", Center = Vector3.new(-2.604, 26.007, 0.022), Size = Vector3.new(35.85, 34.986, 19.358) },
-			{ Color = "#241d1b", Center = Vector3.new(-12.258, 13.4, 1.406), Size = Vector3.new(7.904, 25.6, 11.37) },
-			{ Color = "#d9a441", Center = Vector3.new(-14, 21.8, 7.3), Size = Vector3.new(2.6, 1.6, 2.6) },
-			{ Color = "#627489", Center = Vector3.new(-13.993, 34.62, 1.4), Size = Vector3.new(13.081, 16.816, 13.059) },
-			{ Color = "#e8b93e", Center = Vector3.new(-14, 47, 1.4), Size = Vector3.new(1, 1, 1) },
-			{ Color = "#5d4432", Center = Vector3.new(-13.997, 4.6, 7.001), Size = Vector3.new(4.433, 8.097, 0.382), Joint = "Door" },
-			{ Color = "#4a3527", Center = Vector3.new(-14.882, 4.496, 6.999), Size = Vector3.new(0.899, 7.889, 0.376), Joint = "Door" },
-			{ Color = "#34343a", Center = Vector3.new(-14.215, 3.793, 7.214), Size = Vector3.new(3.885, 3.881, 0.247), Joint = "Door" },
-			{ Color = "#6c6c74", Center = Vector3.new(-14.44, 3.78, 7.28), Size = Vector3.new(2.76, 3.68, 0.12), Joint = "Door" },
+			{ Color = "#5b6674", Center = Vector3.new(-5.317, 25.075, 0.142), Size = Vector3.new(41.272, 33.099, 19.601) },
+			{ Color = "#4f5a68", Center = Vector3.new(-5.304, 26.007, 0.151), Size = Vector3.new(41.25, 34.986, 19.617) },
+			{ Color = "#241d1b", Center = Vector3.new(-17.658, 13.4, 3.406), Size = Vector3.new(7.904, 25.6, 11.37) },
+			{ Color = "#d9a441", Center = Vector3.new(-19.4, 21.8, 9.3), Size = Vector3.new(2.6, 1.6, 2.6) },
+			{ Color = "#627489", Center = Vector3.new(-19.393, 34.62, 3.4), Size = Vector3.new(13.081, 16.816, 13.059) },
+			{ Color = "#e8b93e", Center = Vector3.new(-19.4, 47, 3.4), Size = Vector3.new(1, 1, 1) },
+			{ Color = "#5d4432", Center = Vector3.new(-19.397, 4.6, 9.001), Size = Vector3.new(4.433, 8.097, 0.382), Joint = "Door" },
+			{ Color = "#4a3527", Center = Vector3.new(-20.282, 4.496, 8.999), Size = Vector3.new(0.899, 7.889, 0.376), Joint = "Door" },
+			{ Color = "#34343a", Center = Vector3.new(-19.615, 3.793, 9.214), Size = Vector3.new(3.885, 3.881, 0.247), Joint = "Door" },
+			{ Color = "#6c6c74", Center = Vector3.new(-19.84, 3.78, 9.28), Size = Vector3.new(2.76, 3.68, 0.12), Joint = "Door" },
 		},
 	},
 	Stable = {
@@ -7048,9 +7067,51 @@ return {
 			{ Color = "#3f6b38", Center = Vector3.new(1.831, 71.753, -3.462), Size = Vector3.new(46.377, 81.758, 59.191) },
 		},
 	},
+	CraftKettle = {
+		Hash = "51fb5e62b8",
+		New = true,
+		Origin = Vector3.new(210, 0, 5780),
+		Parts = {
+			{ Color = "#3b3f49", Center = Vector3.new(0, 2.575, 0.009), Size = Vector3.new(3.085, 2.071, 3.122) },
+			{ Color = "#4b505c", Center = Vector3.new(0, 3.76, 0), Size = Vector3.new(3.22, 2.459, 3.187) },
+			{ Color = "#6b4a34", Center = Vector3.new(-0.827, 5.184, 1.395), Size = Vector3.new(5.725, 10.57, 3.746) },
+			{ Color = "#8a6446", Center = Vector3.new(0.851, 5.171, -1.402), Size = Vector3.new(2.375, 10.511, 3.74) },
+			{ Color = "#d9c08a", Center = Vector3.new(0, 9.49, 0), Size = Vector3.new(1.08, 1.707, 0.173) },
+			{ Color = "#8f98a6", Center = Vector3.new(0, 6.9, 0), Size = Vector3.new(0.49, 3.795, 0.49) },
+		},
+	},
+	CraftCamp = {
+		Hash = "2d07941110",
+		New = true,
+		Origin = Vector3.new(280, 0, 5780),
+		Parts = {
+			{ Color = "#5d8c47", Center = Vector3.new(0, -0.46, 0.004), Size = Vector3.new(50.024, 0.839, 49.979) },
+			{ Color = "#8a6a4a", Center = Vector3.new(-0.015, 0.001, 1.367), Size = Vector3.new(17.784, 0.235, 18.027) },
+			{ Color = "#6f5540", Center = Vector3.new(-0.001, 0.085, -0.001), Size = Vector3.new(9.979, 0.185, 10.256) },
+			{ Color = "#6a9c4e", Center = Vector3.new(-1.094, 0.493, -5.704), Size = Vector3.new(38.076, 1.684, 27.545) },
+			{ Color = "#578642", Center = Vector3.new(-1.21, 0.49, -1.186), Size = Vector3.new(41.887, 1.599, 42.212) },
+			{ Color = "#5f9148", Center = Vector3.new(-0.215, 0.486, -0.235), Size = Vector3.new(37.94, 1.673, 36.02) },
+			{ Color = "#5a4030", Center = Vector3.new(0.011, 2.468, -9.575), Size = Vector3.new(42.463, 4.996, 23.635) },
+			{ Color = "#3f7a58", Center = Vector3.new(0.042, 8.726, -9.128), Size = Vector3.new(47.543, 14.418, 29.311) },
+			{ Color = "#2f6a52", Center = Vector3.new(0.16, 7.977, -9.289), Size = Vector3.new(39.334, 9.385, 27.993) },
+			{ Color = "#35735a", Center = Vector3.new(-11.872, 8.465, -9.955), Size = Vector3.new(22.864, 10.246, 19.054) },
+			{ Color = "#2a5f4c", Center = Vector3.new(2.754, 7.945, -7.178), Size = Vector3.new(40.906, 9.555, 22.402) },
+			{ Color = "#5f9a4a", Center = Vector3.new(-0.759, 0.602, -3.817), Size = Vector3.new(27.17, 2.3, 9.817) },
+			{ Color = "#6aa552", Center = Vector3.new(0.781, 0.456, -6.505), Size = Vector3.new(27.96, 1.83, 15.455) },
+			{ Color = "#437a44", Center = Vector3.new(0.189, 0.597, -6.986), Size = Vector3.new(28.124, 2.468, 16.104) },
+			{ Color = "#4f8a48", Center = Vector3.new(-5.615, 0.644, -12.24), Size = Vector3.new(2.304, 2.126, 2.37) },
+			{ Color = "#6b4a34", Center = Vector3.new(1.156, 2.392, -3.98), Size = Vector3.new(21.464, 5.455, 11.795) },
+			{ Color = "#d1a878", Center = Vector3.new(1.88, 0.807, -0.998), Size = Vector3.new(13.045, 1.547, 14.839) },
+			{ Color = "#b8925a", Center = Vector3.new(7.954, 2.503, -7.734), Size = Vector3.new(7.366, 5.079, 8.124) },
+			{ Color = "#c9a46a", Center = Vector3.new(11.251, 2.503, -5.47), Size = Vector3.new(7.383, 5.095, 8.114) },
+			{ Color = "#7a5c40", Center = Vector3.new(9.57, 0.146, -6.618), Size = Vector3.new(7.279, 0.267, 7.836) },
+			{ Color = "#7a5740", Center = Vector3.new(5.199, 0.195, 2.998), Size = Vector3.new(6.526, 1.888, 7.437) },
+			{ Color = "#8d8a84", Center = Vector3.new(-0.39, 0.44, -0.858), Size = Vector3.new(21.321, 2.025, 9.843) },
+		},
+	},
 	CraftLiquid = {
 		Hash = "29b6f15d1f",
-		Origin = Vector3.new(210, 0, 5780),
+		Origin = Vector3.new(350, 0, 5780),
 		Parts = {
 			{ Color = "#7fb4cc", Center = Vector3.new(0, -0.33, 0), Size = Vector3.new(0.84, 0.74, 0.84), Joint = "Wave1" },
 			{ Color = "#7fb4cc", Center = Vector3.new(0, -0.326, 0), Size = Vector3.new(1.608, 0.748, 1.608), Joint = "Wave2" },
@@ -7062,14 +7123,14 @@ return {
 	},
 	CraftFlame = {
 		Hash = "7cec7dec00",
-		Origin = Vector3.new(280, 0, 5780),
+		Origin = Vector3.new(0, 0, 5850),
 		Parts = {
 			{ Color = "#ffae3d", Center = Vector3.new(0, 0.5, 0), Size = Vector3.new(0.866, 1, 1), Glow = true },
 		},
 	},
 	CraftKitchen = {
 		Hash = "a9ffd0e668",
-		Origin = Vector3.new(350, 0, 5780),
+		Origin = Vector3.new(70, 0, 5850),
 		Parts = {
 			{ Color = "#a39c90", Center = Vector3.new(-0.154, -0.359, 2.406), Size = Vector3.new(24.515, 0.835, 11.217) },
 			{ Color = "#8d877c", Center = Vector3.new(-1.655, -0.359, 2.394), Size = Vector3.new(20.487, 0.836, 11.241) },
@@ -7142,7 +7203,7 @@ return {
 	},
 	CraftPot = {
 		Hash = "0e05b1f6a4",
-		Origin = Vector3.new(0, 0, 5850),
+		Origin = Vector3.new(140, 0, 5850),
 		Parts = {
 			{ Color = "#3b3f49", Center = Vector3.new(0.001, 2.389, 0.002), Size = Vector3.new(5.442, 3.285, 5.501) },
 			{ Color = "#4b505c", Center = Vector3.new(0, 1.902, 0), Size = Vector3.new(6.392, 3.837, 5.5) },
@@ -7151,7 +7212,7 @@ return {
 	},
 	CraftHearth = {
 		Hash = "2ef16c1da2",
-		Origin = Vector3.new(70, 0, 5850),
+		Origin = Vector3.new(210, 0, 5850),
 		Parts = {
 			{ Color = "#8d8a84", Center = Vector3.new(-1.224, 0.526, -0.114), Size = Vector3.new(6.138, 1.178, 8.532) },
 			{ Color = "#77736e", Center = Vector3.new(0.038, 0.527, 0.13), Size = Vector3.new(8.534, 1.158, 7.921) },
@@ -7167,7 +7228,7 @@ return {
 	},
 	CraftBellows = {
 		Hash = "a8459bdb2d",
-		Origin = Vector3.new(140, 0, 5850),
+		Origin = Vector3.new(280, 0, 5850),
 		Parts = {
 			{ Color = "#5d4432", Center = Vector3.new(0, 0.142, 0.587), Size = Vector3.new(2.298, 0.455, 4.175) },
 			{ Color = "#a2583c", Center = Vector3.new(0, 0.755, 0), Size = Vector3.new(2.228, 0.77, 2.91), Joint = "Bag" },
@@ -7180,7 +7241,7 @@ return {
 	},
 	CraftMortar = {
 		Hash = "8019f6c5c4",
-		Origin = Vector3.new(210, 0, 5850),
+		Origin = Vector3.new(350, 0, 5850),
 		Parts = {
 			{ Color = "#a9a4ae", Center = Vector3.new(-0.011, 0.809, 0.007), Size = Vector3.new(2.472, 1.653, 2.529) },
 			{ Color = "#c2bdc8", Center = Vector3.new(0, 1.54, 0.118), Size = Vector3.new(2.44, 0.278, 2.676) },
@@ -7188,14 +7249,14 @@ return {
 	},
 	CraftPestle = {
 		Hash = "805dc0b456",
-		Origin = Vector3.new(280, 0, 5850),
+		Origin = Vector3.new(0, 0, 5920),
 		Parts = {
 			{ Color = "#cfcad4", Center = Vector3.new(0.004, 1.266, 0.002), Size = Vector3.new(0.808, 2.515, 0.833) },
 		},
 	},
 	CraftLadle = {
 		Hash = "66ef71dfac",
-		Origin = Vector3.new(350, 0, 5850),
+		Origin = Vector3.new(70, 0, 5920),
 		Parts = {
 			{ Color = "#b98a58", Center = Vector3.new(0.015, 2.399, 0.017), Size = Vector3.new(0.339, 4.236, 0.325) },
 			{ Color = "#9a6c42", Center = Vector3.new(0.001, 2.324, 0.003), Size = Vector3.new(1.274, 4.914, 1.347) },
@@ -7204,7 +7265,7 @@ return {
 	},
 	CraftTray = {
 		Hash = "e37e122c57",
-		Origin = Vector3.new(0, 0, 5920),
+		Origin = Vector3.new(140, 0, 5920),
 		Parts = {
 			{ Color = "#b2804f", Center = Vector3.new(-0.002, 0.132, 0.005), Size = Vector3.new(6.631, 0.288, 3.597) },
 			{ Color = "#a87547", Center = Vector3.new(-0.003, 0.137, -0.444), Size = Vector3.new(6.632, 0.283, 0.901) },
@@ -7217,7 +7278,7 @@ return {
 	},
 	CraftBowl = {
 		Hash = "70a2d65d13",
-		Origin = Vector3.new(70, 0, 5920),
+		Origin = Vector3.new(210, 0, 5920),
 		Parts = {
 			{ Color = "#a8713f", Center = Vector3.new(0.01, 0.776, 0.018), Size = Vector3.new(3.429, 1.584, 3.439) },
 			{ Color = "#c89258", Center = Vector3.new(0, 1.5, 0), Size = Vector3.new(3.44, 0.173, 3.388) },
@@ -7228,7 +7289,7 @@ return {
 	},
 	CraftBottle = {
 		Hash = "55caec505f",
-		Origin = Vector3.new(140, 0, 5920),
+		Origin = Vector3.new(280, 0, 5920),
 		Parts = {
 			{ Color = "#dff4f6", Center = Vector3.new(0.001, 1.551, -0.006), Size = Vector3.new(2.19, 3.014, 2.248), Clear = 0.66 },
 			{ Color = "#cfe8ea", Center = Vector3.new(-0.003, 0.1, -0.002), Size = Vector3.new(2.061, 0.179, 2.113) },
@@ -7239,7 +7300,7 @@ return {
 	},
 	CraftForge = {
 		Hash = "d85bd89081",
-		Origin = Vector3.new(210, 0, 5920),
+		Origin = Vector3.new(350, 0, 5920),
 		Parts = {
 			{ Color = "#4a4646", Center = Vector3.new(0, -0.5, 3), Size = Vector3.new(52, 0.5, 26) },
 			{ Color = "#73706e", Center = Vector3.new(1.424, -0.25, 3.699), Size = Vector3.new(50.815, 0.599, 23.369) },
@@ -7278,7 +7339,7 @@ return {
 	},
 	CraftFurnace = {
 		Hash = "e4a9ac15cf",
-		Origin = Vector3.new(280, 0, 5920),
+		Origin = Vector3.new(0, 0, 5990),
 		Parts = {
 			{ Color = "#8a837f", Center = Vector3.new(0.012, 4.695, -0.002), Size = Vector3.new(5.875, 9.482, 4.633) },
 			{ Color = "#98918c", Center = Vector3.new(-0.158, 5.118, -0.018), Size = Vector3.new(5.393, 10.264, 4.598) },
@@ -7294,7 +7355,7 @@ return {
 	},
 	CraftAnvil = {
 		Hash = "e210bbf861",
-		Origin = Vector3.new(350, 0, 5920),
+		Origin = Vector3.new(70, 0, 5990),
 		Parts = {
 			{ Color = "#6f4f38", Center = Vector3.new(0.024, 0.658, 0.018), Size = Vector3.new(3.81, 1.383, 3.839) },
 			{ Color = "#4b505c", Center = Vector3.new(-0.739, 2.094, 0), Size = Vector3.new(6.122, 2.578, 3.723) },
@@ -7305,7 +7366,7 @@ return {
 	},
 	CraftBarrel = {
 		Hash = "7239678b71",
-		Origin = Vector3.new(0, 0, 5990),
+		Origin = Vector3.new(140, 0, 5990),
 		Parts = {
 			{ Color = "#8a6646", Center = Vector3.new(0.648, 1.745, 0.02), Size = Vector3.new(2.153, 3.54, 3.773) },
 			{ Color = "#946f4d", Center = Vector3.new(-0.022, 1.75, 0.015), Size = Vector3.new(3.839, 3.557, 3.747) },
@@ -7317,7 +7378,7 @@ return {
 	},
 	CraftBench = {
 		Hash = "cef5c5e270",
-		Origin = Vector3.new(70, 0, 5990),
+		Origin = Vector3.new(210, 0, 5990),
 		Parts = {
 			{ Color = "#9a7150", Center = Vector3.new(-0.002, 2.634, -0.86), Size = Vector3.new(7.651, 0.467, 2.574) },
 			{ Color = "#8f6748", Center = Vector3.new(0.006, 2.632, -0.852), Size = Vector3.new(7.644, 0.468, 0.875) },
@@ -7332,7 +7393,7 @@ return {
 	},
 	CraftHammer = {
 		Hash = "0d777322a8",
-		Origin = Vector3.new(140, 0, 5990),
+		Origin = Vector3.new(280, 0, 5990),
 		Parts = {
 			{ Color = "#b98a58", Center = Vector3.new(0.012, -0.002, 0.002), Size = Vector3.new(0.406, 3.132, 0.366) },
 			{ Color = "#4b505c", Center = Vector3.new(0, 0.013, 0.004), Size = Vector3.new(1.008, 1.532, 0.996) },
@@ -7342,7 +7403,7 @@ return {
 	},
 	CraftSlimeJar = {
 		Hash = "6c4c949a31",
-		Origin = Vector3.new(210, 0, 5990),
+		Origin = Vector3.new(350, 0, 5990),
 		Parts = {
 			{ Color = "#7ed957", Center = Vector3.new(-0.003, 0.7, 0.016), Size = Vector3.new(1.582, 1.28, 1.611) },
 			{ Color = "#dff4e2", Center = Vector3.new(-0.006, 0.825, 0.004), Size = Vector3.new(1.962, 1.668, 1.963), Clear = 0.6 },
@@ -7353,7 +7414,7 @@ return {
 	MarketHall = {
 		Hash = "ca43a1d96e",
 		New = true,
-		Origin = Vector3.new(280, 0, 5990),
+		Origin = Vector3.new(0, 0, 6060),
 		Parts = {
 			{ Color = "#77736e", Center = Vector3.new(0.004, 0.46, 0.076), Size = Vector3.new(30.196, 1.086, 19.845) },
 			{ Color = "#a39f97", Center = Vector3.new(0, 1.29, -0.024), Size = Vector3.new(30.107, 2.73, 22.862) },
@@ -7389,7 +7450,7 @@ return {
 	SignFoot = {
 		Hash = "8a60534988",
 		New = true,
-		Origin = Vector3.new(350, 0, 5990),
+		Origin = Vector3.new(70, 0, 6060),
 		Parts = {
 			{ Color = "#a39f97", Center = Vector3.new(-0.102, 0.169, -0.195), Size = Vector3.new(3.581, 1.631, 2.354) },
 			{ Color = "#8d8a84", Center = Vector3.new(0.206, 0.201, -0.061), Size = Vector3.new(2.782, 1.499, 3.069) },
@@ -7398,53 +7459,98 @@ return {
 			{ Color = "#5f9148", Center = Vector3.new(0.202, 0.482, 0.203), Size = Vector3.new(2.971, 1.272, 3.315) },
 		},
 	},
-	SignTop = {
-		Hash = "cf5623f70a",
-		New = true,
-		Origin = Vector3.new(0, 0, 6060),
-		Parts = {
-			{ Color = "#5d4432", Center = Vector3.new(0, 0.1, 0.015), Size = Vector3.new(1.44, 0.425, 1.403) },
-			{ Color = "#a4492f", Center = Vector3.new(0.144, 1.136, 0.492), Size = Vector3.new(3.3, 2.266, 2.646) },
-			{ Color = "#96412a", Center = Vector3.new(0.004, 1.155, 0.018), Size = Vector3.new(3.041, 2.281, 3.635) },
-			{ Color = "#b05738", Center = Vector3.new(0.004, 1.15, -0.139), Size = Vector3.new(3.68, 2.276, 3.326) },
-			{ Color = "#e8b93e", Center = Vector3.new(0, 2.45, 0), Size = Vector3.new(0.48, 0.48, 0.48) },
-			{ Color = "#34343a", Center = Vector3.new(0, -1.005, 1.123), Size = Vector3.new(0.594, 1.51, 2.247) },
-			{ Color = "#ffcf7a", Center = Vector3.new(0, -1.35, 1.95), Size = Vector3.new(0.44, 0.66, 0.44), Glow = true },
-		},
-	},
-	SignArrow = {
-		Hash = "c54dbe8109",
-		New = true,
-		Origin = Vector3.new(70, 0, 6060),
-		Parts = {
-			{ Color = "#775539", Center = Vector3.new(2.089, 0, 0), Size = Vector3.new(7.821, 1.9, 0.64) },
-			{ Color = "#efe0bd", Center = Vector3.new(2.15, 0, 0), Size = Vector3.new(6.6, 1.28, 0.78) },
-			{ Color = "#34343a", Center = Vector3.new(0, 0, 0), Size = Vector3.new(1.68, 2.05, 1.5) },
-			{ Color = "#6c6c74", Center = Vector3.new(0, 0, 0), Size = Vector3.new(1.61, 1.37, 1.73) },
-		},
-	},
-	SignBoard = {
-		Hash = "3b8ea2f5aa",
+	SignPost = {
+		Hash = "d605be6606",
 		New = true,
 		Origin = Vector3.new(140, 0, 6060),
 		Parts = {
-			{ Color = "#4a3527", Center = Vector3.new(0.003, 4.026, 0.014), Size = Vector3.new(10.13, 9.148, 3.595) },
+			{ Color = "#4a3527", Center = Vector3.new(0, 1.246, -0.002), Size = Vector3.new(0.968, 2.527, 0.985) },
+			{ Color = "#34343a", Center = Vector3.new(0, 0.11, 0), Size = Vector3.new(1.12, 0.22, 1.12) },
+			{ Color = "#6c6c74", Center = Vector3.new(0, 0.11, 0), Size = Vector3.new(0.754, 0.154, 1.314) },
+		},
+	},
+	KitchenHut = {
+		Hash = "4234b84199",
+		New = true,
+		Origin = Vector3.new(210, 0, 6060),
+		Parts = {
+			{ Color = "#77736e", Center = Vector3.new(0.003, 0.346, -0.006), Size = Vector3.new(13.858, 1.089, 11.862) },
+			{ Color = "#4a3527", Center = Vector3.new(0.007, 10.569, -0.014), Size = Vector3.new(16.226, 20.797, 15.196) },
+			{ Color = "#5d4432", Center = Vector3.new(-0.003, 14.815, 0.005), Size = Vector3.new(13.466, 13.291, 10.557) },
+			{ Color = "#b7934f", Center = Vector3.new(-0.048, 15.105, -0.056), Size = Vector3.new(16.137, 12.626, 16.187) },
+			{ Color = "#ae8a48", Center = Vector3.new(-0.024, 15.074, -0.036), Size = Vector3.new(16.217, 12.787, 16.187) },
+			{ Color = "#bf9b57", Center = Vector3.new(0.402, 15.094, 0.037), Size = Vector3.new(15.369, 12.703, 16.012) },
+			{ Color = "#b38e4b", Center = Vector3.new(-0.349, 15.02, 0.072), Size = Vector3.new(15.398, 12.674, 16.04) },
+			{ Color = "#a58143", Center = Vector3.new(0.015, 15.199, 0.038), Size = Vector3.new(16.102, 12.638, 15.995) },
+			{ Color = "#9a7438", Center = Vector3.new(0.118, 19.849, 0.005), Size = Vector3.new(15.782, 4.434, 2.985) },
+			{ Color = "#d9c08a", Center = Vector3.new(-0.1, 9.45, -5), Size = Vector3.new(9.06, 0.7, 0.06) },
+			{ Color = "#f2ead6", Center = Vector3.new(-0.102, 8.516, -5), Size = Vector3.new(9.695, 1.369, 0.419) },
+			{ Color = "#5f9148", Center = Vector3.new(-3.1, 8.618, -4.953), Size = Vector3.new(0.94, 1.096, 0.373) },
+			{ Color = "#7aa850", Center = Vector3.new(-0.739, 8.609, -4.893), Size = Vector3.new(5.217, 1.113, 0.253) },
+			{ Color = "#8a6ac0", Center = Vector3.new(-0.736, 8.609, -4.953), Size = Vector3.new(4.765, 1.113, 0.373) },
+			{ Color = "#34343a", Center = Vector3.new(0.65, 8.425, -5), Size = Vector3.new(5.1, 1.55, 0.6) },
+		},
+	},
+	SignTop = {
+		Hash = "909a287ab1",
+		New = true,
+		Origin = Vector3.new(280, 0, 6060),
+		Parts = {
+			{ Color = "#34343a", Center = Vector3.new(0, 0.11, 0), Size = Vector3.new(1.12, 0.22, 1.12) },
+			{ Color = "#5d4432", Center = Vector3.new(0.001, 0.344, 0.002), Size = Vector3.new(1.231, 0.282, 1.234) },
+			{ Color = "#4a3527", Center = Vector3.new(0, 0.7, 0), Size = Vector3.new(1.018, 0.5, 1.018) },
+		},
+	},
+	PorciniCounter = {
+		Hash = "ab46715548",
+		New = true,
+		Origin = Vector3.new(350, 0, 6060),
+		Parts = {
+			{ Color = "#8a6646", Center = Vector3.new(0.003, 1.505, 3.195), Size = Vector3.new(11.831, 2.548, 3.006) },
+			{ Color = "#775539", Center = Vector3.new(0.006, 1.502, 3.581), Size = Vector3.new(11.818, 2.544, 1.772) },
+			{ Color = "#4a3527", Center = Vector3.new(0.003, 1.236, 3.265), Size = Vector3.new(11.727, 2.467, 2.77) },
+			{ Color = "#6f4c35", Center = Vector3.new(1.089, 1.253, 4.319), Size = Vector3.new(6.513, 2.028, 0.295) },
+			{ Color = "#3f7d55", Center = Vector3.new(0, 2.065, 3.24), Size = Vector3.new(3.4, 1.53, 3.18) },
+			{ Color = "#e8b93e", Center = Vector3.new(0, 1.36, 4.78), Size = Vector3.new(3.4, 0.16, 0.14) },
+			{ Color = "#efe0bd", Center = Vector3.new(0.006, 1.817, 4.863), Size = Vector3.new(0.358, 0.64, 0.13) },
+			{ Color = "#c9382f", Center = Vector3.new(0, 2.39, 4.88), Size = Vector3.new(1.24, 0.62, 0.12) },
+			{ Color = "#b98a52", Center = Vector3.new(0.005, 0.5, 5.702), Size = Vector3.new(9.661, 0.958, 1.726) },
+			{ Color = "#8a5f32", Center = Vector3.new(0, 0.95, 5.7), Size = Vector3.new(9.88, 0.171, 1.833) },
+			{ Color = "#f2e6cc", Center = Vector3.new(0.004, 1.072, 5.703), Size = Vector3.new(9.232, 0.705, 0.912) },
+			{ Color = "#c0392f", Center = Vector3.new(0.006, 1.398, 5.45), Size = Vector3.new(9.685, 0.562, 0.83) },
+			{ Color = "#b5703a", Center = Vector3.new(0.006, 1.384, 5.691), Size = Vector3.new(9.12, 0.546, 1.311) },
+			{ Color = "#8a5f3f", Center = Vector3.new(-0.307, 1.336, 5.707), Size = Vector3.new(9.102, 0.457, 1.295) },
+		},
+	},
+	SignArrow = {
+		Hash = "a7f2ebf5e0",
+		New = true,
+		Origin = Vector3.new(0, 0, 6130),
+		Parts = {
+			{ Color = "#775539", Center = Vector3.new(3.539, 0, 0), Size = Vector3.new(10.721, 2.04, 0.64) },
+			{ Color = "#efe0bd", Center = Vector3.new(4.655, 0, 0), Size = Vector3.new(7.41, 1.44, 0.78) },
+			{ Color = "#34343a", Center = Vector3.new(0, 0, 0), Size = Vector3.new(1.68, 2.1, 1.16) },
+			{ Color = "#6c6c74", Center = Vector3.new(0, 0, 0), Size = Vector3.new(1.61, 1.37, 1.37) },
+		},
+	},
+	SignBoard = {
+		Hash = "bb13c1eaaa",
+		New = true,
+		Origin = Vector3.new(70, 0, 6130),
+		Parts = {
+			{ Color = "#4a3527", Center = Vector3.new(0.006, 3.311, 0), Size = Vector3.new(8.986, 7.718, 0.798) },
 			{ Color = "#77736e", Center = Vector3.new(0.003, 0.061, 0.371), Size = Vector3.new(9.895, 1.41, 1.547) },
 			{ Color = "#a39f97", Center = Vector3.new(0.016, 0.085, -0.357), Size = Vector3.new(8.453, 1.231, 1.138) },
 			{ Color = "#5d4432", Center = Vector3.new(-0.008, 6.388, -0.002), Size = Vector3.new(8.503, 1.487, 0.424) },
 			{ Color = "#775539", Center = Vector3.new(0.012, 5.016, 0.007), Size = Vector3.new(8.076, 3.26, 0.468) },
 			{ Color = "#efe0bd", Center = Vector3.new(-0.004, 5.002, 0.003), Size = Vector3.new(7.414, 2.626, 0.629) },
-			{ Color = "#b05738", Center = Vector3.new(0.002, 7.457, -0.013), Size = Vector3.new(10.326, 2.496, 3.32) },
-			{ Color = "#96412a", Center = Vector3.new(-0.005, 7.497, -0.006), Size = Vector3.new(8.771, 2.346, 3.383) },
-			{ Color = "#a4492f", Center = Vector3.new(0.033, 7.466, -0.001), Size = Vector3.new(10.327, 2.352, 3.315) },
-			{ Color = "#8c3b28", Center = Vector3.new(0.036, 7.655, 0.363), Size = Vector3.new(9.685, 2.559, 2.571) },
 			{ Color = "#e8b93e", Center = Vector3.new(0, 5, 0), Size = Vector3.new(7.22, 2.32, 0.9) },
 		},
 	},
 	FolkBarnaby = {
 		Hash = "16209f08d7",
 		New = true,
-		Origin = Vector3.new(210, 0, 6060),
+		Origin = Vector3.new(140, 0, 6130),
 		Parts = {
 			{ Color = "#5d3b27", Center = Vector3.new(0.027, 0.36, 0.455), Size = Vector3.new(3.445, 0.921, 2.37) },
 			{ Color = "#f3ead6", Center = Vector3.new(-0.018, 2.701, 0.037), Size = Vector3.new(4.446, 4.748, 4.461) },
@@ -7470,7 +7576,7 @@ return {
 	BeerMug = {
 		Hash = "5068bf0f41",
 		New = true,
-		Origin = Vector3.new(280, 0, 6060),
+		Origin = Vector3.new(210, 0, 6130),
 		Parts = {
 			{ Color = "#8a6646", Center = Vector3.new(0.36, 0.58, 0.229), Size = Vector3.new(1.098, 1.162, 0.601) },
 			{ Color = "#775539", Center = Vector3.new(-0.033, 0.58, 0.049), Size = Vector3.new(1.021, 1.169, 0.962) },
@@ -7484,7 +7590,7 @@ return {
 	WineCup = {
 		Hash = "b222656403",
 		New = true,
-		Origin = Vector3.new(350, 0, 6060),
+		Origin = Vector3.new(280, 0, 6130),
 		Parts = {
 			{ Color = "#b9c0c8", Center = Vector3.new(0.153, 0.601, 0.011), Size = Vector3.new(1.342, 1.217, 1.036) },
 			{ Color = "#8c2f4a", Center = Vector3.new(0, 0.85, 0), Size = Vector3.new(0.798, 0.5, 0.84), Joint = "Beer" },
@@ -7493,7 +7599,7 @@ return {
 	ServeTray = {
 		Hash = "8ed8e0c7ba",
 		New = true,
-		Origin = Vector3.new(0, 0, 6130),
+		Origin = Vector3.new(350, 0, 6130),
 		Parts = {
 			{ Color = "#8a6646", Center = Vector3.new(-0.002, 0, -0.002), Size = Vector3.new(2.935, 0.159, 3.01) },
 			{ Color = "#5d4432", Center = Vector3.new(0, 0.1, 0), Size = Vector3.new(3.14, 0.171, 3.092) },
@@ -7502,7 +7608,7 @@ return {
 	HoursOpen = {
 		Hash = "54c81fc395",
 		New = true,
-		Origin = Vector3.new(70, 0, 6130),
+		Origin = Vector3.new(0, 0, 6200),
 		Parts = {
 			{ Color = "#4a3527", Center = Vector3.new(-0.003, 0.007, -0.001), Size = Vector3.new(2.643, 1.306, 0.235) },
 			{ Color = "#4f8a52", Center = Vector3.new(0.001, 0, -0.001), Size = Vector3.new(2.313, 1.017, 0.306) },
@@ -7512,7 +7618,7 @@ return {
 	HoursClosed = {
 		Hash = "b26398f642",
 		New = true,
-		Origin = Vector3.new(140, 0, 6130),
+		Origin = Vector3.new(70, 0, 6200),
 		Parts = {
 			{ Color = "#4a3527", Center = Vector3.new(-0.003, 0.007, -0.001), Size = Vector3.new(2.643, 1.306, 0.235) },
 			{ Color = "#a8433a", Center = Vector3.new(0.001, 0, -0.001), Size = Vector3.new(2.313, 1.017, 0.306) },
@@ -7522,7 +7628,7 @@ return {
 	FolkDigby = {
 		Hash = "f0469739be",
 		New = true,
-		Origin = Vector3.new(210, 0, 6130),
+		Origin = Vector3.new(140, 0, 6200),
 		Parts = {
 			{ Color = "#6b4a35", Center = Vector3.new(0.018, 0.341, 0.468), Size = Vector3.new(2.95, 0.825, 2.052) },
 			{ Color = "#c9543e", Center = Vector3.new(0.016, 2.358, 0.019), Size = Vector3.new(3.566, 4.077, 3.58) },
@@ -7551,7 +7657,7 @@ return {
 	CropCorn = {
 		Hash = "015ec741f5",
 		New = true,
-		Origin = Vector3.new(280, 0, 6130),
+		Origin = Vector3.new(210, 0, 6200),
 		Parts = {
 			{ Color = "#7da64c", Center = Vector3.new(-0.001, 2.799, 0.005), Size = Vector3.new(0.364, 5.63, 0.406) },
 			{ Color = "#6f9e3c", Center = Vector3.new(-0.162, 3.208, 0.228), Size = Vector3.new(2.885, 5.125, 2.136) },
@@ -7566,7 +7672,7 @@ return {
 	CropCarrot = {
 		Hash = "a933a4d6da",
 		New = true,
-		Origin = Vector3.new(350, 0, 6130),
+		Origin = Vector3.new(280, 0, 6200),
 		Parts = {
 			{ Color = "#e77b2c", Center = Vector3.new(0, 0.1, 0), Size = Vector3.new(0.84, 0.7, 0.84), Joint = "Crop" },
 			{ Color = "#ea8434", Center = Vector3.new(0, 0.295, 0.005), Size = Vector3.new(0.854, 0.425, 0.842), Joint = "Crop" },
@@ -7578,7 +7684,7 @@ return {
 	CropPumpkin = {
 		Hash = "b8870377e1",
 		New = true,
-		Origin = Vector3.new(0, 0, 6200),
+		Origin = Vector3.new(350, 0, 6200),
 		Parts = {
 			{ Color = "#e08a2e", Center = Vector3.new(-0.046, 0.714, 0.191), Size = Vector3.new(2.242, 1.519, 1.981), Joint = "Crop" },
 			{ Color = "#d67a24", Center = Vector3.new(-0.003, 0.711, 0.436), Size = Vector3.new(1.777, 1.517, 1.102), Joint = "Crop" },
@@ -7593,7 +7699,7 @@ return {
 	CropSprout = {
 		Hash = "1644f7b7f6",
 		New = true,
-		Origin = Vector3.new(70, 0, 6200),
+		Origin = Vector3.new(0, 0, 6270),
 		Parts = {
 			{ Color = "#8fb75a", Center = Vector3.new(0, 0.35, 0.008), Size = Vector3.new(0.152, 0.7, 0.145) },
 			{ Color = "#8fc25a", Center = Vector3.new(0.102, 0.773, 0.255), Size = Vector3.new(0.58, 0.518, 0.65) },
@@ -7604,7 +7710,7 @@ return {
 	SoilRow = {
 		Hash = "90883d37c3",
 		New = true,
-		Origin = Vector3.new(140, 0, 6200),
+		Origin = Vector3.new(70, 0, 6270),
 		Parts = {
 			{ Color = "#6b4a33", Center = Vector3.new(-0.773, 0.027, -0.049), Size = Vector3.new(12.38, 0.858, 2.121) },
 			{ Color = "#5f412d", Center = Vector3.new(-1.513, 0.037, 0.009), Size = Vector3.new(7.825, 0.878, 2.056) },
@@ -7616,7 +7722,7 @@ return {
 	FarmScarecrow = {
 		Hash = "0a532565a3",
 		New = true,
-		Origin = Vector3.new(210, 0, 6200),
+		Origin = Vector3.new(140, 0, 6270),
 		Parts = {
 			{ Color = "#5d4432", Center = Vector3.new(0.001, 3.498, -0.025), Size = Vector3.new(5.265, 7.049, 0.446) },
 			{ Color = "#5d6f93", Center = Vector3.new(-0.02, 4.267, 0.037), Size = Vector3.new(5.234, 2.648, 2.329) },
@@ -7632,7 +7738,7 @@ return {
 	FarmFence = {
 		Hash = "6dd65a3d75",
 		New = true,
-		Origin = Vector3.new(280, 0, 6200),
+		Origin = Vector3.new(210, 0, 6270),
 		Parts = {
 			{ Color = "#5d4432", Center = Vector3.new(-0.018, 1.505, 0), Size = Vector3.new(8.706, 3.38, 0.645) },
 			{ Color = "#8a6646", Center = Vector3.new(-0.001, 1.712, 0.318), Size = Vector3.new(8.557, 1.665, 0.296) },
@@ -7641,7 +7747,7 @@ return {
 	FarmCart = {
 		Hash = "e1ee3e750a",
 		New = true,
-		Origin = Vector3.new(350, 0, 6200),
+		Origin = Vector3.new(280, 0, 6270),
 		Parts = {
 			{ Color = "#8a6646", Center = Vector3.new(0.011, 3.024, 0.004), Size = Vector3.new(8.662, 1.538, 4.455) },
 			{ Color = "#4a3527", Center = Vector3.new(1.801, 4.682, 0.001), Size = Vector3.new(12.281, 9.704, 5.777) },
@@ -7659,7 +7765,7 @@ return {
 	WateringCan = {
 		Hash = "c16df5a28e",
 		New = true,
-		Origin = Vector3.new(0, 0, 6270),
+		Origin = Vector3.new(350, 0, 6270),
 		Parts = {
 			{ Color = "#7f8a94", Center = Vector3.new(0.009, 0.709, 0.536), Size = Vector3.new(1.425, 1.438, 2.456) },
 			{ Color = "#5d6670", Center = Vector3.new(0, 0.986, 0.706), Size = Vector3.new(1.46, 1.868, 2.872) },
@@ -7668,7 +7774,7 @@ return {
 	Hoe = {
 		Hash = "a4d7b0fc08",
 		New = true,
-		Origin = Vector3.new(70, 0, 6270),
+		Origin = Vector3.new(0, 0, 6340),
 		Parts = {
 			{ Color = "#8a6646", Center = Vector3.new(0.002, -0.005, -0.006), Size = Vector3.new(0.223, 6.027, 0.208) },
 			{ Color = "#7f8a94", Center = Vector3.new(0, 2.951, 0.543), Size = Vector3.new(0.931, 0.48, 1.002) },
@@ -7677,7 +7783,7 @@ return {
 	CanopyTree = {
 		Hash = "595b5e2fff",
 		New = true,
-		Origin = Vector3.new(140, 0, 6270),
+		Origin = Vector3.new(70, 0, 6340),
 		Parts = {
 			{ Color = "#6b4c38", Center = Vector3.new(0.591, 34.097, 0.217), Size = Vector3.new(32.732, 72.256, 33.994) },
 			{ Color = "#624532", Center = Vector3.new(-0.903, 2.82, -4.04), Size = Vector3.new(31.947, 9.655, 13.728) },
@@ -7696,7 +7802,7 @@ return {
 	CanopyDeck = {
 		Hash = "3a4985dbce",
 		New = true,
-		Origin = Vector3.new(210, 0, 6270),
+		Origin = Vector3.new(140, 0, 6340),
 		Parts = {
 			{ Color = "#8a6646", Center = Vector3.new(-0.005, -0.224, 0.387), Size = Vector3.new(30.66, 0.566, 29.381) },
 			{ Color = "#94714f", Center = Vector3.new(0.004, -0.225, 0.017), Size = Vector3.new(30.618, 0.557, 30.776) },
@@ -7708,7 +7814,7 @@ return {
 	TreeHutA = {
 		Hash = "8b7d4c5d80",
 		New = true,
-		Origin = Vector3.new(280, 0, 6270),
+		Origin = Vector3.new(210, 0, 6340),
 		Parts = {
 			{ Color = "#7f5e42", Center = Vector3.new(-0.006, 6.176, 0.555), Size = Vector3.new(11.466, 12.449, 9.539) },
 			{ Color = "#5d4432", Center = Vector3.new(-0.001, 6.658, 0.302), Size = Vector3.new(12.966, 13.694, 9.452) },
@@ -7732,7 +7838,7 @@ return {
 	TreeHutB = {
 		Hash = "d14e8f9b43",
 		New = true,
-		Origin = Vector3.new(350, 0, 6270),
+		Origin = Vector3.new(280, 0, 6340),
 		Parts = {
 			{ Color = "#775539", Center = Vector3.new(-0.007, 5.973, 0.002), Size = Vector3.new(13.031, 12.038, 10.457) },
 			{ Color = "#5f4634", Center = Vector3.new(-0.15, 6.04, -0.013), Size = Vector3.new(12.74, 12.405, 10.364) },
@@ -7756,7 +7862,7 @@ return {
 	IconScroll = {
 		Hash = "4b28adf03a",
 		New = true,
-		Origin = Vector3.new(0, 0, 6340),
+		Origin = Vector3.new(350, 0, 6340),
 		Parts = {
 			{ Color = "#f0dfb6", Center = Vector3.new(0, 0, 0), Size = Vector3.new(2.2, 2.9, 0.258) },
 			{ Color = "#d9c08a", Center = Vector3.new(0, 0, 0), Size = Vector3.new(2.5, 3.495, 0.52) },
@@ -7769,7 +7875,7 @@ return {
 	IconScrollSeal = {
 		Hash = "39d378c043",
 		New = true,
-		Origin = Vector3.new(70, 0, 6340),
+		Origin = Vector3.new(0, 0, 6410),
 		Parts = {
 			{ Color = "#f0dfb6", Center = Vector3.new(0, 0, 0), Size = Vector3.new(3.563, 2.691, 1.24) },
 			{ Color = "#8a5a34", Center = Vector3.new(0, 0, 0), Size = Vector3.new(4.176, 2.799, 0.84) },
@@ -7781,7 +7887,7 @@ return {
 	IconSpellbook = {
 		Hash = "e43e3fcef9",
 		New = true,
-		Origin = Vector3.new(140, 0, 6340),
+		Origin = Vector3.new(70, 0, 6410),
 		Parts = {
 			{ Color = "#b0486a", Center = Vector3.new(-0.305, 0, 0), Size = Vector3.new(3.31, 3.4, 1.32) },
 			{ Color = "#f0dfb6", Center = Vector3.new(0.1, 0, 0), Size = Vector3.new(2.45, 3.15, 0.8) },
@@ -7793,7 +7899,7 @@ return {
 	LookFeather = {
 		Hash = "cd3a1a899a",
 		New = true,
-		Origin = Vector3.new(210, 0, 6340),
+		Origin = Vector3.new(140, 0, 6410),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0.02, 0.5, 0), Size = Vector3.new(0.384, 1.034, 0.054) },
 		},
@@ -7801,7 +7907,7 @@ return {
 	LookQuill = {
 		Hash = "8a88b2f818",
 		New = true,
-		Origin = Vector3.new(280, 0, 6340),
+		Origin = Vector3.new(210, 0, 6410),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0.003, 0.476, 0), Size = Vector3.new(0.038, 0.96, 0.078) },
 		},
@@ -7809,7 +7915,7 @@ return {
 	LookShard = {
 		Hash = "8075848cbe",
 		New = true,
-		Origin = Vector3.new(350, 0, 6340),
+		Origin = Vector3.new(280, 0, 6410),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0, 0.5, 0), Size = Vector3.new(0.26, 1, 0.3) },
 		},
@@ -7817,7 +7923,7 @@ return {
 	LookStar = {
 		Hash = "13f7c8abcd",
 		New = true,
-		Origin = Vector3.new(0, 0, 6410),
+		Origin = Vector3.new(350, 0, 6410),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0, 0, 0), Size = Vector3.new(0.737, 1.057, 0.09) },
 		},
@@ -7825,7 +7931,7 @@ return {
 	LookPetal = {
 		Hash = "7f7e068353",
 		New = true,
-		Origin = Vector3.new(70, 0, 6410),
+		Origin = Vector3.new(0, 0, 6480),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0, 0, 0.128), Size = Vector3.new(0.701, 1.028, 0.162) },
 		},
@@ -7833,7 +7939,7 @@ return {
 	LookFlame = {
 		Hash = "0170e17a28",
 		New = true,
-		Origin = Vector3.new(140, 0, 6410),
+		Origin = Vector3.new(70, 0, 6480),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0.02, 0.502, 0), Size = Vector3.new(0.543, 1.082, 0.12) },
 		},
@@ -7841,7 +7947,7 @@ return {
 	LookMoon = {
 		Hash = "e416504dc3",
 		New = true,
-		Origin = Vector3.new(210, 0, 6410),
+		Origin = Vector3.new(140, 0, 6480),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0.001, -0.077, 0), Size = Vector3.new(2.018, 1.865, 0.07) },
 		},
@@ -7849,7 +7955,7 @@ return {
 	LookHalo = {
 		Hash = "f835089b0d",
 		New = true,
-		Origin = Vector3.new(280, 0, 6410),
+		Origin = Vector3.new(210, 0, 6480),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0, 0, 0), Size = Vector3.new(2.032, 2.032, 0.03) },
 		},
@@ -7857,7 +7963,7 @@ return {
 	LookWaveA = {
 		Hash = "849f6190b2",
 		New = true,
-		Origin = Vector3.new(350, 0, 6410),
+		Origin = Vector3.new(280, 0, 6480),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0.218, 0.37, 0.265), Size = Vector3.new(5.53, 6.16, 5.291) },
 		},
@@ -7865,7 +7971,7 @@ return {
 	LookWaveB = {
 		Hash = "81ec381090",
 		New = true,
-		Origin = Vector3.new(0, 0, 6480),
+		Origin = Vector3.new(350, 0, 6480),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0.171, 0.87, 0.238), Size = Vector3.new(5.266, 6.16, 5.394) },
 		},
@@ -7873,7 +7979,7 @@ return {
 	LookArm = {
 		Hash = "5c8b198b6c",
 		New = true,
-		Origin = Vector3.new(70, 0, 6480),
+		Origin = Vector3.new(0, 0, 6550),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(-1.653, 0, -1.177), Size = Vector3.new(4.272, 0.06, 7.157) },
 		},
@@ -7881,7 +7987,7 @@ return {
 	LookBranch = {
 		Hash = "b154ff97dd",
 		New = true,
-		Origin = Vector3.new(140, 0, 6480),
+		Origin = Vector3.new(70, 0, 6550),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(1.856, 0.705, 1.356), Size = Vector3.new(3.05, 7.612, 0.984) },
 		},
@@ -7889,7 +7995,7 @@ return {
 	LookBloomA = {
 		Hash = "353b7885ff",
 		New = true,
-		Origin = Vector3.new(210, 0, 6480),
+		Origin = Vector3.new(140, 0, 6550),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(1.691, 1.994, 1.102), Size = Vector3.new(3.977, 5.848, 1.359) },
 		},
@@ -7897,7 +8003,7 @@ return {
 	LookBloomB = {
 		Hash = "95514a9625",
 		New = true,
-		Origin = Vector3.new(280, 0, 6480),
+		Origin = Vector3.new(210, 0, 6550),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(1.711, 2.024, 1.126), Size = Vector3.new(4.016, 5.23, 1.31) },
 		},
@@ -7905,7 +8011,7 @@ return {
 	LookCloud = {
 		Hash = "4ab8e79fc0",
 		New = true,
-		Origin = Vector3.new(350, 0, 6480),
+		Origin = Vector3.new(280, 0, 6550),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0.175, -0.008, 0.067), Size = Vector3.new(5.292, 1.49, 4.064) },
 		},
@@ -7913,7 +8019,7 @@ return {
 	LookRune = {
 		Hash = "b43533476c",
 		New = true,
-		Origin = Vector3.new(0, 0, 6550),
+		Origin = Vector3.new(350, 0, 6550),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(-0.01, 0.021, 0.003), Size = Vector3.new(0.924, 1.794, 0.396) },
 		},
@@ -7921,7 +8027,7 @@ return {
 	LookSigilA = {
 		Hash = "2fd227d4f8",
 		New = true,
-		Origin = Vector3.new(70, 0, 6550),
+		Origin = Vector3.new(0, 0, 6620),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0.13, 0, 0), Size = Vector3.new(0.356, 0.86, 0.06) },
 		},
@@ -7929,7 +8035,7 @@ return {
 	LookSigilB = {
 		Hash = "8c69808781",
 		New = true,
-		Origin = Vector3.new(140, 0, 6550),
+		Origin = Vector3.new(70, 0, 6620),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0, 0, 0), Size = Vector3.new(0.501, 0.86, 0.06) },
 		},
@@ -7937,7 +8043,7 @@ return {
 	LookSigilC = {
 		Hash = "b9e7a2698b",
 		New = true,
-		Origin = Vector3.new(210, 0, 6550),
+		Origin = Vector3.new(140, 0, 6620),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0, 0, 0), Size = Vector3.new(0.619, 0.86, 0.06) },
 		},
@@ -7945,7 +8051,7 @@ return {
 	LookBolt = {
 		Hash = "51205c89c4",
 		New = true,
-		Origin = Vector3.new(280, 0, 6550),
+		Origin = Vector3.new(210, 0, 6620),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(-0.173, -3.287, 0), Size = Vector3.new(1.166, 6.632, 0.417) },
 		},
@@ -7953,7 +8059,7 @@ return {
 	LookFireRing = {
 		Hash = "6abe5e5f9f",
 		New = true,
-		Origin = Vector3.new(350, 0, 6550),
+		Origin = Vector3.new(280, 0, 6620),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0, 0, 0), Size = Vector3.new(6.5, 0.12, 6.5) },
 		},
@@ -7961,7 +8067,7 @@ return {
 	LookFrostRing = {
 		Hash = "c6ca7ce5c4",
 		New = true,
-		Origin = Vector3.new(0, 0, 6620),
+		Origin = Vector3.new(350, 0, 6620),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0, 0, 0), Size = Vector3.new(6.7, 0.1, 6.7) },
 		},

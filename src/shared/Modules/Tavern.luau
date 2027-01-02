@@ -2,11 +2,22 @@
 -- Souřadnice jsou v prostoru místnosti (střed podlahy je 0, 0, 0), stejně jako nábytek v Interiors.
 local DayCycle = require(script.Parent:WaitForChild("DayCycle"))
 
+local Interiors = require(script.Parent:WaitForChild("Interiors"))
+
 local Tavern = {}
 
 local v = Vector3.new
 Tavern.Room = "Tavern"
 Tavern.Host = "Barnaby"
+
+-- Kde je bod světa v místnosti hospody, nebo nil, když je jinde. Uvnitř se nebojuje.
+function Tavern.Within(position)
+	local at, room = position - Interiors.Origin(Tavern.Room), Interiors.Rooms[Tavern.Room]
+	if math.abs(at.X) < room.Width / 2 + 2 and math.abs(at.Z) < room.Depth / 2 + 2 and at.Y > -4 and at.Y < room.Height + 4 then
+		return at
+	end
+	return nil
+end
 
 ---------------------------------------------------------------- otevírací doba
 Tavern.Opens, Tavern.Closes = 11, 23

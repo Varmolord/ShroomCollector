@@ -125,6 +125,9 @@ function Prompts.Start()
 			end
 		end)
 		local connections = {
+			prompt:GetPropertyChangedSignal("ActionText"):Connect(function()
+				pill.Action.Text = prompt.ActionText
+			end),
 			prompt.PromptButtonHoldBegan:Connect(function()
 				TweenService:Create(fill, TweenInfo.new(prompt.HoldDuration, Enum.EasingStyle.Linear), { Size = UDim2.new(1, 0, 1, -5) }):Play()
 			end),

@@ -342,6 +342,12 @@ local function grow(origin, zone, container, mushroomId, variant)
 
 	model.Parent = container
 	if data.MinHP and not challenge then
+		-- Elity se poráží zbraní. Zbytky starého klikání z modelu by jen překážely míření.
+		for _, item in ipairs(model:GetDescendants()) do
+			if item:IsA("ClickDetector") or item.Name == "ClickSound" then
+				item:Destroy()
+			end
+		end
 		local hp = math.floor(MushroomSpawner.Lerp(data.MinHP, data.MaxHP, quality) * tier.HP * Progression.BossHealth * bossCrowd(spot) + 0.5)
 		model:SetAttribute("HP", hp)
 		model:SetAttribute("MaxHP", hp)

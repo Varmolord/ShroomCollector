@@ -781,7 +781,7 @@ function ClassFx.Create(gui, fight, isBusy, onCards)
 			onCards()
 			return false
 		end
-		if not spell or isBusy() or self.Left(key) > 0 or fight.Energy() < spell.Energy then
+		if not spell or isBusy() or self.Left(key) > 0 or not fight.Affords(spell.Energy) then
 			Motion.Shake(slot.Button)
 			return false
 		end

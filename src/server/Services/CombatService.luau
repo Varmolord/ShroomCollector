@@ -13,6 +13,7 @@ local WeaponModels = require(Modules:WaitForChild("WeaponModels"))
 local Stamina = require(Modules:WaitForChild("Stamina"))
 local Materials = require(Modules:WaitForChild("Materials"))
 local Stones = require(Modules:WaitForChild("Stones"))
+local Tavern = require(Modules:WaitForChild("Tavern"))
 local FruitModels = require(Modules:WaitForChild("FruitModels"))
 local Hotbar = require(Modules:WaitForChild("Hotbar"))
 local Tosses = require(Modules:WaitForChild("Tosses"))
@@ -82,6 +83,33 @@ function CombatService.Spend(player, amount)
 	return true
 end
 
+-- Mana na hole a jejich kouzla.
+function CombatService.ManaOf(player)
+	local state, now = stateOf(player), os.clock()
+	local most = Progression.MaxMana(PlayerData.Get(player))
+	state.Mana = Stamina.ManaAfter(state.Mana or most, most, now - (state.ManaAt or now), Auras.Active(player))
+	state.ManaAt = now
+	return state.Mana, most
+end
+function CombatService.Drain(player, amount)
+	local mana, most = CombatService.ManaOf(player)
+	if mana < amount then
+		return false
+	end
+	stateOf(player).Mana = mana - amount
+	player:SetAttribute("Mana", mana - amount)
+	player:SetAttribute("ManaMost", most)
+	player:SetAttribute("ManaAt", workspace:GetServerTimeNow())
+	return true
+end
+-- Kouzlo zaplatí tím, čím hráč bojuje: s holí manou, jinak energií.
+function CombatService.Pay(player, amount)
+	if Equipment.Fighting(PlayerData.Get(player)) == "Staff" then
+		return CombatService.Drain(player, amount)
+	end
+	return CombatService.Spend(player, amount)
+end
+
 -- Práce a máchání zbraní. Komu energie došla, ten může dál, ale vrátí se jen poloviční síla.
 function CombatService.Tire(player, amount)
 	local energy, most = CombatService.EnergyOf(player)
@@ -120,11 +148,11 @@ local function rage(player)
 	return (player:GetAttribute("RageUntil") or 0) > workspace:GetServerTimeNow() and player:GetAttribute("RagePower") or 1
 end
 
--- Stojí hráč v klidném okruhu kolem ohně? Ohniště sem dává CampService.
+-- Stojí hráč v klidném okruhu kolem ohně nebo v hospodě? Ohniště sem dává CampService.
 CombatService.Fires = {}
 function CombatService.Peaceful(player)
 	local root = bodyOf(player)
-	return root ~= nil and player:GetAttribute("Duel") == nil and Camps.Peaceful(CombatService.Fires, root.Position)
+	return root ~= nil and (Tavern.Within(root.Position) ~= nil or player:GetAttribute("Duel") == nil and Camps.Peaceful(CombatService.Fires, root.Position))
 end
 
 local function strike(player, target, kind, factor, direction)
@@ -197,12 +225,18 @@ local function wallAhead(from, direction, range, character)
 	return hit and hit.Distance or range
 end
 
-local function shoot(player, kind, factor, from, direction, character)
-	local range = wallAhead(from, direction, kind.Range, character)
+-- drawn = jak moc byl luk natažený (0 až 1), podle toho šíp doletí.
+local function shoot(player, kind, factor, from, direction, character, drawn)
+	drawn = drawn or 1
+	local most = Weapons.Reach(kind, drawn)
+	local speed = kind.Near and kind.Speed * (0.45 + 0.55 * drawn) or kind.Speed
+	local range = wallAhead(from, direction, most, character)
 	local target, distance = CombatService.First(from, direction, range, nil, player)
 	local spot = from + direction * distance
-	Remotes.Effect:FireAllClients("Shot", { By = player, Kind = kind.Blast and "Staff" or "Bow", From = from, To = spot, Speed = kind.Speed, Power = factor, Hit = target ~= nil })
-	task.delay(distance / kind.Speed, function()
+	-- Šíp, který nic netrefil a došla mu síla, spadne na zem.
+	local fall = kind.Near and not target and range >= most and workspace:Raycast(spot, Vector3.new(0, -14, 0)) or nil
+	Remotes.Effect:FireAllClients("Shot", { By = player, Kind = kind.Blast and "Staff" or "Bow", From = from, To = fall and fall.Position or spot, Drop = fall ~= nil or nil, Speed = speed, Power = factor, Hit = target ~= nil })
+	task.delay(distance / speed, function()
 		if not kind.Blast then
 			if target then
 				strike(player, target, kind, factor, direction)
@@ -241,18 +275,27 @@ function CombatService.Attack(player, direction)
 	if now < state.NextAttack then
 		return false
 	end
-	if kind.Energy and not CombatService.Spend(player, kind.Energy) then
+	if kind.Mana and not CombatService.Drain(player, kind.Mana) then
 		return false
 	end
 	local every = kind.Every / (1 + Equipment.Stat(data, "Haste"))
-	local factor = Weapons.Draw(kind, state.DrawnAt and now - state.DrawnAt or 0)
+	local quick = 1 + Equipment.Stat(data, "Haste")
+	local pulled = state.DrawnAt and now - state.DrawnAt or 0
+	local drawn = kind.Charge and math.clamp(pulled * quick / kind.Charge, 0, 1) or nil
+	local ready = Weapons.Ready(kind, (now - state.Last) * quick / EARLY)
+	local factor = Weapons.Draw(kind, pulled * quick) * Weapons.Force(kind, ready)
 	state.DrawnAt = nil
-	factor *= kind.Tire and CombatService.Tire(player, kind.Tire) or 1
+	factor *= kind.Tire and CombatService.Tire(player, Weapons.Tire(kind, drawn or ready)) or 1
 	state.NextAttack = now + every * EARLY
-	state.Step = now - state.Last < COMBO_SECONDS + every and state.Step % #kind.Steps + 1 or 1
+	-- Do série se počítají jen plné rány.
+	if ready > 0.85 then
+		state.Step = now - state.Last < COMBO_SECONDS + math.max(every, kind.Ready or 0) and state.Step % #kind.Steps + 1 or 1
+	else
+		state.Step = 1
+	end
 	state.Last = now
 	direction = direction.Unit
-	Remotes.Effect:FireAllClients("Swing", { By = player, Kind = name, Step = state.Step, Seconds = every, Base = item and item.Base })
+	Remotes.Effect:FireAllClients("Swing", { By = player, Kind = name, Step = state.Step, Seconds = Weapons.Swing(kind, every, ready), Force = ready, Base = item and item.Base })
 	local step = kind.Steps[state.Step]
 	task.delay(kind.Windup, function()
 		local place, _, body = bodyOf(player)
@@ -260,11 +303,17 @@ function CombatService.Attack(player, direction)
 			return
 		end
 		if kind.Speed then
-			shoot(player, kind, factor * step, place.Position + Vector3.new(0, 1.2, 0) + direction * 1.5, direction, character)
+			shoot(player, kind, factor * step, place.Position + Vector3.new(0, 1.2, 0) + direction * 1.5, direction, character, drawn)
 			return
 		end
-		for _, target in ipairs(CombatService.Near(kind, place.Position, direction, nil, player)) do
-			strike(player, target, kind, step, direction)
+		for index, target in ipairs(CombatService.Near(kind, place.Position, direction, nil, player)) do
+			if index > 1 and ready < 0.85 then
+				break -- slabý sek trefí jen toho nejbližšího
+			end
+			strike(player, target, kind, factor * step, direction)
+			if kind.Stun then
+				CombatService.Affect(target, "Stun", kind.Stun)
+			end
 		end
 	end)
 	return true

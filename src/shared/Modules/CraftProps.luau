@@ -35,6 +35,16 @@ for _, side in ipairs({ -1, 1 }) do
 	table.insert(List.Pot, { BLOCK, v(0.3, 0.3, 1.3), v(side * 2.85, 3.65, 0), v(0, 0, 0), IRON, M.Metal })
 end
 
+-- Malý kotlík nad táborákem.
+List.Kettle = {
+	{ ROUND, v(1.6, 2.8, 2.8), v(0, 2.5, 0), UP, IRON, M.Metal },
+	{ ROUND, v(0.1, 2.5, 2.5), v(0, 3.38, 0), UP, rgb(120, 170, 200), M.SmoothPlastic, "Liquid" },
+}
+for index = 0, 2 do
+	local angle = index * math.pi * 2 / 3
+	table.insert(List.Kettle, { ROUND, v(10, 0.35, 0.35), v(math.cos(angle) * 2, 5, math.sin(angle) * 2), v(0, -math.deg(angle), 110), DARK, M.Wood })
+end
+
 List.Hearth = {}
 ring(List.Hearth, 11, 3.1, function(index) return v(1.5, 0.9 + index % 3 * 0.22, 1.05) end, 0.45, function(index) return index % 2 == 0 and STONE or rgb(112, 108, 108) end, M.Slate)
 for index = 1, 5 do
@@ -166,7 +176,7 @@ function CraftProps.Build(id, at, parent, scale)
 		end
 		pieces = {}
 		for _, info in ipairs(List[id] or {}) do
-			if id == "Pot" and info[7] == "Liquid" then
+			if (id == "Pot" or id == "Kettle") and info[7] == "Liquid" then
 				table.insert(pieces, info) -- polévku v kotli model nemá
 			end
 		end

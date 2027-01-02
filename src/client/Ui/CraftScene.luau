@@ -54,6 +54,7 @@ local LIFT = 4.4 -- v jaké výšce se nese to, co hráč drží
 -- Místa ve scéně.
 local PLACES = {
 	Cook = { Pot = v(0, 3.4, 0), Mortar = v(-5.4, 1, 3.8), Bellows = v(5.8, 0.9, 0.9), Dish = v(3.7, 0.3, 5), Tray = v(-6.6, 0.4, -0.8) },
+	Camp = { Pot = v(0, 3.4, 0), Dish = v(3.7, 0.55, 5), Tray = v(-6.6, 0.75, -0.8) },
 	Forge = { Furnace = v(-6.2, 1.6, -2.6), Bench = v(0, 3, 1), Anvil = v(0, 3.25, 1), Mortar = v(3.6, 2.3, 5.2), Bellows = v(-2.6, 0.9, -3), Barrel = v(5.8, 3, -1.6), Tray = v(-5.4, 2.3, 4.4), Jar = v(4.6, 3, 1.4) },
 }
 local DECOYS = { "Red", "Moss", "Morel", "Blueberry", "Acorn", "Walnut", "Apple", "Button" }
@@ -145,6 +146,16 @@ local function block(parent, size, at, color, material, shape)
 end
 
 local function room(stage, place)
+	if place == "Camp" then
+		-- Mýtina pod širým nebem. Večer na ni svítí jen oheň a slabé světlo, ať je na suroviny vidět.
+		CraftProps.Build("Camp", ORIGIN, stage)
+		for _, info in ipairs({ { v(2, 12, 11), 0.45, 34 }, { v(-9, 8, 6), 0.25, 24 } }) do
+			local lamp = block(stage, v(0.4, 0.4, 0.4), ORIGIN * CFrame.new(info[1]), rgb(255, 255, 255))
+			lamp.Transparency = 1
+			New("PointLight", { Color = rgb(255, 222, 180), Range = info[3], Brightness = info[2], Parent = lamp })
+		end
+		return
+	end
 	if #CraftProps.Build(place == "Cook" and "Kitchen" or "Forge", ORIGIN, stage):GetChildren() > 0 then
 		-- Střecha a stěna za kamerou zastíní slunce, scéna tak vypadá ve dne i v noci stejně.
 		for _, shade in ipairs({ { v(64, 1, 64), v(0, 17.5, 8) }, { v(64, 40, 1), v(0, 0, 36) }, { v(1, 40, 64), v(-28, 0, 8) }, { v(1, 40, 64), v(28, 0, 8) } }) do
@@ -334,7 +345,7 @@ Acts.Heat = {
 		run.Level(step.State.Heat, step.State.Good / step.Seconds, step.State.Inside)
 		if step.State.Heat > step.High + 0.1 and run.Clock > (step.Warned or 0) then
 			step.Warned = run.Clock + 1.6
-			run.Say(run.Place == "Cook" and "It boils over! Let the fire rest" or "Too hot! Let it cool down", "Bad")
+			run.Say(run.Camp and "It boils over! Stop blowing" or run.Place == "Cook" and "It boils over! Let the fire rest" or "Too hot! Let it cool down", "Bad")
 			Sounds.Play("VoiceBubble", 0.8)
 		end
 		step.Note = (step.State.Hot or 0) >= (step.State.Cold or 0) and "Hot" or "Cold"
@@ -621,15 +632,18 @@ function CraftScene.Create(gui, action, onToggle)
 		end
 	end
 
-	local function setupRun(place, id)
-		local plan = Crafting.Plan(place, id)
+	local function setupRun(where, id)
+		local plan = Crafting.Plan(where, id)
+		-- U ohniště platí stejná pravidla jako u kotle, jen je všechno menší a chybí hmoždíř s měchem.
+		local camp = where == "Camp"
+		local place = camp and "Cook" or where
 		local stage = New("Folder", { Name = "CraftStage", Parent = workspace })
 		run = {
-			Place = place, Id = id, Plan = plan, Index = 0, Marks = {}, Places = PLACES[place], Stage = stage, Clock = 0, Pieces = {}, Flights = {}, Bits = {}, Threads = {}, Fits = {},
+			Place = place, Camp = camp, Wide = camp and 0.56 or 1, Id = id, Plan = plan, Index = 0, Marks = {}, Places = PLACES[where], Stage = stage, Clock = 0, Pieces = {}, Flights = {}, Bits = {}, Threads = {}, Fits = {},
 			Ground = {}, Heat = 0.15, Shape = 0, Mixed = 0, Down = false, Swirl = 0, Camera = cameraAt(place, "Start"), View = cameraAt(place, "Start"), Notes = {},
 		}
 		self.Run = run
-		room(stage, place)
+		room(stage, where)
 		local meal = place == "Cook" and Cooking.Get(id)
 		run.Color = meal and meal.Color
 		local needs = place == "Cook" and meal.Items or Recipes.Get(id).Items
@@ -640,12 +654,15 @@ function CraftScene.Create(gui, action, onToggle)
 
 		local spots = run.Places
 		CraftProps.Build("Tray", at(spots.Tray - v(0, 0.4, 0)), stage)
-		CraftProps.Build("Mortar", at(spots.Mortar - v(0, 1, 0)), stage, 1.15)
-		run.Pestle = CraftScene.Prop(CraftProps.Build("Pestle", CFrame.new(), nil), 2.7, stage)
-		run.Pestle.Put(at(spots.Mortar + v(0.6, 1.1, 0)) * CFrame.Angles(0, 0, math.rad(-28)))
-		local bellows = CraftProps.Build("Bellows", at(spots.Bellows - v(0, 0.9, 0)) * CFrame.Angles(0, math.rad(place == "Cook" and 78 or 62), 0), stage, 1.15)
 		run.Lids = {}
-		for _, item in ipairs(bellows:GetChildren()) do
+		local bellows = nil
+		if not camp then
+			CraftProps.Build("Mortar", at(spots.Mortar - v(0, 1, 0)), stage, 1.15)
+			run.Pestle = CraftScene.Prop(CraftProps.Build("Pestle", CFrame.new(), nil), 2.7, stage)
+			run.Pestle.Put(at(spots.Mortar + v(0.6, 1.1, 0)) * CFrame.Angles(0, 0, math.rad(-28)))
+			bellows = CraftProps.Build("Bellows", at(spots.Bellows - v(0, 0.9, 0)) * CFrame.Angles(0, math.rad(place == "Cook" and 78 or 62), 0), stage, 1.15)
+		end
+		for _, item in ipairs(bellows and bellows:GetChildren() or {}) do
 			if item.Name == "Lid" or item.Name == "Bag" then
 				table.insert(run.Lids, { Item = item, Home = item.CFrame, Size = item.Size, Bag = item.Name == "Bag" })
 			end
@@ -669,10 +686,10 @@ function CraftScene.Create(gui, action, onToggle)
 		run.Light = New("PointLight", { Color = rgb(255, 150, 70), Range = 22, Brightness = 1, Parent = run.Flames[1] })
 
 		if place == "Cook" then
-			CraftProps.Build("Hearth", at(v(0, 0, 0)), stage)
-			local pot = CraftProps.Build("Pot", at(v(0, 0, 0)), stage)
+			CraftProps.Build("Hearth", at(v(0, 0, 0)), stage, camp and 0.72 or 1)
+			local pot = CraftProps.Build(camp and "Kettle" or "Pot", at(v(0, 0, 0)), stage)
 			run.Liquid = pot:FindFirstChild("Liquid")
-			local waves = CraftProps.Build("Liquid", at(v(0, 3.47, 0)), stage)
+			local waves = CraftProps.Build("Liquid", at(v(0, 3.47, 0)), stage, run.Wide)
 			for index = 1, 6 do
 				local wave = waves:FindFirstChild("Wave" .. index)
 				if wave then
@@ -684,11 +701,11 @@ function CraftScene.Create(gui, action, onToggle)
 				run.Liquid.Transparency = 1
 				run.Foam = {}
 				for index = 1, 16 do
-					local wide = 0.22 + index % 4 * 0.09
+					local wide = (0.22 + index % 4 * 0.09) * (camp and 0.7 or 1)
 					run.Foam[index] = block(stage, v(0.12, wide, wide), CFrame.new(), rgb(255, 255, 255), nil, Enum.PartType.Cylinder)
 				end
 			end
-			run.Ladle = CraftScene.Prop(CraftProps.Build("Ladle", CFrame.new(), nil), 5, stage)
+			run.Ladle = CraftScene.Prop(CraftProps.Build("Ladle", CFrame.new(), nil), camp and 4.2 or 5, stage)
 			run.Bubbles = {}
 			for index = 1, 12 do
 				run.Bubbles[index] = block(stage, v(0.4, 0.4, 0.4), CFrame.new(), rgb(255, 255, 255), nil, Enum.PartType.Ball)
@@ -766,7 +783,7 @@ function CraftScene.Create(gui, action, onToggle)
 		function run.Begin()
 			run.Begun = true
 			task.spawn(function()
-				if action("craftBegin", { Place = place, Id = id }) ~= true and self.Run == run then
+				if action("craftBegin", { Place = where, Id = id }) ~= true and self.Run == run then
 					self.Close()
 				end
 			end)
@@ -1020,7 +1037,7 @@ function CraftScene.Create(gui, action, onToggle)
 			local reach = wide * (index % 2 == 0 and 1 or 0.5)
 			if flame:GetAttribute("Cone") then
 				-- Kužely u kotle olizují dno dokola, ve výhni stojí na uhlí.
-				reach = run.Place == "Cook" and (index % 2 == 0 and 2.55 or 2) or reach
+				reach = run.Place == "Cook" and (index % 2 == 0 and 2.55 or 2) * run.Wide or reach
 				tall *= 1.15
 				flame.Size = v(0.75 + run.Heat * 0.45, tall, 0.75 + run.Heat * 0.45)
 				flame.CFrame = at(run.FireAt + v(math.cos(angle) * reach, tall * 0.5 - 0.35, math.sin(angle) * reach)) * CFrame.Angles(math.sin(clock * 5 + index) * 0.14, index, math.cos(clock * 4 + index) * 0.14)
@@ -1028,7 +1045,11 @@ function CraftScene.Create(gui, action, onToggle)
 				flame.CFrame = at(run.FireAt + v(math.cos(angle) * reach, tall * 0.4, math.sin(angle) * reach))
 			end
 		end
-		run.Light.Brightness = 0.35 + run.Heat * 1.1
+		run.Light.Brightness = (0.35 + run.Heat * 1.1) * (run.Camp and 2 or 1)
+		if run.Camp and run.Pump and clock > (run.Blown or 0) then
+			run.Blown = clock + 0.09 -- jak hráč fouká, lítají jiskry
+			bits(1, at(v(math.sin(clock * 9) * 1.2, 1, math.cos(clock * 7) * 1.2)).Position, rgb(255, 170, 70), 2.6, 0.7, true)
+		end
 		-- Měch se stlačuje, dokud hráč drží.
 		run.Squeeze = (run.Squeeze or 0) + ((run.Pump and 0.5 + 0.5 * math.sin(clock * 11) or 0) - (run.Squeeze or 0)) * math.min(1, dt * 14)
 		for _, lid in ipairs(run.Lids) do
@@ -1078,7 +1099,7 @@ function CraftScene.Create(gui, action, onToggle)
 				local since, spin = run.Ripple and clock - run.Ripple or 9, math.min(1, math.abs(run.Swirl) * 1.6)
 				run.Spin = (run.Spin or 0) + (spin - (run.Spin or 0)) * math.min(1, dt * 4)
 				for index, wave in ipairs(run.Waves) do
-					local out = (index - 0.5) * 0.4
+					local out = (index - 0.5) * 0.4 * run.Wide
 					local high = math.sin(clock * 2.2 + index * 1.1) * 0.03 + math.max(0, run.Heat - 0.6) * 0.22 * math.sin(clock * (13 + index) + index * 2)
 					high += since < 1.3 and math.sin(since * 13 - out * 4.4) * 0.17 * (1 - since / 1.3) or 0
 					high += run.Spin * (-0.36 * math.exp(-out * out * 0.8) + 0.12 * out / 2.3)
@@ -1086,7 +1107,7 @@ function CraftScene.Create(gui, action, onToggle)
 					wave.Item.Color = run.Liquid.Color:Lerp(rgb(255, 255, 255), index % 2 * 0.07)
 				end
 				for index, foam in ipairs(run.Foam) do
-					local out = 0.5 + index * 7 % 10 / 10 * 1.5
+					local out = (0.5 + index * 7 % 10 / 10 * 1.5) * run.Wide
 					local angle = index * 2.4 + run.Whirl * (1.5 - out * 0.35) * 0.5
 					foam.Color = run.Liquid.Color:Lerp(rgb(255, 246, 224), 0.55)
 					foam.Transparency = run.Mixed > 0 and 0 or 1
@@ -1095,8 +1116,8 @@ function CraftScene.Create(gui, action, onToggle)
 			end
 			for index, bubble in ipairs(run.Bubbles) do
 				local life = (clock * (0.5 + run.Heat * 1.4) + index * 0.37) % 1
-				local angle, reach = index * 2.4 + run.Whirl, 0.4 + index % 4 * 0.5
-				local wide = math.max(0.02, (run.Heat - 0.3) * 0.95) * math.sin(life * math.pi) * (0.7 + index % 3 * 0.25)
+				local angle, reach = index * 2.4 + run.Whirl, (0.4 + index % 4 * 0.5) * run.Wide
+				local wide = math.max(0.02, (run.Heat - 0.3) * 0.95 * run.Wide) * math.sin(life * math.pi) * (0.7 + index % 3 * 0.25)
 				bubble.Size = v(wide, wide, wide)
 				bubble.Color = run.Liquid.Color:Lerp(rgb(255, 255, 255), 0.45)
 				bubble.CFrame = at(v(math.cos(angle) * reach, 3.46 + life * 0.18, math.sin(angle) * reach))
@@ -1124,7 +1145,7 @@ function CraftScene.Create(gui, action, onToggle)
 				end
 			elseif not run.Ended then
 				local angle = run.Spoon or 0.6
-				run.Ladle.Put(at(v(math.cos(angle) * 1.1, 5.2, math.sin(angle) * 1.1)) * CFrame.Angles(math.sin(angle) * 0.3, 0, -math.cos(angle) * 0.3))
+				run.Ladle.Put(at(v(math.cos(angle) * 1.1 * run.Wide, run.Camp and 4.9 or 5.2, math.sin(angle) * 1.1 * run.Wide)) * CFrame.Angles(math.sin(angle) * 0.3, 0, -math.cos(angle) * 0.3))
 			end
 			return
 		end
@@ -1267,7 +1288,7 @@ function CraftScene.Create(gui, action, onToggle)
 		end
 		setupRun(place, id)
 		rescale()
-		ui.Title.Text = place == "Cook" and Cooking.Get(id).Name or Equipment.Bases[id].Name:sub(1, 1):upper() .. Equipment.Bases[id].Name:sub(2)
+		ui.Title.Text = place ~= "Forge" and Cooking.Get(id).Name or Equipment.Bases[id].Name:sub(1, 1):upper() .. Equipment.Bases[id].Name:sub(2)
 		ui.Shout.Visible = false
 		ui.Head.Visible, ui.Leave.Visible = true, true
 		ui.Screen.Enabled = true

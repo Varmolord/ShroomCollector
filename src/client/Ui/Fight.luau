@@ -75,9 +75,9 @@ function Fight.Pose(kind, step, u)
 		J.RightElbow = CFrame.Angles(rad(26 * (1 - cut)), 0, 0)
 		J.Waist = CFrame.Angles(0, rad((-34 + 72 * cut) * side), 0)
 	elseif kind == "Daggers" then
-		-- Rychlé křížové seky: pravá, levá, obě naráz.
+		-- Kuchání: pravá, levá, pravá, levá a nakonec obě naráz.
 		local cut = ease(u, 0.14, 0.42)
-		local both = step == 4
+		local both = step == 5
 		if step % 2 == 1 or both then
 			J.RightShoulder = reach(82 + 18 * (1 - cut), -62 + 118 * cut)
 			J.RightWrist = wrist(kind, -165)
@@ -216,7 +216,7 @@ function Fight.Swing(info)
 		old.Step = info.Step
 		return
 	end
-	swings[info.By] = { Kind = info.Kind, Step = info.Step or 1, Start = os.clock(), Seconds = math.max(0.35, info.Seconds) }
+	swings[info.By] = { Kind = info.Kind, Step = info.Step or 1, Start = os.clock(), Seconds = math.max(0.24, info.Seconds) }
 	local root = info.By.Character:FindFirstChild("HumanoidRootPart")
 	if root and not info.Quiet and (root.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < SEE then
 		local kind = Weapons.Kinds[info.Kind]
@@ -228,13 +228,27 @@ function Fight.Swing(info)
 				if root.Parent then
 					local spot = root.CFrame * CFrame.new(0, -2.6, -5)
 					local ring = bit({ Shape = Enum.PartType.Cylinder, Size = v(0.3, 3, 3), CFrame = CFrame.new(spot.Position) * CFrame.Angles(0, 0, pi / 2), Color = rgb(255, 236, 190), Transparency = 0.35 })
-					fade(ring, 0.35, { Size = v(0.1, 17, 17) })
-					Sounds.At("SackDrop", spot.Position, 0.8)
+					fade(ring, 0.45, { Size = v(0.1, 23, 23) })
+					-- Země se vzedme: kameny vyletí z kruhu a zase spadnou.
+					for index = 1, 12 do
+						local angle = index / 12 * pi * 2
+						local far = 2.6 + index % 3 * 1.1
+						local size = 0.5 + index % 4 * 0.22
+						local rock = bit({ Size = v(size, size, size), CFrame = CFrame.new(spot.Position + v(math.cos(angle) * far, -0.4, sin(angle) * far)) * CFrame.Angles(index, index * 2, 0), Color = index % 2 == 0 and rgb(122, 104, 84) or rgb(150, 132, 108), Material = Enum.Material.Slate })
+						TweenService:Create(rock, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = rock.Position + v(math.cos(angle) * 1.4, 1.8 + index % 3 * 0.8, sin(angle) * 1.4) }):Play()
+						task.delay(0.22, function()
+							fade(rock, 0.45, { Position = spot.Position + v(math.cos(angle) * (far + 2.6), -1, sin(angle) * (far + 2.6)) })
+						end)
+					end
+					Fight.Quake(spot.Position)
+					Sounds.At("SackDrop", spot.Position, 0.6)
 				end
 			end)
 		end
 	end
 end
+
+Fight.Quake = function() end -- otřes kamery po ráně kladivem (nastaví hlavní skript)
 
 function Fight.Shot(info)
 	local offset = info.To - info.From
@@ -247,11 +261,24 @@ function Fight.Shot(info)
 	if look then
 		item.Color, item.Material = look[staff and 2 or 1], Enum.Material.Neon
 	end
+	-- Stopa za střelou. Koupený trail září jeho barvami, obyčejná střela má jen slabý bílý proužek.
+	local top, low = Instance.new("Attachment"), Instance.new("Attachment")
+	local wide = staff and 0.55 or look and 0.3 or 0.08
+	top.Position, low.Position = v(0, wide, 0.9), v(0, -wide, 0.9)
+	top.Parent, low.Parent = item, item
+	local trail = Instance.new("Trail")
+	trail.Name = "Slash"
+	trail.Attachment0, trail.Attachment1, trail.FaceCamera = top, low, true
+	trail.Lifetime, trail.LightEmission = look and 0.5 or staff and 0.3 or 0.18, look and 1 or 0.6
+	trail.Color = look and ColorSequence.new({ ColorSequenceKeypoint.new(0, look[1]), ColorSequenceKeypoint.new(0.35, look[2]), ColorSequenceKeypoint.new(1, look[3]) }) or ColorSequence.new(staff and item.Color or rgb(255, 250, 236))
+	trail.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, look and 0.1 or 0.5), NumberSequenceKeypoint.new(1, 1) })
+	trail.WidthScale = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 0.1) })
+	trail.Parent = item
 	if staff then
 		local light = Instance.new("PointLight")
 		light.Color, light.Range, light.Brightness, light.Parent = item.Color, 14, 2, item
 	end
-	table.insert(shots, { Part = item, From = info.From, Way = offset, Start = os.clock(), Seconds = offset.Magnitude / info.Speed, Staff = staff, Hit = info.Hit })
+	table.insert(shots, { Part = item, From = info.From, Way = offset, Start = os.clock(), Seconds = offset.Magnitude / info.Speed, Staff = staff, Hit = info.Hit, Drop = info.Drop, By = look and info.By or nil, Look = look })
 end
 
 function Fight.Dodged(info)
@@ -292,6 +319,28 @@ function Fight.Create(gui, isBusy)
 	local player = Players.LocalPlayer
 	local self = { State = nil }
 	local held, drawnAt, nextAttack, nextDodge, step, last, blocking = false, nil, 0, 0, 0, 0, false
+	local function quick()
+		return 1 + Equipment.Stat(self.State, "Haste")
+	end
+
+	-- Proužek u kurzoru: jak moc je zbraň připravená nebo luk natažený. Když není co ukazovat, není vidět.
+	local cue = Theme.New("Frame", { Name = "FightCue", AnchorPoint = Vector2.new(0.5, 0), Size = UDim2.fromOffset(58, 9), BackgroundColor3 = Theme.Ink, BorderSizePixel = 0, Visible = false, ZIndex = 30, Parent = gui }, { Theme.Corner(5), Theme.Stroke(Theme.Brass, 1.5, true) })
+	local cueFill = Theme.New("Frame", { Name = "Fill", Position = UDim2.fromOffset(2, 2), Size = UDim2.new(0, 0, 1, -4), BorderSizePixel = 0, Parent = cue }, { Theme.Corner(3) })
+	local function showCue(share)
+		cue.Visible = share ~= nil
+		if not share then
+			return
+		end
+		local touch = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
+		if touch then
+			cue.Position = UDim2.new(0.5, 0, 0.5, 70)
+		else
+			local point = UserInputService:GetMouseLocation()
+			cue.Position = UDim2.fromOffset(point.X, point.Y + (gui.IgnoreGuiInset and 26 or -12))
+		end
+		cueFill.Size = UDim2.new(math.clamp(share, 0, 1), -4 * math.clamp(share, 0, 1), 1, -4)
+		cueFill.BackgroundColor3 = share >= 1 and Theme.Gold or Theme.White
+	end
 
 	local function body()
 		local character = player.Character
@@ -365,20 +414,29 @@ function Fight.Create(gui, isBusy)
 		if not root or now < nextAttack or blocking or isBusy() then
 			return false
 		end
-		if kind.Energy and self.Energy() < kind.Energy then
+		if kind.Mana and self.Mana() < kind.Mana then
+			if now > (self.Dry or 0) then
+				self.Dry = now + 0.8
+				Sounds.Play("UiError")
+			end
 			return false
 		end
 		local aim = direction(root, kind.Speed ~= nil)
-		local seconds = kind.Every / (1 + Equipment.Stat(self.State, "Haste"))
+		local seconds = kind.Every / quick()
+		local ready = Weapons.Ready(kind, (now - last) * quick())
 		nextAttack = now + seconds
-		step = now - last < 1.6 + seconds and step % #kind.Steps + 1 or 1
+		if ready > 0.85 then
+			step = now - last < 1.6 + math.max(seconds, kind.Ready or 0) and step % #kind.Steps + 1 or 1
+		else
+			step = 1
+		end
 		last = now
 		-- Postava se otočí za ranou.
 		local flat = v(aim.X, 0, aim.Z)
 		if flat.Magnitude > 0.05 then
 			root.CFrame = CFrame.lookAt(root.Position, root.Position + flat)
 		end
-		Fight.Swing({ By = player, Kind = name, Step = step, Seconds = seconds, Mine = true })
+		Fight.Swing({ By = player, Kind = name, Step = step, Seconds = Weapons.Swing(kind, seconds, ready), Mine = true })
 		Remotes.Fight:FireServer("Attack", aim)
 		Fight.Counts.Swings += 1
 		return true
@@ -392,6 +450,17 @@ function Fight.Create(gui, isBusy)
 
 	self.Energy = function()
 		return Stamina.Now(player)
+	end
+	self.Mana = function()
+		return Stamina.ManaNow(player)
+	end
+	-- Bojuje hráč s holí? Pak kouzlí z many.
+	self.Magic = function()
+		return Weapons.Kinds[kindOf()].Mana ~= nil
+	end
+	-- Má na kouzlo dost many nebo energie?
+	self.Affords = function(amount)
+		return (self.Magic() and self.Mana() or self.Energy()) >= amount
 	end
 
 	function self.Dodge()
@@ -522,14 +591,24 @@ function Fight.Create(gui, isBusy)
 					drawnAt = os.clock()
 					Remotes.Fight:FireServer("Draw")
 				end
-			else
-				self.Attack()
+			elseif Weapons.Ready(Weapons.Kinds[kindOf()], (os.clock() - last) * quick()) >= 1 then
+				self.Attack() -- kdo drží, seká vždycky naplno
 			end
 		end
 		if blocking and (isBusy() or not body()) then
 			self.Block(false)
 		end
-		self.Drawn = drawnAt and math.clamp((os.clock() - drawnAt) / Weapons.Kinds.Bow.Charge, 0, 1) or nil
+		self.Drawn = drawnAt and math.clamp((os.clock() - drawnAt) * quick() / Weapons.Kinds.Bow.Charge, 0, 1) or nil
+		local kind, since = Weapons.Kinds[kindOf()], os.clock() - last
+		local share = self.Drawn
+		if not share and not handsFull() then
+			if kind.Ready and since * quick() < kind.Ready + 0.15 then
+				share = Weapons.Ready(kind, since * quick())
+			elseif kind.Every > 1.5 and since * quick() < kind.Every + 0.15 then
+				share = since * quick() / kind.Every
+			end
+		end
+		showCue(not isBusy() and share or nil)
 	end)
 	return self
 end
@@ -624,11 +703,25 @@ function Fight.Start(self)
 				elseif shot.Hit then
 					Sounds.At("Hit", shot.From + shot.Way, 1.3)
 				end
-				shot.Part:Destroy()
+				if shot.Drop then
+					-- Šíp zůstane chvíli zapíchnutý v zemi.
+					shot.Part.CFrame = CFrame.lookAt(shot.From + shot.Way, shot.From + shot.Way + v(shot.Way.X, -shot.Way.Magnitude * 0.7, shot.Way.Z))
+					fade(shot.Part, 1.6, {})
+				else
+					shot.Part:Destroy()
+				end
 				table.remove(shots, index)
 			else
-				local at = shot.From + shot.Way * t
-				shot.Part.CFrame = CFrame.lookAt(at, at + shot.Way)
+				-- Došlá síla se pozná: šíp, který nic netrefí, letí chvíli rovně a pak padá obloukem.
+				local function place(time)
+					local flat = shot.From + v(shot.Way.X, 0, shot.Way.Z) * time
+					return shot.Drop and flat + v(0, shot.Way.Y * time ^ 2.6, 0) or shot.From + shot.Way * time
+				end
+				local at, ahead = place(t), place(t + 0.02)
+				shot.Part.CFrame = CFrame.lookAt(at, ahead)
+				if shot.By then
+					Fight.Slash(shot.By, shot.Look, at)
+				end
 			end
 		end
 		-- Obláčky za úskokem.

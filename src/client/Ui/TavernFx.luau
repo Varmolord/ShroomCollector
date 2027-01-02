@@ -5,6 +5,7 @@ local ContextActionService = game:GetService("ContextActionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local DayCycle = require(Modules:WaitForChild("DayCycle"))
@@ -501,6 +502,11 @@ function TavernFx.Create(gui, action)
 				drop.Part.Position = drop.From + drop.Way * t - v(0, 11 * t * t, 0)
 			end
 		end
+	end
+
+	-- Když je dole vidět rychlá lišta, panel hosta jí uhne nahoru.
+	function self.Lift(bar)
+		TweenService:Create(panel, TweenInfo.new(0.25), { Position = UDim2.new(0.5, 0, 1, bar and -150 or -24) }):Play()
 	end
 
 	function self.Start()

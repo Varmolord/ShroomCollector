@@ -9,10 +9,29 @@ Market.Slots = 8 -- kolik nabídek může mít hráč najednou
 Market.Fee = 0.05 -- kolik mincí si tržiště nechá z prodeje
 Market.MaxPrice = 5e8
 Market.MaxWant = 99
+Market.Days = 7 -- jak dlouho nabídka na tržišti leží
+Market.Seconds = Market.Days * 86400
 
 -- Kolik by za kusy dal obchodník. entry = { Count, Value } z batohu.
 function Market.Worth(entry, count, upgrades, level, gear)
 	return math.max(1, math.floor(entry.Value * count / entry.Count * Progression.SellMultiplier(upgrades, level, gear) + 0.5))
+end
+
+-- Kolik sekund nabídka ještě platí. 0 = vypršela, nikdo ji už nevidí a prodávající si ji musí vyzvednout.
+function Market.Left(offer, now)
+	return math.max(0, (offer.At or now) + Market.Seconds - now)
+end
+
+-- "6 days", "5 hours", "12 min"
+function Market.Time(seconds)
+	if seconds >= 86400 then
+		local days = math.ceil(seconds / 86400)
+		return days .. (days == 1 and " day" or " days")
+	elseif seconds >= 3600 then
+		local hours = math.floor(seconds / 3600)
+		return hours .. (hours == 1 and " hour" or " hours")
+	end
+	return math.max(1, math.ceil(seconds / 60)) .. " min"
 end
 
 local function whole(value, low, high)

@@ -2,7 +2,10 @@
 -- Rozměry odpovídají modelu Fountain (assets/source/town.js), střed kašny je v počátku.
 local Fountain = {}
 
-Fountain.Least, Fountain.Most = 25, 1000000 -- nejmenší a největší hod
+Fountain.Least, Fountain.Most = 1, 1000000 -- nejmenší a největší hod
+local FIRST = 25 -- od kolika mincí je štěstí jisté
+Fountain.Chance = 0.12 -- u menšího hodu se přání splní jen občas
+Fountain.Linger = 12 -- po kolika sekundách u kašny se nabídne větší hod
 Fountain.MostLuck, Fountain.MostMinutes = 25, 5
 Fountain.Shown = 240 -- kolik mincí se na dně nejvýš ukáže, pak ubývají ty nejstarší
 Fountain.Near = 17 -- jak blízko musí hráč stát (od středu)
@@ -18,11 +21,15 @@ function Fountain.Full(level)
 end
 
 -- Kolik procent štěstí a kolik sekund za hozené mince. Každá další mince přidá o něco méně.
-function Fountain.Luck(coins, level)
-	if coins < Fountain.Least then
-		return 0, 0
+-- roll = náhoda 0 až 1 pro malé hody. Hráči se předem neříká, co za to bude.
+function Fountain.Luck(coins, level, roll)
+	if coins < FIRST then
+		if coins < 1 or (roll or 1) > Fountain.Chance + coins * 0.01 then
+			return 0, 0
+		end
+		coins = FIRST
 	end
-	local share = math.clamp(math.log(coins / Fountain.Least) / math.log(Fountain.Full(level) / Fountain.Least), 0, 1)
+	local share = math.clamp(math.log(coins / FIRST) / math.log(Fountain.Full(level) / FIRST), 0, 1)
 	local percent = math.floor(3 + (Fountain.MostLuck - 3) * share + 0.5)
 	local seconds = math.floor((60 + (Fountain.MostMinutes * 60 - 60) * share) / 15 + 0.5) * 15
 	return percent, seconds
@@ -38,7 +45,7 @@ end
 
 -- Kolik mincí po hodu přibude na dně.
 function Fountain.Pieces(coins)
-	return math.clamp(math.floor(math.log(coins / 10) / math.log(2) + 0.5), 1, 14)
+	return math.clamp(math.floor(math.log(math.max(coins, 10) / 10) / math.log(2) + 0.5), 1, 14)
 end
 
 -- Náhodné místo na dně: mezi sloupem a stěnou. Mince leží trochu nakřivo, u sloupu i na sobě.

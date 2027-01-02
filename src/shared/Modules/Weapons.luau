@@ -4,16 +4,19 @@ local Weapons = {}
 -- Every = kolik sekund trvá jeden útok, Windup = za jak dlouho rána dopadne, Range = dosah, Arc = polovina úhlu ve stupních,
 -- Targets = kolik nepřátel najednou, Power = násobek síly, Steps = násobky jednotlivých ran v sérii, Push = jak daleko odhodí.
 -- Speed = rychlost střely, Blast = poloměr výbuchu, Energy = kolik energie útok stojí, Charge = za jak dlouho je luk natažený.
--- Tire = kolik energie ubere každé máchnutí. Unavený hráč bojuje dál, ale jen s poloviční silou.
+-- Tire = kolik energie ubere máchnutí v plné síle. Unavený hráč bojuje dál, ale jen s poloviční silou.
+-- Ready = za jak dlouho po ráně má zbraň zase plnou sílu (meč, kopí). Kdo kliká rychleji, dává jen slabé rány, které ale skoro neunaví.
+-- Near = dostřel nenataženého luku, s natažením roste až na Range. Mana = kolik many stojí výstřel z hole (energii nebere).
+-- Quake = rána otřese zemí, Stun = na kolik sekund omráčí.
 Weapons.Kinds = {
 	Fist = { Name = "Fists", Tire = 1, Every = 0.55, Windup = 0.16, Range = 6, Arc = 55, Targets = 1, Power = 0.5, Steps = { 1, 1 }, Push = 1 },
-	Sword = { Name = "Sword", Tire = 2, Every = 0.6, Windup = 0.17, Range = 9, Arc = 75, Targets = 3, Power = 1, Steps = { 1, 1, 1.5 }, Push = 2.5, Text = "Fast. Every third hit is stronger" },
-	Daggers = { Name = "Daggers", Tire = 1.5, Every = 0.4, Windup = 0.12, Range = 7.5, Arc = 65, Targets = 2, Power = 0.72, Steps = { 1, 1, 1, 1.7 }, Push = 1, Text = "Very fast, but short. Every fourth hit is stronger" },
-	Hammer = { Name = "Hammer", Tire = 4, Every = 1.15, Windup = 0.45, Range = 10, Arc = 120, Targets = 8, Power = 2.1, Steps = { 1 }, Push = 9, Text = "Slow. Hits everything around and knocks it back" },
-	Spear = { Name = "Spear", Tire = 2.5, Every = 0.75, Windup = 0.22, Range = 14, Arc = 20, Targets = 4, Power = 1.35, Steps = { 1, 1.15 }, Push = 3, Text = "Long reach. Pierces enemies in a line" },
-	Bow = { Name = "Bow", Tire = 3, Every = 0.55, Windup = 0.05, Range = 85, Arc = 0, Targets = 1, Power = 1.9, Steps = { 1 }, Push = 3, Speed = 120, Charge = 0.9, Weakest = 0.35, Text = "Hold to draw. A full draw hits hard" },
+	Sword = { Name = "Sword", Tire = 3, Every = 0.26, Ready = 0.95, Weak = 0.1, Windup = 0.15, Range = 9, Arc = 75, Targets = 3, Power = 1.9, Steps = { 1, 1, 1.35 }, Push = 2.5, Text = "Wait for the full swing. Fast clicking only scratches" },
+	Daggers = { Name = "Daggers", Tire = 0.5, Every = 0.25, Windup = 0.07, Range = 7.5, Arc = 65, Targets = 1, Power = 0.52, Steps = { 1, 1, 1, 1, 1.9 }, Push = 0.4, Text = "A storm of small cuts that hardly tires you" },
+	Hammer = { Name = "Hammer", Tire = 12, Every = 2.1, Windup = 0.62, Range = 11, Arc = 140, Targets = 10, Power = 5.2, Steps = { 1 }, Push = 13, Quake = true, Stun = 0.7, Text = "One huge blow. It costs a lot of energy and you have to catch your breath" },
+	Spear = { Name = "Spear", Tire = 3.5, Every = 0.3, Ready = 1, Weak = 0.1, Windup = 0.2, Range = 14, Arc = 20, Targets = 4, Power = 1.9, Steps = { 1, 1.2 }, Push = 3, Text = "Long reach. A full thrust pierces everybody in a line" },
+	Bow = { Name = "Bow", Tire = 4, Every = 0.4, Windup = 0.05, Near = 16, Range = 120, Arc = 0, Targets = 1, Power = 3.1, Steps = { 1 }, Push = 4, Speed = 135, Charge = 1.4, Weakest = 0.15, Text = "Hold to draw. The longer you pull, the farther and harder it flies" },
 	Knife = { Name = "Thrown knife", Every = 1, Windup = 0, Range = 40, Arc = 0, Targets = 1, Power = 1, Steps = { 1 }, Push = 1, Speed = 110 }, -- jen kouzlo, v ruce nebývá
-	Staff = { Name = "Staff", Every = 1, Windup = 0.3, Range = 65, Arc = 0, Targets = 8, Power = 1.45, Steps = { 1 }, Push = 3, Speed = 62, Blast = 8, Energy = 7, Text = "Magic that explodes. Costs energy" },
+	Staff = { Name = "Staff", Every = 1, Windup = 0.3, Range = 65, Arc = 0, Targets = 8, Power = 1.6, Steps = { 1 }, Push = 3, Speed = 62, Blast = 8, Mana = 8, Text = "Magic that explodes. Costs mana" },
 }
 Weapons.Order = { "Sword", "Daggers", "Hammer", "Spear", "Bow", "Staff" }
 
@@ -70,6 +73,31 @@ function Weapons.Along(from, direction, target, radius, range)
 	end
 	local side = (offset - direction * along).Magnitude
 	return side <= radius and math.max(0, along - math.sqrt(math.max(0, radius * radius - side * side))) or nil
+end
+
+-- Jak moc je zbraň připravená: 0 hned po ráně, 1 = plná síla.
+function Weapons.Ready(kind, seconds)
+	return kind.Ready and math.clamp(seconds / kind.Ready, 0, 1) or 1
+end
+
+-- Síla rány podle připravenosti. Zbrklé klikání dává skoro nic.
+function Weapons.Force(kind, ready)
+	return kind.Ready and kind.Weak + (1 - kind.Weak) * ready * ready or 1
+end
+
+-- Kolik energie rána stojí: krátký sek nebo sotva natažený luk bere málo. share = připravenost nebo natažení.
+function Weapons.Tire(kind, share)
+	return (kind.Tire or 0) * ((kind.Ready or kind.Charge) and 0.25 + 0.75 * share or 1)
+end
+
+-- Jak daleko doletí střela podle natažení luku.
+function Weapons.Reach(kind, drawn)
+	return kind.Near and kind.Near + (kind.Range - kind.Near) * drawn or kind.Range
+end
+
+-- Jak dlouho trvá pohyb ruky. Slabý sek je krátký.
+function Weapons.Swing(kind, every, ready)
+	return kind.Ready and every + (math.min(kind.Ready, 0.62) - math.min(every, 0.3)) * ready or math.min(every, 1.25)
 end
 
 -- Jak silný je výstřel podle toho, jak dlouho hráč luk natahoval.

@@ -40,7 +40,8 @@ function MarketService.Listings()
 	for _, player in ipairs(Players:GetPlayers()) do
 		local data = PlayerData.Get(player)
 		for _, offer in ipairs(data and data.Market or {}) do
-			table.insert(result, { Key = offer.Key, Id = offer.Id, Count = offer.Count, Gear = offer.Gear, Price = offer.Price, Want = offer.Want, Seller = player.UserId, Name = player.DisplayName or player.Name })
+			offer.At = offer.At or os.time() -- starší nabídky ještě čas neměly
+			table.insert(result, { Left = Market.Left(offer, os.time()), Key = offer.Key, Id = offer.Id, Count = offer.Count, Gear = offer.Gear, Price = offer.Price, Want = offer.Want, Seller = player.UserId, Name = player.DisplayName or player.Name })
 		end
 	end
 	return result
@@ -79,6 +80,7 @@ function MarketService.Offer(player, info)
 		offer.Value, offer.Hot = Economy.Take(player, offer.Id, offer.Count, true)
 	end
 	serial += 1
+	offer.At = os.time()
 	offer.Key = player.UserId .. "-" .. os.time() .. "-" .. serial
 	table.insert(data.Market, offer)
 	Economy.MarkDirty(player)
@@ -102,6 +104,9 @@ function MarketService.TakeBack(player, key)
 	local data, index, offer = find(player, key)
 	if not data then
 		return false
+	elseif Market.Left(offer, os.time()) <= 0 and not isNear(player) then
+		Economy.Popup(player, "Come to the market to pick it up", "warn")
+		return false
 	end
 	if not hand(player, offer, true) then
 		return false
@@ -123,7 +128,7 @@ function MarketService.Purchase(player, info)
 		end
 	end
 	local theirs, index, offer = find(seller, info.Key)
-	if not theirs or seller == player then
+	if not theirs or seller == player or Market.Left(offer, os.time()) <= 0 then
 		Economy.Popup(player, "Too late, that one is gone", "warn")
 		return false
 	end
@@ -170,7 +175,37 @@ function MarketService.Purchase(player, info)
 	return true
 end
 
+-- Hlídá, kdy nabídkám vyprší týden, a dá majiteli vědět (po připojení znovu, dokud si věc nevyzvedne).
+local told = setmetatable({}, { __mode = "k" }) -- [player] = { [Key] = true }
+function MarketService.Expire()
+	local changed = false
+	for _, player in ipairs(Players:GetPlayers()) do
+		local data, fresh = PlayerData.Get(player), 0
+		told[player] = told[player] or {}
+		for _, offer in ipairs(data and data.Market or {}) do
+			if Market.Left(offer, os.time()) <= 0 and not told[player][offer.Key] then
+				told[player][offer.Key] = true
+				fresh += 1
+			end
+		end
+		if fresh > 0 then
+			changed = true
+			Economy.Popup(player, (fresh == 1 and "Nobody bought your offer" or fresh .. " of your offers did not sell") .. ". Pick it up at the market", "info")
+		end
+	end
+	if changed then
+		broadcast()
+	end
+	return changed
+end
+
 function MarketService.Run()
+	task.spawn(function()
+		while true do
+			task.wait(20)
+			MarketService.Expire()
+		end
+	end)
 	for _, prompt in ipairs(CollectionService:GetTagged("MarketPrompt")) do
 		prompt.Triggered:Connect(function(player)
 			Remotes.Effect:FireClient(player, "OpenMarket", MarketService.Listings())

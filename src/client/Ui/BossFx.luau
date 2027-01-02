@@ -251,6 +251,8 @@ local function quake(point, strength)
 	end)
 end
 
+BossFx.Quake = quake
+
 function BossFx.Play(info)
 	local style = BossAttacks.List[info.Id]
 	local attack = style and style.Attacks[info.Attack]

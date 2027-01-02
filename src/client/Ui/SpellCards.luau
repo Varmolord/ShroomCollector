@@ -15,8 +15,9 @@ local New = Theme.New
 local WIDE, TALL, GAP = 276, 400, 22
 
 -- Čísla na kartě: čekání, energie a co k tomu.
-function SpellCards.Facts(spell)
-	local list = { { "Every", spell.Wait .. " s" }, { "Energy", tostring(spell.Energy) } }
+-- magic = hráč kouzlí s holí, platí manou.
+function SpellCards.Facts(spell, magic)
+	local list = { { "Every", spell.Wait .. " s" }, { magic and "Mana" or "Energy", tostring(spell.Energy) } }
 	if spell.Stun then
 		table.insert(list, { "Stun", spell.Stun .. " s" })
 	elseif spell.Heal then
@@ -66,7 +67,7 @@ function SpellCards.Create(gui, action, onToggle)
 		Theme.Label({ Text = spell.Key, TextSize = 21, TextColor3 = Theme.Ink, Center = true, Size = UDim2.fromScale(1, 1), ZIndex = 5, Parent = cap })
 		Theme.Heading({ Name = "SpellName", Text = spell.Name, TextSize = 22, Center = true, Position = UDim2.fromOffset(8, 154), Size = UDim2.new(1, -16, 0, 30), Parent = frame })
 		Theme.Text({ Name = "About", Text = spell.Text .. ".", TextSize = 16, TextColor3 = Theme.White, Center = true, Position = UDim2.fromOffset(18, 186), Size = UDim2.new(1, -36, 0, 62), Parent = frame })
-		local facts = SpellCards.Facts(spell)
+		local facts = SpellCards.Facts(spell, class and class.Weapons and class.Weapons[1] == "Staff")
 		for place, fact in ipairs(facts) do
 			local cell = New("Frame", { Name = "Fact" .. place, BackgroundColor3 = Theme.PanelDark, BorderSizePixel = 0, Position = UDim2.new((place - 1) / #facts, place == 1 and 14 or 4, 0, 254), Size = UDim2.new(1 / #facts, -18, 0, 46), Parent = frame }, { Theme.Corner(8) })
 			Theme.Label({ Text = fact[1], TextSize = 13, TextColor3 = Theme.Muted, Center = true, Position = UDim2.fromOffset(0, 3), Size = UDim2.new(1, 0, 0, 18), Parent = cell })

@@ -45,12 +45,7 @@ end
 -- Kde je hráč v místnosti, nebo nil.
 function TavernService.Inside(player)
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-	local at = root and root.Position - origin()
-	local room = Interiors.Rooms[Tavern.Room]
-	if at and math.abs(at.X) < room.Width / 2 + 2 and math.abs(at.Z) < room.Depth / 2 + 2 and at.Y > -4 and at.Y < room.Height + 4 then
-		return at
-	end
-	return nil
+	return root and Tavern.Within(root.Position) or nil
 end
 
 ---------------------------------------------------------------- Barnaby

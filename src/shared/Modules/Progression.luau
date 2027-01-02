@@ -43,6 +43,11 @@ function Progression.MaxHealth(level, gear)
 	return math.floor((100 + (level - 1) * 4 + Equipment.Stat(gear, "Health") + Pets.Stat(gear, "Health")) * (1 + Classes.Bonus(gear, "Health")) + 0.5)
 end
 
+-- Mana pro hole: stejný základ jako energie, mág k ní má bonus ze své classy.
+function Progression.MaxMana(gear)
+	return Progression.MaxEnergy(gear)
+end
+
 function Progression.MaxEnergy(gear)
 	return math.floor(Weapons.Energy.Most + Equipment.Stat(gear, "Energy") + Pets.Stat(gear, "Energy") + Classes.Bonus(gear, "Energy") + 0.5)
 end

@@ -281,9 +281,7 @@ function Trader.Start()
 		pin.Name = "ShelbyPin"
 		pin.Parent = workspace.Terrain
 		pin.WorldPosition = body.Position + v(0, NAME_HEIGHT, 0)
-		Plates.Person(pin, { Name = "Shelby", Role = "Fruit and nut trader", Icon = "IconBerries", Set = "Teal", Clock = function()
-			return "New goods in " .. TraderGoods.Clock(os.time())
-		end })
+		Plates.Person(pin, { Name = "Shelby" })
 		body:GetAttributeChangedSignal("Shake"):Connect(function()
 			if trader and trader.CFrame then
 				Sounds.At("TreeShake", trader.CFrame.Position + v(0, 3, 0), 1.3, 0.6)

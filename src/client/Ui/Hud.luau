@@ -47,9 +47,10 @@ local FOE_SECONDS, FOE_DISTANCE = 7, 90 -- jak dlouho a jak daleko se ukazuje ne
 local BURST = { Coin = 1, CoinPouch = 4, CoinSack = 7 }
 local WEIGHT = { Coin = 1, CoinPouch = 10, CoinSack = 30 }
 
--- Oblouk z krátkých natočených dílků. side = -1 vlevo, 1 vpravo. Vrací funkci, která ho naplní (0 až 1, odspodu), a jeho rámeček.
-function Hud.Arc(parent, side, color, track)
-	local holder = New("CanvasGroup", { Name = side < 0 and "Left" or "Right", BackgroundTransparency = 1, GroupTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = parent })
+-- Oblouk z krátkých natočených dílků. out = o kolik je dál od postavy (mana vně energie). side = -1 vlevo, 1 vpravo. Vrací funkci, která ho naplní (0 až 1, odspodu), a jeho rámeček.
+function Hud.Arc(parent, side, color, track, out)
+	local ARC = { Radius = ARC.Radius + (out or 0), Spread = ARC.Spread * (out and 0.72 or 1), Dots = ARC.Dots, Thick = ARC.Thick }
+	local holder = New("CanvasGroup", { Name = out and "Mana" or side < 0 and "Left" or "Right", BackgroundTransparency = 1, GroupTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = parent })
 	local function ring(count, thick, shade, layer, inset, transparency)
 		local list = {}
 		for index = 1, count do
@@ -108,6 +109,8 @@ function Hud.Create(gui, onButton, action)
 	local vitals = New("Frame", { Name = "Vitals", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, 34), Size = UDim2.fromOffset(360, 250), BackgroundTransparency = 1, Parent = gui }, { New("UIScale", { Name = "Scale" }) })
 	local fillHealth, healthArc = Hud.Arc(vitals, -1, Color3.fromRGB(216, 67, 74), Color3.fromRGB(59, 21, 24))
 	local fillEnergy, energyArc = Hud.Arc(vitals, 1, Color3.fromRGB(233, 174, 56), Color3.fromRGB(58, 44, 13))
+	local fillMana, manaArc = Hud.Arc(vitals, 1, Color3.fromRGB(86, 142, 255), Color3.fromRGB(20, 32, 70), 21)
+	local manaText = Theme.Label({ Name = "Mana", Text = "", TextSize = 19, TextColor3 = Color3.fromRGB(164, 200, 255), Outline = 2, AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.new(0.5, 156, 0.5, 0), Size = UDim2.fromOffset(60, 22), ZIndex = 6, Parent = manaArc })
 	local healthText = Theme.Label({ Name = "Health", Text = "", TextSize = 21, Outline = 2, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.new(0.5, -184, 0, 14), Size = UDim2.fromOffset(84, 24), ZIndex = 6, Parent = healthArc })
 	local energyText = Theme.Label({ Name = "Energy", Text = "", TextSize = 21, Outline = 2, Position = UDim2.new(0.5, 102, 0, 14), Size = UDim2.fromOffset(78, 24), ZIndex = 6, Parent = energyArc })
 
@@ -526,6 +529,16 @@ function Hud.Create(gui, onButton, action)
 		showArc(energyArc, energy, most)
 	end
 
+	-- Mana. Vidět je, jen když hráč drží hůl. magic = drží ji.
+	function hud.UpdateMana(mana, most, magic)
+		if magic and (hud.Mana ~= mana or hud.ManaMost ~= most) then
+			hud.Mana, hud.ManaMost = mana, most
+			fillMana(mana / most)
+			manaText.Text = tostring(math.floor(mana))
+		end
+		showArc(manaArc, magic and 0 or 1, 1)
+	end
+
 	-- Životy. Když jich je málo, číslo zčervená a poskakuje.
 	function hud.UpdateHealth(health, most)
 		local before = hud.Health
@@ -551,12 +564,13 @@ function Hud.Create(gui, onButton, action)
 	end
 	-- Spodní lišta sjede pod okraj, když ji hráč nepotřebuje (řídí Ui/Focus), a zase vyjede.
 	local barHome, columnHome = bar.Position, column.Position
-	function hud.Tuck(away)
+	-- calm = v hospodě: z pravého sloupce zbyl jen váček s mincemi a ten zůstane u kraje.
+	function hud.Tuck(away, calm)
 		hud.Tucked = away
 		local info = TweenInfo.new(away and 0.45 or 0.25, Enum.EasingStyle.Quad, away and Enum.EasingDirection.In or Enum.EasingDirection.Out)
 		TweenService:Create(bar, info, { Position = barHome + UDim2.fromOffset(0, away and 260 or 0) }):Play()
 		if not touch then
-			TweenService:Create(column, info, { Position = columnHome + UDim2.fromOffset(0, away and 200 or 0) }):Play()
+			TweenService:Create(column, info, { Position = columnHome + UDim2.fromOffset(0, calm and 46 or away and 200 or 0) }):Play()
 		end
 	end
 

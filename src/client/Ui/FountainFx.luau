@@ -126,7 +126,7 @@ function FountainFx.Create(gui, action, onToggle, show)
 			onToggle(nil)
 		end
 	end
-	window, body, side = Theme.Window(gui, { Name = "Fountain", Title = "Make a wish", Icon = "Coin", Set = Theme.Sets.Gold, Width = 620, Height = 440 }, close)
+	window, body, side = Theme.Window(gui, { Name = "Fountain", Title = "Make a wish", Icon = "Coin", Set = Theme.Sets.Gold, Width = 620, Height = 326 }, close)
 
 	local function least()
 		return Fountain.Least
@@ -147,7 +147,7 @@ function FountainFx.Create(gui, action, onToggle, show)
 		local enough = state.Coins >= amount
 		-- Kolik mincí: předvolby, − a +, nebo se číslo napíše.
 		local row = New("Frame", { Name = "Amount", BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 4), Size = UDim2.new(1, 0, 0, 62), Parent = body }, { Theme.List("Horizontal", 12, "Center", "Center") })
-		local step = amount >= 2000 and 500 or amount >= 400 and 100 or 25
+		local step = amount >= 2000 and 500 or amount >= 400 and 100 or amount >= 50 and 25 or 5
 		Theme.Button({ Name = "Less", LayoutOrder = 1, Size = UDim2.fromOffset(58, 56), Parent = row }, Theme.Sets.Line, { Text = "-", TextSize = 32 }, function()
 			set(amount - step)
 		end)
@@ -167,21 +167,40 @@ function FountainFx.Create(gui, action, onToggle, show)
 				set(value)
 			end)
 		end
-		-- Co za to bude.
-		local percent, seconds = Fountain.Luck(amount, state.Level)
-		local result = New("Frame", { Name = "Result", Position = UDim2.fromOffset(0, 136), Size = UDim2.new(1, 0, 0, 108), BackgroundColor3 = Theme.Panel, BorderSizePixel = 0, Parent = body }, { Theme.Corner(14, true), Theme.Stroke(Theme.Track, 2, true) })
-		for index, info in ipairs({ { "Luck", "+" .. percent .. "%", percent / Fountain.MostLuck }, { "Time", string.format("%d:%02d", seconds // 60, seconds % 60), seconds / 60 / Fountain.MostMinutes } }) do
-			local half = New("Frame", { Name = info[1], BackgroundTransparency = 1, Position = UDim2.new((index - 1) / 2, 18, 0, 0), Size = UDim2.new(0.5, -36, 1, 0), Parent = result })
-			Theme.Label({ Text = index == 1 and "Rare mushrooms and fish" or "How long", TextSize = 15, TextColor3 = Theme.Muted, Position = UDim2.fromOffset(0, 12), Size = UDim2.new(1, 0, 0, 20), Parent = half })
-			Theme.Label({ Name = "Value", Text = info[2], TextSize = 32, TextColor3 = Theme.Good, Position = UDim2.fromOffset(0, 34), Size = UDim2.new(1, 0, 0, 38), Parent = half })
-			local track = New("Frame", { Name = "Track", BackgroundColor3 = Theme.Ink, BorderSizePixel = 0, Position = UDim2.fromOffset(0, 82), Size = UDim2.new(1, 0, 0, 8), Parent = half }, { Theme.Corner(4) })
-			New("Frame", { Name = "Fill", BackgroundColor3 = Theme.Good, BorderSizePixel = 0, Size = UDim2.fromScale(math.clamp(info[3], 0, 1), 1), Parent = track }, { Theme.Corner(4) })
-		end
-		Theme.Button({ Name = "Toss", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -26), Size = UDim2.fromOffset(320, 58), Parent = body }, enough and Theme.Sets.Gold or Theme.Sets.Grey, { Text = enough and "Toss it in" or "Not enough coins", TextSize = 23 }, enough and function()
+		Theme.Button({ Name = "Toss", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -6), Size = UDim2.fromOffset(320, 58), Parent = body }, enough and Theme.Sets.Gold or Theme.Sets.Grey, { Text = enough and "Toss it in" or "Not enough coins", TextSize = 23 }, enough and function()
 			close()
 			action("wish", amount)
 		end or nil)
-		Theme.Label({ Name = "Note", Text = "The fountain never gives coins back", TextSize = 14, TextColor3 = Theme.Muted, Center = true, AnchorPoint = Vector2.new(0, 1), Position = UDim2.fromScale(0, 1), Size = UDim2.new(1, 0, 0, 20), Parent = body })
+	end
+
+	-- Hráč zmáčkl F u kašny. Poprvé jen cvrnkne jednu minci, okno na víc mincí dostane, až když se u kašny zdrží.
+	local since, offered = nil, false
+	function self.Ask()
+		if scene or not state then
+			return
+		elseif offered then
+			self.Open()
+		elseif state.Coins >= 1 then
+			action("wish", 1)
+		end
+	end
+	local function offer(on)
+		offered = on
+		for _, prompt in ipairs(CollectionService:GetTagged("FountainPrompt")) do
+			prompt.ActionText = on and "Toss more coins" or "Toss a coin"
+		end
+	end
+	-- near = hráč stojí u kašny.
+	function self.Linger(near, now)
+		if not near then
+			since = nil
+		else
+			since = since or now
+		end
+		local long = since ~= nil and now - since >= Fountain.Linger
+		if long ~= offered then
+			offer(long)
+		end
 	end
 
 	function self.Open()
@@ -218,7 +237,7 @@ function FountainFx.Create(gui, action, onToggle, show)
 		show(true)
 	end
 
-	-- Zpráva ze serveru: někdo hodil mince. info = { By, Coins, Percent, Seconds, To, Pieces }.
+	-- Zpráva ze serveru: někdo hodil mince. info = { By, Coins, To, Pieces }.
 	function self.Wish(info)
 		local character = info.By and info.By.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -228,7 +247,18 @@ function FountainFx.Create(gui, action, onToggle, show)
 		local way = v(info.To.X - root.Position.X, 0, info.To.Z - root.Position.Z)
 		way = way.Magnitude > 0.1 and way.Unit or v(0, 0, -1)
 		local mine = info.By == Players.LocalPlayer
-		if mine then
+		if mine and info.Coins == 1 then
+			-- Jen tak mimochodem: postava cvrnkne minci a hráč může jít dál.
+			local began = os.clock()
+			Fight.Custom = function()
+				return FountainFx.Pose(os.clock() - began)
+			end
+			task.delay(Fountain.Throw + 1.9, function()
+				if not scene then
+					Fight.Custom = nil
+				end
+			end)
+		elseif mine then
 			root.Anchored = true
 			root.CFrame = CFrame.lookAt(root.Position, root.Position + way)
 			scene = { Root = root, Began = os.clock(), Feet = root.Position - v(0, 3, 0), Way = way, To = info.To, From = workspace.CurrentCamera.CFrame }
@@ -329,13 +359,15 @@ function FountainFx.Create(gui, action, onToggle, show)
 		task.spawn(function()
 			while true do
 				task.wait(0.5)
-				local root = Motion.IsOpen(window) and Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+				local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
 				if root then
-					local near = false
+					local near, close_ = false, false
 					for _, model in ipairs(CollectionService:GetTagged("Fountain")) do
-						near = near or (model:GetAttribute("Origin").Position - root.Position).Magnitude < CLOSE
+						local distance = (model:GetAttribute("Origin").Position - root.Position).Magnitude
+						near, close_ = near or distance < CLOSE, close_ or distance < Fountain.Near
 					end
-					if not near then
+					self.Linger(close_, os.clock())
+					if not near and Motion.IsOpen(window) then
 						close()
 					end
 				end

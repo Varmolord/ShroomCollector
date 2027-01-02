@@ -137,10 +137,6 @@ function BossHandler.Setup(model, mushroomId, level, mayInteract, onDefeated, gr
 		hp -= damage
 		model:SetAttribute("HP", hp)
 		score(player, damage)
-		local clickSound = area:FindFirstChild("ClickSound")
-		if clickSound then
-			clickSound:Play()
-		end
 		Remotes.Effect:FireAllClients("Hit", {
 			Model = model,
 			Position = area.Position,

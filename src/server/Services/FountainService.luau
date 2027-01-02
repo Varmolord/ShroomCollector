@@ -66,16 +66,16 @@ function FountainService.Wish(player, amount)
 	thrownAt[player] = os.clock()
 	data.Coins -= count
 	Economy.MarkDirty(player)
-	local percent, seconds = Fountain.Luck(count, data.Level)
+	local percent, seconds = Fountain.Luck(count, data.Level, math.random())
 	local scale = model:GetAttribute("Scale") or 1
 	local way = Vector3.new(root.Position.X - origin.Position.X, 0, root.Position.Z - origin.Position.Z)
 	way = way.Magnitude > 0.1 and way.Unit or Vector3.new(0, 0, 1)
 	-- Dopadne do nádrže na hráčovu stranu.
 	local to = origin.Position + way * 5.6 * scale + Vector3.new(0, 2.65 * scale, 0)
-	Remotes.Effect:FireAllClients("Wish", { By = player, Coins = count, Percent = percent, Seconds = seconds, To = to, Pieces = math.min(5, Fountain.Pieces(count)) })
+	Remotes.Effect:FireAllClients("Wish", { By = player, Coins = count, To = to, Pieces = math.min(5, Fountain.Pieces(count)) })
 	task.delay(Fountain.Throw + Fountain.Fly, function()
 		FountainService.Fill(origin, scale, Fountain.Pieces(count))
-		if player.Parent then
+		if player.Parent and percent > 0 then
 			AuraService.Give(player, "Wish" .. percent, seconds)
 		end
 	end)

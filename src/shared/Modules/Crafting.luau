@@ -39,18 +39,19 @@ local function fill(what, text, tip, speed)
 end
 
 -- Kuchařka: kroky z Cooking přeložené na úkony.
-local function cook(meal)
+-- camp = u ohniště: méně kroků a místo měchu se do ohně fouká.
+local function cook(meal, camp)
 	local counts, plan = {}, {}
 	for _, need in ipairs(meal.Items) do
 		counts[need[1]] = need[2]
 	end
-	for _, step in ipairs(meal.Steps) do
+	for _, step in ipairs(camp and meal.Camp or meal.Steps) do
 		if step[1] == "Add" then
 			table.insert(plan, add(step[2], counts[step[2]], "Pot"))
 		elseif step[1] == "Grind" then
 			table.insert(plan, grind(step[2]))
 		elseif step[1] == "Boil" then
-			table.insert(plan, heat(step[2], 0.52, 0.76, "Boil it for " .. step[2] .. " seconds", "Hold to pump the bellows. Keep the flame in the green"))
+			table.insert(plan, heat(step[2], 0.52, 0.76, "Boil it for " .. step[2] .. " seconds", camp and "Hold to blow on the fire. Keep the flame in the green" or "Hold to pump the bellows. Keep the flame in the green"))
 		elseif step[1] == "Stir" then
 			table.insert(plan, { Kind = "Stir", Rounds = math.abs(step[2]), Way = step[2] > 0 and 1 or -1, Text = "Stir " .. math.abs(step[2]) .. "x " .. (step[2] > 0 and "to the right" or "to the left"), Tip = "Hold and draw circles, not too fast" })
 		else
@@ -90,11 +91,15 @@ local function forge(recipe)
 	return plan
 end
 
--- place = "Cook" nebo "Forge". Vrací seznam kroků, nebo nil.
+-- place = "Cook" (velký kotel ve vesnici), "Camp" (kotlík u ohniště) nebo "Forge". Vrací seznam kroků, nebo nil.
 function Crafting.Plan(place, id)
 	if place == "Cook" then
 		local meal = Cooking.Get(id)
 		return meal and id == meal.Id and cook(meal) or nil
+	end
+	if place == "Camp" then
+		local meal = Cooking.Get(id)
+		return meal and id == meal.Id and meal.Camp and cook(meal, true) or nil
 	end
 	local recipe = place == "Forge" and type(id) == "string" and Recipes.Get(id)
 	return recipe and forge(recipe) or nil

@@ -1579,6 +1579,10 @@ local function buildStand(models, parent, stand)
 	for _, item in ipairs(create(models, "Bench", at, { Parent = model }):GetChildren()) do
 		item.CanCollide, item.CanTouch, item.CanQuery = false, false, false
 	end
+	for _, item in ipairs(create(models, "PorciniCounter", at, { Parent = model }):GetChildren()) do
+		item.CanCollide, item.CanTouch, item.CanQuery = false, false, false
+	end
+	part(model, { Name = "Solid", Size = Vector3.new(11.8, 5, 2.9), CFrame = at * CFrame.new(0, 0.3, 3.2), Transparency = 1 })
 	part(model, { Name = "Step", Size = Vector3.new(11, 1.2, 4), CFrame = at * CFrame.new(0, 0.6, -0.4), Color = rgb(138, 95, 63) })
 	createNpc(models, "Merchant", at * CFrame.new(0, 1.15, -0.2), 1, model)
 	prompt(model, at * CFrame.new(0, 3.5, 4), Vector3.new(8, 2, 2), "SellPrompt", "Sell mushrooms", "Mr. Porcini")
@@ -1617,7 +1621,7 @@ local function paintText(parent, cframe, size, lines)
 		local gui = Instance.new("SurfaceGui")
 		gui.Face = face
 		gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
-		gui.PixelsPerStud = 40
+		gui.PixelsPerStud = 50
 		gui.LightInfluence = 1
 		gui.ZOffset = 1
 		for index, text in ipairs(lines) do
@@ -1635,45 +1639,85 @@ local function paintText(parent, cframe, size, lines)
 	end
 end
 
--- Rozcestník u výjezdu z města: kamenná pata, sloup se stříškou a lucernou a na něm šipka za každé místo, kam cesta vede.
--- Nápis je na každé šipce z obou stran.
-local SIGN_GAP = 2.3 -- výška jedné šipky i s mezerou
-local function buildSignpost(models, parent, exit)
-	local along, side = WorldMap.HubRadius - 6, 9.5
-	local ax, az = WorldMap.PathPoint(exit.Path, along - 3)
-	local bx, bz = WorldMap.PathPoint(exit.Path, along + 3)
-	local ahead = Vector3.new(bx - ax, 0, bz - az).Unit
-	local x, z = ax - ahead.Z * side, az + ahead.X * side
-	local position = Vector3.new(x, surface(x, z, 1.5) - 0.1, z)
-	-- Osa X (hrot šipky) míří ven z města a trochu k cestě, aby šel nápis přečíst už při příchodu.
-	local base = CFrame.lookAt(position, position + ahead) * CFrame.Angles(0, math.rad(90), 0)
+-- Cedule jako stavebnice: pata, na ní za každý nápis jeden díl sloupu se šipkou a nahoře hlavice. Stejně se staví malá i velká.
+-- at = zem pod sloupem, osa X je směr šipek. Nápis je na každé šipce z obou stran.
+local SIGN_STEP, SIGN_LOW = 2.5, 1 -- výška jednoho dílu a kolik holých dílů je pod první šipkou
+local function buildSign(models, parent, at, names)
 	local model = Instance.new("Model")
 	model.Name = "Signpost"
-	local top = 5 + #exit.Names * SIGN_GAP
-	part(model, { Name = "Post", Size = Vector3.new(0.95, top + 1, 0.95), CFrame = base * CFrame.new(0, top / 2 - 0.5, 0), Color = rgb(74, 53, 39), Material = M.Wood })
-	create(models, "SignFoot", base, { Parent = model })
-	create(models, "SignTop", base * CFrame.new(0, top, 0), { Parent = model })
-	for index, name in ipairs(exit.Names) do
-		-- První místo v seznamu je nejblíž, proto patří dolů. Šipky se střídavě natáčejí, ať to vypadá ručně přibité.
-		local lean = math.rad(index % 2 == 0 and 2.5 or -2)
-		local turn = math.rad(30 + (index % 2 == 0 and 7 or -7))
-		local at = base * CFrame.new(0, 3.9 + (index - 1) * SIGN_GAP, 0) * CFrame.Angles(0, turn, lean)
-		local arrow = create(models, "SignArrow", at, { Parent = model })
+	create(models, "SignFoot", at, { Parent = model })
+	for index = 1, SIGN_LOW + #names do
+		create(models, "SignPost", at * CFrame.new(0, (index - 1) * SIGN_STEP, 0), { Parent = model })
+	end
+	create(models, "SignTop", at * CFrame.new(0, (SIGN_LOW + #names) * SIGN_STEP, 0), { Parent = model })
+	for index, name in ipairs(names) do
+		-- První místo v seznamu je nejblíž, proto patří dolů.
+		local here = at * CFrame.new(0, (SIGN_LOW + index - 0.45) * SIGN_STEP, 0) * CFrame.Angles(0, math.rad(index % 2 == 0 and 4 or -4), 0)
+		local arrow = create(models, "SignArrow", here, { Parent = model })
 		for _, item in ipairs(arrow:GetChildren()) do
 			item.CanCollide = false
 		end
-		-- Proužek v barvě kraje a jméno, z obou stran.
+		-- Proužek v barvě kraje na konci za sloupem.
 		for _, zone in ipairs(WorldMap.Zones) do
 			if zone.Name == name then
-				part(model, { Name = "Stripe", Size = Vector3.new(0.34, 1.28, 0.84), CFrame = at * CFrame.new(-0.98, 0, 0), Color = zone.Color, CanCollide = false, Material = M.SmoothPlastic })
+				part(model, { Name = "Stripe", Size = Vector3.new(0.4, 1.5, 0.84), CFrame = here * CFrame.new(-1.15, 0, 0), Color = zone.Color, CanCollide = false, Material = M.SmoothPlastic })
 			end
 		end
-		paintText(model, at * CFrame.new(2.75, 0, 0), Vector3.new(3.9, 1.15, 0), { name })
-		model.Text.Size = Vector3.new(3.9, 1.15, 0.82)
+		paintText(model, here * CFrame.new(4.3, 0, 0), Vector3.new(6.4, 1.3, 0), { name })
+		model.Text.Size = Vector3.new(6.4, 1.3, 0.84)
 		model.Text.Name = "Name" .. index
 	end
-	model.PrimaryPart = model:FindFirstChildWhichIsA("BasePart")
+	model.PrimaryPart = model:FindFirstChildWhichIsA("BasePart", true)
 	model.Parent = parent
+	return model
+end
+
+-- Kde kolem města stojí rozcestníky: { X, Z, Dir, Names }. Cesty, které vycházejí ze stejného místa, mají jeden společný.
+-- Když je jmen moc, zbytek dostane druhý sloup na opačné straně cesty.
+local SIGN_MOST = 4
+function WorldBuilder.PlanSigns()
+	local result = {}
+	for _, exit in ipairs(TraderRoute.Exits()) do
+		local along = WorldMap.HubRadius - 6
+		local ax, az = WorldMap.PathPoint(exit.Path, along - 3)
+		local bx, bz = WorldMap.PathPoint(exit.Path, along + 3)
+		local ahead = Vector3.new(bx - ax, 0, bz - az).Unit
+		local known = nil
+		for _, other in ipairs(result) do
+			if (other.Road.X - ax) ^ 2 + (other.Road.Z - az) ^ 2 < 26 ^ 2 then
+				known = other
+			end
+		end
+		if not known then
+			known = { Road = Vector3.new(ax, 0, az), Dir = ahead, Names = {} }
+			table.insert(result, known)
+		end
+		for _, name in ipairs(exit.Names) do
+			if not table.find(known.Names, name) then
+				table.insert(known.Names, name)
+			end
+		end
+	end
+	for index = 1, #result do
+		local sign = result[index]
+		if #sign.Names > SIGN_MOST then
+			local half = math.ceil(#sign.Names / 2)
+			table.insert(result, { Road = sign.Road, Dir = sign.Dir, Side = -1, Names = table.move(sign.Names, half + 1, #sign.Names, 1, {}) })
+			sign.Names = table.move(sign.Names, 1, half, 1, {})
+		end
+	end
+	for _, sign in ipairs(result) do
+		local side = (sign.Side or 1) * 9.5
+		sign.X, sign.Z = sign.Road.X - sign.Dir.Z * side, sign.Road.Z + sign.Dir.X * side
+	end
+	return result
+end
+
+local function buildSignpost(models, parent, sign)
+	local position = Vector3.new(sign.X, surface(sign.X, sign.Z, 1.5) - 0.1, sign.Z)
+	-- Šipky míří ven z města a trochu k cestě, aby šel nápis přečíst už při příchodu.
+	local turn = math.rad(90 + (sign.Side == -1 and -28 or 28))
+	buildSign(models, parent, CFrame.lookAt(position, position + sign.Dir) * CFrame.Angles(0, turn, 0), sign.Names)
 end
 
 -- Nástěnka se dvěma sloupky, nápis z obou stran. at = zem uprostřed.
@@ -2364,28 +2408,20 @@ local function buildShrine(models, parent, at)
 end
 
 -- Kotlík pod stříškou, kde se vaří jídla a lektvary. Celý je z obyčejných dílů.
-local function buildKitchen(parent, at)
+local function buildKitchen(models, parent, at)
 	local model = Instance.new("Model")
 	model.Name = "Kitchen"
-	local wood, dark, straw = rgb(146, 98, 60), rgb(98, 62, 40), rgb(222, 178, 96)
 	local floor = part(model, { Name = "Floor", Size = Vector3.new(0.6, 17, 17), CFrame = at * CFrame.new(0, 0.1, 0) * CFrame.Angles(0, 0, math.pi / 2), Color = rgb(150, 142, 134), Material = M.Cobblestone })
 	floor.Shape = Enum.PartType.Cylinder
 	local base = at * CFrame.new(0, 0.4, 0)
+	for _, item in ipairs(create(models, "KitchenHut", at * CFrame.new(0, 0.2, 0), { Parent = model }):GetChildren()) do
+		item.CanCollide, item.CanQuery = false, false
+	end
 	for _, x in ipairs({ -6, 6 }) do
 		for _, z in ipairs({ -5, 5 }) do
-			part(model, { Name = "Post", Size = Vector3.new(0.8, 11, 0.8), CFrame = base * CFrame.new(x, 5.5, z), Color = dark, Material = M.Wood })
-			part(model, { Name = "Brace", Size = Vector3.new(0.45, 3, 0.45), CFrame = base * CFrame.new(x * 0.84, 9.6, z) * CFrame.Angles(0, 0, math.rad(x > 0 and 45 or -45)), Color = wood, Material = M.Wood })
-		end
-		part(model, { Name = "Beam", Size = Vector3.new(0.7, 0.7, 12.4), CFrame = base * CFrame.new(x, 11, 0), Color = wood, Material = M.Wood })
-	end
-	-- Slaměná střecha ve třech pásech, uprostřed zůstává díra na kouř.
-	for _, side in ipairs({ -1, 1 }) do
-		for step = 0, 2 do
-			part(model, { Name = "Thatch", Size = Vector3.new(3.4, 0.7, 14.6 - step * 0.5), CFrame = base * CFrame.new(side * (6.7 - step * 2.35), 11.4 + step * 1.45, 0) * CFrame.Angles(0, 0, math.rad(side * -32)), Color = step % 2 == 0 and straw or rgb(204, 158, 80), Material = M.Fabric })
+			part(model, { Name = "Solid", Size = Vector3.new(1.2, 11, 1.2), CFrame = base * CFrame.new(x, 5.5, z), Transparency = 1 })
 		end
 	end
-	part(model, { Name = "Ridge", Size = Vector3.new(1, 0.6, 14.4), CFrame = base * CFrame.new(-1.1, 15.4, 0), Color = dark, Material = M.Wood })
-	part(model, { Name = "Ridge", Size = Vector3.new(1, 0.6, 14.4), CFrame = base * CFrame.new(1.1, 15.4, 0), Color = dark, Material = M.Wood })
 	CraftProps.Build("Hearth", base, model, 1.15)
 	CraftProps.Build("Pot", base * CFrame.new(0, 0.2, 0), model, 1.15)
 	CraftProps.Build("Ladle", base * CFrame.new(0.9, 3.2, 0.4) * CFrame.Angles(math.rad(10), 0, math.rad(-22)), model, 1.05)
@@ -2661,7 +2697,7 @@ function WorldBuilder.PlanLamps()
 		dx, dz = dx / size, dz / size
 		for along = 10, size - 4, 34 do
 			side = -side
-			add(ax + dx * along - dz * side * 6.5, az + dz * along + dx * side * 6.5, math.atan2(dx * side, -dz * side) + math.pi)
+			add(ax + dx * along - dz * side * 6.5, az + dz * along + dx * side * 6.5, math.atan2(dx * side, dz * side))
 		end
 		return side
 	end
@@ -2716,7 +2752,7 @@ local function buildVillage(models, parent, random)
 			buildShrine(models, parent, at)
 			continue
 		elseif building.Model == "Kitchen" then
-			buildKitchen(parent, at)
+			buildKitchen(models, parent, at)
 			continue
 		end
 		if building.Model == "Fountain" then
@@ -3326,8 +3362,8 @@ function WorldBuilder.BuildPlaces(models, region)
 			buildCave(models, places, id)
 		end
 	end
-	for _, exit in ipairs(home and TraderRoute.Exits() or {}) do
-		buildSignpost(models, places, exit)
+	for _, sign in ipairs(home and WorldBuilder.PlanSigns() or {}) do
+		buildSignpost(models, places, sign)
 	end
 	buildWonders(models, places, region)
 	buildEdge(places, region)
