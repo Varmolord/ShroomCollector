@@ -219,6 +219,9 @@ function TraderService.Run()
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = body
 	prompt.Triggered:Connect(function(player)
+		if Economy.Refused(player, "Shelby") then
+			return
+		end
 		TraderService.Restock(player)
 		Remotes.Effect:FireClient(player, "OpenTrader")
 	end)

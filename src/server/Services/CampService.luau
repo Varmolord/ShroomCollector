@@ -185,7 +185,7 @@ function CampService.Steal(thief, victim)
 	local taken = {}
 	for _, piece in ipairs(loot) do
 		local value = Economy.Take(victim, piece.Id, piece.Count)
-		if Economy.Put(thief, piece.Id, piece.Count, value) then
+		if Economy.Put(thief, piece.Id, piece.Count, value, false, { Player = piece.Count }) then
 			table.insert(taken, piece.Count .. "x " .. Items.Get(piece.Id).Name:lower())
 		else
 			Economy.Put(victim, piece.Id, piece.Count, value, true) -- zloděj má plný batoh

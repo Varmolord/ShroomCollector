@@ -4,7 +4,7 @@ local Book = require(script.Parent:WaitForChild("Book"))
 local Supplies = {}
 
 Supplies.Max = 99
-Supplies.Order = { "Slime", "Rope", "Nails", "Gem", "Map", "Jar", "Pot", "Mat", "StarPowder" }
+Supplies.Order = { "Slime", "Rope", "Nails", "Gem", "Map", "Jar", "Pot", "Mat", "StarPowder", "Lockpick" }
 Supplies.List = {
 	Slime = { Color = Color3.fromRGB(126, 217, 87) },
 	Rope = { Color = Color3.fromRGB(214, 180, 120) },
@@ -14,6 +14,7 @@ Supplies.List = {
 	Pot = { Color = Color3.fromRGB(96, 92, 104) },
 	Mat = { Color = Color3.fromRGB(92, 128, 168) },
 	StarPowder = { Color = Color3.fromRGB(190, 160, 255) },
+	Lockpick = { Color = Color3.fromRGB(150, 160, 172) },
 	Map = { Color = Color3.fromRGB(240, 220, 170) },
 }
 

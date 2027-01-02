@@ -3,6 +3,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Homes = require(Modules:WaitForChild("Homes"))
 local Items = require(Modules:WaitForChild("Items"))
 local Progression = require(Modules:WaitForChild("Progression"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -28,7 +29,8 @@ function LootService.Steal(player, id, random)
 		return false
 	end
 	data.Loot[id] = os.time()
-	Economy.Popup(player, "Stolen! No trader will touch it, only the market in the village", "info")
+	Homes.Mark(data.Hot, "Shelby", id, 1)
+	Economy.Popup(player, "Stolen! No trader will touch it", "info")
 	return true
 end
 

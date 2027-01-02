@@ -7,6 +7,7 @@ local Camps = require(Modules:WaitForChild("Camps"))
 local Classes = require(Modules:WaitForChild("Classes"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Gear = require(Modules:WaitForChild("Gear"))
+local Homes = require(Modules:WaitForChild("Homes"))
 local Hotbar = require(Modules:WaitForChild("Hotbar"))
 local Items = require(Modules:WaitForChild("Items"))
 local QuestGivers = require(Modules:WaitForChild("QuestGivers"))
@@ -72,6 +73,16 @@ function BagPanel.Entries(state, filter, kind)
 			if Supplies.Count(state, id) > 0 then
 				table.insert(list, { Kind = "Supply", Key = id, Count = Supplies.Count(state, id) })
 			end
+		end
+		local keys = {}
+		for id in pairs(state.Keys or {}) do
+			table.insert(keys, id)
+		end
+		table.sort(keys, function(a, b)
+			return #a == #b and a < b or #a < #b
+		end)
+		for _, id in ipairs(keys) do
+			table.insert(list, { Kind = "Supply", Key = "HouseKey" .. id, Count = id:match("%d+") })
 		end
 		if (state.Dust or 0) > 0 then
 			table.insert(list, { Kind = "Supply", Key = "Dust", Count = state.Dust })
@@ -170,6 +181,9 @@ function BagPanel.Create(gui, action, onToggle, go)
 					pick(entry)
 				end
 			end)
+			if Homes.Stolen(state.Hot, entry.Key) > 0 then
+				BagView.Stolen(face)
+			end
 			if (state.Keep or {})[entry.Key] then
 				Icons.Model("IconLock", { Name = "Lock", Position = UDim2.fromOffset(2, 2), Size = UDim2.fromOffset(18, 18), ZIndex = 3, Parent = face })
 			end
@@ -311,7 +325,8 @@ function BagPanel.Create(gui, action, onToggle, go)
 		local item, entry = Items.Get(id), state.Inventory[id]
 		local food, tool = Hotbar.Food(id), Hotbar.Tools[id]
 		local set = Theme.Rarity[item.Rarity]
-		local box, y = top(frame, set, item.Name, item.Rarity .. "  ·  You have " .. entry.Count, set.Light)
+		local hot = Homes.Stolen(state.Hot, id)
+		local box, y = top(frame, set, item.Name, hot > 0 and (hot >= entry.Count and "Stolen" or hot .. " of " .. entry.Count .. " stolen") or item.Rarity .. "  ·  You have " .. entry.Count, hot > 0 and Theme.Bad or set.Light)
 		if view.Assign then
 			slotPicker(box, id)
 		else
@@ -423,8 +438,9 @@ function BagPanel.Create(gui, action, onToggle, go)
 	end
 
 	local function drawSupply(frame, id)
-		local info = Book.Get(id)
-		local box, y = top(frame, Theme.Rarity.Common, info.Name, "You have " .. (id == "Dust" and state.Dust or Supplies.Count(state, id)))
+		local key = id:match("^HouseKey(.+)")
+		local info = Book.Get(key and "HouseKey" or id)
+		local box, y = top(frame, Theme.Rarity.Common, key and Homes.KeyName(key) or info.Name, key and "" or "You have " .. (id == "Dust" and state.Dust or Supplies.Count(state, id)))
 		Icons.SpinAlways(Icons.Supply(id, inside(104, box)))
 		Theme.Text({ Name = "About", Text = info.Text .. ".", TextSize = 16, Center = true, Position = UDim2.fromOffset(14, y), Size = UDim2.new(1, -28, 0, 80), Parent = frame })
 		if id == "Map" then
@@ -520,6 +536,9 @@ function BagPanel.Create(gui, action, onToggle, go)
 			CraftTab.Draw(parts, state, view, { Build = function(id)
 				if id == "SnailSlime" then
 					action("makeSlime") -- vyrobí se hned v batohu
+					return
+				elseif id == "Lockpick" then
+					action("makeLockpick")
 					return
 				end
 				close()

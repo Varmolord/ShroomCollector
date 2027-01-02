@@ -2,6 +2,7 @@
 local Camps = require(script.Parent:WaitForChild("Camps"))
 local Cooking = require(script.Parent:WaitForChild("Cooking"))
 local Equipment = require(script.Parent:WaitForChild("Equipment"))
+local Homes = require(script.Parent:WaitForChild("Homes"))
 local Items = require(script.Parent:WaitForChild("Items"))
 local Recipes = require(script.Parent:WaitForChild("Recipes"))
 local Supplies = require(script.Parent:WaitForChild("Supplies"))
@@ -51,6 +52,7 @@ function Crafts.All(state)
 	if (state.Recipes or {}).Slime then
 		add({ Group = "World", Id = "SnailSlime", Name = Supplies.List.Slime.Name, Text = Supplies.List.Slime.Text, Hand = true }, Tosses.Recipe.Items)
 	end
+	add({ Group = "World", Id = "Lockpick", Name = Supplies.List.Lockpick.Name, Text = Supplies.List.Lockpick.Text, Hand = true }, Homes.Recipe.Items, Homes.Recipe.Supplies)
 	for _, meal in ipairs(Cooking.List) do
 		if meal.Known or (state.Recipes or {})[meal.Id] then
 			add({ Group = "Kitchen", Id = meal.Id, Name = meal.Name, Text = meal.Text, Level = meal.Level }, meal.Items)

@@ -49,7 +49,7 @@ function TraderShop.Create(gui, action, onToggle)
 		for _, id in ipairs(Items.LostOrder) do
 			lost = lost or (state.Inventory[id] and id)
 		end
-		local value = Sale.Of(state.Inventory, state.Quest, "Goods", nil, nil, state.Keep).Value
+		local value = Sale.Of(state.Inventory, state.Quest, "Goods", nil, nil, state.Keep, state.Hot).Value
 		for index, id in ipairs(Items.GoodsOrder) do
 			local entry = state.Inventory[id]
 			if entry and Items.Category(id) == "Fruit" then

@@ -179,7 +179,7 @@ end
 GearService.Packs = { Jar = 3, Pot = 1, Mat = 1 }
 function GearService.BuySupply(player, id)
 	local data, pack = PlayerData.Get(player), type(id) == "string" and GearService.Packs[id]
-	if not data or not pack or not isAtNettie(player) then
+	if not data or not pack or not isAtNettie(player) or Economy.Refused(player, "Nettie") then
 		return false
 	end
 	local cost = Supplies.List[id].Cost * pack
@@ -203,7 +203,7 @@ function GearService.BuyJars(player)
 end
 
 function GearService.Buy(player, id)
-	if not isAtNettie(player) then
+	if not isAtNettie(player) or Economy.Refused(player, "Nettie") then
 		return false
 	end
 	return Economy.BuyGear(player, id)
@@ -212,7 +212,9 @@ end
 function GearService.Run()
 	for _, prompt in ipairs(CollectionService:GetTagged("GearPrompt")) do
 		prompt.Triggered:Connect(function(player)
-			Remotes.Effect:FireClient(player, "OpenGear")
+			if not Economy.Refused(player, "Nettie") then
+				Remotes.Effect:FireClient(player, "OpenGear")
+			end
 		end)
 	end
 	while true do

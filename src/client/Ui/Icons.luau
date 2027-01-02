@@ -258,6 +258,21 @@ local BLOCK, BALL, ROUND, WEDGE = Enum.PartType.Block, Enum.PartType.Ball, Enum.
 local v = Vector3.new
 local CampModels = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("CampModels"))
 local SUPPLIES = {
+	Lockpick = {
+		{ BLOCK, v(0.2, 2.2, 0.2), v(0, -0.1, 0), v(0, 0, -35), rgb(206, 214, 222), Enum.Material.SmoothPlastic },
+		{ BLOCK, v(0.2, 0.62, 0.2), v(0.84, 0.86, 0), v(0, 0, 40), rgb(206, 214, 222), Enum.Material.SmoothPlastic },
+		{ BLOCK, v(0.5, 0.9, 0.34), v(-0.62, -0.98, 0), v(0, 0, -35), rgb(122, 78, 50), Enum.Material.SmoothPlastic },
+		{ BLOCK, v(0.2, 1.7, 0.2), v(0.2, -0.3, 0.3), v(0, 0, 35), rgb(150, 160, 172), Enum.Material.SmoothPlastic },
+		{ BLOCK, v(0.5, 0.8, 0.34), v(0.72, -1.05, 0.3), v(0, 0, 35), rgb(122, 78, 50), Enum.Material.SmoothPlastic },
+	},
+	HouseKey = {
+		{ ROUND, v(0.3, 1.1, 1.1), v(0, 0.72, 0), v(0, 90, 0), rgb(128, 134, 146), Enum.Material.SmoothPlastic },
+		{ ROUND, v(0.36, 0.56, 0.56), v(0, 0.72, 0), v(0, 90, 0), rgb(34, 46, 44), Enum.Material.SmoothPlastic },
+		{ ROUND, v(1.6, 0.28, 0.28), v(0, -0.5, 0), v(0, 0, 90), rgb(128, 134, 146), Enum.Material.SmoothPlastic },
+		{ BLOCK, v(0.52, 0.22, 0.24), v(0.3, -1.1, 0), v(0, 0, 0), rgb(128, 134, 146), Enum.Material.SmoothPlastic },
+		{ BLOCK, v(0.38, 0.22, 0.24), v(0.24, -0.72, 0), v(0, 0, 0), rgb(128, 134, 146), Enum.Material.SmoothPlastic },
+		{ BLOCK, v(0.7, 0.9, 0.1), v(-0.55, -0.1, 0.24), v(0, 0, 12), rgb(240, 222, 178), Enum.Material.SmoothPlastic },
+	},
 	StarPowder = {
 		{ BALL, v(1.7, 1.7, 1.7), v(0, -0.2, 0), v(0, 0, 0), rgb(150, 120, 230), Enum.Material.Fabric },
 		{ ROUND, v(0.7, 0.9, 0.9), v(0, 0.8, 0), v(0, 0, 90), rgb(120, 92, 200), Enum.Material.Fabric },
@@ -372,6 +387,7 @@ end
 
 -- Zásoba (Supplies) nebo čarovný prach.
 function Icons.Supply(id, properties)
+	id = id:match("^HouseKey") or id
 	if id == "Slime" then
 		return Icons.Model("IconSlime", properties)
 	end

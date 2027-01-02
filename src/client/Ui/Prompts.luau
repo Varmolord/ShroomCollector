@@ -34,7 +34,7 @@ end
 local function saleAt(prompt)
 	local stand = prompt:FindFirstAncestor("SellStand")
 	local zone = stand and stand:GetAttribute("Zone") or Traders.Village
-	return Sale.Of(state and state.Inventory or {}, state and state.Quest, "Mushrooms", zone, nil, state and state.Keep)
+	return Sale.Of(state and state.Inventory or {}, state and state.Quest, "Mushrooms", zone, nil, state and state.Keep, state.Hot)
 end
 
 -- Kdo nemá co prodat, tomu se prodej vůbec nenabízí.

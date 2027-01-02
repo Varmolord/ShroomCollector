@@ -52,8 +52,12 @@ function DeathService.Empty(player, bag)
 	for id, entry in pairs(bag) do
 		while entry.Count > 0 do
 			local value = math.floor(entry.Value / entry.Count + 0.5)
-			if not Economy.Put(player, id, 1, value) then
+			local owner = entry.Hot and next(entry.Hot)
+			if not Economy.Put(player, id, 1, value, false, owner and { [owner] = 1 } or nil) then
 				break
+			end
+			if owner then
+				entry.Hot[owner] = entry.Hot[owner] > 1 and entry.Hot[owner] - 1 or nil
 			end
 			entry.Count -= 1
 			entry.Value -= value
@@ -151,7 +155,8 @@ function DeathService.Lose(player, position, random)
 	local bag = {}
 	for id, pieces in pairs(lost) do
 		if Items.Get(id) then
-			bag[id] = { Count = pieces, Value = Economy.Take(player, id, pieces) }
+			local value, hot = Economy.Take(player, id, pieces, true)
+			bag[id] = { Count = pieces, Value = value, Hot = hot }
 		end
 	end
 	return place(player, data, bag, position), bag, count

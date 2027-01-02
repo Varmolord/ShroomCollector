@@ -98,6 +98,10 @@ function ChestService.Reward(player, grade, random)
 	if random() < 0.06 then
 		add("Mat", 1)
 	end
+	local key = random() < 0.1 * grade and ChestService.FindKey and ChestService.FindKey(player)
+	if key then
+		table.insert(found, key:sub(1, 1):lower() .. key:sub(2))
+	end
 	if random() < 0.3 then
 		JobService.Learn(player)
 	end
@@ -136,6 +140,8 @@ local function open(player, chest)
 		chest.Taken = nil
 	end
 end
+
+ChestService.FindKey = nil -- klíč od některého domu, nastaví Main
 
 function ChestService.Place(ground)
 	local body = Instance.new("Part")

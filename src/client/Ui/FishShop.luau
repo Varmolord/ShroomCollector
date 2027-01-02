@@ -38,7 +38,7 @@ function FishShop.Create(gui, action, onToggle)
 		local slots = New("ScrollingFrame", { BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 6, ScrollBarImageColor3 = Theme.Muted, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y, ScrollingDirection = Enum.ScrollingDirection.Y, Position = UDim2.fromOffset(-6, 42), Size = UDim2.new(1, 12, 1, -160), Parent = panel }, {
 			New("UIGridLayout", { CellSize = UDim2.fromOffset(104, 92), CellPadding = UDim2.fromOffset(10, 10), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder }),
 		})
-		local value = Sale.Of(state.Inventory, state.Quest, "Fish", nil, nil, state.Keep).Value
+		local value = Sale.Of(state.Inventory, state.Quest, "Fish", nil, nil, state.Keep, state.Hot).Value
 		for index, id in ipairs(Items.FishOrder) do
 			local entry = state.Inventory[id]
 			if entry then

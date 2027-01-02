@@ -18,7 +18,7 @@ local SHORT = Color3.fromRGB(255, 178, 92)
 
 local function picture(info, properties)
 	if info.Hand then
-		return Icons.Supply("Slime", properties)
+		return Icons.Supply(info.Id == "SnailSlime" and "Slime" or info.Id, properties)
 	elseif Camps.Get(info.Id) then
 		return Icons.Show(info.Id, CampModels.Create(info.Id), properties)
 	elseif info.Group == "Bram" then

@@ -55,6 +55,10 @@ local TEMPLATE = {
 	GiftDay = 0, -- kdy naposledy přišel dárek VIP
 	Dust = 0, -- čarovný prach z rozebrané výbavy
 	Shelby = { Window = -1, Offers = {} }, -- co Shelby hráči zrovna nabízí
+	Homes = {}, -- [dům] = { Open, Spots }, co je ve kterém domě k mání (viz Homes)
+	Keys = {}, -- [dům] = true, klíče nalezené v bednách
+	Hot = {}, -- [čí] = { [id věci] = počet }, kradené kusy v batohu
+	Bans = {}, -- [obchodník] = { Until, Times }, kdo hráče chytil a dokdy s ním nemluví
 	Stock = {}, -- [id zboží] = { Left, Back }, co má hráč u obchodníků rozkoupené (viz Stock)
 	Market = {}, -- nabídky na tržišti: { Key, Id, Count, Value, Price }
 	Loot = {}, -- [věc ze Shelbyho domečku] = kdy ji hráč naposledy vzal

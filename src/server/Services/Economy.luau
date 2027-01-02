@@ -10,6 +10,7 @@ local Supplies = require(Modules:WaitForChild("Supplies"))
 local Settings = require(Modules:WaitForChild("Settings"))
 local Gear = require(Modules:WaitForChild("Gear"))
 local Hotbar = require(Modules:WaitForChild("Hotbar"))
+local Homes = require(Modules:WaitForChild("Homes"))
 local Items = require(Modules:WaitForChild("Items"))
 local Pets = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Pets"))
 local Progression = require(Modules:WaitForChild("Progression"))
@@ -88,6 +89,15 @@ function Economy.SetRarityPass(player, owned)
 	Economy.SetPass(player, "RARITY_BOOST", owned)
 end
 
+-- Kdy se který dům otevře a dokdy zůstane otevřený. Co je uvnitř, se klientovi neprozrazuje.
+local function houses(data)
+	local list = {}
+	for id, record in pairs(data.Homes) do
+		list[id] = { Open = record.Open, Shut = Homes.ShutUntil(record) }
+	end
+	return list
+end
+
 function Economy.Snapshot(player)
 	local data = PlayerData.Get(player)
 	if not data then
@@ -137,6 +147,10 @@ function Economy.Snapshot(player)
 		Recipes = data.Recipes,
 		Shelby = TraderGoods.Show(data.Shelby),
 		Stock = data.Stock,
+		Homes = houses(data),
+		Keys = data.Keys,
+		Hot = data.Hot,
+		Bans = data.Bans,
 		Slots = data.Slots,
 		Keep = data.Keep,
 		Loot = data.Loot,
@@ -326,24 +340,30 @@ local function take(data, id, count)
 	local entry = data.Inventory[id]
 	if count >= entry.Count then
 		data.Inventory[id] = nil
-		return
+	else
+		entry.Value = math.floor(entry.Value * (entry.Count - count) / entry.Count + 0.5)
+		entry.Count -= count
 	end
-	entry.Value = math.floor(entry.Value * (entry.Count - count) / entry.Count + 0.5)
-	entry.Count -= count
+	-- Poctivé kusy odcházejí první, značka zmizí, až když nezbude co značit.
+	local over = Homes.Stolen(data.Hot, id) - (data.Inventory[id] and data.Inventory[id].Count or 0)
+	if over > 0 then
+		Homes.Unmark(data.Hot, id, over)
+	end
 end
 
--- Vezme kusy z batohu (na tržiště) a vrátí jejich cenu.
-function Economy.Take(player, id, count)
+-- Vezme kusy z batohu (na tržiště) a vrátí jejich cenu. hotFirst = nejdřív kradené, druhá hodnota pak je { [čí] = kolik }.
+function Economy.Take(player, id, count, hotFirst)
 	local data = PlayerData.Get(player)
 	local before = data.Inventory[id].Value
+	local hot = hotFirst and Homes.Unmark(data.Hot, id, count) or nil
 	take(data, id, count)
 	dirty[player] = true
-	return before - (data.Inventory[id] and data.Inventory[id].Value or 0)
+	return before - (data.Inventory[id] and data.Inventory[id].Value or 0), hot and next(hot) and hot or nil
 end
 
 -- Vloží kusy do batohu bez zkušeností a úkolů (koupené nebo stažené z tržiště). False = nevejdou se.
--- force = vloží je i do plného batohu.
-function Economy.Put(player, id, count, value, force)
+-- force = vloží je i do plného batohu. hot = { [čí] = kolik z nich je kradených }.
+function Economy.Put(player, id, count, value, force, hot)
 	local data = PlayerData.Get(player)
 	if not data or not force and Economy.BackpackCount(data) + count > Progression.BackpackSize(data.Upgrades, data) then
 		return false
@@ -352,6 +372,9 @@ function Economy.Put(player, id, count, value, force)
 	entry.Count += count
 	entry.Value += value
 	data.Inventory[id] = entry
+	for owner, part in pairs(hot or {}) do
+		Homes.Mark(data.Hot, owner, id, part)
+	end
 	dirty[player] = true
 	return true
 end
@@ -408,9 +431,22 @@ function Economy.Deliver(player)
 	return count
 end
 
+-- Obchodník, který hráče chytil s kradeným, s ním chvíli nemluví. Vrací true, když hráče odmítl.
+function Economy.Refused(player, merchant)
+	local data = PlayerData.Get(player)
+	local left = data and Homes.Banned(data, merchant, os.time()) or 0
+	if left <= 0 then
+		return false
+	end
+	warnPopup(player, Homes.Merchants[merchant].Name .. ": Not after what you did. Come back in " .. Homes.Clock(left))
+	return true
+end
+
 -- Proč kupec nic nekoupil.
 local function refusal(data, kind, zoneId, sale)
-	if sale.Kept > 0 then
+	if sale.Stolen > 0 then
+		return "This one looks stolen. I am not touching it"
+	elseif sale.Kept > 0 then
 		return "Those are for " .. Quests.GiverOf(data.Quests.Active).Name .. "'s quest"
 	elseif sale.Locked > 0 then
 		return "Everything here is locked. Unlock it in the list first"
@@ -434,10 +470,10 @@ function Economy.Sell(player, kind, zoneId, picks)
 		return 0
 	end
 	zoneId = Traders.List[zoneId] and zoneId or Traders.Village
-	local sale = Sale.Of(data.Inventory, data.Quests.Active, kind, zoneId, picks, data.Keep)
+	local sale = Sale.Of(data.Inventory, data.Quests.Active, kind, zoneId, picks, data.Keep, data.Hot)
 	if kind == "Goods" and not picks then
 		for _, id in ipairs(Items.StolenOrder) do
-			if data.Inventory[id] then
+			if (data.Hot.Shelby or {})[id] then
 				warnPopup(player, "Shelby: Funny. I have exactly the same " .. Items.Get(id).Name:lower() .. " at home")
 				break
 			end

@@ -1094,6 +1094,149 @@ do
 	check("kanec je větší a silnější než veverka", Enemies.Boar.Scale > 1.4 and Enemies.Boar.HP > Enemies.Squirrel.HP * 2 and Enemies.Boar.BiteDamage > Enemies.Squirrel.BiteDamage and Enemies.Boar.ChaseSpeed < 25)
 end
 
+---------------------------------------------------------------- vloupání do domů
+do
+	local w = newWorld()
+	local M, S = "src/shared/Modules/", "src/server/Services/"
+	w.env.task.delay = function(_, fn) fn() end
+	local Homes, Interiors, Items, Fruits = w.load(M .. "Homes.luau"), w.load(M .. "Interiors.luau"), w.load(M .. "Items.luau"), w.load(M .. "FruitModels.luau")
+	local PD, E, Houses, Burglary, Market = w.load(S .. "PlayerData.luau"), w.load(S .. "Economy.luau"), w.load(S .. "HouseService.luau"), w.load(S .. "BurglaryService.luau"), w.load(S .. "MarketService.luau")
+	local Slime, Death = w.load(S .. "SlimeService.luau"), w.load(S .. "DeathService.luau")
+	for _, id in Items.HouseholdOrder do
+		check("věc z domácnosti má model: " .. id, Fruits.Has(id) and #Fruits.Create(id):GetChildren() >= 4 and Items.Category(id) == "Items")
+	end
+	for room, owner in Homes.Owners do
+		check("majitel domu existuje: " .. room, Homes.Merchants[owner] ~= nil)
+	end
+	for id, merchant in Homes.Merchants do
+		for _, item in merchant.Goods do check("zboží obchodníka existuje: " .. id .. " " .. item, Items.Get(item) ~= nil) end
+	end
+	check("laciná věc za minutu, vzácná skoro za hodinu", Homes.Respawn("BreadLoaf") < 700 and Homes.Respawn("Worm") == 60 and Homes.Respawn("JewelBox") == 3600 and Homes.Respawn("Goblet") > Homes.Respawn("OldBook"))
+	local robbable = 0
+	for room, info in Interiors.Rooms do
+		if Homes.CanRob(room) then
+			robbable += 1
+			local list = Homes.Spots(room)
+			check("v domě je co hledat: " .. room, #list >= 2 and #list <= Homes.Most)
+			for index, spot in list do
+				local x, z = spot.At.Position.X, spot.At.Position.Z
+				check("kořist leží uvnitř: " .. room .. index, math.abs(x) < info.Width / 2 and math.abs(z) < info.Depth / 2)
+			end
+		end
+	end
+	check("vykrást jde většina domů", robbable >= 8)
+
+	local p, q = w.join(1), w.join(2)
+	PD.Open(p)
+	PD.Open(q)
+	local data, other = PD.Get(p), PD.Get(q)
+	local here = V0(0, 3, 0)
+	local function body() return { PivotTo = function() end, FindFirstChild = function(_, name) return name == "HumanoidRootPart" and { Position = here } or nil end, FindFirstChildOfClass = function() return nil end } end
+	p.Character, q.Character = body(), body()
+	local CFrame = roblox.CFrame
+	local function prompt(room, x, z)
+		local attributes = { Room = room, Outside = CFrame.new(x, 3, z) }
+		return { Parent = { Position = V0(x, 4, z), CFrame = CFrame.new(x, 4, z) }, GetAttribute = function(_, name) return attributes[name] end, SetAttribute = function(_, name, value) attributes[name] = value end }
+	end
+	local doors = { prompt("HouseA", 60, 0), prompt("Tannery", -40, 0), prompt("HouseB", 0, 90), prompt("Cottage", 10, 10), prompt("Smithy", 5, 5) }
+	Burglary.Register(doors)
+	check("domy mají čísla od návsi ven", doors[2]:GetAttribute("Home") == "Forest1" and doors[1]:GetAttribute("Home") == "Forest2" and doors[3]:GetAttribute("Home") == "Forest3" and doors[1].ObjectText == "House 2")
+	check("chaloupka ani kovárna s kovářem zámek nemají", doors[4]:GetAttribute("Home") == nil and doors[5]:GetAttribute("Home") == nil)
+	local function last(kind)
+		for index = #w.sent, 1, -1 do
+			if w.sent[index][1] == "Effect" and w.sent[index][3] == kind then return w.sent[index][4] end
+		end
+	end
+	check("z dálky se dveře neotevřou", not Burglary.Enter(p, "Forest1"))
+	here = V0(-40, 3, 4)
+	check("bez šperháku zamčeno", not Burglary.Enter(p, "Forest1") and last("LockPick") == nil)
+	data.Inventory = { Branch = { Count = 1, Value = 5 } }
+	data.Supplies.Nails = 2
+	check("šperháky z hřebíků a větvičky", Slime.MakeLockpick(p) and data.Supplies.Lockpick == 2 and data.Supplies.Nails == nil and data.Inventory.Branch == nil and not Slime.MakeLockpick(p))
+	check("zámek jde zkusit", Burglary.Enter(p, "Forest1") and last("LockPick").Number == 1 and last("LockPick").Hard)
+	check("moc rychle to nejde", not Burglary.Pick(p, "Open"))
+	Burglary.Enter(p, "Forest1")
+	check("zlomený šperhák je pryč", Burglary.Pick(p, "Break") and data.Supplies.Lockpick == 1)
+	w.clock += 3
+	check("zámek povolí a hráč je uvnitř", Burglary.Pick(p, "Open") and last("Loot") ~= nil and last("Loot").Room == "Tannery" and data.Homes.Forest1.Open ~= nil)
+	local count = #Homes.Spots("Tannery")
+	check("všude něco je", #last("Loot").Spots == count)
+	here = Interiors.Origin("Tannery") + V0(0, 3, 0)
+	local near = function(index) here = Interiors.Origin("Tannery") + Homes.Spots("Tannery")[index].At.Position end
+	check("nesmysl ukrást nejde", not Burglary.Steal(p, 99) and not Burglary.Steal(p, "x") and not Burglary.Steal(q, 1))
+	for index = 1, count do
+		near(index)
+		check("krádež " .. index, Burglary.Steal(p, index) and not Burglary.Steal(p, index))
+	end
+	local stolen = 0
+	for _, part in data.Hot.Nettie do stolen += part end
+	check("všechno je označené jako Nettiino", stolen == count)
+	check("vybraný dům je zavřený", data.Homes.Forest1.Open == nil and Homes.ShutUntil(data.Homes.Forest1) > w.env.os.time())
+	here = V0(-40, 3, 4)
+	check("do vybraného domu to nejde", not Burglary.Enter(p, "Forest1"))
+	for _, entry in data.Homes.Forest1.Spots do entry.Back = w.env.os.time() - 1 end
+	check("s první novou věcí zase ano", Burglary.Enter(p, "Forest1"))
+
+	-- Kradené nikdo nekoupí, na tržišti značka zmizí až u kupce.
+	data.Inventory = { Blueberry = { Count = 5, Value = 50 }, OldBook = { Count = 1, Value = 55 } }
+	data.Hot = { House = { Blueberry = 3, OldBook = 1 } }
+	check("prodají se jen poctivé", E.SellAll(p, "Goods") > 0 and data.Inventory.Blueberry.Count == 3 and data.Inventory.OldBook.Count == 1 and Homes.Stolen(data.Hot, "Blueberry") == 3)
+	check("kradené zůstalo", E.SellAll(p, "Goods") == 0)
+	local value, hot = E.Take(p, "Blueberry", 2, true)
+	check("značka jde s věcí", value == 20 and hot.House == 2 and Homes.Stolen(data.Hot, "Blueberry") == 1)
+	E.Put(q, "Blueberry", 2, value)
+	check("kupec ji má čistou", Homes.Stolen(other.Hot, "Blueberry") == 0)
+	local bag = { Blueberry = { Count = 2, Value = 20, Hot = { House = 1 } } }
+	Death.Empty(q, bag)
+	check("sebrané ze země zůstává kradené", other.Inventory.Blueberry.Count == 4 and Homes.Stolen(other.Hot, "Blueberry") == 1)
+
+	-- Nettie pozná svoje věci a pokaždé se zlobí déle.
+	data.Inventory = { LeatherRoll = { Count = 3, Value = 480 }, Plate = { Count = 1, Value = 30 } }
+	data.Hot, data.Bans = { Nettie = { LeatherRoll = 2 }, House = { Plate = 1 } }, {}
+	local stand = { Nettie = V0(0, 3, 0) }
+	here = V0(40, 3, 0)
+	Burglary.Watch(stand)
+	check("zdálky zloděje nevidí", data.Hot.Nettie ~= nil)
+	here = V0(6, 3, 0)
+	Burglary.Watch(stand)
+	check("zblízka ho chytí a vezme si jen svoje", data.Hot.Nettie == nil and data.Inventory.LeatherRoll.Count == 1 and data.Inventory.Plate.Count == 1 and data.Hot.House.Plate == 1)
+	check("deset minut zavřeno", last("Caught").Minutes == 10 and last("Caught").Items[1].Count == 2 and math.abs(Homes.Banned(data, "Nettie", w.env.os.time()) - 600) <= 1 and E.Refused(p, "Nettie") and not E.Refused(p, "Finn") and not E.Refused(q, "Nettie"))
+	data.Hot.Nettie = { LeatherRoll = 1 }
+	Burglary.Watch(stand)
+	check("podruhé dvacet", last("Caught").Minutes == 20 and data.Bans.Nettie.Times == 2 and Homes.Minutes(9) == 60)
+	data.Bans.Nettie.Until = w.env.os.time() - 1
+	check("pak je zase otevřeno", not E.Refused(p, "Nettie"))
+
+	-- Klíč z bedny.
+	here = V0(60, 3, 4)
+	data.Supplies.Lockpick = nil
+	local name = Burglary.FindKey(p, function() return 0.5 end)
+	check("klíč k domu 2", name == "Key to house 2" and data.Keys.Forest2 and Homes.KeyName("Kingdom4") == "Key to house 4 (Kingdom)")
+	check("s klíčem rovnou dovnitř", Burglary.Enter(p, "Forest2") and last("LockKey").Number == 2 and last("Loot").Room == "HouseA")
+	Burglary.FindKey(p)
+	Burglary.FindKey(p)
+	check("všechny klíče už má", Burglary.FindKey(p) == nil)
+
+	-- Nápisy u dveří a pravidla zámku.
+	local Burglar, Lock = w.load("src/client/Ui/Burglar.luau"), w.load("src/client/Ui/LockPick.luau")
+	check("nápisy", Burglar.Label({ Homes = { A = { Shut = 160 } } }, "A", 100) == "Locked for 1:00" and Burglar.Label({ Homes = { A = { Open = 160 } } }, "A", 100) == "Enter" and Burglar.Label({ Keys = { A = true } }, "A", 1) == "Unlock with your key" and Burglar.Label({ Supplies = { Lockpick = 1 } }, "A", 1) == "Pick the lock" and Burglar.Label({}, "A", 1) == "Locked")
+	check("šperhák sedí jen na svém místě", Lock.Fit(0.5, 0.5) == 1 and Lock.Fit(1.1, 0.5) < 0.6 and Lock.Fit(3, 0.5) == 0 and Lock.Fit(0.66, 0.5, true) < 1 and Lock.Fit(0.66, 0.5) == 1)
+	local function try(fit)
+		local lock, time = { Turn = 0, Strain = 0 }, 0
+		while time < 9 do
+			time += 1 / 60
+			local result = Lock.Step(lock, fit, true, 1 / 60)
+			if result then return result, time end
+		end
+	end
+	local good, goodTime = try(1)
+	local bad, badTime = try(0.3)
+	check("dobře chycený se otočí, špatně praskne", good == "Open" and goodTime > 1.3 and bad == "Break" and badTime < 1.5)
+	local lock = { Turn = 0.5, Strain = 0.5 }
+	for _ = 1, 60 do Lock.Step(lock, 1, false, 1 / 60) end
+	check("puštěný zámek se vrátí", lock.Turn == 0 and lock.Strain == 0)
+end
+
 ---------------------------------------------------------------- seznam itemů
 do
 	local w = newWorld()
@@ -1127,7 +1270,7 @@ do
 	for _, item in Gear.List do same("Gear" .. item.Id, item, item.Cost) end
 	for _, item in Camps.List do same(item.Id, item) end
 	for _, item in Packs.List do same(item.Model, item) end
-	used.Dust = true
+	used.Dust, used.HouseKey = true, true
 	for id in ids do check("v seznamu není nic, co ve hře neexistuje: " .. id, used[id] == true) end
 	-- Obrázek v seznamu je ten, který se opravdu kreslí.
 	for id, base in Equipment.Bases do check("obrázek výbavy: " .. id, base.Icon == ids[id].Image) end

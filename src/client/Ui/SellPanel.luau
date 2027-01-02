@@ -173,9 +173,9 @@ function SellPanel.Create(gui, action, onToggle)
 		end
 
 		local function coins(picks)
-			return math.floor(Sale.Of(state.Inventory, state.Quest, info.Kind, info.Zone, picks, state.Keep).Value * state.SellMultiplier + 0.5)
+			return math.floor(Sale.Of(state.Inventory, state.Quest, info.Kind, info.Zone, picks, state.Keep, state.Hot).Value * state.SellMultiplier + 0.5)
 		end
-		local picked, everything = any and coins(marked) or 0, Sale.Of(state.Inventory, state.Quest, info.Kind, info.Zone, nil, state.Keep)
+		local picked, everything = any and coins(marked) or 0, Sale.Of(state.Inventory, state.Quest, info.Kind, info.Zone, nil, state.Keep, state.Hot)
 		New("Frame", { BackgroundColor3 = Theme.Track, BorderSizePixel = 0, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 16, 1, -190), Size = UDim2.new(1, -32, 0, 2), Parent = panel })
 		Theme.Label({ Text = "Together", TextSize = 18, TextColor3 = Theme.Muted, AnchorPoint = Vector2.new(0, 1), Position = UDim2.new(0, 18, 1, -144), Size = UDim2.fromOffset(100, 38), Parent = panel })
 		Theme.Pill({ Name = "Total", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -14, 1, -143), Parent = panel }, { Icon = "Coin", Text = Theme.Number(picked), TextSize = 24, Height = 40, Color = Theme.Coin })

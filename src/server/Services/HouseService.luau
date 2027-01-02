@@ -57,11 +57,22 @@ function HouseService.Enter(player, room, outside)
 		Economy.Popup(player, "Locked. The keyhole has a tiny snail carved around it", "warn")
 		return false
 	end
+	return HouseService.Go(player, room, outside)
+end
+
+-- Dovnitř bez ptaní na klíč (zámek už řeší BurglaryService).
+function HouseService.Go(player, room, outside)
 	back[player] = outside
 	return send(player, Interiors.Inside(room), Interiors.Rooms[room].Name)
 end
 
+-- Locked(hráč, nabídka) vrací true, když si dveře vzal na starost zámek. Left(hráč) se volá při odchodu z domu.
+HouseService.Locked, HouseService.Left = nil, nil
+
 function HouseService.Leave(player)
+	if HouseService.Left then
+		HouseService.Left(player)
+	end
 	return send(player, back[player] or Places.HomeFrame())
 end
 
@@ -69,7 +80,9 @@ function HouseService.Start()
 	for _, prompt in ipairs(CollectionService:GetTagged("DoorPrompt")) do
 		prompt.Triggered:Connect(function(player)
 			local room = prompt:GetAttribute("Room")
-			if room then
+			if HouseService.Locked and HouseService.Locked(player, prompt) then
+				return
+			elseif room then
 				HouseService.Enter(player, room, prompt:GetAttribute("Outside"))
 			else
 				HouseService.Leave(player)
@@ -78,7 +91,9 @@ function HouseService.Start()
 	end
 	for _, prompt in ipairs(CollectionService:GetTagged("ShopPrompt")) do
 		prompt.Triggered:Connect(function(player)
-			Remotes.Effect:FireClient(player, "OpenShop")
+			if not Economy.Refused(player, "Mabel") then
+				Remotes.Effect:FireClient(player, "OpenShop")
+			end
 		end)
 	end
 	for _, prompt in ipairs(CollectionService:GetTagged("RestPrompt")) do

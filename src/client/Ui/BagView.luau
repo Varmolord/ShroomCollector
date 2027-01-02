@@ -20,7 +20,7 @@ function BagView.Filter(id)
 	local item = Items.Get(id)
 	if Items.IsMushroom(id) then
 		return "Mushrooms"
-	elseif item.Lost or item.Stolen then
+	elseif item.Lost or item.Stolen or item.Household then
 		return "Treasures"
 	elseif item.Material or id == "Stinger" or id == "Worm" then
 		return "Materials"
@@ -72,6 +72,12 @@ function BagView.Tile(properties, id, info, onActivated)
 		Theme.Label({ Name = "Count", Text = tostring(info.Count), TextSize = 17, Outline = 2, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -5, 1, -3), Size = UDim2.fromOffset(60, 19), ZIndex = 3, Parent = face })
 	end
 	return tile, face
+end
+
+-- Červený štítek na kradené věci.
+function BagView.Stolen(face)
+	local tag = Theme.New("Frame", { Name = "Stolen", Position = UDim2.fromOffset(3, 3), Size = UDim2.fromOffset(46, 15), BackgroundColor3 = Color3.fromRGB(150, 42, 52), BorderSizePixel = 0, ZIndex = 3, Parent = face }, { Theme.Corner(5) })
+	Theme.Label({ Text = "Stolen", TextSize = 11, Center = true, Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = tag })
 end
 
 -- Háček ze dvou čárek.

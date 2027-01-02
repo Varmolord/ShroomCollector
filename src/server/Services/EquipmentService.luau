@@ -305,10 +305,13 @@ function EquipmentService.Start()
 			EquipmentService.Give(player, Equipment.Roll({ Level = data.Level, Luck = 2, Least = 2 }))
 		end
 	end)
+	local owners = { ForgePrompt = "Bram", EnchantPrompt = "Velvet" }
 	for tag, effect in pairs({ ForgePrompt = "OpenForge", EnchantPrompt = "OpenEnchant" }) do
 		for _, prompt in ipairs(CollectionService:GetTagged(tag)) do
 			prompt.Triggered:Connect(function(player)
-				Remotes.Effect:FireClient(player, effect)
+				if not Economy.Refused(player, owners[tag]) then
+					Remotes.Effect:FireClient(player, effect)
+				end
 			end)
 		end
 	end

@@ -5,7 +5,9 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
+local Homes = require(Modules:WaitForChild("Homes"))
 local Items = require(Modules:WaitForChild("Items"))
+local Supplies = require(Modules:WaitForChild("Supplies"))
 local Tosses = require(Modules:WaitForChild("Tosses"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -144,6 +146,39 @@ function SlimeService.Make(player)
 	Economy.AddXP(player, 6)
 	Economy.Popup(player, "You made " .. Tosses.Recipe.Gives .. " jars of snail slime", "good")
 	Economy.MarkDirty(player)
+	return true
+end
+
+-- Šperháky: z hřebíků a větvičky rovnou v batohu.
+function SlimeService.MakeLockpick(player)
+	local data = PlayerData.Get(player)
+	local recipe = Homes.Recipe
+	if not data then
+		return false
+	end
+	for _, need in ipairs(recipe.Items) do
+		if (data.Inventory[need[1]] and data.Inventory[need[1]].Count or 0) < need[2] then
+			Economy.Popup(player, "You don't have everything you need for this", "warn")
+			return false
+		end
+	end
+	for _, need in ipairs(recipe.Supplies) do
+		if Supplies.Count(data, need[1]) < need[2] then
+			Economy.Popup(player, "You don't have everything you need for this", "warn")
+			return false
+		end
+	end
+	if Economy.AddSupply(player, "Lockpick", recipe.Gives) == 0 then
+		Economy.Popup(player, "You can't carry any more of that", "warn")
+		return false
+	end
+	for _, need in ipairs(recipe.Items) do
+		Economy.Take(player, need[1], need[2])
+	end
+	for _, need in ipairs(recipe.Supplies) do
+		Economy.AddSupply(player, need[1], -need[2])
+	end
+	Economy.Popup(player, "You made " .. recipe.Gives .. " lockpicks", "good")
 	return true
 end
 

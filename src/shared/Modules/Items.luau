@@ -120,7 +120,22 @@ local STOLEN = {
 	{ "StolenSnail", 700, 1100, Color3.fromRGB(255, 198, 46) },
 	{ "StolenRecipe", 500, 820, Color3.fromRGB(126, 217, 87) },
 }
-Items.LostOrder, Items.StolenOrder = {}, {}
+-- Věci z domácností ve vesnici: { id, barva }.
+local HOUSEHOLD = {
+	{ "Plate", Color3.fromRGB(178, 186, 194) },
+	{ "BreadLoaf", Color3.fromRGB(206, 142, 72) },
+	{ "OldBook", Color3.fromRGB(122, 64, 52) },
+	{ "CheeseWheel", Color3.fromRGB(246, 196, 84) },
+	{ "Candlestick", Color3.fromRGB(214, 164, 76) },
+	{ "HandMirror", Color3.fromRGB(190, 214, 226) },
+	{ "Goblet", Color3.fromRGB(255, 198, 46) },
+	{ "Hourglass", Color3.fromRGB(226, 196, 140) },
+	{ "MusicBox", Color3.fromRGB(146, 84, 120) },
+	{ "JewelBox", Color3.fromRGB(120, 60, 160) },
+	{ "LeatherRoll", Color3.fromRGB(150, 92, 54) },
+	{ "SilkThread", Color3.fromRGB(226, 120, 150) },
+}
+Items.LostOrder, Items.StolenOrder, Items.HouseholdOrder = {}, {}, {}
 local function thing(info, color)
 	return {
 		Level = 1,
@@ -143,9 +158,16 @@ end
 for _, info in ipairs(STOLEN) do
 	local item = thing(info, info[4])
 	item.Stolen = true
-	item.Rarity, item.RarityColor = "Stolen", Color3.fromRGB(122, 54, 100)
+	item.Rarity, item.RarityColor = "Valuable", Color3.fromRGB(122, 54, 100)
 	Items.Goods[info[1]] = item
 	table.insert(Items.StolenOrder, info[1])
+end
+for _, info in ipairs(HOUSEHOLD) do
+	local item = thing({ info[1], 10, 16 }, info[2])
+	item.Household = true
+	item.Rarity, item.RarityColor = "Household", Color3.fromRGB(120, 88, 58)
+	Items.Goods[info[1]] = item
+	table.insert(Items.HouseholdOrder, info[1])
 end
 
 -- Další plody: { id, roste na stromě, level, cena od-do, zkušenosti od-do, barva }.
@@ -265,7 +287,7 @@ for _, meal in ipairs(Cooking.List) do
 end
 
 -- Předměty jsou až na konci.
-for _, list in ipairs({ Items.LostOrder, Items.StolenOrder }) do
+for _, list in ipairs({ Items.LostOrder, Items.StolenOrder, Items.HouseholdOrder }) do
 	for _, id in ipairs(list) do
 		table.insert(Items.GoodsOrder, id)
 	end
@@ -282,7 +304,7 @@ function Items.Category(id)
 		return mushroom.MinHP and "Bosses" or "Mushrooms"
 	end
 	local item = Items.Goods[id]
-	return item.Material and "Materials" or item.Meal and "Meals" or (item.Lost or item.Stolen or id == "Stinger" or id == "Worm") and "Items" or item.Fish and "Fish" or "Fruit"
+	return item.Material and "Materials" or item.Meal and "Meals" or (item.Lost or item.Stolen or item.Household or id == "Stinger" or id == "Worm") and "Items" or item.Fish and "Fish" or "Fruit"
 end
 
 function Items.IsMushroom(id)

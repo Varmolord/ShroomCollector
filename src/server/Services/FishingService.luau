@@ -254,7 +254,7 @@ end
 function FishingService.BuyRod(player, id)
 	local data, rod = PlayerData.Get(player), type(id) == "string" and Fishing.GetRod(id)
 	-- Úplně základní prut má jen Shelby.
-	if not data or not rod or rod.Level <= 1 or not nearFinn(player) then
+	if not data or not rod or rod.Level <= 1 or not nearFinn(player) or Economy.Refused(player, "Finn") then
 		return false
 	end
 	if data.Level < rod.Level then
@@ -301,7 +301,9 @@ function FishingService.Run()
 	Economy.OnFlush(FishingService.Carry)
 	for _, prompt in ipairs(CollectionService:GetTagged("FishPrompt")) do
 		prompt.Triggered:Connect(function(player)
-			Remotes.Effect:FireClient(player, "OpenFish")
+			if not Economy.Refused(player, "Finn") then
+				Remotes.Effect:FireClient(player, "OpenFish")
+			end
 		end)
 	end
 	Players.PlayerRemoving:Connect(function(player)

@@ -93,6 +93,9 @@ end
 local function open(prompt, zoneId, npc)
 	table.insert(stands, { Prompt = prompt, Zone = zoneId, Npc = npc })
 	prompt.Triggered:Connect(function(player)
+		if zoneId == Traders.Village and Economy.Refused(player, "Porcini") then
+			return
+		end
 		Remotes.Effect:FireClient(player, "OpenSell", { Kind = "Mushrooms", Zone = zoneId })
 	end)
 end

@@ -5,9 +5,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Items = require(Modules:WaitForChild("Items"))
+local Homes = require(Modules:WaitForChild("Homes"))
 local Market = require(Modules:WaitForChild("Market"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
+local BagView = require(script.Parent:WaitForChild("BagView"))
 local GearView = require(script.Parent:WaitForChild("GearView"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("Motion"))
@@ -272,9 +274,9 @@ function MarketPanel.Create(gui, action, onToggle)
 			end
 			-- Kradené první, to se jinde neprodá.
 			table.sort(ids, function(a, b)
-				local first, second = Items.Get(a), Items.Get(b)
-				if (first.Stolen == true) ~= (second.Stolen == true) then
-					return first.Stolen == true
+				local first, second = Homes.Stolen(state.Hot, a) > 0, Homes.Stolen(state.Hot, b) > 0
+				if first ~= second then
+					return first
 				end
 				return state.Inventory[a].Value / state.Inventory[a].Count > state.Inventory[b].Value / state.Inventory[b].Count
 			end)
@@ -295,6 +297,9 @@ function MarketPanel.Create(gui, action, onToggle)
 			end)
 			Icons.SpinOnHover(tile, Icons.Item(id, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 0, 0.5, -4), Size = UDim2.fromOffset(68, 68), Parent = face }))
 			if not choosing then
+				if Homes.Stolen(state.Hot, id) > 0 then
+					BagView.Stolen(face)
+				end
 				Theme.Label({ Text = "x" .. state.Inventory[id].Count, TextSize = 19, Outline = 2.5, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -7, 1, -7), Size = UDim2.fromOffset(60, 22), Parent = face })
 			end
 		end

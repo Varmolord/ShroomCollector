@@ -76,7 +76,7 @@ function MarketService.Offer(player, info)
 		offer.Gear = EquipmentService.Remove(data, offer.Uid)
 		offer.Uid = nil
 	else
-		offer.Value = Economy.Take(player, offer.Id, offer.Count)
+		offer.Value, offer.Hot = Economy.Take(player, offer.Id, offer.Count, true)
 	end
 	serial += 1
 	offer.Key = player.UserId .. "-" .. os.time() .. "-" .. serial
@@ -86,12 +86,12 @@ function MarketService.Offer(player, info)
 	return true
 end
 
--- Předá nabízenou věc hráči. False = nemá na ni místo.
-local function hand(player, offer)
+-- Předá nabízenou věc hráči. False = nemá na ni místo. back = prodávající si ji bere zpátky, koupená už kradená není.
+local function hand(player, offer, back)
 	if offer.Gear then
 		return EquipmentService.Give(player, offer.Gear, true) ~= nil
 	end
-	if not Economy.Put(player, offer.Id, offer.Count, offer.Value) then
+	if not Economy.Put(player, offer.Id, offer.Count, offer.Value, false, back and offer.Hot or nil) then
 		Economy.Popup(player, "Your backpack is full. Make some room first", "warn")
 		return false
 	end
@@ -103,7 +103,7 @@ function MarketService.TakeBack(player, key)
 	if not data then
 		return false
 	end
-	if not hand(player, offer) then
+	if not hand(player, offer, true) then
 		return false
 	end
 	table.remove(data.Market, index)

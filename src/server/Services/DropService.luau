@@ -130,7 +130,8 @@ function DropService.Drop(player, list)
 		local entry = data.Inventory[id]
 		if entry and Items.Get(id) then
 			count = math.min(count, entry.Count)
-			bag[id] = { Count = count, Value = Economy.Take(player, id, count) }
+			local value, hot = Economy.Take(player, id, count, true)
+			bag[id] = { Count = count, Value = value, Hot = hot }
 		end
 	end
 	if not next(bag) then

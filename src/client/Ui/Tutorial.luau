@@ -30,7 +30,7 @@ local CHEER_SECONDS = 1.1
 local END_SECONDS = 6
 
 local function sellable(state)
-	return Sale.Of(state.Inventory, state.Quest, "Mushrooms").Count
+	return Sale.Of(state.Inventory, state.Quest, "Mushrooms", nil, nil, nil, state.Hot).Count
 end
 
 local function doorOf(name)
