@@ -123,8 +123,9 @@ local function target(duel, victim, attacker)
 			end
 			return dealt
 		end,
-		Affect = function(_, seconds)
-			victim:SetAttribute("Webbed", workspace:GetServerTimeNow() + math.min(seconds, Duels.Stun))
+		Affect = function(effect, seconds)
+			-- Omráčení i zpomalení: v duelu jde jen pomaleji chodit.
+			victim:SetAttribute(effect == "Stun" and "Webbed" or "Slimed", workspace:GetServerTimeNow() + math.min(seconds, Duels.Stun))
 		end,
 	})
 end

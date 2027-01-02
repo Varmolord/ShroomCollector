@@ -37,9 +37,9 @@ Recipes.List = {
 
 -- Zbraně: podle druhu a úrovně. Suroviny dodává těžba, dřevorubectví a bylinkářství.
 local FORGE = {
-	{ Sword = { "Copper", "OakLog" }, Hammer = { "Stone", "OakLog" }, Spear = { "Copper", "Branch" }, Bow = { "OakLog", "Branch" }, Staff = { "OakLog", "Chamomile" }, Shield = { "OakLog", "Stone" }, Coins = 160, Counts = { 4, 3 }, Supplies = { { "Slime", 1 }, { "Nails", 2 } } },
-	{ Sword = { "Iron", "PineLog" }, Hammer = { "Iron", "Coal" }, Spear = { "Iron", "PalmLog" }, Bow = { "PalmLog", "DesertSage" }, Staff = { "PineLog", "FrostMint" }, Shield = { "PineLog", "Iron" }, Coins = 2400, Counts = { 7, 5 }, Supplies = { { "Slime", 3 }, { "Nails", 6 }, { "Rope", 2 } } },
-	{ Sword = { "Moonstone", "CherryLog" }, Hammer = { "Moonstone", "Gold" }, Spear = { "Gold", "CherryLog" }, Bow = { "CherryLog", "SilkPeony" }, Staff = { "CherryLog", "Moonstone" }, Shield = { "Gold", "SwampLog" }, Coins = 21000, Counts = { 10, 8 }, Supplies = { { "Slime", 5 }, { "Nails", 12 }, { "Gem", 1 } } },
+	{ Sword = { "Copper", "OakLog" }, Daggers = { "Copper", "Branch" }, Hammer = { "Stone", "OakLog" }, Spear = { "Copper", "Branch" }, Bow = { "OakLog", "Branch" }, Staff = { "OakLog", "Chamomile" }, Shield = { "OakLog", "Stone" }, Coins = 160, Counts = { 4, 3 }, Supplies = { { "Slime", 1 }, { "Nails", 2 } } },
+	{ Sword = { "Iron", "PineLog" }, Daggers = { "Iron", "FrostMint" }, Hammer = { "Iron", "Coal" }, Spear = { "Iron", "PalmLog" }, Bow = { "PalmLog", "DesertSage" }, Staff = { "PineLog", "FrostMint" }, Shield = { "PineLog", "Iron" }, Coins = 2400, Counts = { 7, 5 }, Supplies = { { "Slime", 3 }, { "Nails", 6 }, { "Rope", 2 } } },
+	{ Sword = { "Moonstone", "CherryLog" }, Daggers = { "Moonstone", "SilkPeony" }, Hammer = { "Moonstone", "Gold" }, Spear = { "Gold", "CherryLog" }, Bow = { "CherryLog", "SilkPeony" }, Staff = { "CherryLog", "Moonstone" }, Shield = { "Gold", "SwampLog" }, Coins = 21000, Counts = { 10, 8 }, Supplies = { { "Slime", 5 }, { "Nails", 12 }, { "Gem", 1 } } },
 }
 local tiers = {}
 for _, info in ipairs(Weapons.Bases) do

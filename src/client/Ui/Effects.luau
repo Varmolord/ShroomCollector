@@ -292,6 +292,8 @@ function Effects.Play(kind, info)
 		PetView.Help(info)
 	elseif kind == "Ability" then
 		ClassFx.Show(info)
+	elseif kind == "Minion" then
+		ClassFx.Minion(info)
 	elseif kind == "JobLevel" then
 		Sounds.Play("LevelUp", 1.25)
 	elseif kind == "Danger" then

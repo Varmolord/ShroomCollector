@@ -43,7 +43,7 @@ local function reach(pitch, yaw, roll)
 end
 
 -- Zápěstí tak, aby zbraň svírala s předloktím daný úhel: -90 = kolmo jako v pěsti, -180 = v prodloužení ruky.
-local GRIP = { Sword = -62, Hammer = -58, Spear = -72, Staff = -14 } -- stejné jako GRIPS v CombatService
+local GRIP = { Sword = -62, Daggers = -66, Hammer = -58, Spear = -72, Staff = -14 } -- stejné jako GRIPS v CombatService
 local function wrist(kind, angle)
 	return CFrame.Angles(rad(angle - GRIP[kind]), 0, 0)
 end
@@ -74,6 +74,26 @@ function Fight.Pose(kind, step, u)
 		J.RightWrist = kind == "Sword" and wrist(kind, -170) or nil
 		J.RightElbow = CFrame.Angles(rad(26 * (1 - cut)), 0, 0)
 		J.Waist = CFrame.Angles(0, rad((-34 + 72 * cut) * side), 0)
+	elseif kind == "Daggers" then
+		-- Rychlé křížové seky: pravá, levá, obě naráz.
+		local cut = ease(u, 0.14, 0.42)
+		local both = step == 4
+		if step % 2 == 1 or both then
+			J.RightShoulder = reach(82 + 18 * (1 - cut), -62 + 118 * cut)
+			J.RightWrist = wrist(kind, -165)
+			J.RightElbow = CFrame.Angles(rad(48 * (1 - cut)), 0, 0)
+		else
+			J.RightShoulder = reach(44, -10)
+			J.RightElbow = CFrame.Angles(rad(84), 0, 0)
+		end
+		if step % 2 == 0 or both then
+			J.LeftShoulder = reach(82 + 18 * (1 - cut), 62 - 118 * cut)
+			J.LeftElbow = CFrame.Angles(rad(48 * (1 - cut)), 0, 0)
+		else
+			J.LeftShoulder = reach(44, 10)
+			J.LeftElbow = CFrame.Angles(rad(84), 0, 0)
+		end
+		J.Waist = CFrame.Angles(rad(both and -14 * cut or 0), rad(both and 0 or (step % 2 == 1 and 1 or -1) * (-22 + 48 * cut)), 0)
 	elseif kind == "Spear" then
 		-- Nápřah k boku a bodnutí na délku paže.
 		local pull, thrust = ease(u, 0, 0.24), ease(u, 0.26, 0.4)
@@ -517,7 +537,7 @@ end
 -- V ruce je vždycky jen jedna věc: s prutem, nástrojem nebo kamínkem zbraň i štít zmizí.
 -- Mění se přímo Transparency. LocalTransparencyModifier si u vlastní postavy přepisuje kamera Robloxu a zbraň by se zase ukázala.
 function Fight.Hide(character, hidden, tool)
-	for _, name in ipairs({ "ShroomWeapon", "ShroomShield", "ShroomRod" }) do
+	for _, name in ipairs({ "ShroomWeapon", "ShroomOffhand", "ShroomShield", "ShroomRod" }) do
 		if name == "ShroomRod" then
 			hidden = tool == true -- prut ustoupí jen nástroji
 		end

@@ -90,7 +90,7 @@ Tutorial.Steps = {
 	},
 	{
 		Id = "Class", Icon = "MoonSword", Title = "Find out who you are",
-		Text = "Press B, open Class and roll it. You get three spells on Q, E and R. Three rolls are free.",
+		Text = "Press B, open Class and roll it. Your weapon gives you a spell on Q, two more come with levels. Three rolls are free.",
 		Touch = "Tap the sword button and roll your class. It gives you a special ability. Three rolls are free.",
 		Button = "Character",
 		Progress = function(context) return (context.State.Class or "") ~= "" and 1 or 0, 1 end,

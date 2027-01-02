@@ -54,7 +54,7 @@ function PlaceMaker.Run()
 	local made = 0
 	for index, zone in ipairs(missing) do
 		local ok, result = pcall(function()
-			return AssetService:CreatePlaceAsync(zone.Name, game.PlaceId, zone.Name .. ", a region of Shroom Collector")
+			return AssetService:CreatePlaceAsync(zone.Name, game.PlaceId, zone.Name .. ", a region of Forest Exploration")
 		end)
 		if not ok then
 			-- Další by dopadly stejně, nemá smysl zkoušet je všechny.

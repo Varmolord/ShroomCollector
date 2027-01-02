@@ -389,6 +389,271 @@ function Shows.Roots(info, class, spell)
 		task.delay(spell.Stun, fade, root, 0.4, { Size = v(0.1, 0.3, 0.1) })
 	end
 end
+
+-- Vír čepelí kolem hráče, tolikrát, kolik má kouzlo vln.
+function Shows.Spin(info, class, spell)
+	local seconds = (spell.Pulses or 1) * (spell.Every or 0) + 0.45
+	local blades = {}
+	for index = 1, 3 do
+		blades[index] = crescent(spell.Radius * 0.3, index == 2 and WHITE or class.Color)
+	end
+	for pulse = 1, spell.Pulses or 1 do
+		task.delay((pulse - 1) * (spell.Every or 0), function()
+			local root = rootOf(info)
+			Sounds.At("PorciniChop", root and root.Position or info.Position, 1.15 + pulse % 2 * 0.15)
+		end)
+	end
+	run(function(t)
+		local root = rootOf(info)
+		local over = t > seconds or not root
+		for index, pieces in ipairs(blades) do
+			local angle = index / 3 * math.pi * 2 - t * 15
+			for _, piece in ipairs(pieces) do
+				if over then
+					piece.Item:Destroy()
+				else
+					local at = root.Position + v(math.cos(angle), 0, math.sin(angle)) * spell.Radius * 0.62 + v(0, -0.6 + index * 0.5, 0)
+					piece.Item.CFrame = CFrame.lookAt(at, at + v(math.sin(angle), 0, -math.cos(angle))) * piece.Offset
+				end
+			end
+		end
+		return over
+	end)
+end
+
+-- Ledové hroty vyrostou v kruzích odshora k okraji.
+function Shows.Frost(info, class, spell)
+	for pulse = 1, spell.Pulses or 1 do
+		task.delay((pulse - 1) * (spell.Every or 0), function()
+			local root = pulse > 1 and rootOf(info)
+			local center = root and root.Position or info.Position
+			Sounds.At("VoiceCrystal", center, 0.7)
+			wave(center, spell.Radius, class.Color)
+			local count = math.floor(spell.Radius * 1.7)
+			for index = 1, count do
+				local reach = spell.Radius * math.sqrt(index / count)
+				task.delay(reach / 60, function()
+					local angle = index * 2.4
+					local at = center + v(math.cos(angle) * reach, -3, math.sin(angle) * reach)
+					local tall = 2 + index % 4 * 0.9 + reach * 0.1
+					local lean = CFrame.Angles(math.sin(angle) * 0.35, angle, -math.cos(angle) * 0.35)
+					local spike = part({ Size = v(0.8, 0.3, 0.8), CFrame = CFrame.new(at) * lean, Color = index % 3 == 0 and WHITE or class.Color, Material = index % 2 == 0 and Enum.Material.Glass or Enum.Material.Neon, Transparency = 0.15 })
+					TweenService:Create(spike, TweenInfo.new(0.16, Enum.EasingStyle.Back), { Size = v(0.75, tall, 0.75), CFrame = CFrame.new(at) * lean * CFrame.new(0, tall / 2, 0) }):Play()
+					task.delay(math.min(1.6, spell.Stun or 1), fade, spike, 0.4, { Size = v(0.1, 0.2, 0.1) })
+				end)
+			end
+		end)
+	end
+end
+
+-- Klikatý blesk mezi dvěma body.
+local function lightning(from, to, color, seconds)
+	local last, steps = from, 6
+	for index = 1, steps do
+		local at = from:Lerp(to, index / steps)
+		if index < steps then
+			at += v(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * (to - from).Magnitude * 0.14
+		end
+		local length = (at - last).Magnitude
+		if length > 0.05 then
+			local bolt = part({ Size = v(0.35, 0.35, length), CFrame = CFrame.lookAt((at + last) / 2, at), Color = index % 2 == 0 and WHITE or color })
+			fade(bolt, seconds or 0.25, { Size = v(0.05, 0.05, length) })
+		end
+		last = at
+	end
+	local flash = part({ Shape = Enum.PartType.Ball, Size = v(1, 1, 1), Position = to, Color = color, Transparency = 0.3 })
+	fade(flash, 0.3, { Size = v(6, 6, 6) })
+end
+
+function Shows.Lightning(info, class, spell)
+	Sounds.At("BossSlam", info.Position, 1.9, 0.6)
+	if spell.Kind == "Lane" then
+		-- Skok prostorem: blesk zůstane tam, kudy hráč proletěl.
+		local way = flat(info.Direction)
+		for index = 0, 2 do
+			task.delay(index * 0.07, lightning, info.Position, info.Position + way * spell.Range, class.Color, 0.3)
+		end
+		return
+	end
+	wave(info.Position, 10, class.Color)
+	-- Mrak nad hráčem, blesky z něj posílá Minion.
+	local puffs = {}
+	for index = 1, 9 do
+		local size = 4 + index % 3 * 1.6
+		puffs[index] = part({ Shape = Enum.PartType.Ball, Size = v(size, size * 0.6, size), Position = info.Position + v(0, 15, 0), Color = Color3.fromRGB(74, 80, 104), Material = Enum.Material.SmoothPlastic, Transparency = 0.25 })
+	end
+	run(function(t)
+		local root = rootOf(info)
+		local over = t > spell.Seconds or not root
+		for index, puff in ipairs(puffs) do
+			if over then
+				fade(puff, 0.5, {})
+			else
+				local angle = index * 2.4 + t * 0.5
+				puff.Position = root.Position + v(math.cos(angle) * index * 0.75, 15 + index % 3, math.sin(angle) * index * 0.75)
+			end
+		end
+		return over
+	end)
+end
+
+-- Hořící kameny (nebo hvězdy) padají na místo, kam hráč mířil.
+function Shows.Meteor(info, class, spell)
+	local center = info.Center or info.Position
+	Sounds.At("BossRage", center, 0.9)
+	local ground = part({ Shape = Enum.PartType.Cylinder, Size = v(0.2, 2, 2), CFrame = CFrame.new(center - v(0, 2.8, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = class.Color, Transparency = 0.7 })
+	TweenService:Create(ground, TweenInfo.new(0.3), { Size = v(0.2, spell.Radius * 2, spell.Radius * 2) }):Play()
+	task.delay(spell.Seconds, fade, ground, 0.4, {})
+	for index = 1, math.floor(spell.Seconds * 4) do
+		task.delay(index / 4 - 0.1, function()
+			if not folder then
+				return
+			end
+			local reach, angle = spell.Radius * math.sqrt((index * 0.618) % 1) * 0.9, index * 2.4
+			local at = center + v(math.cos(angle) * reach, -2, math.sin(angle) * reach)
+			local from = at + v(16, 46, 6)
+			local size = 2.2 + index % 3 * 0.7
+			local rock = part({ Size = v(size, size, size), CFrame = CFrame.new(from) * CFrame.Angles(index, index * 2, 0), Color = Color3.fromRGB(92, 62, 54), Material = Enum.Material.Slate })
+			local glow = part({ Shape = Enum.PartType.Ball, Size = v(size, size, size) * 1.5, Position = from, Color = class.Color, Transparency = 0.35 })
+			local seconds = 0.42
+			run(function(t)
+				local u = math.min(1, t / seconds)
+				local spot = from:Lerp(at, u)
+				rock.CFrame = CFrame.new(spot) * CFrame.Angles(t * 9, t * 7, 0)
+				glow.Position = spot
+				local spark = part({ Shape = Enum.PartType.Ball, Size = v(1, 1, 1) * size * 0.8, Position = spot, Color = class.Color, Transparency = 0.3 })
+				fade(spark, 0.35, { Size = v(0.1, 0.1, 0.1) })
+				if u >= 1 then
+					rock:Destroy()
+					glow:Destroy()
+					Sounds.At("BossSlam", at, 1.3, 0.5)
+					wave(at + v(0, 2.7, 0), 7, class.Color)
+				end
+				return u >= 1
+			end)
+		end)
+	end
+end
+
+-- Kladivo ze světla spadne z nebe.
+function Shows.Smite(info, class, spell)
+	local center = info.Center or info.Position
+	local big = spell.Radius / 10
+	local head = part({ Size = v(6, 3.6, 3.6) * big, Color = class.Color, Transparency = 0.1 })
+	local stem = part({ Size = v(0.9, 9, 0.9) * big, Color = WHITE, Transparency = 0.1 })
+	local ray = part({ Shape = Enum.PartType.Cylinder, Size = v(60, 1, 1), CFrame = CFrame.new(center + v(0, 27, 0)) * CFrame.Angles(0, 0, math.pi / 2), Color = class.Color, Transparency = 0.75 })
+	fade(ray, 0.9, { Size = v(60, spell.Radius * 1.4, spell.Radius * 1.4) })
+	local hit = false
+	run(function(t)
+		local u = math.min(1, t / 0.4)
+		local at = CFrame.new(center + v(0, -3 + 1.8 * big + 34 * (1 - u * u), 0)) * CFrame.Angles(0, 0.6, 0)
+		head.CFrame, stem.CFrame = at, at * CFrame.new(0, 5.6 * big, 0)
+		if u >= 1 and not hit then
+			hit = true
+			Sounds.At("BossSlam", center, 0.9)
+			wave(center, spell.Radius, class.Color)
+			wave(center, spell.Radius * 0.6, WHITE)
+		end
+		if t > 0.85 then
+			fade(head, 0.4, {})
+			fade(stem, 0.4, {})
+			return true
+		end
+		return false
+	end)
+end
+
+-- Hráč se rozplyne v kouři a je skoro průsvitný.
+function Shows.Veil(info, class, spell)
+	Sounds.At("VoiceBubble", info.Position, 0.5)
+	for index = 1, 12 do
+		local angle = index * 2.4
+		local puff = part({ Shape = Enum.PartType.Ball, Size = v(1.4, 1.4, 1.4), Position = info.Position + v(math.cos(angle), index % 4 - 2, math.sin(angle)), Color = index % 2 == 0 and class.Color or Color3.fromRGB(56, 44, 76), Transparency = 0.3, Material = Enum.Material.SmoothPlastic })
+		fade(puff, 0.7, { Size = v(4, 4, 4), Position = puff.Position + v(math.cos(angle) * 3, 1, math.sin(angle) * 3) })
+	end
+	local character = info.By and info.By.Character
+	local faded = {}
+	for _, item in ipairs(character and character:GetDescendants() or {}) do
+		if (item:IsA("BasePart") or item:IsA("Decal")) and item.Transparency < 0.7 then
+			faded[item] = item.Transparency
+			item.Transparency = 0.72
+		end
+	end
+	task.delay(spell.Seconds, function()
+		for item, clear in pairs(faded) do
+			if item.Parent and item.Transparency == 0.72 or item.Transparency > 0.71 and item.Transparency < 0.73 then
+				item.Transparency = clear
+			end
+		end
+	end)
+end
+
+-- Duše, bludičky nebo hvězdy krouží kolem hráče. Ránu kreslí ClassFx.Minion.
+function Shows.Minions(info, class, spell)
+	Sounds.At("NewMushroom", info.Position, 0.8)
+	wave(info.Position, 8, class.Color)
+	local orbs = {}
+	for index = 1, spell.Orbs or 3 do
+		orbs[index] = {
+			part({ Shape = Enum.PartType.Ball, Size = v(1.1, 1.1, 1.1), Position = info.Position, Color = WHITE, Transparency = 0.05 }),
+			part({ Shape = Enum.PartType.Ball, Size = v(1.9, 1.9, 1.9), Position = info.Position, Color = class.Color, Transparency = 0.55 }),
+		}
+	end
+	local nextDust = 0
+	run(function(t)
+		local root = rootOf(info)
+		local over = t > spell.Seconds or not root
+		local dust = t > nextDust
+		nextDust = dust and t + 0.09 or nextDust
+		for index, orb in ipairs(orbs) do
+			local angle = index / #orbs * math.pi * 2 + t * 2.2
+			for _, item in ipairs(orb) do
+				if over then
+					fade(item, 0.3, {})
+				else
+					item.Position = root.Position + v(math.cos(angle) * 4.2, 1.6 + math.sin(t * 3 + index * 1.7) * 0.9, math.sin(angle) * 4.2)
+				end
+			end
+			if dust and not over then
+				local bit = part({ Shape = Enum.PartType.Ball, Size = v(0.8, 0.8, 0.8), Position = orb[1].Position, Color = class.Color, Transparency = 0.45 })
+				fade(bit, 0.5, { Size = v(0.1, 0.1, 0.1) })
+			end
+		end
+		return over
+	end)
+end
+
+-- Barva kouzla: vlastní, nebo podle classy.
+local function paintOf(class, spell)
+	return { Color = spell.Color or class and class.Color or Color3.fromRGB(255, 226, 160) }
+end
+
+-- Pomocník zaútočil: info = { By, Spell, To }.
+function ClassFx.Minion(info)
+	local spell, root = Classes.SpellOf(info.Spell), rootOf(info)
+	if not spell or not folder or not root or (info.To - workspace.CurrentCamera.CFrame.Position).Magnitude > SEE then
+		return
+	end
+	local color = paintOf(Classes.Get(spell.Class), spell).Color
+	if spell.Look == "Lightning" then
+		Sounds.At("BossSlam", info.To, 2.2, 0.35)
+		lightning(root.Position + v(0, 14, 0), info.To, color)
+		return
+	end
+	local from = root.Position + v(math.cos((info.Step or 0) * 2.1) * 4, 2, math.sin((info.Step or 0) * 2.1) * 4)
+	local soul = part({ Shape = Enum.PartType.Ball, Size = v(1.1, 1.1, 1.1), Position = from, Color = WHITE })
+	Sounds.At("BossThrow", from, 2, 0.35)
+	run(function(t)
+		local u = math.min(1, t / 0.2)
+		soul.Position = from:Lerp(info.To, u) + v(0, math.sin(u * math.pi) * 2, 0)
+		local bit = part({ Shape = Enum.PartType.Ball, Size = v(0.9, 0.9, 0.9), Position = soul.Position, Color = color, Transparency = 0.35 })
+		fade(bit, 0.3, { Size = v(0.1, 0.1, 0.1) })
+		if u >= 1 then
+			fade(soul, 0.25, { Size = v(4, 4, 4) })
+		end
+		return u >= 1
+	end)
+end
 ClassFx.Shows = Shows
 
 -- Omráčenému nepříteli krouží kolem hlavy hvězdičky.
@@ -416,20 +681,21 @@ function ClassFx.Stun(body)
 end
 
 function ClassFx.Show(info)
-	local class, spell = Classes.Get(info.Class), Classes.Spell(info.Class, info.Key)
+	local class, spell = Classes.Get(info.Class), Classes.SpellOf(info.Spell)
 	if spell and folder and (info.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < SEE then
-		Shows[spell.Look or spell.Kind](info, class, spell)
+		Shows[spell.Look or spell.Kind](info, paintOf(class, spell), spell)
 	end
 end
 
 ---------------------------------------------------------------- ovládání
--- fight = ovládání souboje (míření a úskoky), isBusy = kdy se schopnosti nepoužívají.
-function ClassFx.Create(gui, fight, isBusy)
+-- fight = ovládání souboje (míření a úskoky), isBusy = kdy se schopnosti nepoužívají, onCards = otevře výběr kouzla.
+function ClassFx.Create(gui, fight, isBusy, onCards)
 	local player = Players.LocalPlayer
 	local self = {}
 	local touch = UserInputService.TouchEnabled
 	local row = not touch and gui:FindFirstChild("Status") and gui.Status:FindFirstChild("Spells") or nil
 	local class = nil
+	local spells, owed = {}, 0 -- [klávesa] = kouzlo, které hráč má
 	local slots = {}
 	for index, key in ipairs(Classes.Keys) do
 		-- Ultimátní kouzlo je větší a má zlatý rámeček.
@@ -446,7 +712,8 @@ function ClassFx.Create(gui, fight, isBusy)
 		if not touch then
 			Theme.Label({ Name = "Key", Text = key, TextSize = 15, Outline = 2, Position = UDim2.fromOffset(6, 1), Size = UDim2.fromOffset(20, 19), ZIndex = 5, Parent = face })
 		end
-		slots[key] = { Button = button, Face = face, Shade = shade, Count = count, Size = size, Last = last }
+		local lock = Theme.Label({ Name = "Lock", Text = "", TextSize = 15, TextColor3 = Theme.Muted, Center = true, Position = UDim2.fromOffset(0, 8), Size = UDim2.fromScale(1, 1), ZIndex = 4, Parent = face })
+		slots[key] = { Button = button, Face = face, Shade = shade, Count = count, Size = size, Last = last, Lock = lock, Key = key }
 	end
 
 	-- Jméno a popis kouzla po najetí myší.
@@ -454,9 +721,9 @@ function ClassFx.Create(gui, fight, isBusy)
 	New("UIScale", { Name = "Scale", Parent = about })
 	for key, slot in pairs(slots) do
 		slot.Button.MouseEnter:Connect(function()
-			local spell = class and class.Spells[key]
-			if spell and not touch then
-				about.Caption.Text = spell.Name .. ": " .. spell.Text:sub(1, 1):lower() .. spell.Text:sub(2)
+			local spell = spells[key]
+			if not touch and (spell or class) then
+				about.Caption.Text = spell and spell.Name .. ": " .. spell.Text:sub(1, 1):lower() .. spell.Text:sub(2) or owed > 0 and "Click to choose a new spell" or "You choose this spell at level " .. Classes.Unlock(key)
 				about.Visible = true
 			end
 		end)
@@ -469,7 +736,7 @@ function ClassFx.Create(gui, fight, isBusy)
 	local hidden = false
 	local function show()
 		for _, slot in pairs(slots) do
-			slot.Button.Visible = class ~= nil and not hidden
+			slot.Button.Visible = (spells[slot.Key] ~= nil or class ~= nil) and not hidden
 		end
 		about.Visible = about.Visible and not hidden
 	end
@@ -481,16 +748,23 @@ function ClassFx.Create(gui, fight, isBusy)
 	end
 
 	function self.Update(state)
-		local before = class
 		class = Classes.Get(state.Class)
+		owed = Classes.Owed(state)
 		for key, slot in pairs(slots) do
-			if class and class ~= before then
+			local spell = Classes.Spell(state, key)
+			spells[key] = spell
+			local empty = not spell and (owed > 0 and "new!" or "lv " .. Classes.Unlock(key)) or ""
+			slot.Lock.Text, slot.Lock.TextColor3 = empty, owed > 0 and Theme.Gold or Theme.Muted
+			local look = (spell and spell.Id or "") .. (class and class.Id or "")
+			if slot.Look ~= look then
+				slot.Look = look
 				if slot.Picture then
 					slot.Picture:Destroy()
+					slot.Picture = nil
 				end
-				local set = Theme.SlotOf(Theme.Rarity[class.Rarity])
+				local set = Theme.SlotOf(Theme.Rarity[class and spell and class.Rarity or "Common"])
 				Theme.Paint(slot.Face, slot.Last and { Main = set.Main, Dark = set.Dark, Light = set.Light, Edge = Theme.Gold } or set)
-				slot.Picture = Icons.Model(class.Spells[key].Icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 2, 0.5, 2), Size = UDim2.fromOffset(slot.Size - 12, slot.Size - 12), ZIndex = 2, Parent = slot.Face })
+				slot.Picture = spell and Icons.Model(spell.Icon, { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0.5, 2, 0.5, 2), Size = UDim2.fromOffset(slot.Size - 12, slot.Size - 12), ZIndex = 2, Parent = slot.Face }) or nil
 			end
 		end
 		show()
@@ -502,7 +776,11 @@ function ClassFx.Create(gui, fight, isBusy)
 	end
 
 	function self.Use(key)
-		local spell, slot = class and class.Spells[key], slots[key]
+		local spell, slot = spells[key], slots[key]
+		if not spell and owed > 0 and key ~= "Q" and onCards then
+			onCards()
+			return false
+		end
 		if not spell or isBusy() or self.Left(key) > 0 or fight.Energy() < spell.Energy then
 			Motion.Shake(slot.Button)
 			return false
@@ -530,12 +808,11 @@ function ClassFx.Create(gui, fight, isBusy)
 		end
 	end)
 	function self.Tick()
-		if class then
-			for key, slot in pairs(slots) do
-				local left = self.Left(key)
-				slot.Shade.Size = UDim2.fromScale(1, math.clamp(left / class.Spells[key].Wait, 0, 1))
-				slot.Count.Text = left > 0 and tostring(math.ceil(left)) or ""
-			end
+		for key, slot in pairs(slots) do
+			local spell = spells[key]
+			local left = spell and self.Left(key) or 0
+			slot.Shade.Size = UDim2.fromScale(1, spell and math.clamp(left / spell.Wait, 0, 1) or 0)
+			slot.Count.Text = left > 0 and tostring(math.ceil(left)) or ""
 		end
 	end
 	return self

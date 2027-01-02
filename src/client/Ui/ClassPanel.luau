@@ -52,15 +52,27 @@ function ClassPanel.Create(gui, ask, onToggle, onMore)
 		Theme.Label({ Name = "ClassName", Text = class.Name, TextSize = 23, Outline = 1.5, Center = true, Position = UDim2.fromOffset(0, 104), Size = UDim2.new(1, 0, 0, 30), Parent = frame })
 		Theme.Label({ Name = "Rarity", Text = class.Rarity .. (note and ", " .. note or ""), TextSize = 16, TextColor3 = set.Light, Center = true, Position = UDim2.fromOffset(0, 132), Size = UDim2.new(1, 0, 0, 20), Parent = frame })
 		Theme.Text({ Name = "Perks", Text = class.Perks .. ".", TextSize = 14, TextColor3 = Theme.White, Center = true, Position = UDim2.fromOffset(14, 153), Size = UDim2.new(1, -28, 0, 42), Parent = frame })
-		-- Tři kouzla pod sebou: klávesa, jméno a co umí.
+		-- Tři kouzla pod sebou. Q dává zbraň, E a R se vybírají z karet.
 		for index, key in ipairs(Classes.Keys) do
-			local spell = class.Spells[key]
+			local spell = id == state.Class and Classes.Spell(state, key) or nil
+			local heading, text = "From your weapon", "Every weapon has its own spell"
+			if key ~= "Q" and not spell then
+				local names = {}
+				for _, option in ipairs(class[key]) do
+					table.insert(names, option.Name)
+				end
+				heading, text = "Level " .. Classes.Unlock(key) .. ": pick one", names[1] .. ", " .. names[2]:sub(1, 1):lower() .. names[2]:sub(2) .. " or " .. names[3]:sub(1, 1):lower() .. names[3]:sub(2)
+			elseif spell then
+				heading, text = spell.Name, spell.Text
+			end
 			local box = New("Frame", { Name = "Spell" .. key, Position = UDim2.fromOffset(14, 200 + (index - 1) * 56), Size = UDim2.new(1, -28, 0, 52), BackgroundColor3 = Theme.Card, BorderSizePixel = 0, Parent = frame }, { Theme.Corner(9) })
 			local cap = New("Frame", { Name = "Cap", Position = UDim2.fromOffset(8, 12), Size = UDim2.fromOffset(28, 28), BackgroundColor3 = index == 3 and Theme.Gold or Theme.White, BorderSizePixel = 0, Parent = box }, { Theme.Corner(7) })
 			Theme.Label({ Text = key, TextSize = 18, TextColor3 = Theme.Ink, Center = true, Size = UDim2.fromScale(1, 1), Parent = cap })
-			Theme.Label({ Name = "Title", Text = spell.Name, TextSize = 15, TextColor3 = Theme.Coin, Position = UDim2.fromOffset(44, 2), Size = UDim2.new(1, -92, 0, 18), Parent = box })
-			Theme.Label({ Name = "Wait", Text = spell.Wait .. " s", TextSize = 14, TextColor3 = Theme.Muted, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 2), Size = UDim2.fromOffset(44, 18), Parent = box })
-			Theme.Text({ Name = "About", Text = spell.Text .. ".", TextSize = 13, TextColor3 = Theme.White, Position = UDim2.fromOffset(44, 19), Size = UDim2.new(1, -52, 0, 31), Parent = box })
+			Theme.Label({ Name = "Title", Text = heading, TextSize = 15, TextColor3 = (spell or key == "Q") and Theme.Coin or Theme.Muted, Position = UDim2.fromOffset(44, 2), Size = UDim2.new(1, -92, 0, 18), Parent = box })
+			if spell then
+				Theme.Label({ Name = "Wait", Text = spell.Wait .. " s", TextSize = 14, TextColor3 = Theme.Muted, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -10, 0, 2), Size = UDim2.fromOffset(44, 18), Parent = box })
+			end
+			Theme.Text({ Name = "About", Text = text .. ".", TextSize = 13, TextColor3 = Theme.White, Position = UDim2.fromOffset(44, 19), Size = UDim2.new(1, -52, 0, 31), Parent = box })
 		end
 		return frame
 	end
@@ -73,13 +85,13 @@ function ClassPanel.Create(gui, ask, onToggle, onMore)
 			local set = Theme.Rarity[class.Rarity]
 			-- Během točení se tu nic nezvýrazní, prozradilo by to výsledek.
 			local owned = not spinning and (state.Classes or {})[class.Id]
-			local row = New("Frame", { Name = class.Id, Position = UDim2.fromOffset(12, 44 + (index - 1) * 43), Size = UDim2.new(1, -24, 0, 38), BackgroundColor3 = class.Id == state.Class and not spinning and Theme.Card or Theme.Ink, BorderSizePixel = 0, Parent = list }, { Theme.Corner(12) })
-			Icons.Model(class.Icon, { Position = UDim2.fromOffset(6, 2), Size = UDim2.fromOffset(34, 34), Parent = row })
+			local row = New("Frame", { Name = class.Id, Position = UDim2.fromOffset(12, 44 + (index - 1) * 36), Size = UDim2.new(1, -24, 0, 33), BackgroundColor3 = class.Id == state.Class and not spinning and Theme.Card or Theme.Ink, BorderSizePixel = 0, Parent = list }, { Theme.Corner(12) })
+			Icons.Model(class.Icon, { Position = UDim2.fromOffset(6, 1), Size = UDim2.fromOffset(31, 31), Parent = row })
 			Theme.Label({ Text = class.Name, TextSize = 16, TextColor3 = set.Light, Position = UDim2.fromOffset(48, 0), Size = UDim2.new(1, -150, 1, 0), Parent = row })
 			Theme.Label({ Name = "Mastery", Text = owned and owned > 0 and "+" .. owned or "", TextSize = 15, TextColor3 = Theme.Gold, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -72, 0, 0), Size = UDim2.new(0, 36, 1, 0), Parent = row })
 			Theme.Label({ Name = "Chance", Text = ClassPanel.Chance(class.Chance), TextSize = 17, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -12, 0, 0), Size = UDim2.new(0, 60, 1, 0), Parent = row })
 		end
-		Theme.Text({ Text = "A class you already have gives you mastery: +1.5% damage each, up to " .. Classes.MostMastery .. ". After that you get magic dust.", TextSize = 13, Center = true, Position = UDim2.fromOffset(16, 392), Size = UDim2.new(1, -32, 0, 60), Parent = list })
+		Theme.Text({ Text = "A class you already have gives you mastery: +1.5% damage each, up to " .. Classes.MostMastery .. ". After that you get magic dust.", TextSize = 13, Center = true, Position = UDim2.fromOffset(16, 442), Size = UDim2.new(1, -32, 0, 56), Parent = list })
 	end
 
 	local function roll()
@@ -177,7 +189,7 @@ function ClassPanel.Create(gui, ask, onToggle, onMore)
 		if id == "" then
 			local place = New("Frame", { Name = "NoClass", Size = UDim2.fromOffset(340, 504), BackgroundColor3 = Theme.PanelDark, BorderSizePixel = 0, Parent = body }, { Theme.Corner(24) })
 			Theme.Heading({ Text = "No class yet", TextSize = 26, Center = true, Position = UDim2.fromOffset(0, 120), Size = UDim2.new(1, 0, 0, 36), Parent = place })
-			Theme.Text({ Text = "Your class gives you three spells and makes one kind of weapon stronger. You can still use every weapon. The first " .. Classes.FreeRolls .. " rolls are free.", TextSize = 18, Center = true, Position = UDim2.fromOffset(28, 168), Size = UDim2.new(1, -56, 0, 130), Parent = place })
+			Theme.Text({ Text = "Your class makes some weapons stronger and every 20 levels you choose a new spell for it. You can still use every weapon. The first " .. Classes.FreeRolls .. " rolls are free.", TextSize = 18, Center = true, Position = UDim2.fromOffset(28, 168), Size = UDim2.new(1, -56, 0, 130), Parent = place })
 			return
 		end
 		card(id, { Name = "Mine", Position = UDim2.fromOffset(0, 0), Size = UDim2.fromOffset(340, 504) }, state.Offer ~= "" and not spinning and "you are this now" or "mastery " .. mastery .. " / " .. Classes.MostMastery)

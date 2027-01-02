@@ -1,4 +1,4 @@
-# ShroomCollector
+# Forest Exploration
 
 Roblox hra o sbírání hub. Kód je v tomhle repu, mapa a modely jsou v souboru místa.
 

@@ -187,6 +187,8 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return ClassService.Roll(player)
 	elseif action == "chooseClass" then
 		return ClassService.Choose(player, argument)
+	elseif action == "pickSpell" then
+		return ClassService.Pick(player, argument)
 	elseif action == "swapClass" then
 		return PremiumService.SwapClass(player)
 	elseif action == "look" then

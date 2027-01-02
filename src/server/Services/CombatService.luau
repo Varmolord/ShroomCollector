@@ -448,7 +448,7 @@ end
 ---------------------------------------------------------------- zbraň v ruce
 -- Jak se zbraň drží: ruka, natočení ve stupních a posun v dlani.
 local GRIPS = {
-	Sword = { "Right", -62, 0 }, Hammer = { "Right", -58, 0 }, Spear = { "Right", -72, 0 }, Staff = { "Right", -14, 0 }, Bow = { "Left", -90, 0 },
+	Sword = { "Right", -62, 0 }, Daggers = { "Right", -66, 0 }, Hammer = { "Right", -58, 0 }, Spear = { "Right", -72, 0 }, Staff = { "Right", -14, 0 }, Bow = { "Left", -90, 0 }, Offhand = { "Left", -66, 0 },
 }
 
 local function attach(character, model, part, offset)
@@ -492,7 +492,7 @@ function CombatService.Dress(player)
 		end
 	end
 	local name, item, shield = Equipment.Fighting(data)
-	for _, info in ipairs({ { "ShroomWeapon", item, name }, { "ShroomShield", shield, "Shield" } }) do
+	for _, info in ipairs({ { "ShroomWeapon", item, name }, { "ShroomShield", shield, "Shield" }, { "ShroomOffhand", name == "Daggers" and item or nil, "Offhand" } }) do
 		local model, wanted = character:FindFirstChild(info[1]), info[2] and info[2].Base .. info[2].Rarity
 		if (model and model:GetAttribute("Look")) ~= wanted then
 			if model then

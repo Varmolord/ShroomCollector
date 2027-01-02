@@ -128,6 +128,7 @@ function Economy.Snapshot(player)
 		Jobs = data.Jobs,
 		Class = data.Class,
 		Classes = data.Classes,
+		Spells = data.Spells,
 		Offer = data.Offer,
 		Rolls = data.Rolls,
 		Pets = data.Pets,

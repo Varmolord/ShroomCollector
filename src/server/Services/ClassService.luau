@@ -57,9 +57,12 @@ end
 
 -- Po výměně classy se na všechna kouzla chvíli čeká.
 function ClassService.Rest(player)
-	local class = Classes.Get(PlayerData.Get(player).Class)
+	local data = PlayerData.Get(player)
 	for _, key in ipairs(Classes.Keys) do
-		wait(player, key, class.Spells[key].Wait)
+		local spell = Classes.Spell(data, key)
+		if spell then
+			wait(player, key, spell.Wait)
+		end
 	end
 end
 
@@ -104,6 +107,47 @@ function ClassService.GrantRolls(player)
 	end
 end
 
+---------------------------------------------------------------- karty kouzel
+-- Rozdá tři karty, když má hráč na výběr. Zůstanou stejné, dokud si nevybere.
+function ClassService.Deal(player, random)
+	local data = PlayerData.Get(player)
+	if not data or Classes.Owed(data) == 0 then
+		return false
+	end
+	local mine = data.Spells[data.Class] or { Count = 0 }
+	data.Spells[data.Class] = mine
+	if mine.Cards then
+		return false
+	end
+	mine.Cards = Classes.Deal(data, random or math.random)
+	Economy.MarkDirty(player)
+	return true
+end
+
+-- index = kolikátou kartu si vzal. "skip" = nechá si, co má, a dostane prach (až když má obě kouzla).
+function ClassService.Pick(player, index)
+	local data = PlayerData.Get(player)
+	local mine = data and data.Spells[data.Class]
+	if not mine or not mine.Cards or Classes.Owed(data) == 0 then
+		return false
+	end
+	local spell = Classes.SpellOf(mine.Cards[index])
+	if spell then
+		mine[spell.Key] = spell.Id
+		wait(player, spell.Key, 3)
+		Economy.Popup(player, "You learned " .. spell.Name .. ". Press " .. spell.Key, "good")
+	elseif index == "skip" and mine.E and mine.R then
+		data.Dust += Classes.SkipDust
+		Economy.Popup(player, "+" .. Classes.SkipDust .. " magic dust", "good")
+	else
+		return false
+	end
+	mine.Count, mine.Cards = (mine.Count or 0) + 1, nil
+	ClassService.Deal(player)
+	Economy.MarkDirty(player)
+	return true
+end
+
 ---------------------------------------------------------------- kouzla
 local Kinds = {}
 
@@ -119,8 +163,15 @@ end
 -- Rána kouzlem, případně s omráčením.
 local function hit(player, target, spell, way)
 	CombatService.Strike(player, target, spell.Power, way)
+	if spell.Slow then
+		CombatService.Affect(target, "Slow", spell.Slow)
+	end
 	if spell.Stun then
 		CombatService.Affect(target, "Stun", spell.Stun)
+	end
+	local humanoid = spell.Leech and player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if humanoid and humanoid.Health > 0 then
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + humanoid.MaxHealth * spell.Leech)
 	end
 end
 
@@ -177,6 +228,9 @@ function Kinds.Cloud(player, spell, _, _, center)
 		task.delay(step * TICK, function()
 			for _, target in ipairs(CombatService.Around(center, spell.Radius, player)) do
 				CombatService.Strike(player, target, spell.Power, { Push = 0, Direction = Vector3.new(0, 0, 1) })
+				if spell.Slow then
+					CombatService.Affect(target, "Slow", spell.Slow)
+				end
 				if spell.Stun and step == 1 then
 					CombatService.Affect(target, "Stun", spell.Stun)
 				end
@@ -211,6 +265,34 @@ function Kinds.Rage(player, spell)
 	player:SetAttribute("RageUntil", workspace:GetServerTimeNow() + spell.Seconds)
 	player:SetAttribute("RagePower", spell.Power)
 end
+
+-- Pomocníci: každých Every sekund zaútočí na nejbližší nepřátele kolem hráče.
+function Kinds.Minions(player, spell)
+	for step = 1, math.floor(spell.Seconds / spell.Every) do
+		task.delay(step * spell.Every, function()
+			local place = rootOf(player)
+			if not place then
+				return
+			end
+			local near = CombatService.Around(place.Position, spell.Radius, player)
+			table.sort(near, function(a, b)
+				return (a.Body.Position - place.Position).Magnitude < (b.Body.Position - place.Position).Magnitude
+			end)
+			for index = 1, math.min(spell.Count, #near) do
+				local target = near[index]
+				Remotes.Effect:FireAllClients("Minion", { By = player, Spell = spell.Id, Step = step + index, To = target.Body.Position })
+				hit(player, target, spell, { Push = 1, From = place.Position })
+			end
+		end)
+	end
+end
+
+-- Zmizí: nic ho nezasáhne a jeho rány jsou silnější.
+function Kinds.Veil(player, spell)
+	CombatService.Shelter(player, spell.Seconds)
+	player:SetAttribute("VeilUntil", workspace:GetServerTimeNow() + spell.Seconds)
+	Kinds.Rage(player, spell)
+end
 ClassService.Kinds = Kinds
 
 -- Kde mrak vznikne: u hráče, nebo na místě, kam míří (na zemi, do vzdálenosti Ahead).
@@ -232,7 +314,7 @@ end
 
 function ClassService.Use(player, direction, key)
 	local data = PlayerData.Get(player)
-	local spell = data and Classes.Spell(data.Class, key)
+	local spell = Classes.Spell(data, key)
 	local root = rootOf(player)
 	local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
 	if not spell or not root or not humanoid or humanoid.Health <= 0 or not CombatService.IsDirection(direction) or player:GetAttribute("Bubble") or CombatService.Peaceful(player) then
@@ -243,7 +325,7 @@ function ClassService.Use(player, direction, key)
 	wait(player, key, spell.Wait)
 	direction = direction.Unit
 	local center = centerOf(player, spell, root, direction)
-	Remotes.Effect:FireAllClients("Ability", { By = player, Class = data.Class, Key = key, Position = root.Position, Direction = direction, Center = center })
+	Remotes.Effect:FireAllClients("Ability", { By = player, Class = data.Class, Spell = spell.Id, Position = root.Position, Direction = direction, Center = center })
 	if spell.Shelter then
 		CombatService.Shelter(player, spell.Shelter) -- chvíli ho nic nezasáhne
 	end
@@ -253,6 +335,7 @@ end
 
 function ClassService.Start()
 	Economy.OnFlush(ClassService.GrantRolls)
+	Economy.OnFlush(ClassService.Deal)
 	Remotes.Fight.OnServerEvent:Connect(function(player, what, value, key)
 		if what == "Spell" then
 			ClassService.Use(player, value, key)

@@ -60,7 +60,7 @@ local function cook(meal)
 	return plan
 end
 
-local METAL = { Sword = true, Hammer = true, Spear = true, Shield = true, KnightGloves = true, StonePickaxe = true, StoneAxe = true, MoonPickaxe = true, MoonAxe = true }
+local METAL = { Sword = true, Daggers = true, Hammer = true, Spear = true, Shield = true, KnightGloves = true, StonePickaxe = true, StoneAxe = true, MoonPickaxe = true, MoonAxe = true }
 
 -- Kovárna: kov se žhaví, kuje a kalí, měkké věci se drtí, sešívají a lepí.
 local function forge(recipe)

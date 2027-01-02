@@ -2,7 +2,10 @@
 local DataStoreService = game:GetService("DataStoreService")
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+
+local Classes = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Classes"))
 
 local PlayerData = {}
 
@@ -37,6 +40,7 @@ local TEMPLATE = {
 	Recipes = {}, -- [jídlo] = true, nalezené recepty
 	Class = "", -- právě zvolená class (viz Classes)
 	Classes = {}, -- [class] = body mistrovství
+	Spells = {}, -- [class] = { E, R = id kouzla, Count = kolik karet už vybral, Cards = rozdané karty }
 	Offer = "", -- vylosovaná class, o které se hráč ještě nerozhodl
 	Rolls = 3, -- kolik losování má hráč k dispozici
 	LevelRolls = 0, -- kolik rollů už dostal za levely
@@ -116,6 +120,9 @@ local function tryLoad(userId, session)
 				return nil -- data má otevřená jiná relace
 			end
 			loaded = reconcile(old.Data or {}, TEMPLATE)
+			if Classes.Migrate(loaded) then
+				loaded.Rolls += 1 -- classy se změnily, ať si hráč může vybrat znovu
+			end
 			return { Data = loaded, Lock = { Id = session, Time = os.time() } }
 		end)
 	end)

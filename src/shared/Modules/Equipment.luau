@@ -122,7 +122,7 @@ function Equipment.Pool(level, kind)
 					table.insert(open, id)
 				end
 			end
-			-- Zbraní je pět druhů, z každého se nabízí ty dva nejlepší.
+			-- Zbraní je šest druhů, z každého se nabízí ty dva nejlepší.
 			local kept = {}
 			for index = #open, 1, -1 do
 				local group = Equipment.Bases[open[index]].Type or wanted

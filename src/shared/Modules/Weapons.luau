@@ -8,12 +8,14 @@ local Weapons = {}
 Weapons.Kinds = {
 	Fist = { Name = "Fists", Tire = 1, Every = 0.55, Windup = 0.16, Range = 6, Arc = 55, Targets = 1, Power = 0.5, Steps = { 1, 1 }, Push = 1 },
 	Sword = { Name = "Sword", Tire = 2, Every = 0.6, Windup = 0.17, Range = 9, Arc = 75, Targets = 3, Power = 1, Steps = { 1, 1, 1.5 }, Push = 2.5, Text = "Fast. Every third hit is stronger" },
+	Daggers = { Name = "Daggers", Tire = 1.5, Every = 0.4, Windup = 0.12, Range = 7.5, Arc = 65, Targets = 2, Power = 0.72, Steps = { 1, 1, 1, 1.7 }, Push = 1, Text = "Very fast, but short. Every fourth hit is stronger" },
 	Hammer = { Name = "Hammer", Tire = 4, Every = 1.15, Windup = 0.45, Range = 10, Arc = 120, Targets = 8, Power = 2.1, Steps = { 1 }, Push = 9, Text = "Slow. Hits everything around and knocks it back" },
 	Spear = { Name = "Spear", Tire = 2.5, Every = 0.75, Windup = 0.22, Range = 14, Arc = 20, Targets = 4, Power = 1.35, Steps = { 1, 1.15 }, Push = 3, Text = "Long reach. Pierces enemies in a line" },
 	Bow = { Name = "Bow", Tire = 3, Every = 0.55, Windup = 0.05, Range = 85, Arc = 0, Targets = 1, Power = 1.9, Steps = { 1 }, Push = 3, Speed = 120, Charge = 0.9, Weakest = 0.35, Text = "Hold to draw. A full draw hits hard" },
+	Knife = { Name = "Thrown knife", Every = 1, Windup = 0, Range = 40, Arc = 0, Targets = 1, Power = 1, Steps = { 1 }, Push = 1, Speed = 110 }, -- jen kouzlo, v ruce nebývá
 	Staff = { Name = "Staff", Every = 1, Windup = 0.3, Range = 65, Arc = 0, Targets = 8, Power = 1.45, Steps = { 1 }, Push = 3, Speed = 62, Blast = 8, Energy = 7, Text = "Magic that explodes. Costs energy" },
 }
-Weapons.Order = { "Sword", "Hammer", "Spear", "Bow", "Staff" }
+Weapons.Order = { "Sword", "Daggers", "Hammer", "Spear", "Bow", "Staff" }
 
 Weapons.Energy = { Most = 100, Dodge = 14 }
 Weapons.Dodge = { Every = 0.8, Safe = 0.38, Seconds = 0.24, Speed = 74 }
@@ -23,6 +25,7 @@ Weapons.CritMultiplier = 2
 -- Základy zbraní a štítů: { id, druh, jméno, level }.
 Weapons.Bases = {
 	{ "WoodSword", "Sword", "wooden sword", 1 }, { "ThornSword", "Sword", "thorn blade", 10 }, { "MoonSword", "Sword", "moonsteel sword", 24 },
+	{ "RustyDaggers", "Daggers", "rusty daggers", 1 }, { "FangDaggers", "Daggers", "fang daggers", 10 }, { "MoonDaggers", "Daggers", "moon daggers", 24 },
 	{ "WoodHammer", "Hammer", "wooden mallet", 1 }, { "StoneHammer", "Hammer", "stone maul", 10 }, { "StarHammer", "Hammer", "star breaker", 24 },
 	{ "WoodSpear", "Spear", "pointy stick", 1 }, { "FangSpear", "Spear", "fang spear", 10 }, { "RoyalSpear", "Spear", "royal lance", 24 },
 	{ "TwigBow", "Bow", "twig bow", 1 }, { "HunterBow", "Bow", "hunter bow", 10 }, { "MoonBow", "Bow", "moon bow", 24 },

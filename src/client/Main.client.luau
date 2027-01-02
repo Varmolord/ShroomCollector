@@ -64,6 +64,7 @@ local QuestDialog = require(Ui:WaitForChild("QuestDialog"))
 local SellPanel = require(Ui:WaitForChild("SellPanel"))
 local Shrooms = require(Ui:WaitForChild("Shrooms"))
 local Toss = require(Ui:WaitForChild("Toss"))
+local SpellCards = require(Ui:WaitForChild("SpellCards"))
 local Sounds = require(Ui:WaitForChild("Sounds"))
 local Smoke = require(Ui:WaitForChild("Smoke"))
 local Theme = require(Ui:WaitForChild("Theme"))
@@ -222,6 +223,8 @@ end)
 closers.Class = classPanel.Close
 premium = PremiumShop.Create(gui, action, onToggle("Premium"))
 closers.Premium = premium.Close
+local spellCards = SpellCards.Create(gui, action, onToggle("Spells"))
+closers.Spells = spellCards.Close
 petPanel = PetPanel.Create(gui, action, onToggle("Pets"))
 closers.Pets = petPanel.Close
 jobPanel = JobPanel.Create(gui, onToggle("Jobs"))
@@ -328,7 +331,7 @@ duel = DuelFx.Create(gui, {
 Fight.Extra = duel.Rival
 local ability = ClassFx.Create(gui, fight, function()
 	return open ~= nil or stones.Filming() or campBar.Peace() or not gui.Enabled or fishing.Busy() or camp.Busy()
-end)
+end, spellCards.Open)
 campBar = CampBar.Create(gui, function()
 	return open ~= nil or not gui.Enabled or fishing.Busy() or camp.Busy() or stones.Busy()
 end, ability.Hide, { Build = camp.Begin, Buy = function()
@@ -354,7 +357,7 @@ Coins.Arrived = function(player, kind, position)
 end
 
 -- Na malých displejích se UI zmenší, na velkých mírně zvětší. Okna se navíc musí vejít na výšku celá.
-local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true, Market = true, Forge = true, Enchant = true, SellPanel = true, Leaders = true, Jobs = true, Class = true, Pets = true, Party = true, PremiumShop = true, Kitchen = true }
+local WINDOWS = { PanelBag = true, PanelShop = true, PanelDex = true, PanelMap = true, TraderShop = true, GearShop = true, FishShop = true, Market = true, Forge = true, Enchant = true, SellPanel = true, Leaders = true, Jobs = true, Class = true, Pets = true, Party = true, PremiumShop = true, Kitchen = true, SpellCards = true }
 local function rescale()
 	local size = workspace.CurrentCamera.ViewportSize
 	local hudScale = math.clamp(math.min(size.X / 1280, size.Y / 720), 0.65, 1.3)
@@ -393,6 +396,7 @@ local function onState(state)
 	sell.Update(state)
 	jobPanel.Update(state)
 	classPanel.Update(state)
+	spellCards.Update(state)
 	petPanel.Update(state)
 	premium.Update(state)
 	ability.Update(state)

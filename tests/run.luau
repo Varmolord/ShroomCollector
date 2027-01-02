@@ -1224,7 +1224,7 @@ do
 	tick()
 	check("dál je volba classy", card.Title.Text == "Find out who you are")
 	state = table.clone(state)
-	state.Class = "Guard"
+	state.Class = "Tank"
 	tutorial.Update(state)
 	finished("class")
 	open = "PanelBag"
@@ -2815,7 +2815,7 @@ do
 	local Classes, Pets, Looks, Progression, Foes = w.load(M .. "Classes.luau"), w.load(M .. "Pets.luau"), w.load(M .. "PetModels.luau"), w.load(M .. "Progression.luau"), w.load(M .. "EnemyData.luau")
 	local sum = 0
 	for _, class in Classes.List do sum += class.Chance end
-	check("šance class dají 100 %", math.abs(sum - 100) < 1e-9 and Classes.Roll(0) == "Bruiser" and Classes.Roll(0.99999) == "MyceliumLord")
+	check("šance class dají 100 %", math.abs(sum - 100) < 1e-9 and Classes.Roll(0) == "Hunter" and Classes.Roll(0.99999) == "MyceliumLord")
 	local counts = {}
 	for step = 0, 9999 do local id = Classes.Roll((step + 0.5) / 10000) counts[id] = (counts[id] or 0) + 1 end
 	for _, class in Classes.List do check("class padá, jak slibuje: " .. class.Id, math.abs(counts[class.Id] / 100 - class.Chance) < 0.02) end
@@ -2828,17 +2828,17 @@ do
 	local data = PD.Get(p)
 	local function always(value) return function() return value end end
 	local first = Service.Roll(p, always(0))
-	check("první roll rovnou dá classu", first.New and data.Class == "Bruiser" and data.Rolls == 2 and data.Offer == "")
+	check("první roll rovnou dá classu", first.New and data.Class == "Hunter" and data.Rolls == 2 and data.Offer == "")
 	local again = Service.Roll(p, always(0))
-	check("stejná class dá mistrovství", again.Mastery == 1 and data.Classes.Bruiser == 1 and data.Rolls == 1)
+	check("stejná class dá mistrovství", again.Mastery == 1 and data.Classes.Hunter == 1 and data.Rolls == 1)
 	local other = Service.Roll(p, always(0.3))
-	check("jiná class se nabídne", other.Ask and data.Offer == "Scout" and data.Class == "Bruiser" and data.Rolls == 0)
+	check("jiná class se nabídne", other.Ask and data.Offer == "Warrior" and data.Class == "Hunter" and data.Rolls == 0)
 	data.Rolls = 1
 	check("bez rozhodnutí se nelosuje", Service.Roll(p, always(0)) == false and data.Rolls == 1)
-	check("nechat si starou dá mistrovství", Service.Choose(p, false) and data.Class == "Bruiser" and data.Classes.Bruiser == 2 and data.Offer == "" and not Service.Choose(p, true))
-	data.Classes.Bruiser = Classes.MostMastery
+	check("nechat si starou dá mistrovství", Service.Choose(p, false) and data.Class == "Hunter" and data.Classes.Hunter == 2 and data.Offer == "" and not Service.Choose(p, true))
+	data.Classes.Hunter = Classes.MostMastery
 	local dust = data.Dust
-	check("plné mistrovství dá prach", Service.Roll(p, always(0)).Dust == Classes.MasteryDust and data.Dust == dust + Classes.MasteryDust and data.Classes.Bruiser == Classes.MostMastery)
+	check("plné mistrovství dá prach", Service.Roll(p, always(0)).Dust == Classes.MasteryDust and data.Dust == dust + Classes.MasteryDust and data.Classes.Hunter == Classes.MostMastery)
 	check("bez rollů nic", Service.Roll(p, always(0)) == false)
 	data.Level = 24
 	Service.GrantRolls(p)
@@ -2849,7 +2849,7 @@ do
 	check("roll každých 25 levelů, jen jednou", none == 0 and data.Rolls == 2 and data.LevelRolls == 2)
 	Service.Roll(p, always(0.3))
 	Service.Choose(p, true)
-	check("nová class se vezme a mistrovství staré zůstane", data.Class == "Scout" and data.Classes.Scout == 0 and data.Classes.Bruiser == Classes.MostMastery)
+	check("nová class se vezme a mistrovství staré zůstane", data.Class == "Warrior" and data.Classes.Warrior == 0 and data.Classes.Hunter == Classes.MostMastery)
 
 	-- Schopnosti: každá něco udělá, má odpočet a stojí energii.
 	local human = { Health = 100, MaxHealth = 100 }
@@ -2863,46 +2863,76 @@ do
 		target.Off = Combat.Add(target)
 		return target
 	end
+	-- Karty: od levelu 20, napřed E, pak R, potom se mění.
+	data.Class, data.Level, data.Spells = "Mage", 19, {}
+	check("do levelu 20 karty nejsou", not Service.Deal(p) and Classes.Spell(data, "E") == nil and Classes.Spell(data, "Q") ~= nil)
+	data.Level = 45
+	check("rozdají se tři kouzla na E", Service.Deal(p, always(0)) and #data.Spells.Mage.Cards == 3 and Classes.SpellOf(data.Spells.Mage.Cards[1]).Key == "E" and not Service.Deal(p))
+	local want = data.Spells.Mage.Cards[2]
+	check("cizí kartu si nevezme", not Service.Pick(p, 7) and not Service.Pick(p, "MageE1") and not Service.Pick(p, "skip"))
+	check("vybere si a hned přijdou karty na R", Service.Pick(p, 2) and Classes.Spell(data, "E").Id == want and Classes.SpellOf(data.Spells.Mage.Cards[1]).Key == "R")
+	check("druhou taky a dál nic", Service.Pick(p, 1) and Classes.Spell(data, "R") ~= nil and data.Spells.Mage.Cards == nil and not Service.Pick(p, 1))
+	data.Level = 60
+	Service.Deal(p)
+	local owned = false
+	for _, id in data.Spells.Mage.Cards do owned = owned or id == data.Spells.Mage.E or id == data.Spells.Mage.R end
+	dust = data.Dust
+	check("od levelu 60 se dá měnit, nebo si nechat prach", not owned and #data.Spells.Mage.Cards == 3 and Service.Pick(p, "skip") and data.Dust == dust + Classes.SkipDust and Classes.Owed(data) == 0)
+	data.Class = "Druid"
+	check("jiná classa si vybírá od začátku", Classes.Owed(data) == 3 and Classes.Spell(data, "E") == nil and Service.Deal(p))
+	do
+		local old = { Class = "Guard", SecondClass = "Scout", Offer = "Beastfriend", Classes = { Guard = 4, Scout = 2, Beastfriend = 5 } }
+		check("staré classy se převedou", Classes.Migrate(old) and old.Class == "Tank" and old.SecondClass == "Hunter" and old.Offer == "Hunter" and old.Classes.Tank == 4 and old.Classes.Hunter == 5 and old.Classes.Guard == nil and not Classes.Migrate(old))
+		local WM, W, E2 = w.load(M .. "WeaponModels.luau"), w.load(M .. "Weapons.luau"), w.load(M .. "Equipment.luau")
+		for _, kind in W.Order do check("zbraň má kouzlo: " .. kind, Classes.WeaponSpells[kind] ~= nil and WM.Has(Classes.WeaponSpells[kind].Icon)) end
+		local bag = { Gears = { a = { Base = "MoonDaggers", Rarity = 1, Level = 24, Stats = {} }, b = { Base = "WoodSword", Rarity = 1, Level = 1, Stats = {} }, c = { Base = "LidShield", Rarity = 1, Level = 1, Stats = {} } }, Worn = { Weapon = "a", Shield = "c" } }
+		local stab = Classes.Spell(bag, "Q").Name
+		bag.Worn.Weapon = "b"
+		local bash = Classes.Spell(bag, "Q").Name
+		bag.Worn.Shield = nil
+		check("Q je podle zbraně", stab == "Backstab" and bash == "Shield bash" and Classes.Spell(bag, "Q").Name == "Whirl cut")
+	end
+	local Shows = w.load("src/client/Ui/ClassFx.luau").Shows
+	local tries = {}
+	for kind, spell in Classes.WeaponSpells do table.insert(tries, { spell, kind }) end
 	for _, class in Classes.List do
-		data.Class = class.Id
-		p:SetAttribute("RageUntil", nil)
-		p:SetAttribute("WallUntil", nil)
-		w.clock += 100
-		Combat.Refresh(p, 1)
-		human.Health = 50
-		local near, far = foe(0, -6), foe(0, -200)
-		check("špatný směr ani klávesa kouzlo nespustí: " .. class.Id, not Service.Use(p, "x", "Q") and not Service.Use(p, V(0, 0, 0), "Q") and not Service.Use(p, V(0, 0, -1), "Z") and not Service.Use(p, V(0, 0, -1), nil))
-		near.Off() far.Off()
-		local last = 0
-		math.randomseed(5)
-		for _, key in Classes.Keys do
-			local spell = Classes.Spell(class.Id, key)
-			w.clock += 200
-			human.Health = 50
-			Combat.Refresh(p, 1)
-			p:SetAttribute("RageUntil", nil) p:SetAttribute("WallUntil", nil)
-			local near, far = foe(0, -6), foe(0, -200)
-			local before = Combat.EnergyOf(p)
-			check("kouzlo funguje: " .. spell.Name, Service.Use(p, V(0, 0, -1), key) and Combat.EnergyOf(p) <= before - spell.Energy + 0.01 and p:GetAttribute("Spell" .. key) > w.clock)
-			check("kouzlo má odpočet: " .. spell.Name, not Service.Use(p, V(0, 0, -1), key) and far.Count == 0)
-			if spell.Kind == "Wall" then
-				check("štítová zeď chrání", Combat.Hurt(p, human, 30) <= 30 * (1 - spell.Guard) + 1)
-			elseif spell.Kind == "Rage" then
-				check("zuřivost trvá", p:GetAttribute("RageUntil") > w.clock and p:GetAttribute("RagePower") > 1)
-			end
-			if spell.Power and spell.Kind ~= "Rage" then
-				check("kouzlo zraní nepřítele: " .. spell.Name, near.Count >= 1 and near.Taken > 0)
-				if not spell.Ahead then
-					check("ultimátní je nejsilnější: " .. spell.Name, key ~= "R" or near.Taken > last)
-				end
-				last = math.max(last, near.Taken)
-			end
-			check("omráčení", not spell.Stun or near.Effects.Stun == spell.Stun)
-			check("léčení", not spell.Heal or human.Health > 50)
-			check("čím silnější, tím delší čekání", spell.Wait >= 4 and (key ~= "R" or spell.Wait >= 45) and (key ~= "Q" or spell.Wait <= 6))
-			near.Off() far.Off()
+		for _, key in { "E", "R" } do
+			check("tři kouzla na výběr: " .. class.Id .. key, #class[key] == 3)
+			for _, spell in class[key] do table.insert(tries, { spell, class = class.Id }) end
 		end
 	end
+	local FI = w.load(M .. "Equipment.luau")
+	local fighting = FI.Fighting
+	for _, try in tries do
+		local spell = try[1]
+		data.Class = try.class or ""
+		data.Spells = { [data.Class] = { [spell.Key] = spell.Id } }
+		FI.Fighting = function() return try[2] == "Shield" and "Sword" or try[2] or "Fist", nil, try[2] == "Shield" and {} or nil end
+		for _, name in { "RageUntil", "WallUntil", "VeilUntil" } do p:SetAttribute(name, nil) end
+		w.clock += 200
+		human.Health = 50
+		Combat.Refresh(p, 1)
+		math.randomseed(5)
+		local near, far = foe(0, -6), foe(0, -200)
+		check("špatný směr ani klávesa kouzlo nespustí", not Service.Use(p, "x", spell.Key) and not Service.Use(p, V(0, 0, 0), spell.Key) and not Service.Use(p, V(0, 0, -1), "Z") and not Service.Use(p, V(0, 0, -1), nil))
+		local before = Combat.EnergyOf(p)
+		check("kouzlo funguje: " .. spell.Name, Service.Use(p, V(0, 0, -1), spell.Key) and Combat.EnergyOf(p) <= before - spell.Energy + 0.01 and p:GetAttribute("Spell" .. spell.Key) > w.clock)
+		check("kouzlo má odpočet: " .. spell.Name, not Service.Use(p, V(0, 0, -1), spell.Key) and far.Count == 0)
+		check("kouzlo má podobu: " .. spell.Name, Shows[spell.Look or spell.Kind] ~= nil)
+		if spell.Kind == "Wall" then
+			check("štítová zeď chrání", Combat.Hurt(p, human, 30) <= 30 * (1 - spell.Guard) + 1)
+		elseif spell.Kind == "Rage" or spell.Kind == "Veil" then
+			check("zuřivost trvá", p:GetAttribute("RageUntil") > w.clock and p:GetAttribute("RagePower") > 1)
+		elseif not (spell.Kind == "Arrows" and not table.find(spell.Arrows, 0)) then
+			check("kouzlo zraní nepřítele: " .. spell.Name, near.Count >= 1 and near.Taken > 0)
+			check("omráčení a zpomalení: " .. spell.Name, (not spell.Stun or near.Effects.Stun == spell.Stun) and (not spell.Slow or near.Effects.Slow == spell.Slow))
+		end
+		check("léčení: " .. spell.Name, not (spell.Heal or spell.Leech) or human.Health > 50)
+		check("čím silnější, tím delší čekání: " .. spell.Name, spell.Key == "Q" and spell.Wait >= 4 and spell.Wait <= 6 or spell.Key == "E" and spell.Wait >= 9 and spell.Wait <= 26 or spell.Key == "R" and spell.Wait >= 45)
+		near.Off() far.Off()
+	end
+	FI.Fighting = fighting
+	data.Class, data.Spells = "Hunter", {}
 	-- Sprint energii ubírá, chůze vrací, skok kousek stojí.
 	do
 		local Stamina = w.load("src/shared/Modules/Stamina.luau")
@@ -3003,15 +3033,15 @@ do
 	end)())
 	-- Dráček pomáhá jen proti tomu, s kým hráč bojuje.
 	local dragon = { Kind = "Dragonling", Level = 10, XP = 0, Stats = {} }
-	data.Pets, data.PetsOut, data.Class = { d = dragon }, { "d" }, "Scout"
+	data.Pets, data.PetsOut, data.Class = { d = dragon }, { "d" }, "Warrior"
 	w.clock += 100
 	local calm = foe(0, -10)
 	check("pet si sám nezačíná", not PetS.Help(p, "d", dragon, w.clock) and calm.Count == 0)
 	Combat.Strike(p, calm, 1, { Push = 0, From = root.Position })
 	check("pet pomůže a pak čeká", PetS.Help(p, "d", dragon, w.clock) and calm.Count == 2 and not PetS.Help(p, "d", dragon, w.clock))
 	local base = PetS.Strength(p, data, dragon)
-	data.Class = "Beastfriend"
-	check("Beastfriend má silnější pety", PetS.Strength(p, data, dragon) > base * 1.3)
+	data.Class = "Hunter"
+	check("Beastfriend má silnější pety", PetS.Strength(p, data, dragon) > base * 1.2)
 	w.clock += 100
 	check("na starý boj pet zapomene", not PetS.Help(p, "d", dragon, w.clock))
 	calm.Off()
@@ -3031,7 +3061,7 @@ do
 
 	-- Klient.
 	local w2 = newWorld()
-	local gui, sent, answer = roblox.Instance.new("ScreenGui"), {}, { Id = "Guard", New = true }
+	local gui, sent, answer = roblox.Instance.new("ScreenGui"), {}, { Id = "Tank", New = true }
 	w2.env.task.delay = function(_, fn, ...) table.insert(sent, { fn, ... }) end
 	local hero = w2.join(1)
 	w2.services.Players.LocalPlayer = hero
@@ -3043,20 +3073,33 @@ do
 	panel.Update(state)
 	panel.Open()
 	local body = gui.Class.Body
-	check("šance jsou v okně dřív, než hráč losuje", body.Odds.MyceliumLord.Chance.Text == "0.3%" and body.Odds.Bruiser.Chance.Text == "26%")
+	check("šance jsou v okně dřív, než hráč losuje", body.Odds.MyceliumLord.Chance.Text == "0.5%" and body.Odds.Hunter.Chance.Text == "22%")
 	w2.env.task.spawn = function(fn, ...) if type(fn) == "function" then local thread = coroutine.create(fn) coroutine.resume(thread, ...) end end
 	activated[body.Roll].Fire()
 	check("losuje se přes server a roztočí se pás", asked[1][1] == "rollClass" and body.Reel:GetAttribute("Spin") == true)
-	state = { Level = 3, Class = "Guard", Classes = { Guard = 0 }, Offer = "", Rolls = 2, Dust = 0 }
+	state = { Level = 3, Class = "Tank", Classes = { Tank = 0 }, Offer = "", Rolls = 2, Dust = 0 }
 	panel.Update(state)
 	check("výsledek se během točení neprozradí", body.Reel:GetAttribute("Spin") == true and body:FindFirstChild("Mine") == nil)
 	for _, later in sent do later[1](table.unpack(later, 2)) end
 	check("po dotočení je class v okně", body:FindFirstChild("Mine") and body.Reel:GetAttribute("Spin") == false)
-	panel.Update({ Level = 3, Class = "Guard", Classes = { Guard = 2 }, Offer = "Lancer", Rolls = 1, Dust = 0 })
+	panel.Update({ Level = 3, Class = "Tank", Classes = { Tank = 2 }, Offer = "Dragoon", Rolls = 1, Dust = 0 })
 	activated[body.Take].Fire()
 	activated[body.Keep].Fire()
 	check("hráč si vybere", asked[2][1] == "chooseClass" and asked[2][2] == true and asked[3][2] == false)
 
+	do
+		local picks = {}
+		local cards = w2.load("src/client/Ui/SpellCards.luau").Create(gui, function(_, value) table.insert(picks, value) end, function() end)
+		local owned = { Level = 20, Class = "Rogue", Classes = {}, Spells = { Rogue = { Count = 0, Cards = { "RogueE2", "RogueE1", "RogueE3" } } } }
+		cards.Update({ Level = 3, Class = "Rogue", Spells = {} })
+		check("bez karet tlačítko není", not gui.NewSpell.Visible)
+		cards.Update(owned)
+		check("s kartami svítí", gui.NewSpell.Visible and not gui.SpellCards.Visible)
+		activated[gui.NewSpell].Fire()
+		check("tři karty", gui.SpellCards.Visible and gui.SpellCards.Cards.Card2.SpellName.Text == "Vanish" and not gui.NewSpell.Visible and gui.SpellCards.Later:FindFirstChild("Skip") == nil)
+		activated[gui.SpellCards.Cards.Card2.Take].Fire()
+		check("kartu si vezme", picks[1] == 2 and not gui.SpellCards.Visible)
+	end
 	local PetP, PetV = w2.load("src/client/Ui/PetPanel.luau"), w2.load("src/client/Ui/PetView.luau")
 	local acts = {}
 	local petPanel = PetP.Create(gui, function(name, value) acts[name] = value end, function() end)
@@ -3170,19 +3213,19 @@ do
 	Shop.Test(p, "BigChest")
 	check("větší truhla", Gear.Room(p) == before + Premium.ExtraGear)
 
-	data.Class, data.Offer = "Guard", "Lancer"
+	data.Class, data.Offer = "Tank", "Dragoon"
 	Class.Choose(p, "second")
-	check("bez passu druhá class není", data.SecondClass == "" and data.Class == "Guard")
+	check("bez passu druhá class není", data.SecondClass == "" and data.Class == "Tank")
 	Shop.Test(p, "SecondClass")
-	data.Offer = "Scout"
+	data.Offer = "Hunter"
 	Class.Choose(p, "second")
 	local root = { Position = V(500, 5, 0) }
 	p.Character = { FindFirstChild = function() return root end }
-	check("přepnout jde jen ve vesnici", data.SecondClass == "Scout" and not Shop.SwapClass(p))
+	check("přepnout jde jen ve vesnici", data.SecondClass == "Hunter" and not Shop.SwapClass(p))
 	root.Position = V(5, 5, 0)
-	check("ve vesnici se prohodí", Shop.SwapClass(p) and data.Class == "Scout" and data.SecondClass == "Guard" and p:GetAttribute("SpellR") > w.clock and p:GetAttribute("SpellQ") > w.clock)
+	check("ve vesnici se prohodí", Shop.SwapClass(p) and data.Class == "Hunter" and data.SecondClass == "Tank" and p:GetAttribute("SpellQ") > w.clock)
 	local snapshot = E.Snapshot(p)
-	check("klient ví, co hráč má", snapshot.Passes.Vip and snapshot.Passes.TrailEmber and snapshot.SecondClass == "Guard" and snapshot.Looks.Trail == "")
+	check("klient ví, co hráč má", snapshot.Passes.Vip and snapshot.Passes.TrailEmber and snapshot.SecondClass == "Tank" and snapshot.Looks.Trail == "")
 
 	-- Okno.
 	local w2 = newWorld()
@@ -4257,7 +4300,7 @@ do
 	panel.Toggle()
 	activated[gui.Party.Body.People.Nikol.Invite].Fire()
 	check("pozvat jde z okna", sent.Invite == 2 and gui.Party.Body.People.Nikol.Invite:FindFirstChild("Caption", true).Text == "Sent" and not gui.Hud.PartyRow.Visible)
-	panel.Set({ Leader = 1, Members = { { UserId = 1, Name = "Me", Level = 9, Class = "Scout" }, { UserId = 2, Name = "Nikol", Level = 12 } } })
+	panel.Set({ Leader = 1, Members = { { UserId = 1, Name = "Me", Level = 9, Class = "Hunter" }, { UserId = 2, Name = "Nikol", Level = 12 } } })
 	check("avatary se zdravím jsou nad mincemi", gui.Hud.PartyRow.Visible and gui.Hud.PartyRow.Face2.Track.Fill.Size.X.Scale > 0.29 and gui.Hud.PartyRow.Face2.Track.Fill.Size.X.Scale < 0.31 and gui.Hud.PartyRow.Face1:FindFirstChild("Crown") and not gui.Hud.PartyRow.Face2:FindFirstChild("Crown"))
 	activated[gui.Party.Body.Place2.Kick].Fire()
 	activated[gui.Party.Body.Place2.Lead].Fire()

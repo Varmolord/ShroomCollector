@@ -20,7 +20,7 @@ function Places.Has(zoneId)
 	return here == nil or here == zoneId
 end
 
--- Kterému kraji patří place s tímhle jménem ("Frost Ridge" i "Shroom Collector - Frost Ridge").
+-- Kterému kraji patří place s tímhle jménem ("Frost Ridge" i "Forest Exploration - Frost Ridge").
 function Places.Match(name)
 	local lower = tostring(name):lower()
 	for _, zone in ipairs(WorldMap.Zones) do
