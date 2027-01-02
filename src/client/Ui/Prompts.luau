@@ -76,6 +76,10 @@ function Prompts.Draw(prompt, inputType)
 		local value = math.floor(saleAt(prompt).Value * (state and state.SellMultiplier or 1) + 0.5)
 		Theme.Pill({ LayoutOrder = 3, Parent = pill }, { Icon = "Coin", Text = Theme.Number(value), TextSize = 21, Height = 40, Color = Theme.Coin })
 	end
+	local cost = prompt:GetAttribute("Cost")
+	if cost then
+		Theme.Pill({ LayoutOrder = 3, Parent = pill }, { Icon = "Coin", Text = Theme.Number(cost), TextSize = 21, Height = 40, Color = Theme.Coin })
+	end
 	return gui, pill, fill
 end
 

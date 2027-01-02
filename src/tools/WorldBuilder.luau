@@ -1783,7 +1783,8 @@ local REFIT = {
 local LEATHER, THREAD = rgb(196, 134, 78), rgb(255, 214, 92)
 local LOOSE = {
 	Nettie = { { "Thread", Vector3.new(0.05, 0.05, 1), THREAD, true }, { "Leather", Vector3.new(2.7, 0.1, 1.15), LEATHER }, { "Leather", Vector3.new(2.3, 0.12, 0.8), rgb(214, 156, 98) } },
-	Bram = {},
+	Bram = { { "Tongs", Vector3.new(0.16, 0.16, 1), rgb(58, 60, 68) }, { "Grip", Vector3.new(0.3, 0.1, 1), rgb(58, 60, 68) } },
+	Mabel = { { "Ladle", Vector3.new(0.14, 0.14, 1), rgb(138, 96, 62) }, { "Pour", Vector3.new(0.16, 0.16, 1), rgb(160, 236, 120), true } },
 	Finn = { { "Line", Vector3.new(0.045, 0.045, 1), rgb(245, 250, 255) }, { "Ring", Vector3.new(0.06, 1, 1), rgb(222, 244, 255), false, Enum.PartType.Cylinder } },
 }
 for index = 1, 8 do
@@ -1857,6 +1858,8 @@ local function buildKeeper(models, parent, id, at, tag, action)
 	end
 	if id == "Nettie" then
 		buildSewingTable(parent, at)
+	elseif id == "Mabel" then
+		create(models, "MushCauldron", at * CFrame.new(0.1, 0, 3.4), { Parent = parent, Scale = 0.8 })
 	elseif id == "Finn" then
 		buildBucket(parent, at)
 	end
@@ -2609,6 +2612,44 @@ local function buildFountain(models, parent, at, scale)
 	return model
 end
 
+-- Stojan na hotové zboží: u kováře dřevěná zeď s háky, jinde stůl s látkou. Věci na něj dává WaresService.
+local function buildDisplay(parent, id, at)
+	local model = Instance.new("Model")
+	model.Name = "Display"
+	model:SetAttribute("Shop", id)
+	model:SetAttribute("Origin", at)
+	local function add(size, x, y, z, color, rotation, material)
+		return part(model, { Name = "Piece", Size = size, CFrame = at * CFrame.new(x, y, z) * (rotation or CFrame.new()), Color = color, Material = material or M.Wood })
+	end
+	local v, oak, plank = Vector3.new, rgb(84, 60, 44), rgb(138, 102, 70)
+	if id == "Bram" then
+		for _, x in ipairs({ -4.7, 4.7 }) do
+			add(v(0.6, 7.6, 0.6), x, 2.6, 0, oak)
+			add(v(0.5, 0.4, 2.6), x, 0.2, 0, oak)
+			add(v(0.4, 2.8, 0.4), x, 1.1, -0.7, oak, CFrame.Angles(0.6, 0, 0))
+		end
+		for index = 0, 3 do
+			add(v(9.2, 1.15, 0.25), 0, 1.5 + index * 1.25, -0.05, plank:Lerp(oak, index % 2 * 0.3))
+		end
+		add(v(10.4, 0.5, 1.5), 0, 6.5, 0.15, oak, CFrame.Angles(0.16, 0, 0))
+		for index = 1, 5 do
+			add(v(0.16, 0.16, 0.6), (index - 3) * 1.75, 5.35, 0.3, rgb(64, 66, 74), nil, M.Metal)
+		end
+	else
+		local wide = id == "Nettie" and 8.6 or 7.6
+		add(v(wide, 0.35, 2.4), 0, 2.75, 0, plank)
+		add(v(wide + 0.1, 0.1, 1.5), 0, 2.97, 0, id == "Nettie" and rgb(168, 67, 58) or rgb(122, 75, 148), nil, M.Fabric)
+		add(v(wide + 0.1, 1.1, 0.08), 0, 2.45, 1.24, id == "Nettie" and rgb(168, 67, 58) or rgb(122, 75, 148), nil, M.Fabric)
+		for _, x in ipairs({ -wide / 2 + 0.5, wide / 2 - 0.5 }) do
+			for _, z in ipairs({ -0.9, 0.9 }) do
+				add(v(0.4, 3.8, 0.4), x, 0.7, z, oak)
+			end
+		end
+	end
+	CollectionService:AddTag(model, "Display")
+	model.Parent = parent
+end
+
 local function buildVillage(models, parent, random)
 	for index = 0, 5 do
 		local angle = math.rad(index * 60 + 12)
@@ -2658,6 +2699,11 @@ local function buildVillage(models, parent, random)
 	for id, place in pairs(WorldMap.Keepers) do
 		local y = surface(place.X, place.Z, 0.8) + (id == "Bram" and 0.1 or 0)
 		buildKeeper(models, parent, id, CFrame.new(place.X, y, place.Z) * CFrame.Angles(0, math.rad(place.Yaw), 0), id == "Bram" and "ForgePrompt" or "ShopPrompt", id == "Bram" and "Craft" or nil)
+	end
+	for id, place in pairs(WorldMap.Displays) do
+		-- Ve stejné výšce jako obchodník, aby mu ruce na stojan vyšly přesně (nohy stojanu sahají pod zem).
+		local keeper = id == "Nettie" and WorldMap.Nettie or WorldMap.Keepers[id]
+		buildDisplay(parent, id, CFrame.new(place.X, surface(keeper.X, keeper.Z, 0.8), place.Z) * CFrame.Angles(0, math.rad(place.Yaw), 0))
 	end
 	-- Dva keře s ovocem hned u vesnice, ať si jich nový hráč všimne.
 	for _, tree in ipairs({ { "AppleBush", -14, 34 }, { "PearBush", 38, -38 } }) do

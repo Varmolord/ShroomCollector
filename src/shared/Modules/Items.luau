@@ -132,6 +132,7 @@ local HOUSEHOLD = {
 	{ "Hourglass", Color3.fromRGB(226, 196, 140) },
 	{ "MusicBox", Color3.fromRGB(146, 84, 120) },
 	{ "JewelBox", Color3.fromRGB(120, 60, 160) },
+	{ "Horseshoe", Color3.fromRGB(150, 158, 170) },
 	{ "LeatherRoll", Color3.fromRGB(150, 92, 54) },
 	{ "SilkThread", Color3.fromRGB(226, 120, 150) },
 }

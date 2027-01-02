@@ -287,6 +287,7 @@
 	{"Id": "Hourglass", "Kind": "Household", "Name": "Hourglass", "Text": "The sand inside sparkles", "Image": "Hourglass", "Price": 360},
 	{"Id": "MusicBox", "Kind": "Household", "Name": "Music box", "Text": "It plays half of a lullaby", "Image": "MusicBox", "Price": 560},
 	{"Id": "JewelBox", "Kind": "Household", "Name": "Jewel box", "Text": "Something inside rattles", "Image": "JewelBox", "Price": 900},
+	{"Id": "Horseshoe", "Kind": "Household", "Name": "Horseshoe", "Text": "Heavy iron, still a little warm", "Image": "Horseshoe", "Price": 120},
 	{"Id": "LeatherRoll", "Kind": "Household", "Name": "Roll of leather", "Text": "Soft, brown and it smells of oak", "Image": "LeatherRoll", "Price": 160},
 	{"Id": "SilkThread", "Kind": "Household", "Name": "Silk thread", "Text": "Thin as a hair and strong as a rope", "Image": "SilkThread", "Price": 210},
 	{"Id": "Slime", "Kind": "Supply", "Name": "Snail slime", "Text": "Shiny green slime in a closed jar", "Image": "IconSlime", "Price": 90},

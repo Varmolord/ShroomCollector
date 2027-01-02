@@ -4,10 +4,12 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Forging = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Forging"))
 local NpcRigs = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("NpcRigs"))
 local QuestGivers = require(ReplicatedStorage.Modules:WaitForChild("QuestGivers"))
 local Puppet = require(script.Parent:WaitForChild("Puppet"))
 local Sounds = require(script.Parent:WaitForChild("Sounds"))
+local Workshop = require(script.Parent:WaitForChild("Workshop"))
 
 local Folk = {}
 
@@ -181,15 +183,58 @@ local function burst(J, name, count, from, t, reach, height)
 	end
 end
 
+-- Hotový kus ukáže, odnese na stolek vedle, vrátí se a odpočine si (Nettie a Mabel, viz Forging.Bring).
+local function errand(J, t, g, bones, id, phase, since, x, neck)
+	local place, turn, walking = Forging.Visit(id, t, x)
+	local info = { x = place.X, z = place.Z, ry = turn, y = 0, rz = 0, Away = walking or phase == "Put" }
+	if phase == "Show" or phase == "Walk" or phase == "Put" then
+		local free = phase == "Put" and ease(since, 0.8, 1) or 0
+		local up = phase == "Show" and ease(since, 0.3, 1) * (1 - ease(since, 2.3, 3)) or 0
+		for side, way in pairs({ R = 1, L = -1 }) do
+			arm(J, bones, side, v(way * 0.85, 3.4 + up * 0.6, 2.2):Lerp(v(way * 1.6, 2.4, 1.5), free))
+		end
+		J.Head = about(neck, phase == "Put" and 0.25 or 0.05, 0, up * sin(t * 2.4) * 0.14)
+		info.y = up * abs(sin(t * 5)) * 0.14
+	elseif phase == "Back" then
+		for side, way in pairs({ R = 1, L = -1 }) do
+			arm(J, bones, side, v(way * 1.6, 2.4, 1.4 + way * sin(t * 10) * 0.4))
+		end
+		J.Head = about(neck, 0, 0, sin(t * 5) * 0.05)
+	else
+		-- Pauza: protáhne se, mrkne na stolek a pohupuje se.
+		local stretch = ease(since, 1, 1.8) * (1 - ease(since, 3, 3.8)) * (1 - g)
+		local peek = ease(since, 4.6, 5.2) * (1 - ease(since, 7, 7.6)) * (1 - g)
+		for side, way in pairs({ R = 1, L = -1 }) do
+			arm(J, bones, side, v(way * 1.5, 2.5 + sin(t * 2) * 0.06, 1.7):Lerp(v(way * 1.8, 5.6, 0.2), stretch):Lerp(v(way * 1.9, 5.3 + sin(t * 12) * 0.3, 1), side == "L" and g or 0))
+		end
+		J.Head = about(neck, -stretch * 0.25, -peek * 0.9, sin(t * 1.3) * 0.05)
+		info.rz = sin(t * 1.7) * 0.03
+	end
+	if walking then
+		info.y, info.rz = abs(sin(t * 10)) * 0.16, sin(t * 10) * 0.06
+	end
+	return info
+end
+
 -- Nettie: na stolku sešívá kus kůže, steh po stehu. Z hotové kůže je brašna, tu zvedne a pyšně ukáže. Zdraví mávnutím.
 local STITCHES, STITCH_SECONDS = 8, 1.15
 local SEAM = v(-0.62, 2.5, 2.75)
 Acts.Nettie = { Head = 4.1, Free = { Leather = true }, Rig = {
 	R = { Shoulder = v(1.2, 3.4, 0.3), Elbow = v(2.2, 3, 1), Hand = v(1.8, 3.6, 2.2), Pole = v(0.8, -1, 0.1) },
 	L = { Shoulder = v(-1.2, 3.4, 0.3), Elbow = v(-2.1, 2.6, 0.9), Hand = v(-1.4, 2.7, 2.2), Pole = v(-0.8, -1, 0.1) },
-}, Pose = function(J, t, g, bones)
-	local cycle = t % 16
+}, Pose = function(J, t, g, bones, x)
+	t %= 72
 	local sewing = STITCHES * STITCH_SECONDS
+	-- Šije jeden šev za druhým, hotový kus ukáže, odnese na stolek vedle a chvíli odpočívá.
+	local phase, since = Forging.Errand("Nettie", t)
+	if phase ~= "Work" then
+		for index = 1, STITCHES do
+			J["Stitch" .. index] = GONE
+		end
+		J.Leather, J.Thread, J.Work, J.Item = GONE, GONE, GONE, GONE
+		return errand(J, t, g, bones, "Nettie", phase, since, x, v(0, 4.1, 0))
+	end
+	local cycle = math.min(t % (sewing + 0.9), sewing + 0.05)
 	local done = math.min(STITCHES, math.floor(cycle / STITCH_SECONDS))
 	local u = cycle < sewing and cycle % STITCH_SECONDS / STITCH_SECONDS or 1
 	local hole = SEAM + v(done * 0.24, 0, 0)
@@ -216,36 +261,103 @@ Acts.Nettie = { Head = 4.1, Free = { Leather = true }, Rig = {
 	J.Work = about(v(-0.9, 2.6, 2.7), 0, show * sin(t * 2.2) * 0.35, 0, pop, bag - v(-0.9, 2.6, 2.7))
 	J.Head = about(v(0, 4.1, 0), 0.3 * (1 - show) * (1 - g) - down * 0.05, 0.06 * (done - 4) * 0.4 * (1 - show), show * sin(t * 2.2) * 0.1)
 	return { y = show * abs(sin(t * 5)) * 0.1, rx = 0.05 * (1 - show), rz = sin(t * 1.2) * 0.015 }
-end, Beats = { { 16, 14.1, "PackNew", 1.2 } } }
--- Bram: kove na kovadlině, od žhavého kusu lítají jiskry, a po čtyřech ranách si odfoukne. Zdraví kladivem nad hlavou.
-local INGOT = v(1.4, 3.45, 4.1)
-Acts.Bram = { Head = 4.6, Free = { Spark1 = true, Spark2 = true, Spark3 = true, Spark4 = true, Spark5 = true, Spark6 = true }, Rig = {
+end }
+-- Bram kove krok po kroku (viz Forging): nahřeje kov ve výhni, kove ho, zakalí v sudu, prohlédne si ho,
+-- pověsí na stojan a dá si pauzu. Rozdělaný kus kreslí Workshop. Zdraví kladivem nad hlavou.
+Acts.Bram = { Head = 4.6, Free = { Tongs = true, Grip = true, Spark1 = true, Spark2 = true, Spark3 = true, Spark4 = true, Spark5 = true, Spark6 = true }, Rig = {
 	R = { Shoulder = v(1.5, 3.9, 0.2), Elbow = v(2.8, 3.6, 0.9), Hand = v(2.9, 5, 1.7), Pole = v(0.8, -1, 0.1) },
 	L = { Shoulder = v(-1.5, 3.9, 0.2), Elbow = v(-2.5, 2.8, 0.8), Hand = v(-1.9, 2.7, 2.3), Pole = v(-0.8, -1, 0.1) },
-}, Pose = function(J, t, g, bones)
-	local cycle = t % 8
-	local working = cycle < 5.6
-	local beat = working and cycle % 1.4 or 0
-	local lift = working and (ease(beat, 0.1, 0.85) - ease(beat, 0.95, 1.06)) * (1 - g) or 0
-	local rest = ease(cycle, 5.7, 6.3) * (1 - ease(cycle, 7.4, 8)) * (1 - g)
-	local grip = v(1.45, 3.95, 2):Lerp(v(2.2, 5.6, 0.9), lift):Lerp(v(2.3, 3.4, 1.9), rest):Lerp(v(2.6, 6.2 + sin(t * 7) * 0.2, 0.8), g)
-	hold(J, bones, "R", grip, 1.55 - lift * 1.9 - rest * 0.5 - g * 1.5, 0, 0)
-	arm(J, bones, "L", v(-1.2, 3.3, 2.5):Lerp(v(-0.5 + sin(t * 8) * 0.25, 5.9, 1.9), rest):Lerp(v(-2.6, 3, 0.9), g))
-	burst(J, "Spark", 6, INGOT, working and g < 0.1 and cycle >= 1.4 and beat + 0.34 or working and g < 0.1 and beat - 1.06 or -1, 1.5, 1.6)
-	J.Head = about(v(0, 4.6, 0), 0.2 * (1 - g) * (1 - rest) - lift * 0.1, -0.12 * (1 - g), 0)
-	return { y = 0, rx = 0.06 * (1 - lift) * (1 - g), rz = sin(t * 0.9) * 0.015 }
-end, Beats = { { 1.4, 1.05, "MagnusIdle", 1.1, 0.5 } } }
+}, Pose = function(J, t, g, bones, x)
+	t %= 60
+	local phase, since, long = Forging.Phase(t)
+	local place, turn, walking = Forging.Stand(t, x)
+	local body = CFrame.new(place) * CFrame.Angles(0, turn, 0)
+	local ware = Forging.Ware(t, CFrame.new(x or 0, 3.5, 0.5))
+	local near = ware and body:PointToObjectSpace(ware.Position)
+	J.Tongs, J.Grip = GONE, GONE
+	local info = { x = place.X, z = place.Z, ry = turn, y = 0, rz = sin(t * 0.9) * 0.015 }
+	local nod, look, tilt = 0, 0, 0
+	local beat = phase == "Beat" and since % Forging.Beat or 0
+	if phase == "Heat" or phase == "Lay" or phase == "Beat" or phase == "Quench" then
+		local lift = phase == "Beat" and (ease(beat, 0.1, 0.85) - ease(beat, 0.95, 1.06)) * (1 - g) or 0
+		-- U výhně pravou rukou pumpuje měchem, jinak drží kladivo.
+		local pump = phase == "Heat" and ease(since, 1.4, 1.8) * (1 - ease(since, long - 1.6, long - 1.2)) or 0
+		local ready = phase == "Beat" and v(1.45, 3.95, 2) or v(2.4, 3.2, 1.5)
+		local grip = ready:Lerp(v(2.2, 5.6, 0.9), lift):Lerp(v(2.4, 3.9 + sin(since * 5) * 0.7, 1.6), pump):Lerp(v(2.6, 6.2 + sin(t * 7) * 0.2, 0.8), g)
+		hold(J, bones, "R", grip, (phase == "Beat" and 1.55 or 0.9) - lift * 1.9 - g * 1.2, 0, 0)
+		-- Levačka drží kov v kleštích.
+		local reach = near - v(-1.3, 3.4, 0.4)
+		local hand = v(-1.3, 3.4, 0.4) + reach.Unit * math.min(2.1, max(0.8, reach.Magnitude - 1.5))
+		hand = arm(J, bones, "L", hand)
+		J.Tongs = line(body * hand, ware.Position - (ware.Position - body * hand).Unit * 0.55)
+		J.Grip = line(body * (hand - v(0, 0.1, 0)), body * (hand + reach.Unit * 0.7))
+		nod = (phase == "Beat" and 0.2 or 0.14) * (1 - g) - lift * 0.1
+		look = phase == "Beat" and -0.12 * (1 - g) or 0
+		info.rx = phase == "Beat" and 0.06 * (1 - lift) * (1 - g) or 0
+		if phase == "Quench" then
+			-- Před párou uhne hlavou.
+			local away = ease(since, 1, 1.3) * (1 - ease(since, 2.2, 2.7))
+			nod, tilt = nod - away * 0.3, away * 0.2
+		end
+		if phase == "Beat" and g < 0.1 then
+			burst(J, "Spark", 6, Forging.Anvil, since >= Forging.Beat and beat < 0.5 and beat + 0.34 or beat - 1.06, 1.5, 1.6)
+		end
+	elseif phase == "Show" or phase == "Walk" or phase == "Hang" then
+		local free = phase == "Hang" and ease(since, 0.9, 1.2) or 0
+		local middle = v(near.X, math.clamp(near.Y, 3.2, 5), math.min(near.Z, 3))
+		arm(J, bones, "R", (middle + v(0.75, -0.3, -0.5)):Lerp(v(1.9, 2.7, 1.6), free))
+		arm(J, bones, "L", (middle + v(-0.75, -0.3, -0.5)):Lerp(v(-1.9, 2.7, 1.6), free))
+		J.Item = GONE
+		nod, tilt = phase == "Show" and -0.08 or 0, phase == "Show" and sin(t * 2.4) * 0.12 or 0
+	elseif phase == "Back" then
+		J.Item = GONE
+		arm(J, bones, "R", v(1.9, 2.7 + sin(t * 8) * 0.15, 1.3 + sin(t * 8) * 0.5))
+		arm(J, bones, "L", v(-1.9, 2.7 - sin(t * 8) * 0.15, 1.3 - sin(t * 8) * 0.5))
+	else
+		-- Pauza: otře si čelo, protáhne se a pokochá se stojanem.
+		local wipe = ease(since, 0.6, 1.2) * (1 - ease(since, 3.2, 3.8)) * (1 - g)
+		local stretch = ease(since, 5, 5.9) * (1 - ease(since, 7.2, 8)) * (1 - g)
+		local proud = ease(since, 8.6, 9.2) * (1 - ease(since, 11.6, 12.2)) * (1 - g)
+		hold(J, bones, "R", v(2.3, 3.4, 1.9):Lerp(v(2.4, 6.4, 0.3), stretch):Lerp(v(2.6, 6.2 + sin(t * 7) * 0.2, 0.8), g), 1 - stretch * 1.1 - g, 0, 0)
+		arm(J, bones, "L", v(-1.9, 2.6, 1.6):Lerp(v(-0.5 + sin(t * 8) * 0.25, 5.9, 1.9), wipe):Lerp(v(-2.4, 6.4, 0.3), stretch):Lerp(v(-2.6, 3, 0.9), g))
+		nod, look = -stretch * 0.3 + proud * sin(since * 6) * 0.06, proud * 0.9
+		info.sy = 1 + stretch * 0.05
+	end
+	if walking then
+		info.y, info.rz = abs(sin(t * 8)) * 0.16, sin(t * 8) * 0.07
+	end
+	info.Away = walking or phase == "Hang"
+	J.Head = about(v(0, 4.6, 0), nod, look, tilt)
+	return info
+end }
 
 -- Mabel: protřepává lektvar a hypnotizuje ho pohledem. Zdraví zamrskáním ocasu a packou.
 Acts.Mabel = { Head = 4.3, Rig = {
 	R = { Shoulder = v(1, 3.4, 0.2), Elbow = v(2.1, 2.9, 0.8), Hand = v(2.1, 3.7, 1.9), Pole = v(0.8, -1, 0.1) },
 	L = { Shoulder = v(-1, 3.4, 0.2), Elbow = v(-2, 2.3, 0.6), Hand = v(-1.8, 2.1, 1.7), Pole = v(-0.8, -1, 0.1) },
-}, Pose = function(J, t, g, bones)
-	local shake = sin(t * 0.9) > 0.1 and sin(t * 21) * 0.13 or 0
-	hold(J, bones, "R", v(1.6, 3.9 + shake, 2.2), 0, 0, shake * 1.4)
-	arm(J, bones, "L", v(-1.5 + sin(t * 2) * 0.3, 3.2 + cos(t * 2) * 0.2, 2.1):Lerp(v(-1.9, 5.3 + sin(t * 12) * 0.25, 1), g))
+}, Pose = function(J, t, g, bones, x)
+	t %= 80
+	local phase, since = Forging.Errand("Mabel", t)
 	J.Tail = about(v(0, 0.9, -1), 0, sin(t * 1.6) * 0.45 + g * sin(t * 9) * 0.3, 0)
-	J.Head = about(v(0, 4.3, 0), 0.05, -0.18 * (1 - g), sin(t * 1.1) * 0.08)
+	if phase ~= "Work" then
+		J.Item = GONE
+		return errand(J, t, g, bones, "Mabel", phase, since, x, v(0, 4.3, 0))
+	end
+	-- Kolečko práce: protřepe lahvičku, přilije ji do kotlíku, zamíchá a přičichne.
+	local c = t % 14.5
+	local shake = (c < 3.2 and 1 or 0) * sin(t * 21) * 0.13
+	local pour = ease(c, 3.6, 4.4) * (1 - ease(c, 6.2, 7)) * (1 - g)
+	local stir = ease(c, 7, 7.6) * (1 - ease(c, 11.6, 12.2)) * (1 - g)
+	local sniff = ease(c, 12.2, 12.8) * (1 - ease(c, 13.8, 14.4)) * (1 - g)
+	local hand = hold(J, bones, "R", v(1.6, 3.9 + shake, 2.2):Lerp(v(1.5, 4.4, 2.9), pour):Lerp(v(1.9, 3.2, 1.9), stir), 0, 0, shake * 1.4 + pour * 1.9)
+	J.Pour = pour > 0.9 and line(hand + v(-1.05, -0.1, 0.15), v(0.35, 2.2, 3.2)) or GONE
+	local round = v(cos(t * 3.4) * 0.45, 0, sin(t * 3.4) * 0.3)
+	local left = arm(J, bones, "L", v(-1.5, 2.9, 2):Lerp(v(-0.5, 3.9, 2.6) + round, stir):Lerp(v(-0.6, 3, 2.6), sniff):Lerp(v(-1.9, 5.3 + sin(t * 12) * 0.25, 1), g))
+	J.Ladle = stir > 0.3 and line(left + v(0, 0.5, -0.1), v(0.1, 1.8, 3.3) + round * 0.8) or GONE
+	J.Head = about(v(0, 4.3, 0), 0.05 + pour * 0.22 + stir * 0.24 + sniff * (0.42 + sin(t * 16) * 0.03), (c < 3.2 and -0.22 or 0) * (1 - g), sin(t * 1.1) * 0.08)
+	if sniff > 0 then
+		return { y = 0, rx = sniff * 0.1, rz = 0 }
+	end
 	return { y = 0, rz = sin(t * 1.1) * 0.035 }
 end }
 -- Finn doopravdy rybaří: nahodí vedle mola, čeká, splávek se potopí, zasekne, vytáhne rybu a hodí ji do kyblíku.
@@ -327,16 +439,20 @@ Folk.Acts = Acts
 
 -- Poloha všech kloubů v daném čase.
 -- water = hladina vody pod postavou (jen Finn).
-function Folk.Solve(id, t, greet, yaw, water)
+-- slot = kam na stojan (posun do strany) nese hotový kus (Bram, Nettie, Mabel).
+function Folk.Solve(id, t, greet, yaw, water, slot)
 	local act = Acts[id]
 	local J = {}
-	local info = act.Pose(J, t, greet, act.Rig)
+	local info = act.Pose(J, t, greet, act.Rig, slot)
+	if info.Away then
+		yaw = 0 -- jde něco odnést, za hráčem se neotáčí
+	end
 	-- Hlava i oči se otáčejí za hráčem.
 	local head = J.Head or about(v(0, act.Head, 0))
 	J.Head = { CFrame = CFrame.new(0, act.Head, 0) * CFrame.Angles(0, yaw, 0) * CFrame.new(0, -act.Head, 0) * head.CFrame, Scale = head.Scale }
 	J.Eyes = J.Head
 	local breathe = 1 + sin(t * 1.9) * 0.012
-	local body = about(v(0, 0, 0), info.rx, info.ry, info.rz, v(info.sx or 1, breathe, info.sx or 1), v(0, info.y or 0, 0))
+	local body = about(v(0, 0, 0), info.rx, info.ry, info.rz, v(info.sx or 1, breathe * (info.sy or 1), info.sx or 1), v(info.x or 0, info.y or 0, info.z or 0))
 	if act.After then
 		act.After(J, t, body, water)
 	end
@@ -369,6 +485,9 @@ local function update(model, npc, now, dt, root)
 		npc.NextBlink = now + 1.6 + math.random() * 4
 	end
 	local act, t = Acts[npc.Id], now % 3600 + npc.Seed
+	-- Kdo vyrábí na stojan, jede podle serveru, ať všichni vidí totéž.
+	local work, slot = Workshop.Time(npc.Id)
+	t = work or t
 	-- Zvuky práce: { délka kola, kdy v něm zazní, zvuk, výška, hlasitost }.
 	if offset and offset.Magnitude < HEAR and npc.Time then
 		for _, beat in ipairs(act.Beats or {}) do
@@ -378,11 +497,12 @@ local function update(model, npc, now, dt, root)
 		end
 	end
 	npc.Time = t
-	local joints, body = Folk.Solve(npc.Id, t, greet, npc.Yaw, model:GetAttribute("Water"))
+	local joints, body = Folk.Solve(npc.Id, t, greet, npc.Yaw, model:GetAttribute("Water"), slot)
 	Puppet.Apply(npc.Parts, npc.Origin, joints, body, { Blink = now > npc.NextBlink, Free = act.Free })
 end
 
 function Folk.Start()
+	Workshop.Start()
 	CollectionService:GetInstanceAddedSignal("Folk"):Connect(add)
 	CollectionService:GetInstanceRemovedSignal("Folk"):Connect(function(model)
 		folk[model] = nil

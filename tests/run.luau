@@ -966,7 +966,7 @@ do
 		local known = { Eyes = true }
 		for _, info in Manifest[model].Parts do known[info.Joint or "Body"] = true end
 		-- Drobnosti, které k postavě přidá WorldBuilder.
-		for name in ("Thread Leather OldLine Bobber Line Fish Ring"):gmatch("%S+") do known[name] = true end
+		for name in ("Thread Leather OldLine Bobber Line Fish Ring Tongs Grip Ladle Pour"):gmatch("%S+") do known[name] = true end
 		for index = 1, 8 do for _, name in { "Stitch", "Spark", "Drop", "Tail" } do known[name .. index] = true end end
 		local trace, ok, lost = "", true, ""
 		for step = 0, 90 do
@@ -1235,6 +1235,86 @@ do
 	local lock = { Turn = 0.5, Strain = 0.5 }
 	for _ = 1, 60 do Lock.Step(lock, 1, false, 1 / 60) end
 	check("puštěný zámek se vrátí", lock.Turn == 0 and lock.Strain == 0)
+end
+
+---------------------------------------------------------------- zboží na stojanech
+do
+	local w = newWorld()
+	local M, S = "src/shared/Modules/", "src/server/Services/"
+	local root = roblox.Instance.new("Folder")
+	pcall(roblox.implementMethod, "Folder", "GetServerTimeNow", function() return w.clock end)
+	w.env.workspace = root
+	w.env.task.spawn = function() end
+	local V, C = roblox.Vector3, roblox.CFrame
+	local displays = {}
+	for _, id in { "Bram", "Nettie", "Mabel" } do
+		local model = roblox.Instance.new("Model")
+		model:SetAttribute("Shop", id)
+		model:SetAttribute("Origin", C.new(10, 0, 10))
+		table.insert(displays, model)
+	end
+	w.services.CollectionService.GetTagged = function(_, tag) return tag == "Display" and displays or {} end
+	local Wares, Forging, Equipment, Items = w.load(M .. "Wares.luau"), w.load(M .. "Forging.luau"), w.load(M .. "Equipment.luau"), w.load(M .. "Items.luau")
+	local PD, E, Service, Homes = w.load(S .. "PlayerData.luau"), w.load(S .. "Economy.luau"), w.load(S .. "WaresService.luau"), w.load(M .. "Homes.luau")
+	for id, shop in Wares.Shops do
+		local kinds = {}
+		for level = 1, 60, 3 do
+			for _ = 1, 12 do
+				local good = Wares.Roll(id, level)
+				check("zboží dává smysl: " .. id, good.Cost >= 10 and good.Cost % 10 == 0 and (good.Item and Equipment.Valid(good.Item) and shop.Kinds[Equipment.Bases[good.Item.Base].Kind] ~= nil and good.Cost > Equipment.Worth(good.Item) or good.Id and Items.Get(good.Id) ~= nil))
+				check("zboží má model a jméno: " .. Wares.Look(good), Wares.Build(Wares.Look(good)) ~= nil and #Wares.Name(Wares.Look(good)) > 2)
+				kinds[Wares.Look(good)] = true
+			end
+		end
+		local count = 0
+		for _ in kinds do count += 1 end
+		check("pokaždé něco jiného: " .. id, count >= 5)
+		check("kus je na stojanu dřív, než začne další", shop.Done < shop.Every and #shop.Slots > shop.First)
+	end
+	-- Kovář: plynulý pohyb, žádné skoky, nakonec visí přesně tam, kam ho server pověsí.
+	local slot = Wares.Shops.Bram.Slots[5]
+	local place, turn = Forging.Stand(0, slot.X)
+	local smooth, step = true, 1 / 30
+	for t = step, 60 - step, step do
+		local p, a = Forging.Stand(t, slot.X)
+		local delta = (a - turn + math.pi) % (math.pi * 2) - math.pi
+		smooth = smooth and (p - place).Magnitude < 0.5 and math.abs(delta) < 0.35
+		place, turn = p, a
+	end
+	check("Bram nikam neskáče", smooth and place.Magnitude < 0.01)
+	local hung = Forging.Ware(Wares.Shops.Bram.Done, slot)
+	check("věc končí na háku", hung ~= nil and (hung.Position - (Forging.Rack * slot).Position).Magnitude < 0.05)
+	check("napřed ingot, pak věc, žhne a vychladne", Forging.Shape(8).Ingot and not Forging.Shape(29).Ingot and Forging.Shape(30.7).Grow > 0.9 and Forging.Glow(6) > 0.9 and Forging.Glow(35) == 0)
+	for id, plan in Forging.Bring do
+		local spot = Wares.Spot(id, 1, 1.4)
+		local at = Forging.Parcel(id, Wares.Shops[id].Done, spot)
+		check("donese to na stolek: " .. id, at ~= nil and (at.Position - (plan.Rack * spot).Position).Magnitude < 0.05 and plan.Every == Wares.Shops[id].Every)
+	end
+	-- Nákup.
+	Service.Start()
+	local p = w.join(71)
+	PD.Open(p)
+	local data = PD.Get(p)
+	check("na začátku něco visí", Service.Stands.Bram.Slots[3] ~= nil and Service.NextSlot("Bram") == 4)
+	local good = { Item = Equipment.Roll({ Base = "WoodSword", Level = 1, Luck = 0 }), Cost = 200 }
+	Service.Put("Bram", 1, good)
+	data.Coins = 150
+	check("bez peněz nic", not Service.Buy(p, "Bram", 1) and data.Coins == 150)
+	data.Coins = 500
+	data.Bans.Bram = { Until = w.env.os.time() + 100, Count = 1 }
+	local refused = E.Refused(p, "Bram")
+	check("zloději neprodá", not refused or not Service.Buy(p, "Bram", 1))
+	data.Bans = {}
+	local before = 0
+	for _ in data.Gears do before += 1 end
+	check("koupí konkrétní kus", Service.Buy(p, "Bram", 1) and data.Coins == 300)
+	local after, found = 0, false
+	for _, item in data.Gears do after += 1 found = found or item.Base == "WoodSword" and item.Level == good.Item.Level end
+	check("má ho u sebe a na stojanu chybí", after == before + 1 and found and Service.Stands.Bram.Slots[1] == nil and not Service.Buy(p, "Bram", 1))
+	check("volné místo se doplní první", Service.NextSlot("Bram") == 1)
+	Service.Put("Bram", 1, { Id = "Horseshoe", Cost = 180 })
+	check("podkova do batohu", Service.Buy(p, "Bram", 1) and (data.Inventory.Horseshoe or {}).Count == 1 and data.Coins == 120)
+	check("nesmysl neprojde", not Service.Buy(p, "Nikdo", 1) and not Service.Buy(p, "Bram", 99))
 end
 
 ---------------------------------------------------------------- kašna přání
