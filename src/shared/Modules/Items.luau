@@ -178,6 +178,7 @@ local MORE = {
 	{ "Emberberry", "Emberberries", "Ember bushes", false, 28, 420, 800, 140, 200, Color3.fromRGB(255, 138, 42) },
 	{ "Starberry", "Starberries", "Starberry bushes", false, 33, 700, 1300, 230, 320, Color3.fromRGB(255, 232, 138) },
 	{ "BeeHoney", "Honey", "Hives in giant trees", false, 1, 60, 120, 14, 22, Color3.fromRGB(255, 181, 46) },
+	{ "RawSlime", "Raw slime", "The trail behind Shelby", false, 1, 20, 36, 5, 8, Color3.fromRGB(126, 217, 87) },
 	{ "Stinger", "Bee stinger", "Angry bees", false, 1, 14, 26, 4, 7, Color3.fromRGB(70, 58, 54) },
 	{ "Worm", "Worm", "Under stones and in old logs", false, 1, 3, 6, 2, 3, Color3.fromRGB(214, 120, 112) },
 	{ "Chestnut", "Chestnut", "Chestnut bushes", "Chestnut tree", 1, 20, 38, 5, 9, Color3.fromRGB(122, 66, 36) },

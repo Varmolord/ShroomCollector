@@ -12,8 +12,8 @@ local Classes = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("
 local Auras = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Auras"))
 local Equipment = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Equipment"))
 local Stones = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Stones"))
+local Tosses = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Tosses"))
 local Hotbar = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Hotbar"))
-local TraderGoods = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("TraderGoods"))
 local QuestGivers = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("QuestGivers"))
 local Hand = require(script.Parent:WaitForChild("Hand"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -120,11 +120,9 @@ function Hud.Create(gui, onButton, action)
 		if not item or item.Count <= 0 then
 			return
 		end
-		if item.Id == "Rod" or Stones.Kinds[item.Id] or item.Gear then
+		if item.Id == "Rod" or Stones.Kinds[item.Id] or Tosses.Kinds[item.Id] or item.Gear then
 			action("hand", item.Id)
 			hud.UpdateHand(Hand.Now)
-		elseif item.Id == "Slime" then
-			action("slime")
 		elseif Hotbar.Tools[item.Id] then
 			action("useTool", item.Id)
 		elseif os.clock() - eatenAt >= Hotbar.EatSeconds then
@@ -185,12 +183,10 @@ function Hud.Create(gui, onButton, action)
 		local eating = 1 - (os.clock() - eatenAt) / Hotbar.EatSeconds
 		for index, slot in ipairs(slots) do
 			local item, share = layout[index], 0
-			if item and item.Id == "Slime" then
-				share = (hud.SlimeLeft or 0) / TraderGoods.SlimeSeconds
-			elseif item and Hotbar.Tools[item.Id] then
+			if item and Hotbar.Tools[item.Id] then
 				local ready = Players.LocalPlayer:GetAttribute("Wait" .. item.Id)
 				share = ready and (ready - workspace:GetServerTimeNow()) / Hotbar.Tools[item.Id].Wait or 0
-			elseif item and item.Id ~= "Rod" and not item.Gear then
+			elseif item and item.Id ~= "Rod" and item.Id ~= "Slime" and not item.Gear then
 				share = eating
 			end
 			slot.Shade.Visible = share > 0.02
@@ -283,7 +279,8 @@ function Hud.Create(gui, onButton, action)
 			end
 		end
 		if input.KeyCode == Enum.KeyCode.G and hud.Slime and hud.Slime > 0 then
-			action("slime")
+			action("hand", "Slime")
+			hud.UpdateHand(Hand.Now)
 		end
 	end)
 
@@ -737,11 +734,6 @@ function Hud.Create(gui, onButton, action)
 	function hud.SeenDex()
 		seen = hud.Dex or seen
 		news.Visible = false
-	end
-
-	function hud.UpdateSlime(secondsLeft)
-		hud.SlimeLeft = secondsLeft or hud.SlimeLeft or 0
-		showCooldowns()
 	end
 
 	return hud

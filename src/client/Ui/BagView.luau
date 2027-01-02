@@ -108,7 +108,7 @@ function BagView.About(id)
 	elseif tool then
 		return tool.Text
 	elseif item.Stolen then
-		return "Stolen from somebody's house. Traders won't touch it, but the market asks no questions"
+		return "Stolen. Only other players will buy it, on the market"
 	end
 	local bait = Fishing.BaitFor(id)
 	return bait and "Fishing bait: " .. bait.Text:sub(1, 1):lower() .. bait.Text:sub(2) or nil

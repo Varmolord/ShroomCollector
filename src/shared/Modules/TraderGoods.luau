@@ -4,8 +4,6 @@ local Supplies = require(script.Parent:WaitForChild("Supplies"))
 
 local TraderGoods = {}
 
-TraderGoods.SlimeSeconds = 60
-TraderGoods.SlimeBoost = 0.3 -- o kolik je hráč na slizu rychlejší
 TraderGoods.MaxSlime = 99
 TraderGoods.Restock = 600 -- po kolika sekundách má Shelby nové zboží
 TraderGoods.Offers = 8

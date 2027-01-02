@@ -558,27 +558,4 @@ function Economy.SettleLost(player, id, giveBack)
 	return coins
 end
 
-local slimeUntil = setmetatable({}, { __mode = "k" })
-
--- Otevře skleničku slizu: na minutu zrychlí chůzi i běh.
-function Economy.UseSlime(player)
-	local data = PlayerData.Get(player)
-	local now = workspace:GetServerTimeNow()
-	if not data or data.Slime <= 0 or (slimeUntil[player] or 0) > now then
-		return false
-	end
-	data.Slime -= 1
-	local ending = now + TraderGoods.SlimeSeconds
-	slimeUntil[player] = ending
-	player:SetAttribute("SlimeUntil", ending)
-	player:SetAttribute("SlimeBoost", TraderGoods.SlimeBoost)
-	task.delay(TraderGoods.SlimeSeconds, function()
-		if slimeUntil[player] == ending then
-			player:SetAttribute("SlimeBoost", 0)
-		end
-	end)
-	dirty[player] = true
-	return true
-end
-
 return Economy

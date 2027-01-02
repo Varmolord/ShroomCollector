@@ -5,6 +5,7 @@ local Hotbar = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("H
 local AuraService = require(script.Parent:WaitForChild("AuraService"))
 local Economy = require(script.Parent:WaitForChild("Economy"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
+local SlimeService = require(script.Parent:WaitForChild("SlimeService"))
 
 local ToolService = {}
 
@@ -17,6 +18,9 @@ local effects = {
 	end,
 	LostLantern = function(player)
 		player:SetAttribute("Lantern", not player:GetAttribute("Lantern") or nil)
+	end,
+	StolenRecipe = function(player)
+		SlimeService.Learn(player)
 	end,
 	LostCoin = function(player, random)
 		if random < 0.5 then

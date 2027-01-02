@@ -63,7 +63,7 @@ local Prompts = require(Ui:WaitForChild("Prompts"))
 local QuestDialog = require(Ui:WaitForChild("QuestDialog"))
 local SellPanel = require(Ui:WaitForChild("SellPanel"))
 local Shrooms = require(Ui:WaitForChild("Shrooms"))
-local Slime = require(Ui:WaitForChild("Slime"))
+local Toss = require(Ui:WaitForChild("Toss"))
 local Sounds = require(Ui:WaitForChild("Sounds"))
 local Smoke = require(Ui:WaitForChild("Smoke"))
 local Theme = require(Ui:WaitForChild("Theme"))
@@ -82,7 +82,7 @@ gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 
-local fishing, tools, handcraft, classPanel, petPanel, jobPanel, leaders, premium, camp, bag, sell, stones, party, duel
+local fishing, tools, handcraft, classPanel, petPanel, jobPanel, leaders, premium, camp, bag, sell, stones, toss, party, duel
 local function action(name, argument)
 	if name == "slime" and duel.Near() then
 		return -- G u jiného hráče zve do party
@@ -304,7 +304,10 @@ Effects.Hud = hud
 local campBar
 local fight = Fight.Create(gui, function()
 	-- Při otevřeném okně, s prutem v ruce ani u ohně se nebojuje.
-	return open ~= nil or campBar.Peace() or not gui.Enabled or fishing.Busy() or camp.Busy() or stones.Busy()
+	return open ~= nil or campBar.Peace() or not gui.Enabled or fishing.Busy() or camp.Busy() or stones.Busy() or toss.Busy()
+end)
+toss = Toss.Create(gui, action, function()
+	return open ~= nil or campBar.Peace() or not gui.Enabled or fishing.Busy() or camp.Busy() or duel.Busy()
 end)
 stones = StoneThrow.Create(gui, fight, action, function()
 	return open ~= nil or not gui.Enabled or fishing.Busy() or camp.Busy() or duel.Busy()
@@ -395,6 +398,7 @@ local function onState(state)
 	ability.Update(state)
 	campBar.Update(state)
 	stones.Update(state)
+	toss.Update(state)
 	gather.Update(state)
 	fight.Update(state)
 	fishing.Update(state)
@@ -427,6 +431,8 @@ Remotes.Effect.OnClientEvent:Connect(function(kind, info)
 		forge.Open()
 	elseif kind == "OpenKitchen" then
 		kitchen.Open(info and info.X and info or nil)
+	elseif kind == "Toss" then
+		Toss.Play(info)
 	elseif kind == "Stone" then
 		StoneThrow.Play(info)
 	elseif kind == "Ask" then
@@ -530,7 +536,7 @@ task.spawn(function()
 	end
 end)
 Prompts.Start()
-Slime.Start(hud.UpdateSlime)
+toss.Start()
 
 local initial = Remotes.Action:InvokeServer("ready")
 if initial then

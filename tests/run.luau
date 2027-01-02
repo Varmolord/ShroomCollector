@@ -1281,7 +1281,7 @@ do
 		order[id] = true
 	end
 	for id in Items.Goods do check("věc je v seznamu: " .. id, order[id] == true) end
-	for id in Hotbar.Tools do check("nástroj existuje: " .. id, id:find("Pebble") or Items.Goods[id] and Items.Goods[id].Lost and Hotbar.CanHold(id)) end
+	for id in Hotbar.Tools do check("nástroj existuje: " .. id, id:find("Pebble") or Items.Goods[id] and (Items.Goods[id].Lost or Items.Goods[id].Stolen) and Hotbar.CanHold(id)) end
 	check("kradené a ponožka do lišty nepatří", not Hotbar.CanHold("StolenVase") and not Hotbar.CanHold("LostSock"))
 
 	local p, other = w.join(1), w.join(2)
@@ -2755,6 +2755,25 @@ do
 	goods.Supplies.Jar = 5
 	check("se skleničkou ano a louže dojde", Hive.Scoop(keeper, puddle) and Hive.Scoop(keeper, puddle) and not Hive.Scoop(keeper, puddle) and goods.Inventory.BeeHoney.Count == 2 and goods.Supplies.Jar == 3 and #space.Honey:GetChildren() == 2)
 
+	-- Sliz: stopa za Shelbym zasychá, lepí a dá se nabrat; hod spotřebuje sklenici.
+	do
+		local Sl, TO, Co = w5.load(S .. "SlimeService.luau"), w5.load(M .. "Tosses.luau"), w5.load(S .. "CombatService.luau")
+		pcall(Sl.Run)
+		space.GetServerTimeNow = nil
+		local state = { X = 100, Z = 0, FaceX = 1, FaceZ = 0, Moving = true }
+		local made = {}
+		for _ = 1, 30 do state.X += 1 local body = Sl.Follow(state) if body then table.insert(made, body) end end
+		check("stopa vzniká jen za chůze", #made >= 8 and #made <= 12 and (function() state.Moving = false state.X += 9 return Sl.Follow(state) == nil end)())
+		check("stopa je za šnekem", Sl.At(V(100 + 1 - TO.Trail.Behind, 3, 0)) ~= nil and Sl.At(V(140, 3, 0)) == nil)
+		goods.Supplies.Jar = nil
+		check("sliz bez skleničky nenabere", not Sl.Scoop(keeper, made[3]))
+		goods.Supplies.Jar = 1
+		check("se skleničkou ano, skvrna zmizí", Sl.Scoop(keeper, made[3]) and goods.Inventory.RawSlime.Count == 1 and not Sl.Scoop(keeper, made[3]))
+		local shape = w5.load("src/client/Ui/Toss.luau")
+		local full, old = { shape.Dry(0, 10, 1) }, { shape.Dry(0, 10, 9.8) }
+		check("kaluž zasychá", full[1] > old[1] and full[2] < old[2] and old[2] <= 1)
+	end
+
 	-- Ptáci: sedí nahoře na větvích, létají plynule a mají místa na všech stromech.
 	local Birds, Perches = w2.load("src/client/Ui/Birds.luau"), w2.load(M .. "Perches.luau")
 	for asset in Mats.Trees do check("na stromě je kde sedět: " .. asset, Perches[asset] ~= nil and #Perches[asset] >= 4 and Perches[asset][1].Y > 15) end
@@ -3387,8 +3406,28 @@ do
 			check("sliz a první prut jsou vždycky", #offers == Goods.Offers and slime == 1 and rod >= 1)
 		end
 		check("zásoby se točí po deseti minutách", TS.Restock(p, 6000) and #data.Shelby.Offers == Goods.Offers and not TS.Restock(p, 6599) and TS.Restock(p, 6600) and Goods.Left(6000) == 600 and Goods.Clock(6595) == "0:05")
-		data.Slime = 2
-		check("sliz zrychlí a nejde použít dvakrát", E.UseSlime(p) and p:GetAttribute("SlimeBoost") == 0.3 and not E.UseSlime(p) and data.Slime == 1)
+		data.Slime = 1
+		local Slime, TO = w.load("src/server/Services/SlimeService.luau"), w.load("src/shared/Modules/Tosses.luau")
+		data.Inventory = { StolenRecipe = { Count = 1, Value = 500 }, RawSlime = { Count = 1, Value = 20 }, Moss = { Count = 2, Value = 20 } }
+		check("bez receptu sliz nevyrobí", not Slime.Make(p) and data.Slime == 1)
+		check("recept se přečte jednou", Slime.Learn(p) and data.Recipes.Slime and data.Inventory.StolenRecipe == nil and not Slime.Learn(p))
+		check("sliz z nabraného slizu a mechu", Slime.Make(p) and data.Slime == 1 + TO.Recipe.Gives and data.Inventory.RawSlime == nil and data.Inventory.Moss.Count == 1 and not Slime.Make(p))
+		local Crafts = w.load("src/shared/Modules/Crafts.luau")
+		local state = { Coins = 0, Level = 1, Inventory = data.Inventory, Supplies = {}, Gears = {}, Recipes = { Slime = true } }
+		local function craft() for _, info in Crafts.All(state) do if info.Id == "SnailSlime" then return info end end return nil end
+		check("v záložce je až s receptem", craft() ~= nil and craft().Make == 0 and (function() state.Recipes = {} return craft() == nil end)())
+		do
+			local V = roblox.Vector3.new
+			local from, to = V(0, 10, 0), V(30, 4, 40)
+			local speed, time = TO.Arc("Slime", from, to)
+			check("oblouk trefí cíl", (TO.At(from, speed, time) - to).Magnitude < 0.01)
+			local far = TO.Clamp("Slime", V(0, 0, 0), V(0, 2, 500))
+			check("dál než na dosah se nehodí", math.abs(far.Z - TO.Kinds.Slime.Reach) < 0.01 and far.Y == 2 and TO.Clamp("Slime", V(0, 0, 0), V(0, 5, 0)) == nil)
+			local at, flight = TO.Land(from, speed, time, function(a, b) return b.X > 15 and { Position = V(15, 9, 20), Normal = V(-1, 0, 0) } or nil end)
+			check("zeď let zastaví", at.X == 15 and flight < time)
+			local H = w.load("src/shared/Modules/Hotbar.luau")
+			check("sliz i žalud jdou do ruky", H.Hand({ Slime = 2, Inventory = {} }, "Slime") == "Slime" and H.Hand({ Slime = 0, Inventory = {} }, "Slime") == nil and H.Hand({ Slime = 0, Inventory = { Acorn = { Count = 1 } } }, "Acorn") == "Acorn" and H.Hand({ Inventory = { Apple = { Count = 1 } } }, "Apple") == nil)
+		end
 	end
 	do
 		local TS = w.load(S .. "TraderService.luau")

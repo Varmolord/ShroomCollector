@@ -1,0 +1,10 @@
+<!doctype html><meta charset=utf8><style>body{margin:0;background:#000}</style>
+<script type=importmap>{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type=module>
+import {T,R,seed,at,G,mesh,ico,box,cyl,limb} from './lib.js'; import {stage} from './stage.js'; import {bake,pick,pineTree,oakTree,P,B} from './houses.js'; import {Z} from './beasts2.js';
+const q=new URLSearchParams(location.search),k=q.get('k'),PI=Math.PI; const night=q.get('n')==='1'; const st=stage(1000,1000,night?{sky:'#16233a',pos:[9,16,14],sun:'#dfe8ff',si:2.2,hemi:1.25,hs:'#b4c6f2',hg:'#2c3440',size:14,fog:[16,62],bloom:.35,th:.75,rad:.6,sm:2048}:{sky:'#bfdcc8',pos:[9,15,13],sun:'#ffe6bf',si:3,hemi:1.35,hs:'#dcecff',hg:'#7a7a56',size:14,fog:[20,75],bloom:.06,th:.97,sm:2048}); const sc=st.sc; seed(31);
+const gg=new T.PlaneGeometry(90,90,110,110).rotateX(-PI/2); {const p=gg.attributes.position; for(let i=0;i<p.count;i++){const d=Math.hypot(p.getX(i),p.getZ(i)); p.setY(i,R(-.05,.05)+(d>9?(d-9)*.06:0));}} const gm=mesh(gg,night?'#37523f':'#7ba44f'); gm.receiveShadow=true; sc.add(gm); const bg=G(); for(let i=0;i<22;i++){const a=R(PI*1.02,PI*1.98),r=R(15,38); bg.add(at((i%2?pineTree:oakTree)(R(.7,1.1),night?['#274b40','#2d5544','#214036']:undefined),Math.cos(a)*r,0,Math.sin(a)*r));} for(let i=0;i<520;i++){const x=R(-10,10),z=R(-8,7); if(Math.hypot(x,z)<2.2)continue; bg.add(at(mesh(new T.ConeGeometry(R(.04,.08),R(.25,.7),3),night?pick('#3c6048','#48704f'):pick('#6a9843','#8ab35a','#5d8a3c')),x,.2,z,R(-.25,.25),0,R(-.25,.25)));} sc.add(bake(bg));
+if(!night)for(let i=0;i<26;i++){const x=R(-7,7),z=R(-5,5); if(Math.hypot(x,z)<2.8)continue; sc.add(at(ico(.09,pick('#fff3d6','#f2c14e','#e88aa9'),0,1),x,.35,z));}
+const opt=q.get('o')?JSON.parse(q.get('o')):{}; const c=Z[k](opt); const a=c.mesh(+(q.get('h')||.085),{flat:q.get('flat')==='1'}); a.rotation.y=+(q.get('r')||-.62); sc.add(a); console.log(a.userData.tris); if(c.fx)c.fx(sc,a,T,R);
+const s=+(q.get('s')||3.2); st.look([0,s*.85+.5,s*2.5+1],[+(q.get('x')||0),s*.5,0],30); document.title='done'; window.tris=a.userData.tris;
+</script>

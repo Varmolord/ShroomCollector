@@ -10,6 +10,7 @@ local AuraService = require(Services:WaitForChild("AuraService"))
 local BackpackService = require(Services:WaitForChild("BackpackService"))
 local Economy = require(Services:WaitForChild("Economy"))
 local HiveService = require(Services:WaitForChild("HiveService"))
+local SlimeService = require(Services:WaitForChild("SlimeService"))
 local BubbleTrap = require(Services:WaitForChild("BubbleTrap"))
 local FoodService = require(Services:WaitForChild("FoodService"))
 local CaveService = require(Services:WaitForChild("CaveService"))
@@ -222,8 +223,10 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return Economy.SetSetting(player, argument)
 	elseif action == "popBubble" then
 		return BubbleTrap.Tap(player)
-	elseif action == "slime" then
-		return Economy.UseSlime(player)
+	elseif action == "toss" then
+		return SlimeService.Toss(player, argument)
+	elseif action == "makeSlime" then
+		return SlimeService.Make(player)
 	end
 	return false
 end
@@ -266,6 +269,7 @@ task.spawn(TraderService.Run)
 task.spawn(AuraService.Run)
 task.spawn(GearService.Run)
 task.spawn(HiveService.Run)
+task.spawn(SlimeService.Run)
 task.spawn(FishingService.Run)
 task.spawn(DiscoveryService.Run)
 task.spawn(MarketService.Run)

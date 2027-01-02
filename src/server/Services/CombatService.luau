@@ -13,6 +13,9 @@ local WeaponModels = require(Modules:WaitForChild("WeaponModels"))
 local Stamina = require(Modules:WaitForChild("Stamina"))
 local Materials = require(Modules:WaitForChild("Materials"))
 local Stones = require(Modules:WaitForChild("Stones"))
+local FruitModels = require(Modules:WaitForChild("FruitModels"))
+local Hotbar = require(Modules:WaitForChild("Hotbar"))
+local Tosses = require(Modules:WaitForChild("Tosses"))
 local Weapons = require(Modules:WaitForChild("Weapons"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
@@ -471,17 +474,20 @@ function CombatService.Dress(player)
 		return
 	end
 	-- Kamínek v ruce vidí i ostatní.
-	local stone, held = character:FindFirstChild("ShroomStone"), Stones.Kinds[data.Hand] and data.Inventory[data.Hand] and data.Hand or nil
+	local stone, held = character:FindFirstChild("ShroomStone") or character:FindFirstChild("ShroomToss"), (Stones.Kinds[data.Hand] or Tosses.Kinds[data.Hand]) and Hotbar.Count(data, data.Hand) > 0 and data.Hand or nil
 	if (stone and stone:GetAttribute("Look")) ~= held then
 		if stone then
 			stone:Destroy()
 		end
 		local hand = held and limb(character, "Right", "Hand", "Arm")
 		if hand then
-			local model = Instance.new("Model")
-			model.Name = "ShroomStone"
+			local toss = Tosses.Kinds[held]
+			local model = toss and FruitModels.Create(held == "Slime" and "RawSlime" or "AcornShot", 0.8) or Instance.new("Model")
+			model.Name = toss and "ShroomToss" or "ShroomStone"
 			model:SetAttribute("Look", held)
-			Materials.Pebble(held).Parent = model
+			if not toss then
+				Materials.Pebble(held).Parent = model
+			end
 			attach(character, model, hand, CFrame.new(0, hand.Name:find("Arm") and -1 or -0.2, -0.25))
 		end
 	end

@@ -11,6 +11,7 @@ local Stamina = require(Modules:WaitForChild("Stamina"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Looks = require(Modules:WaitForChild("Looks"))
 local Stones = require(Modules:WaitForChild("Stones"))
+local Tosses = require(Modules:WaitForChild("Tosses"))
 local Weapons = require(Modules:WaitForChild("Weapons"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Hand = require(script.Parent:WaitForChild("Hand"))
@@ -416,7 +417,7 @@ function Fight.Create(gui, isBusy)
 
 	-- S prutem nebo kamínkem v ruce se nemáchá.
 	local function handsFull()
-		return Hand.Now == "Rod" or Stones.Kinds[Hand.Now] ~= nil
+		return Hand.Now == "Rod" or Stones.Kinds[Hand.Now] ~= nil or Tosses.Kinds[Hand.Now] ~= nil
 	end
 	Hand.OnChange(function()
 		held, drawnAt = false, nil

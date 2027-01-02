@@ -16,7 +16,9 @@ local New = Theme.New
 local SHORT = Color3.fromRGB(255, 178, 92)
 
 local function picture(info, properties)
-	if Camps.Get(info.Id) then
+	if info.Hand then
+		return Icons.Supply("Slime", properties)
+	elseif Camps.Get(info.Id) then
 		return Icons.Show(info.Id, CampModels.Create(info.Id), properties)
 	elseif info.Group == "Bram" then
 		return Icons.Gear(info.Id, properties)
@@ -146,11 +148,11 @@ function CraftTab.Draw(parent, state, view, act)
 		end
 	end
 	local fire = picked.Fire and picked.Id ~= "Mat" and CampPanel.Near() == nil
-	local camp = Camps.Get(picked.Id) ~= nil
+	local camp = picked.Hand or Camps.Get(picked.Id) ~= nil
 	local ready = camp and picked.Make > 0 and not fire
 	if #hint == 0 then
 		if camp and picked.Make > 0 then
-			hint[1] = fire and "Build a campfire first and stand next to it." or "You choose the spot, then it is built."
+			hint[1] = fire and "Build a campfire first and stand next to it." or picked.Hand and "You can make it right here." or "You choose the spot, then it is built."
 		elseif picked.Group == "Bought" then
 			hint[1] = "Shelby and Nettie sell it."
 		else

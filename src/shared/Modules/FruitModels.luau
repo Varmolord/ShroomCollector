@@ -232,6 +232,22 @@ SHAPES.Rosehip = {
 	{ "Ball", Vector3.new(0.75, 0.75, 0.75), Vector3.new(0.4, -0.15, 0.1), rgb(228, 70, 40) },
 	{ "Block", Vector3.new(0.7, 0.1, 0.1), Vector3.new(0, 0.42, 0), STEM },
 }
+-- Sklenička slizu, v ruce i v letu.
+SHAPES.RawSlime = {
+	{ "Cylinder", V(1, 1.1, 1.1), V(0, -0.1, 0), rgb(126, 217, 87), UP },
+	{ "Ball", V(0.95, 0.5, 0.95), V(0, 0.36, 0), rgb(168, 236, 124) },
+	{ "Cylinder", V(0.16, 1.24, 1.24), V(0, -0.64, 0), rgb(206, 232, 238), UP },
+	{ "Cylinder", V(0.14, 1.2, 1.2), V(0, 0.42, 0), rgb(206, 232, 238), UP },
+	{ "Cylinder", V(0.24, 1, 1), V(0, 0.66, 0), rgb(150, 104, 66), UP },
+	{ "Ball", V(0.2, 0.2, 0.2), V(0.26, 0.02, 0.44), rgb(206, 250, 176) },
+	{ "Ball", V(0.14, 0.14, 0.14), V(-0.2, -0.28, 0.48), rgb(206, 250, 176) },
+}
+SHAPES.AcornShot = {
+	{ "Ball", V(0.8, 1, 0.8), V(0, -0.1, 0), rgb(185, 121, 63) },
+	{ "Ball", V(0.94, 0.5, 0.94), V(0, 0.26, 0), rgb(107, 74, 48) },
+	{ "Block", V(0.12, 0.3, 0.12), V(0, 0.58, 0), rgb(84, 56, 36) },
+	{ "Ball", V(0.2, 0.3, 0.2), V(0, -0.6, 0), rgb(150, 94, 46) },
+}
 SHAPES.BeeHoney = {
 	{ "Cylinder", Vector3.new(1.1, 1.05, 1.05), Vector3.new(0, 0, 0), rgb(255, 181, 46), Vector3.new(0, 0, 90) },
 	{ "Cylinder", Vector3.new(0.24, 0.9, 0.9), Vector3.new(0, 0.62, 0), rgb(246, 234, 210), Vector3.new(0, 0, 90) },

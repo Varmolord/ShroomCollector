@@ -3,6 +3,7 @@ local Auras = require(script.Parent:WaitForChild("Auras"))
 local Equipment = require(script.Parent:WaitForChild("Equipment"))
 local Items = require(script.Parent:WaitForChild("Items"))
 local Stones = require(script.Parent:WaitForChild("Stones"))
+local Tosses = require(script.Parent:WaitForChild("Tosses"))
 
 local Hotbar = {}
 
@@ -34,6 +35,7 @@ Hotbar.Tools = {
 	LostWhistle = { Text = "Shelby whistles back", Button = "Blow", Wait = 5 },
 	LostCoin = { Text = "Heads brings you luck", Button = "Flip", Wait = 150, Server = true },
 	LostLetter = { Text = "Somebody wrote to Shelby", Button = "Read", Wait = 2 },
+	StolenRecipe = { Text = "Teaches you to make snail slime", Button = "Learn", Wait = 1, Server = true },
 }
 
 for id, kind in pairs(Stones.Kinds) do
@@ -77,7 +79,7 @@ end
 
 -- Dá se tahle věc právě vzít do ruky? Vrací, co se má uložit do data.Hand, nebo nil.
 function Hotbar.Hand(data, id)
-	if id == "Fist" or id == "Rod" and Equipment.Rod(data) or Stones.Kinds[id] and data.Inventory[id] then
+	if id == "Fist" or id == "Rod" and Equipment.Rod(data) or (Stones.Kinds[id] or Tosses.Kinds[id]) and Hotbar.Count(data, id) > 0 then
 		return id
 	end
 	return Hotbar.Weapon(data, id) and Hotbar.Find(data, id) and "Weapon" or nil

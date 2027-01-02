@@ -524,6 +524,10 @@ function BagPanel.Create(gui, action, onToggle, go)
 		hero.Visible = view.Tab == "Bag"
 		if view.Tab == "Craft" then
 			CraftTab.Draw(parts, state, view, { Build = function(id)
+				if id == "SnailSlime" then
+					action("makeSlime") -- vyrobí se hned v batohu
+					return
+				end
 				close()
 				go.Build(id)
 			end, Go = function(id)

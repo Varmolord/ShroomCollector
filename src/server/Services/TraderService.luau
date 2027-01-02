@@ -15,6 +15,7 @@ local Economy = require(script.Parent:WaitForChild("Economy"))
 local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 local ForageService = require(script.Parent:WaitForChild("ForageService"))
+local SlimeService = require(script.Parent:WaitForChild("SlimeService"))
 
 local TraderService = {}
 
@@ -241,6 +242,7 @@ function TraderService.Run()
 		local near = nearestPlayer(state)
 		TraderService.Step(state, points, TICK, near)
 		place()
+		SlimeService.Follow(state)
 		-- Kdo u něj zrovna stojí, uvidí nové zboží hned.
 		if os.clock() > nextCheck then
 			nextCheck = os.clock() + 1

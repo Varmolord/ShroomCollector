@@ -1,0 +1,14 @@
+<!doctype html><meta charset=utf8><style>body{margin:0;background:#000}</style>
+<script type=importmap>{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type=module>
+import {T,R,seed,at,G,mesh,ico,box,cyl,lathe,limb,char} from './lib.js'; import {leafy,conifer,rock} from './forest.js'; import {stage} from './stage.js'; import {HOMES,bake,barrel,crate,sack,woodpile,lantern,B,P,stones,pick,oakTree,pineTree} from './houses.js';
+const q=new URLSearchParams(location.search),k=q.get('k')||'Cottage',W=+q.get('w')||1280,H=+q.get('h')||720;
+const st=stage(W,H,{sky:q.get('sky')||'#b9d6e2',pos:[45,60,55],size:+q.get('size')||45,fog:[140,460]}); const sc=st.sc;
+seed(3); const gg=new T.PlaneGeometry(500,500,110,110).rotateX(-Math.PI/2); {const p=gg.attributes.position; for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),d=Math.hypot(x,z); p.setY(i,(d>40?Math.min(1,(d-40)/60):0)*(Math.sin(x*.05)*3+Math.cos(z*.06)*3)-.05+R(0,.12));}} const g2=gg.toNonIndexed(); g2.computeVertexNormals(); {const p=g2.attributes.position,c=[]; for(let i=0;i<p.count;i+=3){const x=(p.getX(i)+p.getX(i+1)+p.getX(i+2))/3,z=(p.getZ(i)+p.getZ(i+1)+p.getZ(i+2))/3; const c0=new T.Color(pick('#6f9a4a','#78a24f','#688f45')); for(let j=0;j<3;j++)c.push(c0.r,c0.g,c0.b);} g2.setAttribute('color',new T.Float32BufferAttribute(c,3));}
+const land=new T.Mesh(g2,new T.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:1})); land.receiveShadow=true; sc.add(land);
+const path=G(); if(k!='Fisher')for(let i=0;i<120;i++){const t=R(0,46),x=R(-3.4,3.4)+Math.sin(t*.12)*2; path.add(at(cyl(R(.5,1),R(.6,1.1),.25,7,pick(P.st,P.st2,P.st3),.08),x,.1,11+t,0,R(0,3)));} sc.add(bake(path));
+const h=HOMES[k](); sc.add(bake(h)); if(q.get('man')!=='0') {const c=char(); const tl=at(c,7,0,17,0,-.5); sc.add(tl);}
+const gr=G(); for(let i=0;i<500;i++){const x=R(-60,60),z=R(-30,45); if(Math.abs(x)<15&&z<12||Math.abs(x)<5||(k=='Fisher'&&z>-16))continue; gr.add(at(mesh(new T.ConeGeometry(R(.1,.2),R(.7,1.5),3),pick('#5f8c3f','#76a34b')),x,.5,z,R(-.2,.2),0,R(-.2,.2)));} sc.add(bake(gr));
+const tr=G(); for(const [x,z,s] of [[-42,-34,1.9],[-26,-46,1.7],[30,-44,2],[48,-28,1.8],[6,-54,2.1],[-60,-12,1.8],[66,-50,2.2],[-70,-50,2.2],[20,-60,1.9],[-46,-60,2.1]]){ const t=(x+z)%3?oakTree(s):pineTree(s*1.1); tr.add(at(t,x,0,z,0,R(0,6),0)); } sc.add(bake(tr));
+const a=+(q.get('a')||.62),D=+(q.get('d')||58),y=+(q.get('y')||20),ty=+(q.get('ty')||9); st.look([Math.sin(a)*D,y,Math.cos(a)*D],[+(q.get('tx')||0),ty,0],+(q.get('f')||36)); document.title='done';
+</script>

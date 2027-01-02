@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Caves = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Caves"))
+local Tosses = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Tosses"))
 
 local player = Players.LocalPlayer
 local character = script.Parent
@@ -22,6 +23,10 @@ RunService.Heartbeat:Connect(function(dt)
 	-- Rozlitý med lepí na podrážky.
 	if (player:GetAttribute("Sticky") or 0) > workspace:GetServerTimeNow() then
 		slow = math.max(slow or 0, 0.55)
+	end
+	-- Sliz od Shelbyho nebo hozený.
+	if (player:GetAttribute("Slimed") or 0) > workspace:GetServerTimeNow() then
+		slow = math.max(slow or 0, Tosses.Slow)
 	end
 	if player:GetAttribute("WebSlow") ~= slow then
 		player:SetAttribute("WebSlow", slow)
