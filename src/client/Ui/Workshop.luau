@@ -8,6 +8,7 @@ local Cooking = require(Modules:WaitForChild("Cooking"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
 local Items = require(Modules:WaitForChild("Items"))
 local Recipes = require(Modules:WaitForChild("Recipes"))
+local Scrolls = require(Modules:WaitForChild("Scrolls"))
 local Supplies = require(Modules:WaitForChild("Supplies"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local GearView = require(script.Parent:WaitForChild("GearView"))
@@ -23,7 +24,10 @@ local LAYOUT = {
 	Kitchen = { Name = "Kitchen", Title = "Cauldron", Icon = "MushCauldron", Set = Theme.Sets.Gold, Width = 1000, Height = 540 },
 	Enchant = { Name = "Enchant", Title = "Velvet", Icon = "FolkVelvet", Set = Theme.Sets.Purple, Width = 1000, Height = 540 },
 }
-local TABS = { { "Craft", "Craft" }, { "Fuse", "Glue together" }, { "Break", "Break down" } }
+local TABS = {
+	Forge = { { "Craft", "Craft" }, { "Fuse", "Glue together" }, { "Break", "Break down" } },
+	Enchant = { { "Enchant", "Improve stats" }, { "Scrolls", "Scrolls and books" } },
+}
 
 local function shelf(body, top)
 	return GearView.Grid(body, { Name = "Shelf", Position = UDim2.fromOffset(-6, top - 6), Size = UDim2.new(1, -316, 1, 12 - top) }, 6, 94)
@@ -234,8 +238,8 @@ function render.Enchant(body, state, view, action, refresh)
 		end
 		view.Magic = view.Magic or list[1] and list[1].Uid
 	end
-	local grid = shelf(body, 0)
-	grid.Size = UDim2.new(1, -376, 1, 12)
+	local grid = shelf(body, 66)
+	grid.Size = UDim2.new(1, -376, 1, -54)
 	grid.UIGridLayout.CellSize = UDim2.new(1 / 5, -10, 0, 98)
 	for index, info in ipairs(list) do
 		GearView.Tile({ Name = info.Uid, LayoutOrder = index, Parent = grid }, info.Item, { Selected = view.Magic == info.Uid, Worn = GearView.IsWorn(state, info.Uid) }, function()
@@ -278,6 +282,135 @@ function render.Enchant(body, state, view, action, refresh)
 	end
 end
 
+-- Cena v řádku: mince (nepovinné) a prach.
+local function price(parent, coins, dust, size)
+	local row = New("Frame", { Name = "Price", BackgroundTransparency = 1, Size = UDim2.new(1, 0, 1, -4), Parent = parent }, { Theme.List("Horizontal", 3, "Center", "Center") })
+	if coins then
+		Icons.Model("Coin", { LayoutOrder = 1, Size = UDim2.fromOffset(size + 6, size + 6), Parent = row })
+		Theme.Label({ Name = "Coins", LayoutOrder = 2, Text = Theme.Number(coins), TextSize = size, Outline = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Parent = row })
+	end
+	Icons.Supply("Dust", { LayoutOrder = 3, Size = UDim2.fromOffset(size + 6, size + 6), Parent = row })
+	Theme.Label({ Name = "Dust", LayoutOrder = 4, Text = tostring(dust), TextSize = size, Outline = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Parent = row })
+	return row
+end
+
+-- Co kouzlo dává a bere, pod sebou. item = na čem je (nebo by bylo), podle něj se počítají čísla.
+local function gains(parent, item, magic, x, y, wide)
+	for index, gain in ipairs(magic.Gains) do
+		Theme.Label({ Name = "Gain" .. index, Text = Equipment.MagicText(item, magic, gain) .. " " .. Equipment.Stats[gain[1]].Name:lower(), TextSize = 15, TextColor3 = gain[2] < 0 and Theme.Sets.Red.Light or Theme.Sets.Green.Light, TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(x, y + (index - 1) * 17), Size = UDim2.new(1, -wide, 0, 17), Parent = parent })
+	end
+end
+
+-- Svitky a knihy: vlevo výbava, uprostřed její tři místa na kouzla, vpravo svitky, které hráč našel.
+function render.Scrolls(body, state, view, action, refresh)
+	local list = GearView.Sorted(state.Gears)
+	if not (view.Magic and state.Gears[view.Magic]) then
+		view.Magic = list[1] and list[1].Uid
+	end
+	local grid = shelf(body, 66)
+	grid.Size = UDim2.new(0, 262, 1, -54)
+	grid.UIGridLayout.CellSize = UDim2.new(1 / 3, -10, 0, 76)
+	for index, info in ipairs(list) do
+		GearView.Tile({ Name = info.Uid, LayoutOrder = index, Parent = grid }, info.Item, { Size = 54, Selected = view.Magic == info.Uid, Worn = GearView.IsWorn(state, info.Uid) }, function()
+			view.Magic = info.Uid
+			refresh()
+		end)
+	end
+	local item = view.Magic and state.Gears[view.Magic]
+	local middle = New("Frame", { Name = "Detail", Position = UDim2.fromOffset(266, 66), Size = UDim2.new(1, -576, 1, -66), BackgroundColor3 = Theme.PanelDark, BorderSizePixel = 0, Parent = body }, { Theme.Corner(24) })
+	local right = GearView.Grid(body, { Name = "Found", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 6, 0, 0), Size = UDim2.new(0, 308, 1, 6) }, 1, 76, 8)
+	if not item then
+		hint(middle, "Bring me a piece of gear and a scroll. I will write the spell on it.")
+		return
+	end
+	local kind = Equipment.Bases[item.Base].Kind
+
+	-- Nalezené svitky. Ty, které na vybraný kus jdou, jsou nahoře.
+	local found = {}
+	for uid, scroll in pairs(state.Scrolls or {}) do
+		table.insert(found, { Uid = uid, Scroll = scroll, Problem = Scrolls.Problem(item, kind, scroll) })
+	end
+	table.sort(found, function(a, b)
+		if (a.Problem == nil) ~= (b.Problem == nil) then
+			return a.Problem == nil
+		elseif a.Scroll.Tier ~= b.Scroll.Tier then
+			return a.Scroll.Tier > b.Scroll.Tier
+		end
+		return a.Uid < b.Uid
+	end)
+	local picked = nil
+	for _, info in ipairs(found) do
+		if info.Uid == view.Scroll and not info.Problem then
+			picked = info
+		end
+	end
+	for index, info in ipairs(found) do
+		local spell = Scrolls.Get(info.Scroll.Id)
+		local _, face = Theme.Tile({ Name = info.Uid, LayoutOrder = index, Parent = right }, info.Problem and Theme.Sets.Card or Theme.Sets.Purple, picked == info, function()
+			view.Scroll = info.Uid
+			refresh()
+		end)
+		Icons.Scroll(info.Scroll, { Position = UDim2.fromOffset(6, 6), Size = UDim2.fromOffset(56, 56), Parent = face })
+		Theme.Label({ Name = "Name", Text = Scrolls.Name(info.Scroll), TextSize = 15, TextColor3 = spell.Color:Lerp(Theme.White, 0.45), TextTruncate = Enum.TextTruncate.AtEnd, Position = UDim2.fromOffset(68, 4), Size = UDim2.new(1, -74, 0, 18), Parent = face })
+		gains(face, item, info.Scroll, 68, 21, 74)
+	end
+	if #found == 0 then
+		Theme.Text({ Name = "Empty", Text = "You have no scrolls yet. Look into chests and bookshelves, and ask the bosses nicely.", TextSize = 16, TextColor3 = Theme.Muted, Center = true, Size = UDim2.new(1, 0, 0, 90), Parent = right })
+	end
+
+	Icons.Gear(item, { Position = UDim2.fromOffset(12, 8), Size = UDim2.fromOffset(58, 58), Parent = middle })
+	Theme.Label({ Name = "Name", Text = Equipment.Name(item), TextSize = 18, TextWrapped = true, TextColor3 = GearView.Rarity(item).Light, Position = UDim2.fromOffset(78, 8), Size = UDim2.new(1, -90, 0, 40), Parent = middle })
+	Theme.Label({ Name = "Slots", Text = #(item.Magic or {}) .. " of " .. Scrolls.Most .. " spells", TextSize = 15, TextColor3 = Theme.Muted, Position = UDim2.fromOffset(78, 48), Size = UDim2.new(1, -90, 0, 18), Parent = middle })
+	for index = 1, Scrolls.Most do
+		local magic = item.Magic and item.Magic[index]
+		local row = New("Frame", { Name = "Slot" .. index, Position = UDim2.fromOffset(12, 76 + (index - 1) * 88), Size = UDim2.new(1, -24, 0, 80), BackgroundColor3 = magic and Theme.Card or Theme.Ink, BorderSizePixel = 0, Parent = middle }, { Theme.Corner(14) })
+		if magic then
+			local spell = Scrolls.Get(magic.Id)
+			Theme.Stroke(spell.Color, 2, true).Parent = row
+			Theme.Label({ Name = "Name", Text = spell.Name .. (magic.Plus > 0 and " +" .. magic.Plus or ""), TextSize = 17, TextColor3 = spell.Color:Lerp(Theme.White, 0.35), Position = UDim2.fromOffset(12, 5), Size = UDim2.new(1, -130, 0, 20), Parent = row })
+			gains(row, item, magic, 12, 26, 130)
+			local dust = Scrolls.PlusCost(magic)
+			local ready = dust and (state.Dust or 0) >= dust
+			local _, face = Theme.Button({ Name = "Stronger", AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -7, 0, 7), Size = UDim2.fromOffset(104, 36), Parent = row }, ready and Theme.Sets.Purple or Theme.Sets.Grey, dust and { Radius = 12, Lip = 4 } or { Text = "Max", TextSize = 16, Radius = 12, Lip = 4 }, dust and function()
+				action("magic", { Uid = view.Magic, Index = index })
+			end or nil)
+			if dust then
+				price(face, nil, "+ " .. dust, 15)
+			end
+			local sure = view.Burn == view.Magic .. index
+			Theme.Button({ Name = "Burn", AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -7, 1, -6), Size = UDim2.fromOffset(104, 26), Parent = row }, sure and Theme.Sets.Red or Theme.Sets.Card, { Text = sure and "Really?" or "Burn", TextSize = 13, Radius = 9, Lip = 3 }, function()
+				if sure then
+					view.Burn = nil
+					action("magic", { Uid = view.Magic, Index = index, Burn = true })
+				else
+					view.Burn = view.Magic .. index
+					refresh()
+				end
+			end)
+		elseif picked and index == #(item.Magic or {}) + 1 then
+			local spell = Scrolls.Get(picked.Scroll.Id)
+			Theme.Label({ Name = "Name", Text = spell.Name, TextSize = 17, TextColor3 = spell.Color:Lerp(Theme.White, 0.35), TextTransparency = 0.2, Position = UDim2.fromOffset(12, 5), Size = UDim2.new(1, -24, 0, 20), Parent = row })
+			gains(row, item, picked.Scroll, 12, 26, 24)
+		else
+			Theme.Label({ Name = "Free", Text = "Room for a spell", TextSize = 16, TextColor3 = Theme.Muted, Center = true, Size = UDim2.fromScale(1, 1), Parent = row })
+		end
+	end
+	local coins, dust
+	if picked then
+		coins, dust = Scrolls.WriteCost(picked.Scroll)
+	end
+	local good = picked and state.Coins >= coins and (state.Dust or 0) >= dust
+	local _, face = bigButton(middle, "Write", good, picked and { Radius = 16, Lip = 6 } or { Text = "Pick a scroll", TextSize = 20 }, picked and function()
+		action("writeScroll", { Uid = view.Magic, Scroll = picked.Uid })
+		view.Scroll = nil
+	end or nil)
+	if picked then
+		local row = price(face, coins, dust, 21)
+		row.UIListLayout.Padding = UDim.new(0, 6)
+		Theme.Label({ Name = "Text", LayoutOrder = 0, Text = "Write", TextSize = 22, Outline = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromScale(0, 1), Parent = row })
+	end
+end
+
 -- place = "Forge", "Enchant" nebo "Kitchen".
 function Workshop.Create(gui, place, action, onToggle)
 	local state, view = nil, { Tab = ({ Forge = "Craft", Enchant = "Enchant", Kitchen = "Cook" })[place] }
@@ -301,8 +434,8 @@ function Workshop.Create(gui, place, action, onToggle)
 			GearView.Supply(side, "Dust", tostring(state.Dust or 0), 46, 1)
 		end
 		Theme.Pill({ LayoutOrder = 2, Parent = side }, { Icon = "Coin", Text = Theme.Number(state.Coins), TextSize = 25, Height = 46, Color = Theme.Coin })
-		if place == "Forge" then
-			for index, info in ipairs(TABS) do
+		if TABS[place] then
+			for index, info in ipairs(TABS[place]) do
 				Theme.Button({ Name = "Tab" .. info[1], Position = UDim2.fromOffset((index - 1) * 192, 0), Size = UDim2.fromOffset(182, 52), Parent = body }, view.Tab == info[1] and Theme.Sets.Gold or Theme.Sets.Card, { Text = info[2], TextSize = 19, Radius = 16, Lip = 6 }, function()
 					view.Tab = info[1]
 					refresh()

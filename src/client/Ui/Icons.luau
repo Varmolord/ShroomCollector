@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Camps = require(Modules:WaitForChild("Camps"))
 local Equipment = require(Modules:WaitForChild("Equipment"))
+local Scrolls = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild("Scrolls"))
 local FruitModels = require(Modules:WaitForChild("FruitModels"))
 local Items = require(Modules:WaitForChild("Items"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
@@ -423,6 +424,21 @@ function Icons.Gear(item, properties)
 	local source = WeaponModels.Has(base.Icon) and WeaponModels.Build(base.Icon) or template(base.Icon)
 	local frame = show(base.Icon, source and dye(slant(base.Icon, clean(source:Clone())), base.Tint), properties)
 	frame:SetAttribute("GearId", base.Tint and (type(item) == "table" and item.Base or item) or nil)
+	return frame
+end
+
+-- Svitek nebo kniha: stuha, pečeť a desky mají barvu kouzla.
+function Icons.Scroll(scroll, properties)
+	local color, name = Scrolls.Get(scroll.Id).Color, Scrolls.Tiers[scroll.Tier].Icon
+	local source = template(name)
+	local model = source and clean(source:Clone())
+	for _, part in ipairs(model and model:GetChildren() or {}) do
+		if part:IsA("BasePart") and part:GetAttribute("Hex") == "#b0486a" or part:IsA("BasePart") and part.Color == rgb(176, 72, 106) then
+			part.Color = color
+		end
+	end
+	local frame = show(name, model, properties)
+	frame:SetAttribute("ScrollId", scroll.Id)
 	return frame
 end
 

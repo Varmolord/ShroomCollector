@@ -9,6 +9,7 @@ local Hotbar = require(Modules:WaitForChild("Hotbar"))
 local Items = require(Modules:WaitForChild("Items"))
 local Professions = require(Modules:WaitForChild("Professions"))
 local Recipes = require(Modules:WaitForChild("Recipes"))
+local Scrolls = require(Modules:WaitForChild("Scrolls"))
 local Supplies = require(Modules:WaitForChild("Supplies"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
@@ -241,13 +242,21 @@ function EquipmentService.Fuse(player, uids, random)
 	end
 	random = random or math.random
 	local base = bases[math.min(#bases, math.floor(random() * #bases) + 1)]
+	-- Kouzla ze svitků přejdou na nový kus, pokud na něj patří a vejdou se.
+	local made = Equipment.Roll({ Base = base, Level = level, Rarity = rarity + 1 }, random)
 	local wasWorn = false
 	for _, uid in ipairs(uids) do
+		for _, magic in ipairs(data.Gears[uid].Magic or {}) do
+			if not Scrolls.Problem(made, Equipment.Bases[base].Kind, magic) then
+				made.Magic = made.Magic or {}
+				table.insert(made.Magic, magic)
+			end
+		end
 		wasWorn = wasWorn or data.Worn[Equipment.Bases[data.Gears[uid].Base].Kind] == uid
 		remove(data, uid)
 	end
 	Economy.AddSupply(player, "Slime", -Recipes.FuseSlime)
-	EquipmentService.Give(player, Equipment.Roll({ Base = base, Level = level, Rarity = rarity + 1 }, random))
+	EquipmentService.Give(player, made)
 	return true
 end
 
@@ -296,10 +305,101 @@ function EquipmentService.Enchant(player, info)
 	return true
 end
 
+-- Svitky: nalezený se uloží, u Velvet se za mince a prach napíše na výbavu. Lepší místo = vyšší luck.
+function EquipmentService.FindScroll(player, luck, random)
+	local data = PlayerData.Get(player)
+	if not data then
+		return nil
+	end
+	local count = 0
+	for _ in pairs(data.Scrolls) do
+		count += 1
+	end
+	if count >= Scrolls.Carry then
+		Economy.Popup(player, "You carry too many scrolls. Take some to Velvet", "warn")
+		return nil
+	end
+	local scroll = Scrolls.Roll(luck, random)
+	data.ScrollSerial += 1
+	data.Scrolls["s" .. data.ScrollSerial] = scroll
+	Economy.Popup(player, "You found a " .. Scrolls.Name(scroll):sub(1, 1):lower() .. Scrolls.Name(scroll):sub(2) .. "! Velvet can read it", "good")
+	Remotes.Effect:FireClient(player, "NewScroll", { Scroll = scroll })
+	Economy.MarkDirty(player)
+	return scroll
+end
+
+-- info = { Uid, Scroll }
+function EquipmentService.Write(player, info)
+	local data = PlayerData.Get(player)
+	if not data or type(info) ~= "table" or type(info.Uid) ~= "string" or type(info.Scroll) ~= "string" or not nearVelvet(player) then
+		return false
+	end
+	local item, scroll = data.Gears[info.Uid], data.Scrolls[info.Scroll]
+	if not item or not scroll then
+		return false
+	end
+	local problem = Scrolls.Problem(item, Equipment.Bases[item.Base].Kind, scroll)
+	if problem then
+		Economy.Popup(player, "Velvet: " .. problem, "warn")
+		return false
+	end
+	local coins, dust = Scrolls.WriteCost(scroll)
+	if data.Dust < dust then
+		Economy.Popup(player, "Velvet: I need " .. (dust - data.Dust) .. " more magic dust", "warn")
+		return false
+	elseif not pay(player, data, coins) then
+		return false
+	end
+	data.Coins -= coins
+	data.Dust -= dust
+	data.Scrolls[info.Scroll] = nil
+	item.Magic = item.Magic or {}
+	table.insert(item.Magic, { Id = scroll.Id, Tier = scroll.Tier, Gains = scroll.Gains, Plus = 0 })
+	Remotes.Effect:FireAllClients("Enchanted", { By = player })
+	Economy.MarkDirty(player)
+	return true
+end
+
+-- Zesílí kouzlo za prach, nebo ho spálí (Burn), aby udělalo místo jinému. info = { Uid, Index, Burn }
+function EquipmentService.Magic(player, info)
+	local data = PlayerData.Get(player)
+	if not data or type(info) ~= "table" or type(info.Uid) ~= "string" or type(info.Index) ~= "number" or not nearVelvet(player) then
+		return false
+	end
+	local item = data.Gears[info.Uid]
+	local magic = item and item.Magic and item.Magic[info.Index]
+	if not magic then
+		return false
+	end
+	if info.Burn == true then
+		table.remove(item.Magic, info.Index)
+		if #item.Magic == 0 then
+			item.Magic = nil
+		end
+		Economy.MarkDirty(player)
+		return true
+	end
+	local dust = Scrolls.PlusCost(magic)
+	if not dust then
+		return false
+	elseif data.Dust < dust then
+		Economy.Popup(player, "Velvet: I need " .. (dust - data.Dust) .. " more magic dust", "warn")
+		return false
+	end
+	data.Dust -= dust
+	magic.Plus = (magic.Plus or 0) + 1
+	Remotes.Effect:FireAllClients("Enchanted", { By = player })
+	Economy.MarkDirty(player)
+	return true
+end
+
 function EquipmentService.Start()
 	-- Z bosse občas vypadne kus výbavy.
 	Economy.OnEvent(function(player, kind)
 		local data = kind == "Boss" and PlayerData.Get(player)
+		if data and math.random() < 0.3 then
+			EquipmentService.FindScroll(player, 2)
+		end
 		if data and math.random() < 0.15 then
 			EquipmentService.Give(player, Equipment.Roll({ Level = data.Level, Luck = 2, Least = 2 }))
 		end

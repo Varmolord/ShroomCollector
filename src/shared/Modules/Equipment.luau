@@ -2,6 +2,7 @@
 -- Uložený kus je { Base, Rarity, Level, Stats = { { id, kvalita 0 až 1, kolikrát vylepšeno } } }.
 local Book = require(script.Parent:WaitForChild("Book"))
 local Fishing = require(script.Parent:WaitForChild("Fishing"))
+local Scrolls = require(script.Parent:WaitForChild("Scrolls"))
 local Weapons = require(script.Parent:WaitForChild("Weapons"))
 
 local Equipment = {}
@@ -186,6 +187,22 @@ function Equipment.ValueOf(item, stat)
 	return (info.Min + (info.Max - info.Min) * quality) * Equipment.Power(item)
 end
 
+-- Kolik dává jedna vlastnost kouzla ze svitku (viz Scrolls). Záporná ubírá.
+function Equipment.MagicValue(item, magic, gain)
+	local info = Equipment.Stats[gain[1]]
+	return (info.Max - info.Min) * Scrolls.Share(magic, gain) * Equipment.Power(item)
+end
+function Equipment.MagicText(item, magic, gain)
+	local info, value = Equipment.Stats[gain[1]], Equipment.MagicValue(item, magic, gain)
+	local size, sign = math.abs(value), value < 0 and "-" or "+"
+	if info.Percent then
+		return sign .. string.format(size < 0.1 and "%.1f" or "%.0f", size * 100) .. "%"
+	elseif info.Decimals then
+		return sign .. string.format("%.1f", size)
+	end
+	return sign .. math.max(size > 0.05 and 1 or 0, math.floor(size + 0.5))
+end
+
 function Equipment.Format(item, stat)
 	local info, value = Equipment.Stats[stat[1]], Equipment.ValueOf(item, stat)
 	if info.Percent then
@@ -221,6 +238,9 @@ function Equipment.Worth(item)
 	local sum = 0
 	for _, stat in ipairs(item.Stats) do
 		sum += stat[2] + stat[3] * Equipment.PlusStep
+	end
+	for _, magic in ipairs(item.Magic or {}) do
+		sum += magic.Tier * 0.25 * #item.Stats
 	end
 	-- Cena základu platí pro jeho nejnižší level, s levelem roste.
 	local base = Equipment.Bases[item.Base]
@@ -261,6 +281,11 @@ function Equipment.Space(item)
 			sum += Equipment.ValueOf(item, stat)
 		end
 	end
+	for _, magic in ipairs(item.Magic or {}) do
+		for _, gain in ipairs(magic.Gains) do
+			sum += gain[1] == "Space" and Equipment.MagicValue(item, magic, gain) or 0
+		end
+	end
 	return math.floor(sum + 0.5)
 end
 
@@ -280,8 +305,15 @@ function Equipment.Stat(data, id)
 				sum += Equipment.ValueOf(item, stat)
 			end
 		end
+		for _, magic in ipairs(item and item.Magic or {}) do
+			for _, gain in ipairs(magic.Gains) do
+				sum += gain[1] == id and Equipment.MagicValue(item, magic, gain) or 0
+			end
+		end
 	end
-	return sum
+	-- Háčky ve svitcích můžou stat srazit, ale nejvýš o polovinu toho, co umí nejlepší kus.
+	local info = Equipment.Stats[id]
+	return math.max(sum, info and -info.Max * 0.5 or sum)
 end
 
 -- Čím hráč bojuje: druh zbraně, kterou drží (viz Weapons), nebo pěsti. Štít funguje jen k meči.
@@ -320,6 +352,21 @@ function Equipment.Valid(item)
 	for _, stat in ipairs(item.Stats) do
 		if not Equipment.Stats[stat[1]] or type(stat[2]) ~= "number" or type(stat[3]) ~= "number" then
 			return false
+		end
+	end
+	if item.Magic ~= nil then
+		if type(item.Magic) ~= "table" or #item.Magic > Scrolls.Most then
+			return false
+		end
+		for _, magic in ipairs(item.Magic) do
+			if not Scrolls.Valid(magic) then
+				return false
+			end
+			for _, gain in ipairs(magic.Gains) do
+				if not Equipment.Stats[gain[1]] then
+					return false
+				end
+			end
 		end
 	end
 	return true

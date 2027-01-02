@@ -54,6 +54,8 @@ local TEMPLATE = {
 	Receipts = {}, -- naposledy vydané nákupy za Robux
 	GiftDay = 0, -- kdy naposledy přišel dárek VIP
 	Dust = 0, -- čarovný prach z rozebrané výbavy
+	Scrolls = {}, -- [uid] = nalezený svitek (viz Scrolls)
+	ScrollSerial = 0,
 	Shelby = { Window = -1, Offers = {} }, -- co Shelby hráči zrovna nabízí
 	Homes = {}, -- [dům] = { Open, Spots }, co je ve kterém domě k mání (viz Homes)
 	Keys = {}, -- [dům] = true, klíče nalezené v bednách

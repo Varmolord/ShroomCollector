@@ -92,6 +92,9 @@ function ChestService.Reward(player, grade, random)
 	if random() < 0.12 then
 		add("Map", 1)
 	end
+	if random() < 0.25 + 0.15 * grade then
+		EquipmentService.FindScroll(player, grade, random)
+	end
 	if random() < 0.25 then
 		add("Pot", 1)
 	end

@@ -8,6 +8,7 @@ local Equipment = require(ReplicatedStorage:WaitForChild("Modules"):WaitForChild
 local Items = require(Modules:WaitForChild("Items"))
 local MushroomData = require(Modules:WaitForChild("MushroomData"))
 local Pets = require(Modules:WaitForChild("Pets"))
+local Scrolls = require(Modules:WaitForChild("Scrolls"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local GearView = require(script.Parent:WaitForChild("GearView"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
@@ -78,6 +79,25 @@ function Celebrate.Create(gui, action)
 		GearView.Stats(plate, item, UDim2.fromOffset(18, 8), UDim2.new(1, -36, 0, 0), { Size = 19, Gap = 27 })
 		local ribbon = Theme.Block({ Position = UDim2.fromOffset(100, 14), Size = UDim2.fromOffset(500, 74), ZIndex = 2, Parent = frame }, Theme.Sets.Red, 32, 9, 5)
 		Theme.Label({ Text = rarity .. " find!", TextSize = 38, Outline = 3.5, Center = true, Size = UDim2.new(1, 0, 1, -8), Parent = ribbon })
+		Theme.Button({ Name = "Nice", LayoutOrder = 1, Size = UDim2.fromOffset(200, 68), Parent = row(frame, 530, 70) }, Theme.Sets.Green, { Text = "Nice!", TextSize = 28, Radius = 20 }, dismiss)
+		return frame, FOUND_SECONDS
+	end
+
+	-- Nalezený svitek nebo kniha. Přesná čísla závisí na výbavě, tak se ukáže jen co dává, co bere a kam patří.
+	function draw.Scroll(info)
+		local scroll = info.Scroll
+		local spell = Scrolls.Get(scroll.Id)
+		local frame = stage()
+		local card = Theme.Block({ Name = "ScrollCard", Position = UDim2.fromOffset(130, 74), Size = UDim2.fromOffset(440, 430), Parent = frame }, Theme.Sets.Purple, 36, 12, 5)
+		Icons.SpinAlways(Icons.Scroll(scroll, { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 30), Size = UDim2.fromOffset(176, 176), Parent = card }))
+		Theme.Label({ Name = "Name", Text = Scrolls.Name(scroll), TextSize = 29, Outline = 3, Center = true, TextColor3 = spell.Color:Lerp(Theme.White, 0.4), Position = UDim2.fromOffset(14, 210), Size = UDim2.new(1, -28, 0, 40), Parent = card })
+		Theme.Label({ Name = "Fits", Text = "For " .. table.concat(spell.Kinds, ", "):lower(), TextSize = 18, Outline = 2, Center = true, Position = UDim2.fromOffset(14, 250), Size = UDim2.new(1, -28, 0, 24), Parent = card })
+		local plate = New("Frame", { Position = UDim2.fromOffset(34, 284), Size = UDim2.new(1, -68, 0, 16 + #scroll.Gains * 30), BackgroundColor3 = Theme.Ink, BackgroundTransparency = 0.15, BorderSizePixel = 0, Parent = card }, { Theme.Corner(18) })
+		for index, gain in ipairs(scroll.Gains) do
+			Theme.Label({ Name = "Gain" .. index, Text = (gain[2] < 0 and "Less " or "More ") .. Equipment.Stats[gain[1]].Name:lower(), TextSize = 20, Center = true, TextColor3 = gain[2] < 0 and Theme.Sets.Red.Light or Theme.Sets.Green.Light, Position = UDim2.fromOffset(14, 8 + (index - 1) * 30), Size = UDim2.new(1, -28, 0, 30), Parent = plate })
+		end
+		local ribbon = Theme.Block({ Position = UDim2.fromOffset(100, 14), Size = UDim2.fromOffset(500, 74), ZIndex = 2, Parent = frame }, Theme.Sets.Red, 32, 9, 5)
+		Theme.Label({ Text = "You found magic!", TextSize = 38, Outline = 3.5, Center = true, Size = UDim2.new(1, 0, 1, -8), Parent = ribbon })
 		Theme.Button({ Name = "Nice", LayoutOrder = 1, Size = UDim2.fromOffset(200, 68), Parent = row(frame, 530, 70) }, Theme.Sets.Green, { Text = "Nice!", TextSize = 28, Radius = 20 }, dismiss)
 		return frame, FOUND_SECONDS
 	end
@@ -164,6 +184,12 @@ function Celebrate.Create(gui, action)
 		Pet = function(pet)
 			if Pets.Valid(pet) then
 				table.insert(queue, { Kind = "Pet", Pet = pet })
+				run()
+			end
+		end,
+		Scroll = function(scroll)
+			if Scrolls.Valid(scroll) then
+				table.insert(queue, { Kind = "Scroll", Scroll = scroll })
 				run()
 			end
 		end,

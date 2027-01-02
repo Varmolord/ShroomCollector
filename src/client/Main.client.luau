@@ -536,6 +536,8 @@ Remotes.Effect.OnClientEvent:Connect(function(kind, info)
 		Sounds.Play("NewMushroom")
 	elseif kind == "NewGear" then
 		celebrate.Gear(info.Item)
+	elseif kind == "NewScroll" then
+		celebrate.Scroll(info.Scroll)
 	elseif kind == "OpenFish" then
 		fishShop.Open()
 	else

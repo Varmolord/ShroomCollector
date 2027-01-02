@@ -3,6 +3,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Modules = ReplicatedStorage:WaitForChild("Modules")
 local Equipment = require(Modules:WaitForChild("Equipment"))
+local Scrolls = require(Modules:WaitForChild("Scrolls"))
 local Supplies = require(Modules:WaitForChild("Supplies"))
 local Icons = require(script.Parent:WaitForChild("Icons"))
 local Theme = require(script.Parent:WaitForChild("Theme"))
@@ -68,6 +69,10 @@ function GearView.Tile(properties, item, info, onActivated)
 	if plus > 0 then
 		Theme.Label({ Name = "Plus", Text = "+" .. plus, TextSize = 17, Outline = 2.5, TextXAlignment = Enum.TextXAlignment.Right, AnchorPoint = Vector2.new(1, 1), Position = UDim2.new(1, -7, 1, -8), Size = UDim2.fromOffset(50, 20), ZIndex = 3, Parent = face })
 	end
+	-- Barevné tečky = kouzla ze svitků.
+	for index, magic in ipairs(item.Magic or {}) do
+		New("Frame", { Name = "Magic" .. index, Position = UDim2.new(0, 7 + (index - 1) * 14, 1, -19), Size = UDim2.fromOffset(11, 11), BackgroundColor3 = Scrolls.Get(magic.Id).Color, BorderSizePixel = 0, ZIndex = 3, Parent = face }, { Theme.Corner(6, true), Theme.Stroke(Theme.Ink, 2, true) })
+	end
 	-- U zbraně je důležité, pod kterou klávesou v liště je. Key = 0: v liště není.
 	if info.Key and info.Key > 0 then
 		Theme.Pill({ Name = "Worn", Position = UDim2.fromOffset(4, 4), ZIndex = 3, Parent = face }, { Text = tostring(info.Key), TextSize = 13, Height = 20, Back = Theme.Ink, Color = Theme.Coin })
@@ -95,7 +100,19 @@ function GearView.Stats(parent, item, position, width, info)
 		Theme.Label({ Text = Equipment.Stats[stat[1]].Name .. (stat[3] > 0 and " +" .. stat[3] or ""), TextSize = size, TextColor3 = Theme.Muted, Size = UDim2.fromScale(0.66, 1), Parent = row })
 		Theme.Label({ Name = "Value", Text = Equipment.Format(item, stat), TextSize = size, TextColor3 = better and better < -0.001 and Theme.Sets.Red.Light or better and better > 0.001 and Theme.Sets.Green.Light or Theme.White, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.6, 0), Size = UDim2.fromScale(0.4, 1), Parent = row })
 	end
-	return #item.Stats * gap
+	local rows = #item.Stats
+	-- Kouzla ze svitků: jméno v barvě kouzla a pod sebou co dávají a berou.
+	for _, magic in ipairs(item.Magic or {}) do
+		local info = Scrolls.Get(magic.Id)
+		for place, gain in ipairs(magic.Gains) do
+			local row = New("Frame", { Name = magic.Id .. place, BackgroundTransparency = 1, Position = UDim2.fromOffset(0, rows * gap), Size = UDim2.new(1, 0, 0, gap), Parent = holder })
+			Theme.Label({ Text = (place == 1 and info.Name .. (magic.Plus > 0 and " +" .. magic.Plus or "") .. ": " or "") .. Equipment.Stats[gain[1]].Name:lower(), TextSize = size, TextColor3 = info.Color:Lerp(Theme.White, 0.3), TextTruncate = Enum.TextTruncate.AtEnd, Size = UDim2.fromScale(0.68, 1), Parent = row })
+			Theme.Label({ Name = "Value", Text = Equipment.MagicText(item, magic, gain), TextSize = size, TextColor3 = gain[2] < 0 and Theme.Sets.Red.Light or Theme.Sets.Green.Light, TextXAlignment = Enum.TextXAlignment.Right, Position = UDim2.fromScale(0.6, 0), Size = UDim2.fromScale(0.4, 1), Parent = row })
+			rows += 1
+		end
+	end
+	holder.Size = UDim2.new(width.X.Scale, width.X.Offset, 0, rows * gap)
+	return rows * gap
 end
 
 -- Zásoba nebo prach s počtem.

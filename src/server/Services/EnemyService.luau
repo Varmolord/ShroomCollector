@@ -189,6 +189,9 @@ local function defeat(enemy)
 			if data.Supply and math.random() < data.Supply[2] and Economy.AddSupply(player, data.Supply[1], 1) > 0 then
 				Economy.Popup(player, "+1 " .. Supplies.List[data.Supply[1]].Name:lower(), "good")
 			end
+			if math.random() < (data.Guardian and 0.6 or 0.015) then
+				EquipmentService.FindScroll(player, data.Guardian and 2 or 0)
+			end
 			if data.Guardian then
 				local owner = PlayerData.Get(player)
 				Economy.AddCoins(player, 120 + owner.Level * 45)

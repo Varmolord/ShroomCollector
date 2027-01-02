@@ -133,6 +133,7 @@ function Economy.Snapshot(player)
 		Worn = data.Worn,
 		Supplies = data.Supplies,
 		Dust = data.Dust,
+		Scrolls = data.Scrolls,
 		Outfit = data.Outfit,
 		Hand = data.Hand,
 		Jobs = data.Jobs,

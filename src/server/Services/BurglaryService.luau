@@ -13,6 +13,7 @@ local Tavern = require(Modules:WaitForChild("Tavern"))
 local WorldMap = require(Modules:WaitForChild("WorldMap"))
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Economy = require(script.Parent:WaitForChild("Economy"))
+local EquipmentService = require(script.Parent:WaitForChild("EquipmentService"))
 local HouseService = require(script.Parent:WaitForChild("HouseService"))
 local PlayerData = require(script.Parent:WaitForChild("PlayerData"))
 
@@ -225,6 +226,9 @@ function BurglaryService.Steal(player, index)
 	record.Spots[tostring(index)] = { Back = os.time() + Homes.Respawn(id) }
 	Economy.Popup(player, "Stolen: " .. Items.Get(id).Name, "info")
 	Remotes.Effect:FireClient(player, "Collect", { Position = spot, Value = 0, Id = id })
+	if Homes.Spots(home.Room)[index].Look and math.random() < 0.08 then
+		EquipmentService.FindScroll(player, 0) -- mezi knihami a ve skříních bývají i svitky
+	end
 	local shut = Homes.ShutUntil(record)
 	if shut then
 		record.Open = nil

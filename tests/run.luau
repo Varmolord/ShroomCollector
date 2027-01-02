@@ -2522,6 +2522,42 @@ do
 	check("špatný stat nic nestojí", not ES.Enchant(p, { Uid = charm, Stat = 4 }) and not ES.Enchant(p, { Uid = charm }) and not ES.Enchant(p, nil))
 	for _ = 1, 10 do ES.Enchant(p, { Uid = charm, Stat = 1 }) end
 	check("má to strop", data.Gears[charm].Stats[1][3] == Gear.MaxPlus)
+	-- Svitky.
+	local SC = w.load(M .. "Scrolls.luau")
+	local flaws, tiers = 0, { 0, 0, 0 }
+	for _ = 1, 400 do
+		local one = SC.Roll(1)
+		tiers[one.Tier] += 1
+		flaws += one.Gains[#one.Gains][2] < 0 and 1 or 0
+		check("vylosovaný svitek je platný", SC.Valid(one) and one.Gains[1][2] > 0)
+	end
+	check("svitky mají háčky a různé druhy", flaws > 80 and flaws < 300 and tiers[1] > tiers[2] and tiers[2] > tiers[3] and tiers[3] > 0)
+	for _, info in SC.List do
+		for _, kind in info.Kinds do
+			check("druh výbavy existuje: " .. info.Id, (function() for _, base in Gear.Bases do if base.Kind == kind then return true end end end)())
+		end
+		for _, id in { info.Good[1], info.Good[2], info.Bad[1], info.Bad[2] } do check("stat svitku existuje: " .. info.Id, Gear.Stats[id] ~= nil) end
+	end
+	data.Coins, data.Dust = 50000, 500
+	data.Scrolls = { a = { Id = "Clover", Tier = 1, Gains = { { "Luck", 0.2 }, { "Value", -0.1 } } }, b = { Id = "Fury", Tier = 1, Gains = { { "Power", 0.2 } } }, c = { Id = "Clover", Tier = 2, Gains = { { "Luck", 0.3 } } }, d = { Id = "Owl", Tier = 1, Gains = { { "XP", 0.2 } } }, e = { Id = "Gilt", Tier = 3, Gains = { { "Value", 0.2 } } } }
+	local before, worth = Gear.Stat(data, "Luck"), Gear.Stat(data, "Value")
+	root.Position += roblox.Vector3.new(300, 0, 0)
+	check("svitek píše jen Velvet", not ES.Write(p, { Uid = charm, Scroll = "a" }))
+	root.Position -= roblox.Vector3.new(300, 0, 0)
+	check("cizí kouzlo na amulet nejde", not ES.Write(p, { Uid = charm, Scroll = "b" }) and data.Coins == 50000)
+	check("svitek přidá i ubere", ES.Write(p, { Uid = charm, Scroll = "a" }) and Gear.Stat(data, "Luck") > before and Gear.Stat(data, "Value") < worth and data.Scrolls.a == nil and data.Dust == 494)
+	check("stejné kouzlo dvakrát nejde", not ES.Write(p, { Uid = charm, Scroll = "c" }))
+	local lucky, loss = Gear.Stat(data, "Luck"), Gear.Stat(data, "Value")
+	check("za prach je silnější a háček menší", ES.Magic(p, { Uid = charm, Index = 1 }) and Gear.Stat(data, "Luck") > lucky and Gear.Stat(data, "Value") > loss and data.Dust < 494)
+	for _ = 1, 9 do ES.Magic(p, { Uid = charm, Index = 1 }) end
+	check("zesílení má strop", data.Gears[charm].Magic[1].Plus == SC.MaxPlus)
+	check("vejdou se tři", ES.Write(p, { Uid = charm, Scroll = "d" }) and ES.Write(p, { Uid = charm, Scroll = "e" }) and Gear.Valid(data.Gears[charm]))
+	data.Scrolls.f = { Id = "Clover", Tier = 1, Gains = { { "Luck", 0.2 } } }
+	check("čtvrté ne", not ES.Write(p, { Uid = charm, Scroll = "f" }) and data.Scrolls.f ~= nil)
+	check("spálení uvolní místo", ES.Magic(p, { Uid = charm, Index = 2, Burn = true }) and #data.Gears[charm].Magic == 2 and not ES.Magic(p, { Uid = charm, Index = 7 }) and not ES.Magic(p, nil))
+	data.Scrolls = {}
+	for _ = 1, SC.Carry + 5 do ES.FindScroll(p, 0) end
+	check("svitků je nejvýš daný počet", (function() local n = 0 for _ in data.Scrolls do n += 1 end return n end)() == SC.Carry)
 	for _ = 1, 80 do ES.Give(p, Gear.Roll({ Level = 1 }), true) end
 	local total = 0
 	for _ in data.Gears do total += 1 end
@@ -2562,6 +2598,21 @@ do
 	enchant.Open()
 	activated[gui.Enchant.Body.Detail:FindFirstChild("Improve", true)].Fire()
 	check("okno vylepšení", sent.enchant.Uid == "g9" and sent.enchant.Stat == 1)
+	gears.g9 = Gear.Roll({ Base = "CloverCharm", Level = 20, Rarity = 5 })
+	gears.g9.Magic = { { Id = "Owl", Tier = 1, Gains = { { "XP", 0.2 } }, Plus = 1 } }
+	state.Scrolls = { s1 = { Id = "Clover", Tier = 3, Gains = { { "Luck", 0.5 }, { "Health", -0.2 } } }, s2 = { Id = "Fury", Tier = 1, Gains = { { "Power", 0.2 } } } }
+	enchant.Update(state)
+	enchant.Tab("Scrolls")
+	activated[gui.Enchant.Body.Shelf.g9].Fire()
+	activated[gui.Enchant.Body.Found.s1].Fire()
+	activated[gui.Enchant.Body.Detail.Write].Fire()
+	check("okno svitků píše", sent.writeScroll.Uid == "g9" and sent.writeScroll.Scroll == "s1")
+	activated[gui.Enchant.Body.Detail.Slot1.Stronger].Fire()
+	check("okno svitků zesiluje", sent.magic.Index == 1 and not sent.magic.Burn)
+	activated[gui.Enchant.Body.Detail.Slot1.Burn].Fire()
+	check("spálení se ptá", not sent.magic.Burn)
+	activated[gui.Enchant.Body.Detail.Slot1.Burn].Fire()
+	check("a pak spálí", sent.magic.Burn == true)
 end
 
 ---------------------------------------------------------------- souboj, bossové v dungeonech a okno postavy

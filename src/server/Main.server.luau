@@ -224,6 +224,10 @@ Remotes.Action.OnServerInvoke = function(player, action, argument)
 		return EquipmentService.Fuse(player, argument)
 	elseif action == "breakDown" then
 		return EquipmentService.BreakDown(player, argument)
+	elseif action == "writeScroll" then
+		return EquipmentService.Write(player, argument)
+	elseif action == "magic" then
+		return EquipmentService.Magic(player, argument)
 	elseif action == "enchant" then
 		return EquipmentService.Enchant(player, argument)
 	elseif action == "useMap" then

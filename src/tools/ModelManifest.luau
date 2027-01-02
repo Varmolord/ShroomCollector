@@ -7753,10 +7753,47 @@ return {
 			{ Color = "#f6efe4", Center = Vector3.new(2.596, 2.82, 4.349), Size = Vector3.new(1.664, 0.662, 0.581) },
 		},
 	},
+	IconScroll = {
+		Hash = "4b28adf03a",
+		New = true,
+		Origin = Vector3.new(0, 0, 6340),
+		Parts = {
+			{ Color = "#f0dfb6", Center = Vector3.new(0, 0, 0), Size = Vector3.new(2.2, 2.9, 0.258) },
+			{ Color = "#d9c08a", Center = Vector3.new(0, 0, 0), Size = Vector3.new(2.5, 3.495, 0.52) },
+			{ Color = "#8a5a34", Center = Vector3.new(-0.002, 0.001, 0), Size = Vector3.new(3.426, 3.686, 0.687) },
+			{ Color = "#a58a5a", Center = Vector3.new(0, -0.69, 0.039), Size = Vector3.new(1.5, 0.78, 0.097) },
+			{ Color = "#ffffff", Center = Vector3.new(0, 0.55, 0.16), Size = Vector3.new(0.737, 1.057, 0.09) },
+			{ Color = "#b0486a", Center = Vector3.new(0, 0.55, 0.2), Size = Vector3.new(0.84, 0.84, 0.84) },
+		},
+	},
+	IconScrollSeal = {
+		Hash = "39d378c043",
+		New = true,
+		Origin = Vector3.new(70, 0, 6340),
+		Parts = {
+			{ Color = "#f0dfb6", Center = Vector3.new(0, 0, 0), Size = Vector3.new(3.563, 2.691, 1.24) },
+			{ Color = "#8a5a34", Center = Vector3.new(0, 0, 0), Size = Vector3.new(4.176, 2.799, 0.84) },
+			{ Color = "#d9a441", Center = Vector3.new(0, 0, 0), Size = Vector3.new(3.101, 2.498, 1.34) },
+			{ Color = "#b0486a", Center = Vector3.new(0.267, -0.396, 0.103), Size = Vector3.new(1.734, 2.23, 1.605) },
+			{ Color = "#ffe08a", Center = Vector3.new(0, 0, 0.95), Size = Vector3.new(0.646, 0.927, 0.09) },
+		},
+	},
+	IconSpellbook = {
+		Hash = "e43e3fcef9",
+		New = true,
+		Origin = Vector3.new(140, 0, 6340),
+		Parts = {
+			{ Color = "#b0486a", Center = Vector3.new(-0.305, 0, 0), Size = Vector3.new(3.31, 3.4, 1.32) },
+			{ Color = "#f0dfb6", Center = Vector3.new(0.1, 0, 0), Size = Vector3.new(2.45, 3.15, 0.8) },
+			{ Color = "#d9a441", Center = Vector3.new(0.087, 0, 0), Size = Vector3.new(3.025, 3.55, 1.5) },
+			{ Color = "#9fe6ff", Center = Vector3.new(0, 0.1, 0.72), Size = Vector3.new(0.84, 0.84, 0.84), Glow = true },
+			{ Color = "#e8d9b0", Center = Vector3.new(0.5, -1.9, 0), Size = Vector3.new(0.3, 0.8, 0.1) },
+		},
+	},
 	LookFeather = {
 		Hash = "cd3a1a899a",
 		New = true,
-		Origin = Vector3.new(0, 0, 6340),
+		Origin = Vector3.new(210, 0, 6340),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0.02, 0.5, 0), Size = Vector3.new(0.384, 1.034, 0.054) },
 		},
@@ -7764,7 +7801,7 @@ return {
 	LookQuill = {
 		Hash = "8a88b2f818",
 		New = true,
-		Origin = Vector3.new(70, 0, 6340),
+		Origin = Vector3.new(280, 0, 6340),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0.003, 0.476, 0), Size = Vector3.new(0.038, 0.96, 0.078) },
 		},
@@ -7772,7 +7809,7 @@ return {
 	LookShard = {
 		Hash = "8075848cbe",
 		New = true,
-		Origin = Vector3.new(140, 0, 6340),
+		Origin = Vector3.new(350, 0, 6340),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0, 0.5, 0), Size = Vector3.new(0.26, 1, 0.3) },
 		},
@@ -7780,7 +7817,7 @@ return {
 	LookStar = {
 		Hash = "13f7c8abcd",
 		New = true,
-		Origin = Vector3.new(210, 0, 6340),
+		Origin = Vector3.new(0, 0, 6410),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0, 0, 0), Size = Vector3.new(0.737, 1.057, 0.09) },
 		},
@@ -7788,7 +7825,7 @@ return {
 	LookPetal = {
 		Hash = "7f7e068353",
 		New = true,
-		Origin = Vector3.new(280, 0, 6340),
+		Origin = Vector3.new(70, 0, 6410),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0, 0, 0.128), Size = Vector3.new(0.701, 1.028, 0.162) },
 		},
@@ -7796,7 +7833,7 @@ return {
 	LookFlame = {
 		Hash = "0170e17a28",
 		New = true,
-		Origin = Vector3.new(350, 0, 6340),
+		Origin = Vector3.new(140, 0, 6410),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0.02, 0.502, 0), Size = Vector3.new(0.543, 1.082, 0.12) },
 		},
@@ -7804,7 +7841,7 @@ return {
 	LookMoon = {
 		Hash = "e416504dc3",
 		New = true,
-		Origin = Vector3.new(0, 0, 6410),
+		Origin = Vector3.new(210, 0, 6410),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0.001, -0.077, 0), Size = Vector3.new(2.018, 1.865, 0.07) },
 		},
@@ -7812,7 +7849,7 @@ return {
 	LookHalo = {
 		Hash = "f835089b0d",
 		New = true,
-		Origin = Vector3.new(70, 0, 6410),
+		Origin = Vector3.new(280, 0, 6410),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0, 0, 0), Size = Vector3.new(2.032, 2.032, 0.03) },
 		},
@@ -7820,7 +7857,7 @@ return {
 	LookWaveA = {
 		Hash = "849f6190b2",
 		New = true,
-		Origin = Vector3.new(140, 0, 6410),
+		Origin = Vector3.new(350, 0, 6410),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0.218, 0.37, 0.265), Size = Vector3.new(5.53, 6.16, 5.291) },
 		},
@@ -7828,7 +7865,7 @@ return {
 	LookWaveB = {
 		Hash = "81ec381090",
 		New = true,
-		Origin = Vector3.new(210, 0, 6410),
+		Origin = Vector3.new(0, 0, 6480),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0.171, 0.87, 0.238), Size = Vector3.new(5.266, 6.16, 5.394) },
 		},
@@ -7836,7 +7873,7 @@ return {
 	LookArm = {
 		Hash = "5c8b198b6c",
 		New = true,
-		Origin = Vector3.new(280, 0, 6410),
+		Origin = Vector3.new(70, 0, 6480),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(-1.653, 0, -1.177), Size = Vector3.new(4.272, 0.06, 7.157) },
 		},
@@ -7844,7 +7881,7 @@ return {
 	LookBranch = {
 		Hash = "b154ff97dd",
 		New = true,
-		Origin = Vector3.new(350, 0, 6410),
+		Origin = Vector3.new(140, 0, 6480),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(1.856, 0.705, 1.356), Size = Vector3.new(3.05, 7.612, 0.984) },
 		},
@@ -7852,7 +7889,7 @@ return {
 	LookBloomA = {
 		Hash = "353b7885ff",
 		New = true,
-		Origin = Vector3.new(0, 0, 6480),
+		Origin = Vector3.new(210, 0, 6480),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(1.691, 1.994, 1.102), Size = Vector3.new(3.977, 5.848, 1.359) },
 		},
@@ -7860,7 +7897,7 @@ return {
 	LookBloomB = {
 		Hash = "95514a9625",
 		New = true,
-		Origin = Vector3.new(70, 0, 6480),
+		Origin = Vector3.new(280, 0, 6480),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(1.711, 2.024, 1.126), Size = Vector3.new(4.016, 5.23, 1.31) },
 		},
@@ -7868,7 +7905,7 @@ return {
 	LookCloud = {
 		Hash = "4ab8e79fc0",
 		New = true,
-		Origin = Vector3.new(140, 0, 6480),
+		Origin = Vector3.new(350, 0, 6480),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0.175, -0.008, 0.067), Size = Vector3.new(5.292, 1.49, 4.064) },
 		},
@@ -7876,7 +7913,7 @@ return {
 	LookRune = {
 		Hash = "b43533476c",
 		New = true,
-		Origin = Vector3.new(210, 0, 6480),
+		Origin = Vector3.new(0, 0, 6550),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(-0.01, 0.021, 0.003), Size = Vector3.new(0.924, 1.794, 0.396) },
 		},
@@ -7884,7 +7921,7 @@ return {
 	LookSigilA = {
 		Hash = "2fd227d4f8",
 		New = true,
-		Origin = Vector3.new(280, 0, 6480),
+		Origin = Vector3.new(70, 0, 6550),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0.13, 0, 0), Size = Vector3.new(0.356, 0.86, 0.06) },
 		},
@@ -7892,7 +7929,7 @@ return {
 	LookSigilB = {
 		Hash = "8c69808781",
 		New = true,
-		Origin = Vector3.new(350, 0, 6480),
+		Origin = Vector3.new(140, 0, 6550),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0, 0, 0), Size = Vector3.new(0.501, 0.86, 0.06) },
 		},
@@ -7900,7 +7937,7 @@ return {
 	LookSigilC = {
 		Hash = "b9e7a2698b",
 		New = true,
-		Origin = Vector3.new(0, 0, 6550),
+		Origin = Vector3.new(210, 0, 6550),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0, 0, 0), Size = Vector3.new(0.619, 0.86, 0.06) },
 		},
@@ -7908,7 +7945,7 @@ return {
 	LookBolt = {
 		Hash = "51205c89c4",
 		New = true,
-		Origin = Vector3.new(70, 0, 6550),
+		Origin = Vector3.new(280, 0, 6550),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(-0.173, -3.287, 0), Size = Vector3.new(1.166, 6.632, 0.417) },
 		},
@@ -7916,7 +7953,7 @@ return {
 	LookFireRing = {
 		Hash = "6abe5e5f9f",
 		New = true,
-		Origin = Vector3.new(140, 0, 6550),
+		Origin = Vector3.new(350, 0, 6550),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0, 0, 0), Size = Vector3.new(6.5, 0.12, 6.5) },
 		},
@@ -7924,7 +7961,7 @@ return {
 	LookFrostRing = {
 		Hash = "c6ca7ce5c4",
 		New = true,
-		Origin = Vector3.new(210, 0, 6550),
+		Origin = Vector3.new(0, 0, 6620),
 		Parts = {
 			{ Color = "#ffffff", Center = Vector3.new(0, 0, 0), Size = Vector3.new(6.7, 0.1, 6.7) },
 		},
