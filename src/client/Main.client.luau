@@ -484,6 +484,8 @@ Remotes.Effect.OnClientEvent:Connect(function(kind, info)
 		market.Open(info)
 	elseif kind == "Market" then
 		market.Listings(info)
+	elseif kind == "StarterCraft" then
+		handcraft.Open("Forge", info.Id)
 	elseif kind == "OpenForge" then
 		forge.Open()
 	elseif kind == "OpenKitchen" then

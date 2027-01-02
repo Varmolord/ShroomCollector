@@ -2549,8 +2549,15 @@ do
 		local mine = PD.Get(q)
 		mine.Class = "Hunter"
 		check("nováček nic nemá", next(mine.Gears) == nil and Progression.BackpackSize(mine.Upgrades, mine) == Progression.Pockets)
-		check("Bram dá zbraň podle classy a nářadí", ES.Starter(q, "Weapon") and Gear.Worn(mine, "Weapon").Base == "TwigBow" and Gear.Worn(mine, "Pickaxe") ~= nil and Gear.Worn(mine, "Axe") ~= nil and not ES.Starter(q, "Weapon"))
-		check("Nettie dá batoh", ES.Starter(q, "Pack") and Gear.Worn(mine, "Pack").Base == "Satchel" and Progression.BackpackSize(mine.Upgrades, mine) >= Progression.BaseBackpack and not ES.Starter(q, "Pack"))
+		local body = { Position = roblox.Vector3.new(Map.Keepers.Bram.X, 3, Map.Keepers.Bram.Z) }
+		q.Character = { FindFirstChild = function() return body end }
+		check("batoh se u Brama nešije", ES.Starter(q, "Weapon") and not Craft.Begin(q, { Place = "Forge", Id = "Satchel" }))
+		check("první zbraň se vyrobí zadarmo", Craft.Begin(q, { Place = "Forge", Id = "TwigBow" }) and mine.Coins == 0 and Craft.Finish(q, { 1, 1, 1, 1, 1, 1, 1, 1 }) ~= false)
+		check("k zbrani dá Bram nářadí", Gear.Worn(mine, "Weapon").Base == "TwigBow" and Gear.Worn(mine, "Pickaxe") ~= nil and Gear.Worn(mine, "Axe") ~= nil and not ES.Starter(q, "Weapon"))
+		check("druhá už něco stojí", not Craft.Begin(q, { Place = "Forge", Id = "TwigBow" }))
+		body.Position = roblox.Vector3.new(Map.Nettie.X, 3, Map.Nettie.Z)
+		check("batoh si ušije u Nettie", ES.Starter(q, "Pack") and Craft.Begin(q, { Place = "Forge", Id = "Satchel" }) and Craft.Finish(q, { 1, 1, 1, 1, 1 }) ~= false and Gear.Worn(mine, "Pack").Base == "Satchel" and Progression.BackpackSize(mine.Upgrades, mine) >= Progression.BaseBackpack)
+		check("druhý batoh už zadarmo není", not ES.Starter(q, "Pack") and not Craft.Begin(q, { Place = "Forge", Id = "Satchel" }))
 	end
 
 	-- Velvet.
@@ -3019,7 +3026,7 @@ do
 		end
 		return got, scene, time, gui
 	end
-	for _, one in { { "Cook", "MushroomSoup" }, { "Cook", "LemonCooler" }, { "Cook", "StarElixir" }, { "Forge", "WoodSword" }, { "Forge", "OakShield" }, { "Forge", "TwigBow" }, { "Forge", "TrailPack" }, { "Forge", "MoonSword" } } do
+	for _, one in { { "Cook", "MushroomSoup" }, { "Cook", "LemonCooler" }, { "Cook", "StarElixir" }, { "Forge", "WoodSword" }, { "Forge", "OakShield" }, { "Forge", "TwigBow" }, { "Forge", "TrailPack" }, { "Forge", "Satchel" }, { "Forge", "MoonSword" } } do
 		local plan = Crafting.Plan(one[1], one[2])
 		local got, scene, time, gui = craft(one[1], one[2], 1)
 		local good = got.craftFinish and Crafting.Score(plan, got.craftFinish) or 0

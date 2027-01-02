@@ -1,5 +1,5 @@
--- Tutorial pro nové hráče. Začíná se s holýma rukama: hráč si vylosuje classu, Bram mu dá zbraň, která k ní patří, a naučí ho s ní bojovat.
--- Od Nettie dostane první batoh a pak teprve jde sbírat, prodávat a pro první úkol. Texty k souboji se řídí zbraní, kterou drží.
+-- Tutorial pro nové hráče. Začíná se s holýma rukama: hráč si vylosuje classu, u Brama si vyková zbraň, která k ní patří, a naučí se s ní bojovat.
+-- U Nettie si ušije první batoh a pak teprve jde sbírat, prodávat a pro první úkol. Texty k souboji se řídí zbraní, kterou drží.
 -- Krok se odškrtne sám, jakmile ho hráč udělá. Cíl ve světě označuje značka a šipka na kartě ukazuje směr.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -96,8 +96,8 @@ Tutorial.Steps = {
 		Progress = function(context) return (context.State.Class or "") ~= "" and 1 or 0, 1 end,
 	},
 	{
-		Id = "Weapon", Icon = "FolkBram", Title = "Get your first weapon",
-		Text = "Bram the blacksmith has something for you. Follow the marker to his forge and talk to him.",
+		Id = "Weapon", Icon = "FolkBram", Title = "Forge your first weapon",
+		Text = "Bram the blacksmith has the metal ready. Talk to him and make the weapon of your class with your own hands.",
 		Target = function() return flat(WorldMap.Keepers.Bram.X, WorldMap.Keepers.Bram.Z, 11) end, Label = "Bram",
 		Progress = function(context) return Equipment.Worn(context.State, "Weapon") and 1 or 0, 1 end,
 	},
@@ -111,8 +111,8 @@ Tutorial.Steps = {
 		end,
 	},
 	{
-		Id = "Pack", Icon = "FolkNettie", Title = "Get a backpack",
-		Text = "Your pockets hold only " .. Progression.Pockets .. " things. Nettie sews bags from leather. Go and see her.",
+		Id = "Pack", Icon = "FolkNettie", Title = "Sew a backpack",
+		Text = "Your pockets hold only " .. Progression.Pockets .. " things. Nettie gives you leather and thread, the rest is up to you.",
 		Target = function() return flat(WorldMap.Nettie.X, WorldMap.Nettie.Z, 11) end, Label = "Nettie",
 		Progress = function(context) return Equipment.Worn(context.State, "Pack") and 1 or 0, 1 end,
 	},

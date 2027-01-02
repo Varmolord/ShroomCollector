@@ -58,7 +58,13 @@ table.sort(Recipes.List, function(a, b)
 	return a.Base < b.Base
 end)
 
+-- První batoh: hráč si ho ušije u Nettie z toho, co mu sama dá. V nabídce u Brama není.
+Recipes.First = { Base = "Satchel", Coins = 0, Items = { { "LeatherRoll", 2 }, { "SilkThread", 1 } }, Supplies = {} }
+
 function Recipes.Get(base)
+	if base == Recipes.First.Base then
+		return Recipes.First
+	end
 	for _, recipe in ipairs(Recipes.List) do
 		if recipe.Base == base then
 			return recipe

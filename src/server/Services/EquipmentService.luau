@@ -152,6 +152,11 @@ local function nearBram(player)
 	return root ~= nil and (root.Position.X - spot.X) ^ 2 + (root.Position.Z - spot.Z) ^ 2 < TALK_DISTANCE ^ 2
 end
 
+local function nearNettie(player)
+	local root, spot = rootOf(player), WorldMap.Nettie
+	return root ~= nil and (root.Position.X - spot.X) ^ 2 + (root.Position.Z - spot.Z) ^ 2 < TALK_DISTANCE ^ 2
+end
+
 local function nearVelvet(player)
 	local root, spot = rootOf(player), WorldMap.Velvet
 	return root ~= nil and (root.Position.X - spot.X) ^ 2 + (root.Position.Z - spot.Z) ^ 2 < TALK_DISTANCE ^ 2
@@ -165,29 +170,36 @@ local function pay(player, data, coins)
 	return true
 end
 
----------------------------------------------------------------- první výbava
--- Hráč začíná s holýma rukama. Bram mu dá zbraň podle classy a nářadí, Nettie první batoh, každý jednou a zadarmo.
--- what = "Weapon" nebo "Pack". Vrací true, když zrovna teď něco dostal.
+-- Co si má nováček vyrobit jako první: u Brama zbraň ke své classe, u Nettie batoh. Nil = už to má.
+local function firstBase(data, what)
+	if data.Starter[what] then
+		return nil
+	end
+	return what == "Weapon" and Classes.FirstWeapon(data.Class) or Backpacks.First
+end
+
+-- Vyrábí hráč právě svůj první kus? Suroviny dá mistr, mince nechce.
+local function starterOf(data, base)
+	for _, what in ipairs({ "Weapon", "Pack" }) do
+		if firstBase(data, what) == base then
+			return what
+		end
+	end
+	return nil
+end
+
+-- Nováček přišel k mistrovi: rovnou začne vyrábět. Kdo od práce odejde, může přijít znovu.
 function EquipmentService.Starter(player, what)
 	local data = PlayerData.Get(player)
-	if not data or data.Starter[what] then
+	local base = data and firstBase(data, what)
+	if not base then
 		return false
 	end
-	local bases = what == "Weapon" and { Classes.FirstWeapon(data.Class), "WoodPickaxe", "WoodAxe" } or { Backpacks.First }
-	for index, base in ipairs(bases) do
-		local item = Equipment.Roll({ Base = base, Rarity = 1, Level = 1 })
-		if not EquipmentService.Give(player, item, true) then
-			return false
-		end
-		if index == 1 then
-			Remotes.Effect:FireClient(player, "NewGear", { Item = item })
-		end
-	end
-	data.Starter[what] = true
-	Economy.Popup(player, what == "Weapon" and "Bram: Nobody goes into that forest with empty hands. This is on me" or "Nettie: Carrying it all in your pockets? Take this one, dear", "good")
-	Economy.MarkDirty(player)
+	Economy.Popup(player, what == "Weapon" and "Bram: Nobody goes into that forest with empty hands. Here is the metal, you hammer" or "Nettie: Carrying it all in your pockets? Here is some leather, dear. Sew your own", "good")
+	Remotes.Effect:FireClient(player, "StarterCraft", { Id = base })
 	return true
 end
+
 
 ---------------------------------------------------------------- Bram
 -- Chybí hráči něco na výrobu? Vrátí jméno první chybějící věci.
@@ -209,7 +221,10 @@ end
 -- Vezme suroviny a mince na výrobu (viz CraftService). False = něco chybí.
 function EquipmentService.TakeParts(player, base)
 	local data, recipe = PlayerData.Get(player), Recipes.Get(base)
-	if not data or not recipe or not nearBram(player) then
+	local first = data and starterOf(data, base)
+	if first then
+		return first == "Pack" and nearNettie(player) or first == "Weapon" and nearBram(player)
+	elseif not data or not recipe or recipe == Recipes.First or not nearBram(player) then
 		return false
 	end
 	if data.Level < Equipment.Bases[base].Level then
@@ -241,6 +256,18 @@ end
 -- Hotový kus. tier = jak se ruční práce povedla (viz Crafting.Tiers), čím líp, tím vzácnější věci padají.
 function EquipmentService.Make(player, base, tier, random)
 	local data = PlayerData.Get(player)
+	local first = starterOf(data, base)
+	if first then
+		-- První kus si hráč hned nasadí, k zbrani dostane i nářadí.
+		data.Starter[first] = true
+		local item = Equipment.Roll({ Base = base, Level = 1, Luck = Recipes.Luck[tier], Least = Recipes.Least[tier] }, random)
+		local uid = EquipmentService.Give(player, item, true)
+		for _, tool in ipairs(first == "Weapon" and { "WoodPickaxe", "WoodAxe" } or {}) do
+			EquipmentService.Give(player, Equipment.Roll({ Base = tool, Rarity = 1, Level = 1 }), true)
+		end
+		Remotes.Effect:FireClient(player, "NewGear", { Item = item })
+		return uid
+	end
 	return EquipmentService.Give(player, Equipment.Roll({ Base = base, Level = data.Level, Luck = Recipes.Luck[tier] + Professions.Bonus(data, "Smithing"), Least = Recipes.Least[tier] }, random))
 end
 

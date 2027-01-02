@@ -237,7 +237,7 @@ function GearService.Run()
 	for _, prompt in ipairs(CollectionService:GetTagged("GearPrompt")) do
 		prompt.Triggered:Connect(function(player)
 			if EquipmentService.Starter(player, "Pack") then
-				return -- první batoh je zadarmo
+				return -- první batoh si hráč ušije sám
 			end
 			if not Economy.Refused(player, "Nettie") then
 				Remotes.Effect:FireClient(player, "OpenGear")

@@ -78,6 +78,12 @@ local function forge(recipe)
 			{ Kind = "Strike", Count = 9, Every = 0.78, Text = "Finish the edge", Tip = "Faster now. Tap when the ring closes" },
 			fill("Quench", "Quench it in water", "Hold to dip it, let go in the green", 0.4),
 		}
+	elseif recipe == Recipes.First then
+		plan = {
+			add(first[1], first[2], "Bench"),
+			add(second[1], second[2], "Bench"),
+			{ Kind = "Stitch", Count = 8, Every = 0.9, Text = "Sew it together", Tip = "Tap each stitch when the ring closes" },
+		}
 	else
 		plan = {
 			add(first[1], first[2], "Bench"),
